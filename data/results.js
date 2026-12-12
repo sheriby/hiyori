@@ -1,5 +1,5 @@
 // Both sessions retain their questions until the learner leaves the result.
-export function showResult(panel, session, training) {
+function showResult(panel, session, training) {
   const actions = panel.querySelector(".actions");
   if (!actions || !session) return;
   const total = session.qs.length;

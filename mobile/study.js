@@ -1,4 +1,3 @@
-import { showResult } from "./results";
 import { settings, showSheet } from "./shell";
 const main = document.querySelector("main");
 const find = (selector) => main.querySelector(selector);
@@ -65,8 +64,6 @@ function practiceLayout() {
     bar.append(back, heading);
     page.querySelector(".titleline")?.replaceWith(bar);
   }
-  const result = page.querySelector(".panel.studybox:not(.word-card)");
-  if (result) showResult(result, route === "train" ? drill : quiz, route === "train");
   const footer = page.querySelector(".drill > .actions, .feedback + [data-do=next]");
   if (footer) {
     footer.classList.add("practice-actions");

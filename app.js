@@ -3425,11 +3425,12 @@ function checkDrill(skip) {
 }
 function drillLinks() {
   const due = skillsDue().length;
+  const symbols = { hear: "headphones", recall: "cards", particle: "pen", order: "library", verb: "grammar" };
   return `<section class="panel above"><div class="panel-head"><h2>N5 专项练习</h2>${due ? link("到期训练 · " + due, "train/due", "section-link") : ""}</div><div class="actions">${Object.entries(
     Drills.modes,
   )
     .filter(([k]) => k !== "due")
-    .map(([k, v]) => link(v, "train/" + k))
+    .map(([k, v]) => link(window.mobileAudio ? v : icon(symbols[k]) + v + icon("chev"), "train/" + k))
     .join("")}</div></section>`;
 }
 
@@ -4298,6 +4299,13 @@ function render(reset = true) {
       : "") + view;
   app.classList.toggle("desktop", !window.mobileAudio);
   savedFilters(app);
+  if (route === "quiz" || route === "train") {
+    const progress = app.querySelector(".progresslabel span");
+    if (!window.mobileAudio && progress && progress.textContent === app.querySelector("h1")?.textContent)
+      progress.textContent = "";
+    const result = app.querySelector(".panel.studybox");
+    if (result) showResult(result, route === "train" ? drill : quiz, route === "train");
+  }
   const media = app.querySelector(".quiz-media");
   if (media) {
     const lines = [""];

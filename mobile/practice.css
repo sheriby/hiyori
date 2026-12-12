@@ -72,53 +72,6 @@
   border-radius: 0;
   text-align: center;
 }
-#app .score-ring {
-  display: grid;
-  place-items: center;
-  margin: clamp(12px, 4vh, 42px) auto 18px;
-  width: 132px;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: conic-gradient(#3683fa, #53bcbe var(--score), #edf1f7 var(--score));
-}
-.score-ring strong {
-  display: block;
-  width: 114px;
-  line-height: 114px;
-  border-radius: 50%;
-  background: white;
-  font-size: 37px;
-  font-variant-numeric: tabular-nums;
-}
-.score-ring small { font-size: 17px; color: #747781; }
-#app .session-result h2 { font-size: 21px; }
-.session-result details {
-  margin: 24px 0 0;
-  text-align: left;
-}
-.session-result summary {
-  padding: 10px 0;
-  font-weight: 600;
-  color: #4e5b78;
-}
-.session-result article {
-  padding: 14px 4px;
-  border-top: 1px solid #e8edf3;
-  overflow-wrap: anywhere;
-}
-.session-result article > div {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.session-result article > div > span {
-  font-size: 12px;
-  color: #7182a0;
-}
-.session-result article .linkbtn { margin-left: auto; }
-#app .session-result article p { margin: 6px 0; color: #107557; }
-.session-result del { color: #a65444; }
-.session-result article small { color: #626d80; font-size: 14px; }
 #app .session-result .actions {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -140,8 +93,3 @@
   background: #f2f5fb;
 }
 #app .session-result .actions .primary { order: -1; }
-.session-result article > div > span {
-  flex: none;
-  font-variant-numeric: tabular-nums;
-}
-.session-result article strong { min-width: 0; }

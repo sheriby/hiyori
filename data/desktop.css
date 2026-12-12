@@ -85,3 +85,75 @@
   .desktop .word-list [data-do^="audio:"] { grid-area: 1 / 2 / 3 }
   .desktop .word-list [data-do^="star:"] { grid-area: 1 / 3 / 3 }
 }
+
+@media (min-width: 900px) {
+  .desktop:has(> .daily-drill) {
+    display: grid;
+    grid-template-columns: 2fr 3fr;
+    gap: 22px;
+    align-content: start;
+  }
+  .desktop .daily-drill {
+    grid-column: 1 / -1;
+    padding: 24px 30px;
+    background: linear-gradient(110deg, #f0f6ff, white 68%);
+  }
+  .desktop .daily-drill::before {
+    content: "";
+    width: 86px;
+    aspect-ratio: 1;
+    background: url(../assets/study.jpg) right top/200% 200%;
+    border-radius: 20px;
+  }
+  .desktop .daily-drill h2 { font-size: 24px }
+  .desktop .daily-drill ~ section { margin: 0; padding: 24px }
+  .desktop .daily-drill ~ .block {
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: white;
+  }
+  .desktop .daily-drill + section .actions { display: grid; gap: 0 }
+  .desktop .daily-drill + section .actions .btn {
+    height: 58px;
+    border: none;
+    justify-content: start;
+    gap: 14px;
+    padding: 0 10px;
+    font-size: 16px;
+  }
+  .desktop .daily-drill + section .btn .icon:first-child { color: var(--blue) }
+  .desktop .daily-drill + section .btn .icon:last-child { margin-left: auto; color: #8496ad }
+  .desktop .daily-drill + section .btn:hover { background: #f4f8ff }
+  .desktop .drill-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .desktop .drill-grid .tile { min-height: 82px; background: #f8fbff; border-color: #e7eef8 }
+  .desktop .drill-grid .tile:hover { background: #edf4ff; border-color: #bed5f7 }
+  .desktop .drill-grid .icon:first-child { width: 24px; height: 24px }
+  .desktop.study .narrow:has(> .drill) { max-width: 680px }
+  .desktop.study .narrow > .drill { margin-top: 16px; padding-block: clamp(22px,5vh,48px) }
+  .desktop.study .drill .actions { margin-top: 24px }
+  .desktop.study .drill .btn { min-width: 90px }
+  .desktop.study .feedback + button { display: flex; margin-left: auto }
+  .desktop.study .narrow > .session-result {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .desktop .session-summary { overflow: auto; scrollbar-width: thin; padding-inline: 12px }
+  .desktop .session-result .actions { flex: none; margin: 0 }
+  .desktop .session-result summary { cursor: pointer }
+}
+@media (min-width: 900px) {
+  .desktop.study .narrow:has(.options,.drill,.session-result) > .back {
+    align-self: flex-start;
+    z-index: 1;
+    margin: 6px 0 0;
+  }
+  .desktop.study .narrow:has(.options,.drill,.session-result) > .back + .titleline {
+    margin: -32px 0 8px;
+    min-height: 40px;
+    justify-content: center;
+  }
+  .desktop.study .titleline h1 { font-size: 22px }
+  .desktop.study .drill:has(.drill-result) { padding-block: 20px }
+  .desktop.study .panel:has(.options) .feedback { border-radius: 12px; border: none }
+}
