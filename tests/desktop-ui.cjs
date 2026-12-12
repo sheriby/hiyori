@@ -9,7 +9,7 @@ const { chromium } = require("playwright");
     const errors = [];
     page.on("pageerror", e => errors.push(e.message));
     page.setDefaultTimeout(5000);
-    await page.addInitScript(() => localStorage.setItem("otoniwa-auto", "off"));
+    await page.addInitScript(() => localStorage.setItem("hiyori-auto", "off"));
     await page.route("**/*.mp3*", r => r.abort());
     await page.goto(process.env.HIYORI_URL || "http://127.0.0.1:5286/");
     const visit = async (hash, selector) => {

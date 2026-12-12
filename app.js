@@ -135,7 +135,7 @@ const localId = (k, i) => i - offsets[owners[k][i]][k];
 const levelOf = (k, i) => STAGES[owners[k][i]];
 const unitName = (i) =>
   levelOf("l", i) + " · 第 " + pad(localId("l", i) + 1) + " 课";
-const progressKey = "otoniwa-v2";
+const progressKey = "hiyori-progress";
 function stored(key) {
   try {
     return localStorage.getItem(key);
@@ -160,9 +160,7 @@ const kindOf = {
   focus: "l",
 };
 function loadProgress() {
-  const saved = readJSON(progressKey);
-  if (saved) return saved;
-  const state = {
+  return readJSON(progressKey) || {
     stars: [],
     review: {},
     mistakes: {},
@@ -174,61 +172,18 @@ function loadProgress() {
     sessions: {},
     history: {},
   };
-  for (const [stage, key] of ["otoniwa-v1", "otoniwa-v1-n4"].entries()) {
-    const old = readJSON(key);
-    if (!old) continue;
-    const off = offsets[stage];
-    for (const id of old.stars || [])
-      if (owners[id[0]]?.[off[id[0]] + Number(id.slice(1))] === stage)
-        state.stars.push(id[0] + (off[id[0]] + Number(id.slice(1))));
-    for (const [i, r] of Object.entries(old.review || {}))
-      state.review[off.w + Number(i)] = r;
-    for (const i of old.done || []) state.done.push(i + off.l);
-    for (const i of old.points || []) state.points.push(i + off.g);
-    Object.assign(state.days, old.days);
-    state.heard = [...new Set([...state.heard, ...(old.heard || [])])];
-    for (const q of Object.values(old.mistakes || {})) {
-      const i = q.i + (off[kindOf[q.type]] || 0),
-        id = q.type + "-" + i + (q.id.endsWith("-kata") ? "-kata" : "");
-      state.mistakes[id] = {
-        ...q,
-        i,
-        id,
-        media: q.media == null ? null : q.media + off.l,
-      };
-    }
-    for (const [date, v] of Object.entries(old.daily || {}))
-      if (v.completed) state.daily[date] = { completed: true };
-  }
-  return state;
 }
+
 let db = loadProgress();
-const url = new URL(location.href),
-  legacy = url.searchParams.get("level");
+const requestedStage = new URL(location.href).searchParams.get("stage");
 let stage = Math.max(
   0,
-  STAGES.indexOf(
-    legacy || url.searchParams.get("stage") || stored("otoniwa-level") || "N5",
-  ),
+  STAGES.indexOf(requestedStage || stored("hiyori-level") || "N5"),
 );
 let filter = STAGES[stage];
-if (legacy && STAGES.includes(legacy)) {
-  const [page, a, b] = url.hash.slice(1).split("/"),
-    off = offsets[stage];
-  if (["lesson", "listen", "point"].includes(page) && /^\d+$/.test(a))
-    url.hash = page + "/" + (Number(a) + off[page === "point" ? "g" : "l"]);
-  if (page === "quiz" && kindOf[a] && /^\d+$/.test(b))
-    url.hash = page + "/" + a + "/" + (Number(b) + off[kindOf[a]]);
-  if (page === "flash" && a === "lesson" && /^\d+$/.test(b))
-    url.hash = "flash/lesson/" + (Number(b) + off.l);
-  url.searchParams.delete("level");
-  url.searchParams.set("stage", legacy);
-  history.replaceState(null, "", url.href);
-  filter = STAGES[stage];
-}
 function rememberLevel() {
   try {
-    localStorage.setItem("otoniwa-level", STAGES[stage]);
+    localStorage.setItem("hiyori-level", STAGES[stage]);
   } catch {}
   $("#course").innerHTML = STAGES[stage] + icon("chev");
 }
@@ -1082,17 +1037,8 @@ let lastEnded = -Infinity;
 const speeds = [0.85, 0.9, 1, 1.1, 1.2];
 function preferences() {
   const prefs = { ...voiceDefaults };
-  let saved = db.voices;
-  try {
-    saved =
-      JSON.parse(stored("otoniwa-voices")) ||
-      JSON.parse(stored("otoniwa-v1"))?.voices ||
-      saved;
-  } catch {}
-  // Keep custom assignments, but migrate the previous preset as a unit.
-  const previousPreset = saved?.reader === 2 && saved.a === 8 && saved.b === 2;
+  const saved = readJSON("hiyori-voices");
   for (const role of ["reader", "a", "b"]) {
-    if (previousPreset) break;
     if (cast.some((actor) => actor.id === saved?.[role]))
       prefs[role] = saved[role];
   }
@@ -1108,7 +1054,7 @@ function preferences() {
 }
 let voices = preferences();
 window.addEventListener("storage", (event) => {
-  if (event.key !== "otoniwa-voices" || voiceDialog.open) return;
+  if (event.key !== "hiyori-voices" || voiceDialog.open) return;
   voices = preferences();
   audio.volume = voices.volume / 100;
   prepareChapter();
@@ -1333,11 +1279,10 @@ function draftVoices() {
 }
 voiceDialog.addEventListener("submit", (e) => {
   e.preventDefault();
-  db.voices = voices = draftVoices();
+  voices = draftVoices();
   try {
-    localStorage.setItem("otoniwa-voices", JSON.stringify(voices));
+    localStorage.setItem("hiyori-voices", JSON.stringify(voices));
   } catch {}
-  save();
   voiceDialog.close();
   render(false);
   toast("声线设置已保存");
@@ -1354,7 +1299,7 @@ voiceDialog.addEventListener("change", (e) => {
 voiceDialog.addEventListener("click", (e) => {
   if (e.target === voiceDialog) voiceDialog.close();
 });
-let autoRead = stored("otoniwa-auto") !== "off",
+let autoRead = stored("hiyori-auto") !== "off",
   lastSpeak = "",
   blocked = false;
 function autoButton() {
@@ -4656,7 +4601,7 @@ document.addEventListener("click", (e) => {
       autoRead = blocked || !autoRead;
       blocked = false;
       try {
-        localStorage.setItem("otoniwa-auto", autoRead ? "on" : "off");
+        localStorage.setItem("hiyori-auto", autoRead ? "on" : "off");
       } catch {}
       stopSound();
       el.outerHTML = autoButton();

@@ -10,7 +10,7 @@ const origin = process.env.HIYORI_URL || "http://127.0.0.1:5286/";
     const errors = [];
     p.on("pageerror", (e) => errors.push(e.message));
     p.setDefaultTimeout(3500);
-    await p.addInitScript(() => localStorage.setItem("otoniwa-auto", "off"));
+    await p.addInitScript(() => localStorage.setItem("hiyori-auto", "off"));
     await p.route("**/*.mp3*", (r) => r.abort());
     await p.goto(origin + "#home");
     const go = async (h) => {
