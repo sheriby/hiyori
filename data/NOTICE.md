@@ -69,3 +69,9 @@ levels follow the consensus of common JLPT preparation materials.
 Per the EDRDG license, projects redistributing this data should keep it reasonably current.
 OpenJLPT rebuilds from upstream monthly (`.github/workflows/update-data.yml`), and
 `data/json/meta.json` records the upstream versions used.
+
+## 日和离线日中词典
+
+[Tomoshi 开放数据 v2026-11-16](https://github.com/tomoshi-app/tomoshi-dict-data/releases/tag/v2026-11-16) 的简体中文释义、同义词及中文选词辨析 © Y1Z，含模型辅助翻译，可能存在误译。词形、词性及排序基于 [EDRDG](https://www.edrdg.org/) 的 JMdict，汉字读音及笔画基于 KANJIDIC2。级别来自 [yomitan-jlpt-vocab](https://github.com/stephenmk/yomitan-jlpt-vocab)（Jonathan Waller / tanos.co.uk）。分级仅供参考。
+
+日和选取 entries、freq_rank、vocab_jlpt、word_relations_analysis、cn_contrast 及 kanji 表，精简义项，翻译部分词性，重建日中索引。改编词库 lexicon/ja-zh.sqlite.gz 依 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 共享。下载上述发布包并用 zstd 解压后，在仓库根目录运行 `python3 scripts/build-lexicon.py /path/to/tomoshi-dict-open.db` 可重建。原库不包含例句，本站例句来自课程。
