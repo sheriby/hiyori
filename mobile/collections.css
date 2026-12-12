@@ -497,3 +497,70 @@ body #toast {
   height: 16px;
   stroke-width: 2.5;
 }
+
+/* Search and entry share the same surface, including the in-lesson sheet. */
+#app > .lex {
+  min-height: 0;
+  height: calc(100dvh - 162px);
+  border: 0;
+}
+body:has(#app > .lex input:focus) #nav {
+  display: none;
+}
+#app > .lex:focus-within:has(input:focus) {
+  height: calc(100dvh - 76px);
+}
+.lex[data-view] .lex-grid {
+  display: block;
+  overflow: auto;
+}
+.lex[data-view] :is(.lex-list, .lex-detail) {
+  padding: 12px 14px;
+  border: none;
+  overflow: visible;
+  max-height: none;
+}
+.lex[data-view] .lex-top {
+  padding: 12px;
+  gap: 10px;
+}
+.lex[data-view] .lex-top label {
+  padding: 9px 10px;
+}
+.lex[data-view] .lex-top small,
+.lex[data-view="list"] .lex-detail,
+.lex[data-view="detail"] .lex-list,
+.lex:not([data-view="detail"]) [data-lex="results"] {
+  display: none;
+}
+.lex[data-view] [data-lex="results"] {
+  font-size: 32px;
+  width: 34px;
+  color: var(--blue);
+}
+.lex[data-view] .lex-row {
+  padding: 12px 8px;
+}
+.lex[data-view] .lex-title {
+  flex-wrap: wrap;
+}
+.lex[data-view] .lex-controls {
+  white-space: nowrap;
+}
+#lex-dialog .lex[data-view] .lex-grid,
+#lex-dialog .lex[data-view="list"] .lex-list:has(.lex-row[data-id]) {
+  display: block;
+}
+#lex-dialog .lex[data-view="detail"] .lex-list:has(.lex-row[data-id]) {
+  display: none;
+}
+#lex-dialog .lex[data-view] .lex-list {
+  max-height: none;
+}
+#lex-dialog .lex[data-view] .lex-row[data-id] {
+  width: 100%;
+  padding: 12px 4px;
+}
+#lex-dialog .lex[data-view] .lex-row[data-id] > span {
+  display: block;
+}

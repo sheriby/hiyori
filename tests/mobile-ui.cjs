@@ -50,6 +50,18 @@ const { lookup } = require("../scripts/voice-data.cjs");
         ),
         [],
       );
+    await page.evaluate(() => location.hash = "dictionary");
+    const search = page.locator("#app .lex input");
+    await search.fill("天気");
+    const result = page.locator("#app .lex-row").first();
+    await result.tap();
+    await page.locator("#app .lex-title").waitFor();
+    assert.ok((await page.locator("#app .lex-detail").boundingBox()).width > 300);
+    await page.locator("#app [data-lex=results]").tap();
+    assert.equal(await search.inputValue(), "天気");
+    await result.waitFor();
+    await page.evaluate(() => location.hash = "grammar");
+    assert.equal(await page.locator(".lesson-number").first().innerText(), "01");
     const menuItem = (name) =>
       page
         .locator(".phone-sheet[open]")
@@ -126,7 +138,8 @@ const { lookup } = require("../scripts/voice-data.cjs");
         assert.equal(await avatars.count(), 10);
         await translate.tap();
         await page.locator(".scene-lines [data-word]").first().tap();
-        await page.locator("#lex-dialog[open]").waitFor();
+        await page.locator("#lex-dialog[open] .lex-title").waitFor();
+        assert.equal(await page.locator("#lex-dialog .lex-list").isVisible(), false);
         await page.evaluate(() =>
           document.querySelector("#lex-dialog").close(),
         );

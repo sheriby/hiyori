@@ -13,7 +13,14 @@ const Lexicon = (() => {
     "マジで",
     "ちゃった",
   ];
+  function mobileView(root, view) {
+    if (!window.offlineLookup) return;
+    root.dataset.view = view;
+    el(root, ".lex-grid").scrollTop = 0;
+    if (view === "detail") el(root, "input").blur();
+  }
   function start(root) {
+    mobileView(root, "start");
     const recent = state().history;
     root.entry = null;
     el(root, ".lex-list").innerHTML =
@@ -34,8 +41,14 @@ const Lexicon = (() => {
     root.innerHTML = `<div class="lex-top"><label>${icon("search")}<input type="search" maxlength="64" autocomplete="off" spellcheck="false" aria-label="日中查词" placeholder="日语、中文、罗马音"></label>${panel.contains(root) ? '<a href="#dictionary" data-lex="expand">词典</a><button data-lex="close" aria-label="关闭">×</button>' : "<small>日中词典</small>"}</div><div class="lex-grid"><div class="lex-list"></div><article class="lex-detail"></article></div>`;
     const input = el(root, "input");
     input.value = query;
-    input.focus({ preventScroll: true });
-    input.select();
+    if (window.offlineLookup) {
+      el(root, ".lex-top").insertAdjacentHTML("afterbegin",
+        '<button data-lex="results" aria-label="返回搜索结果">‹</button>');
+    }
+    if (!window.offlineLookup || !query) {
+      input.focus({ preventScroll: true });
+      input.select();
+    }
     input.oninput = (e) => {
       clearTimeout(root.timer);
       root.request++;
@@ -66,9 +79,12 @@ const Lexicon = (() => {
     const query = term.trim(),
       request = ++root.request;
     root.query = query;
+    root.entry = null;
+    mobileView(root, "list");
     const left = el(root, ".lex-list"),
       right = el(root, ".lex-detail");
     if (!query) return start(root);
+    if (window.offlineLookup) left.replaceChildren();
     try {
       const data = await get("q=" + encodeURIComponent(query));
       if (request !== root.request || !root.isConnected) return;
@@ -85,14 +101,16 @@ const Lexicon = (() => {
         )
         .join("");
       if (!id && !data.items.length) {
+        mobileView(root, "start");
         right.innerHTML =
           '<p class="lex-muted">未找到词条，试试原形或假名。</p>';
         return;
       }
+      if (window.offlineLookup && !remember && !id) return;
       show(root, id || data.items[0].id, remember);
     } catch {
       if (request === root.request)
-        right.textContent = "无法读取本地词库，请检查日和服务。";
+        (window.offlineLookup ? left : right).textContent = "无法读取本地词库，请检查日和服务。";
     }
   }
   function rememberEntry(x) {
@@ -298,6 +316,8 @@ const Lexicon = (() => {
   async function show(root, id, remember) {
     const request = ++root.request;
     const right = el(root, ".lex-detail");
+    mobileView(root, "detail");
+    if (window.offlineLookup) right.replaceChildren();
     try {
       const x = await get("id=" + id);
       if (request !== root.request || !root.isConnected) return;
@@ -359,6 +379,11 @@ const Lexicon = (() => {
     if (b.hasAttribute("data-lookup"))
       return open(b.dataset.lookup, +b.dataset.entry || undefined);
     switch (b.dataset.lex) {
+      case "results":
+        root.request++;
+        if (!el(root, ".lex-row")) return mount(root);
+        mobileView(root, "list");
+        break;
       case "review": {
         const x = root.entry,
           key = cardKey(x),
