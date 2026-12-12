@@ -1,0 +1,61 @@
+# Hiyori 开发指南
+
+本文件适用于仓库根目录及其子目录。与用户沟通时默认使用简体中文。按功能拆分提交，同一功能的布局微调尽量放在一起。提交前检查工作区，只暂存本次任务相关改动。
+
+## 从哪里开始
+
+- [README_CN.md](README_CN.md) 和 [README.md](README.md) 面向使用者。启动方式、依赖或功能范围变化时同步更新两个版本。安卓安装和音频下载细节见 [ANDROID.md](ANDROID.md)。
+- 桌面端由 `server.cjs` 提供本地服务。`index.html` 按顺序加载普通脚本，`app.js` 负责哈希路由、渲染、进度和播放。新增脚本时检查加载顺序和服务端静态文件白名单。
+- `style.css` 是基础样式，`data/desktop.css` 放桌面专用规则。`data/mobile.css` 和 `data/touch.js` 也会加载到浏览器中。区分窄屏网页和 Capacitor 环境。
+- `mobile/` 保存安卓交互和样式，`android/` 是原生工程。`scripts/mobile-build.cjs` 每次会重建 `dist/`，应修改源文件并重新构建。新增图片或其他资源时检查打包清单。
+- `data/` 包含分级课程、分节计划、练习和复习逻辑。调整词条、语法、课文顺序前，核对跨文件索引、音频编号、收藏和旧进度的对应关系。
+- `data/lexicon.js` 负责词典界面，`scripts/search.cjs` 负责查询。桌面端使用 Node SQLite，安卓端通过 `mobile/lookup-worker.js` 在本地查询。修改查询逻辑时验证两端。
+- `scripts/voice-data.cjs` 负责音频编号、文本和缓存键，`scripts/word-voice.cjs` 调用 Python 合成。调整发音时一起检查缓存命中、疑问句语调和现有 MP3 回退路径。
+
+## 保留学习体验
+
+- 界面保持浅色和简洁。优先用清晰布局表达层级，避免重复标题、等级和操作说明。选择器沿用应用内控件。
+- 桌面顶栏固定，切页避免横向跳动。浏览页可自然滚动，学习页尽量在一屏内完成操作。长课文与右侧速查可独立滚动。词卡按钮紧随内容。
+- 日语学习文本复用现有分词和查词渲染，桌面悬停高亮整词、双击查词，触屏点击查词。保留假名标注、键盘操作和输入法组合输入。
+- 词卡允许直接选择“记住了”。课文和盲听由用户启动播放，盲听只揭示当前句。尊重已选声线、音量和词卡自动朗读设置。
+- 修改存储时兼容已有 `otoniwa-*` 与 `hiyori-*` 键。浏览器测试使用独立上下文，避免改动用户学习记录。
+- 不提交本地引擎、合成缓存、解压后的词典、打包产物或个人配置。课程和音频来源见 [data/NOTICE.md](data/NOTICE.md)。
+
+## 验证
+
+使用 Node.js 24。首次运行用 `npm ci` 安装依赖。根据改动选择测试，并在交付时说明实际运行的项目和未覆盖的环境。
+
+```sh
+npm test
+npm start
+```
+
+`npm test` 覆盖课程、学习逻辑、词典和统计。桌面浏览器测试需要本地服务、Chrome 和可被 Node 加载的 Playwright。项目未将 Playwright 列为依赖。可在另一个终端临时安装并运行。
+
+```sh
+test_dir=$(mktemp -d)
+npm install --prefix "$test_dir" playwright
+export NODE_PATH="$test_dir/node_modules"
+export HIYORI_URL=http://127.0.0.1:5286/
+node tests/home-ui.cjs
+node tests/desktop-ui.cjs
+node tests/lookup-ui.cjs
+node tests/romaji-ui.cjs
+```
+
+检查桌面布局时可对照 1280 × 720 和 1440 × 900，覆盖长词、展开译文、答错和空列表等状态。浏览器测试会拦截部分音频请求，涉及声音的改动另行试听。
+
+修改共享界面或安卓端时，可用以下命令预览打包后的网页。
+
+```sh
+node scripts/mobile-build.cjs
+python3 -m http.server 5299 --bind 127.0.0.1 --directory dist
+```
+
+在已配置 Playwright 的终端运行以下测试。
+
+```sh
+HIYORI_URL=http://127.0.0.1:5299/ node tests/mobile-ui.cjs
+```
+
+浏览器预览只覆盖网页层。涉及原生通知、锁屏播放、系统返回键或下载存储时，另用安卓设备或模拟器验证。音频共享限可信局域网，避免公开配对码和私人查词记录。
