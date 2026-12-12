@@ -429,7 +429,7 @@ body #toast {
   letter-spacing: 0;
   white-space: nowrap;
 }
-#results .level-tag {
+:is(#results, .saved-tools ~ .listrow) .level-tag {
   display: inline-block;
   margin-left: 7px;
   vertical-align: middle;
@@ -626,15 +626,15 @@ body[data-page="words"] #results .panel {
   font-size: 13px;
   line-height: 20px;
 }
-#results .level-tag[data-level="N4"] {
+:is(#results, .saved-tools ~ .listrow) .level-tag[data-level="N4"] {
   background: #e7f5ef;
   color: #317969;
 }
-#results .level-tag[data-level="N3"] {
+:is(#results, .saved-tools ~ .listrow) .level-tag[data-level="N3"] {
   background: #f1ecfc;
   color: #7857a3;
 }
-#results .level-tag[data-level="N2"] {
+:is(#results, .saved-tools ~ .listrow) .level-tag[data-level="N2"] {
   background: #fff2dc;
   color: #925c20;
 }
@@ -685,4 +685,89 @@ body[data-page="words"] #results .panel {
     padding-inline: 14px 10px;
     column-gap: 6px;
   }
+}
+
+#app .panel:has(.saved-tools) {
+  padding: 0;
+  background: transparent;
+}
+.saved-filters {
+  display: flex;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 3px;
+  background: #e7e7ed;
+  border-radius: 13px;
+  gap: 2px;
+}
+.saved-filters button {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 550;
+  min-height: 36px;
+  border-radius: 10px;
+}
+.saved-filters [aria-pressed=true] {
+  background: white;
+  box-shadow: 0 1px 4px #18204020;
+}
+#app .saved-tools {
+  margin: 10px 0;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+#app .saved-tools .actions {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+#app .saved-tools .btn {
+  background: #e6efff;
+  color: #215aca;
+  padding: 9px 12px;
+  font-size: 14px;
+}
+#app .saved-tools ~ .listrow[hidden] {
+  display: none;
+}
+.saved-tools ~ .listrow {
+  border: none;
+  background: white;
+  border-radius: 17px;
+  padding: 14px 10px 14px 16px;
+  margin-bottom: 9px;
+  gap: 4px;
+}
+.saved-tools ~ .listrow > :first-child {
+  text-align: left;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.saved-tools ~ .listrow strong {
+  font-size: 17px;
+  line-height: 1.6;
+}
+.saved-tools ~ .listrow .reading {
+  font-size: 14px;
+  margin-top: 4px;
+  line-height: 1.55;
+}
+.saved-tools ~ [data-group="s"] .tiny {
+  display: block;
+  margin-bottom: 5px;
+}
+#app .saved-tools ~ .listrow .linkbtn {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  background: #f3f6fd;
+  border-radius: 50%;
+}
+#app .saved-tools ~ .listrow .linkbtn.on {
+  background: transparent;
+}
+#app .saved-tools ~ .listrow .on svg {
+  fill: currentColor;
 }

@@ -1,3 +1,4 @@
+import { savedFilters } from "./saved";
 const main = document.querySelector("main");
 const bar = document.querySelector(".bar");
 document.body.append(document.querySelector("#nav"));
@@ -169,6 +170,7 @@ function refresh() {
         icon(["headphones", "cards", "pen", "library", "grammar"][i]) + "",
       ),
     );
+  savedFilters(main);
   const empty = main.querySelector(".saved-tools+.empty");
   if (empty)
     empty.insertAdjacentHTML("beforeend", '<a href="#lessons">浏览课程</a>');

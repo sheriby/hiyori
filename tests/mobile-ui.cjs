@@ -170,6 +170,16 @@ const { lookup } = require("../scripts/voice-data.cjs");
         );
       }
     }
+    await page.evaluate(() => {
+      db.stars = ["w0", "w1", "g20", "s0-1", "l0"];
+      render(false);
+    });
+    await page.locator(".saved-filters [value=w]").tap();
+    assert.equal(await page.locator(".listrow:visible").count(), 2);
+    await page.locator("[data-do='star:w0']").tap();
+    assert.equal(await page.locator(".listrow:visible").count(), 1);
+    await page.locator(".saved-filters [value=s]").tap();
+    assert.equal(await page.locator(".listrow:visible").count(), 1);
     await page.setViewportSize({ width: 320, height: 700 });
     await page.evaluate(() => {
       db.review[0] = { due: 1 };
