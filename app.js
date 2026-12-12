@@ -243,6 +243,14 @@ function selectStage(s) {
 const inStage = (k, s) =>
   range(owners[k].length).filter((i) => owners[k][i] === s);
 const dueWords = () => Review.due(db.review);
+const dueCards = () => {
+  const when = (id) =>
+    typeof id === "string"
+      ? Lexicon.extraQueue()[id.slice(1)].due
+      : db.review[id].due;
+  return [...dueWords(), ...Lexicon.due()].sort((a, b) => when(a) - when(b));
+};
+const cardClip = (id) => (typeof id === "string" ? id : "w" + id);
 // The old completion flag still records the dialogue test. Groups have independent checkpoints.
 db.groups ??= {};
 db.grammarReview ??= {};
@@ -1516,7 +1524,7 @@ function home() {
     step = nextStep(i),
     unit = LESSONS[i],
     done = finished(i),
-    due = dueWords().length,
+    due = dueCards().length,
     wrong = Object.keys(db.mistakes).length;
   const label = done
     ? "重新学习"
@@ -2983,11 +2991,13 @@ function startFlash(mode) {
       ...inStage("w", s),
     ]),
   ];
-  const due = dueWords(),
+  const due = dueCards(),
     fresh = ids.filter((i) => !db.review[i]);
   let queue =
     mode === "saved"
-      ? db.stars.filter((k) => k[0] === "w").map((k) => +k.slice(1))
+      ? db.stars
+          .filter((k) => /^[wx]/.test(k))
+          .map((k) => (k[0] === "x" ? k : +k.slice(1)))
       : mode === "due"
         ? due
         : [...due, ...fresh];
@@ -3036,8 +3046,8 @@ function flashPage() {
     (lessonWords[f.lesson]
       ? ""
       : back(returnLabel, returnUrl) + head("单词记忆", "FLASHCARDS")) +
-    '<div class="section-tools" data-speak="w' +
-    i +
+    '<div class="section-tools" data-speak="' +
+    cardClip(i) +
     '"><span>词卡</span>' +
     autoButton() +
     "</div>" +
@@ -3048,27 +3058,31 @@ function flashPage() {
     '</span></div><div class="progressbar"><i style="width:' +
     (100 * f.idx) / f.ids.length +
     '%"></i></div><div class="panel above">' +
-    wordCard(i, f.flip, "grade", () => wordScene(i, f.lesson)) +
+    wordCard(i, f.flip, "grade", () =>
+      typeof i === "string" ? "" : wordScene(i, f.lesson),
+    ) +
     "</div></div>"
   );
 }
 function wordCard(id, revealed, action, example) {
-  const [word, reading, meaning] = WORDS[id];
+  const clip = cardClip(id),
+    external = clip.startsWith("x");
+  const [word, reading, meaning] = external ? Lexicon.card(id) : WORDS[id];
   const left = revealed
     ? btn("还不熟", action + ":0")
     : btn("查看释义", action === "learn" ? "reveal" : "flip");
   return (
-    '<div class="panel-head" data-speak="w' +
-    id +
+    '<div class="panel-head" data-speak="' +
+    clip +
     '"><span class="en">' +
-    levelOf("w", id) +
+    (external ? "词典" : levelOf("w", id)) +
     " VOCABULARY</span>" +
-    star("w" + id, true) +
+    star(clip, true) +
     '</div><div class="studybox word-card"><div class="word-body"><div class="word-copy"><div class="big" lang="ja">' +
     esc(word) +
     '</div><div class="sub">' +
     (word === reading ? "" : esc(reading) + " ") +
-    aud("w" + id) +
+    aud(clip) +
     "</div>" +
     (revealed
       ? '<div class="meaning">' +
@@ -3086,7 +3100,8 @@ function wordCard(id, revealed, action, example) {
   );
 }
 function scheduleWord(i, ok) {
-  schedule(db.review, i, ok);
+  if (typeof i === "string") schedule(Lexicon.extraQueue(), i.slice(1), ok);
+  else schedule(db.review, i, ok);
 }
 function schedule(queue, i, ok) {
   queue[i] = Review.grade(queue[i], ok);
@@ -3282,7 +3297,7 @@ function practice() {
     head(
       "练习中心",
       "PRACTICE",
-      link("到期词卡 · " + dueWords().length, "flash/due", "section-link"),
+      link("到期词卡 · " + dueCards().length, "flash/due", "section-link"),
     ) +
     '<section class="panel"><div class="panel-head"><div><span class="en">DAILY PRACTICE</span><h2>每日巩固</h2></div><span class="chip">5 道题</span></div><p class="hint">' +
     '从当前课程和学过的内容中抽题。</p><div class="above">' +
@@ -3775,6 +3790,7 @@ function recordAnswer(j) {
 function savedPage() {
   const rows = db.stars
     .map((key) => {
+      if (key.startsWith("x")) return Lexicon.savedRow(key);
       if (key.startsWith("s")) {
         const [s, j] = key.slice(1).split("-").map(Number);
         const item = STORIES[s]?.lines[j];
@@ -3816,7 +3832,7 @@ function savedPage() {
     '<div class="panel"><div class="panel-head"><h2>已收藏 <span class="count">' +
     db.stars.length +
     "</span></h2>" +
-    (db.stars.some((s) => s[0] === "w")
+    (db.stars.some((s) => /^[wx]/.test(s))
       ? link("复习收藏词", "flash/saved", "btn")
       : "") +
     "</div>" +
@@ -4336,15 +4352,13 @@ document.addEventListener("click", (e) => {
       else db.stars.splice(at, 1);
       save();
       if (route === "saved") render(false);
-      else {
-        document
-          .querySelectorAll('[data-do="star:' + id + '"]')
-          .forEach((button) => {
-            button.classList.toggle("on", at < 0);
-            button.setAttribute("aria-pressed", String(at < 0));
-            button.setAttribute("aria-label", at < 0 ? "取消收藏" : "收藏");
-          });
-      }
+      document
+        .querySelectorAll('[data-do="star:' + id + '"]')
+        .forEach((button) => {
+          button.classList.toggle("on", at < 0);
+          button.setAttribute("aria-pressed", String(at < 0));
+          button.setAttribute("aria-label", at < 0 ? "取消收藏" : "收藏");
+        });
       toast(at < 0 ? "已加入收藏" : "已取消收藏");
       break;
     }

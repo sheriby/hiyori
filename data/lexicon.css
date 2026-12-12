@@ -290,3 +290,24 @@
 .ear-line {
   cursor: pointer;
 }
+.lex-title {
+  flex-wrap: wrap;
+}
+.lex-controls {
+  margin-left: auto;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+  color: #3365b2;
+}
+.lex-controls [data-lex],
+.lex-controls a {
+  padding: 6px 10px;
+  background: #eef5ff;
+  border-radius: 10px;
+}
+.lex-controls a {
+  background: #e5f6f2;
+  color: #13796a;
+}

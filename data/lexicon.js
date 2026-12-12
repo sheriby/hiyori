@@ -193,7 +193,14 @@ const Lexicon = (() => {
       ".word-card .big,.usage [lang=ja],.jp,.ear-line,[lang=ja] ruby",
     );
     if (!jp || !app.contains(jp)) return;
-    if (jp.matches(".word-card .big")) return open(jp.textContent.trim());
+    if (jp.matches(".word-card .big")) {
+      const clip = jp.closest(".panel").querySelector("[data-speak]")
+        .dataset.speak;
+      return open(
+        jp.textContent.trim(),
+        clip.startsWith("x") ? +clip.slice(1) : undefined,
+      );
+    }
     const at = document.caretPositionFromPoint?.(e.clientX, e.clientY);
     const r = at ? null : document.caretRangeFromPoint?.(e.clientX, e.clientY);
     const node = at?.offsetNode || r?.startContainer,
@@ -206,12 +213,42 @@ const Lexicon = (() => {
       .containing(Math.min(offset, node.length - 1));
     if (part?.isWordLike) open(part.segment);
   });
+  function cardKey(x) {
+    const w = courseId(x);
+    return w >= 0 ? "w" + w : "x" + x.id;
+  }
+  function keep(x) {
+    const cards = (state().cards ??= {});
+    cards[x.id] = [x.word, x.kana, x.senses[0][0]];
+  }
+  const extraQueue = () => (state().review ??= {});
+  const card = (id) => state().cards[id.slice(1)];
+  const due = () => Review.due(extraQueue()).map((id) => "x" + id);
+  function controls(x) {
+    const key = cardKey(x),
+      external = key.startsWith("x"),
+      id = +key.slice(1);
+    const progress = (external ? extraQueue() : db.review)[id];
+    return `<div class="lex-controls">${star(key)}${progress ? `<a href="#flash/due">复习 · ${Review.clock(progress)}</a>` : '<button data-lex="review">＋ 加入复习</button>'}</div>`;
+  }
+  function savedRow(key) {
+    const [word, kana, meaning] = card(key);
+    return `<div class="listrow"><button data-lookup="${esc(word)}" data-entry="${key.slice(1)}"><small class="tiny">词典 · </small><strong>${esc(word)}</strong><small class="reading">${esc(kana)} · ${esc(meaning)}</small></button><span class="push"></span>${aud(key)}${star(key)}</div>`;
+  }
+  document.addEventListener(
+    "click",
+    (e) => {
+      const b = e.target.closest('.lex [data-do^="star:x"]');
+      if (b) keep(b.closest(".lex").entry);
+    },
+    true,
+  );
   function describe(x, root) {
     const w = courseId(x);
     const level = w >= 0 ? levelOf("w", w) : x.level;
     const hint = root.results.find((t) => t.id === x.id)?.hint;
     const note = x.notes?.[0];
-    return `<div class="lex-title"><h2 lang="ja">${esc(x.word)}</h2>${aud("x" + x.id)}${level ? "<span>" + esc(level) + "</span>" : ""}</div>
+    return `<div class="lex-title"><h2 lang="ja">${esc(x.word)}</h2>${aud("x" + x.id)}${level ? "<span>" + esc(level) + "</span>" : ""}${controls(x)}</div>
  <div class="lex-reading">${esc(x.kana)}</div>
  ${hint ? `<p class="lex-note">${esc(root.query)} → ${esc(x.word)}<br>${esc(hint)}</p>` : ""}
  ${course(x, w)}
@@ -272,6 +309,20 @@ const Lexicon = (() => {
     if (b.hasAttribute("data-lookup"))
       return open(b.dataset.lookup, +b.dataset.entry || undefined);
     switch (b.dataset.lex) {
+      case "review": {
+        const x = root.entry,
+          key = cardKey(x),
+          id = +key.slice(1);
+        const outside = key.startsWith("x");
+        if (outside) keep(x);
+        const queue = outside ? extraQueue() : db.review;
+        queue[id] ??= { level: 0, due: Date.now() };
+        save();
+        b.closest(".lex-controls").outerHTML = controls(x);
+        const loc = el(root, ".lex-course");
+        if (loc) loc.outerHTML = course(x, courseId(x));
+        break;
+      }
       case "clear":
         state().history = [];
         save();
@@ -303,5 +354,5 @@ const Lexicon = (() => {
   document.addEventListener("DOMContentLoaded", () => {
     el(document, ".dict-link").innerHTML = icon("search") + "<span>词典</span>";
   });
-  return { page, open, mount };
+  return { page, open, mount, due, card, extraQueue, savedRow };
 })();
