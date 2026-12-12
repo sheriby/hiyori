@@ -3474,8 +3474,27 @@ html:has(#voice-dialog[open]) {
 }
 
 /* Today */
+body:has(.dashboard) {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  min-height: 100dvh;
+}
 main:has(.dashboard) {
-  padding-block: 22px;
+  display: grid;
+  min-height: auto;
+  padding: 22px 0 0;
+}
+main:has(.dashboard) + footer {
+  border: 0;
+  padding: 12px 0;
+}
+.dashboard {
+  grid-template-rows: auto max-content auto;
+  grid-auto-rows: max-content;
+}
+.home-activity {
+  display: grid;
+  grid-template-rows: max-content 1fr;
 }
 .dashboard,
 .home-main,
@@ -3787,9 +3806,9 @@ main:has(.dashboard) {
     grid-template-columns: 1fr;
   }
 }
-@media (min-width: 831px) and (max-height: 790px) {
+@media (min-width: 831px) and (max-height: 830px) {
   main:has(.dashboard) {
-    padding-block: 15px;
+    padding-top: 15px;
   }
   .dashboard,
   .home-main,

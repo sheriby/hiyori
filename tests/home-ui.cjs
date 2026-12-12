@@ -24,6 +24,24 @@ const assert = require("node:assert/strict");
       await page.locator(".chain,.unitgroup,main .stages,.home-weak").count(),
       0,
     );
+    for (const [width, height] of [
+      [1478, 950],
+      [1440, 800],
+      [1280, 720],
+    ]) {
+      await page.setViewportSize({ width, height });
+      const { gap, overflow } = await page.evaluate(() => ({
+        gap:
+          innerHeight -
+          document.querySelector(".dashboard").getBoundingClientRect().bottom,
+        overflow: document.documentElement.scrollHeight - innerHeight,
+      }));
+      assert.ok(
+        gap >= 0 && gap <= 48,
+        "Unexpected space below dashboard: " + gap,
+      );
+      assert.equal(overflow, 0);
+    }
     assert.equal(await page.locator(".heatmap i").count(), 112);
     assert.equal(
       await page.innerText(".home-activity dl div:last-child dd"),
