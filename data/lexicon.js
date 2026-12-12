@@ -98,14 +98,126 @@ const Lexicon = (() => {
     ].slice(0, 100);
     save();
   }
+  function courseId(x) {
+    const reads = x.variants
+      .filter((s) => /^[ぁ-ヿー]+$/.test(s))
+      .map(Hiyori.clean);
+    return WORDS.findIndex(
+      ([word, reading]) =>
+        x.variants.includes(word) && reads.includes(Hiyori.clean(reading)),
+    );
+  }
+  function examples(x, w) {
+    const matches = [];
+    const forms = new Set([
+      x.word,
+      ...x.variants.filter((t) => t.length >= 2 && /\p{Script=Han}/u.test(t)),
+    ]);
+    for (const [s, story] of STORIES.entries()) {
+      for (const [j, [jp, zh, hits]] of story.lines.entries()) {
+        if (
+          (w >= 0 && hits?.[w]) ||
+          N5_INDEX.lines[s][j].some((idx) => {
+            const [t, b, p] = N5_INDEX.tokens[idx];
+            return (
+              forms.has(b) &&
+              (!["助词", "助动"].includes(p) ||
+                x.senses.some(([, tag]) => tag.includes("助")))
+            );
+          })
+        ) {
+          matches.push({
+            jp,
+            zh,
+            clip: "s" + s + "-" + j,
+            url: "lesson/" + Math.floor(s / 6) + "/" + (s % 6),
+            name: unitName(Math.floor(s / 6)) + " · " + story.label,
+          });
+        }
+      }
+    }
+    if (w >= 0 && owners.w[w] > 0) {
+      const loc = wordSection.get(w);
+      if (loc) {
+        const [i, n] = loc,
+          k = passageId(i, n);
+        PASSAGES[k].forEach(([jp, zh, hits], j) => {
+          if (hits?.[w])
+            matches.push({
+              jp,
+              zh,
+              clip: "p" + k + "-" + j,
+              url: "flash/lesson/" + i,
+              name: unitName(i) + " · 第 " + (n + 1) + " 节",
+            });
+        });
+      }
+    }
+    if (!matches.length) return "";
+    const row = ({ jp, zh, clip, url, name }) =>
+      `<div class="lex-example"><a href="#${url}">${esc(name)} ↗</a><div lang="ja">${ruby(jp)}${aud(clip)}</div><small>${esc(zh)}</small></div>`;
+    return `<section><h3>课文例句 · ${matches.length}</h3>${matches.slice(0, 2).map(row).join("")}${matches.length > 2 ? `<details><summary>更多例句</summary>${matches.slice(2).map(row).join("")}</details>` : ""}</section>`;
+  }
+  function course(x, w) {
+    const loc = wordSection.get(w);
+    if (!loc) return "";
+    const [i, n] = loc;
+    return `<div class="lex-course"><a href="#flash/lesson/${i}">${unitName(i)} · 第 ${n + 1} 节 ↗</a>　${esc(WORDS[w][2])}
+    <small>认词 ${Review.clock(db.review[w])}　听写 ${Review.clock(db.skills.hear[w])}　回忆 ${Review.clock(db.skills.recall[w])}</small></div>`;
+  }
+  function selection() {
+    const s = window.getSelection();
+    if (!s.rangeCount || s.isCollapsed) return "";
+    const frag = s.getRangeAt(0).cloneContents();
+    frag.querySelectorAll("rt,button").forEach((n) => n.remove());
+    return frag.textContent.trim().slice(0, 64);
+  }
+  // Keep single clicks on N5 text for the sentence analysis pane.
+  document.addEventListener("dblclick", (e) => {
+    const token = e.target.closest("[data-token]");
+    if (!token || !token.closest(".scene-lines")) return;
+    const line = token.closest(".dialogline");
+    const list = line.parentElement;
+    const t = parseLine(+list.dataset.scene, [...list.children].indexOf(line))[
+      +token.dataset.token
+    ];
+    if (t && t.p !== "标点") {
+      window.getSelection().removeAllRanges();
+      open(t.b);
+    }
+  });
+  document.addEventListener("click", (e) => {
+    if (e.target.closest("button,a,input,[data-token],.lex") || selection())
+      return;
+    const jp = e.target.closest(
+      ".word-card .big,.usage [lang=ja],.jp,.ear-line,[lang=ja] ruby",
+    );
+    if (!jp || !app.contains(jp)) return;
+    if (jp.matches(".word-card .big")) return open(jp.textContent.trim());
+    const at = document.caretPositionFromPoint?.(e.clientX, e.clientY);
+    const r = at ? null : document.caretRangeFromPoint?.(e.clientX, e.clientY);
+    const node = at?.offsetNode || r?.startContainer,
+      offset = at?.offset ?? r?.startOffset;
+    if (node?.nodeType !== 3 || !jp.contains(node)) return;
+    const rb = node.parentElement.closest("ruby");
+    if (rb) return open(rb.firstChild.textContent);
+    const part = new Intl.Segmenter("ja", { granularity: "word" })
+      .segment(node.data)
+      .containing(Math.min(offset, node.length - 1));
+    if (part?.isWordLike) open(part.segment);
+  });
   function describe(x, root) {
+    const w = courseId(x);
+    const level = w >= 0 ? levelOf("w", w) : x.level;
     const hint = root.results.find((t) => t.id === x.id)?.hint;
     const note = x.notes?.[0];
-    return `<div class="lex-title"><h2 lang="ja">${esc(x.word)}</h2>${aud("x" + x.id)}${x.level ? "<span>" + esc(x.level) + "</span>" : ""}</div>
+    return `<div class="lex-title"><h2 lang="ja">${esc(x.word)}</h2>${aud("x" + x.id)}${level ? "<span>" + esc(level) + "</span>" : ""}</div>
  <div class="lex-reading">${esc(x.kana)}</div>
  ${hint ? `<p class="lex-note">${esc(root.query)} → ${esc(x.word)}<br>${esc(hint)}</p>` : ""}
+ ${course(x, w)}
  <ol>${x.senses.map(([zh, pos]) => `<li>${pos ? `<small>${esc(pos)}</small>` : ""}${esc(zh)}</li>`).join("")}</ol>
  ${root.contrast ? `<section><h3>「${esc(root.query)}」怎么说</h3>${esc(root.contrast)}</section>` : ""}
+ ${examples(x, w)}
  ${note ? `<section><h3>近义辨析</h3>${esc(note)}${x.notes[1].map(([w, t, n]) => `<details><summary>${esc(w)}　${esc(t || "")}</summary>${esc(n)}</details>`).join("")}</section>` : ""}
  ${x.variants.length > 2 ? `<section><h3>写法与读音</h3>${x.variants.map(esc).join("　")}</section>` : ""}
  ${x.kanji.length ? `<section><h3>汉字</h3>${x.kanji.map(([c, on, kun, count]) => `<div class="lex-kanji"><b>${esc(c)}</b><div>${count || ""} 画　音　${esc(on?.join("、") || "—")}<br>训　${esc(kun?.join("、") || "—")}</div></div>`).join("")}</section>` : ""}
@@ -144,6 +256,7 @@ const Lexicon = (() => {
     mount(el(panel, ".lex"), query, id);
   }
   panel.addEventListener("close", () => {
+    if (panel.open) return;
     if (activeClip?.startsWith("x")) stopSound();
     panel.replaceChildren();
   });
@@ -184,7 +297,7 @@ const Lexicon = (() => {
       if (input) {
         input.focus();
         input.select();
-      } else open(window.getSelection().toString().trim().slice(0, 64));
+      } else open(selection());
     }
   });
   document.addEventListener("DOMContentLoaded", () => {

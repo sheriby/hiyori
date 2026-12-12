@@ -2288,7 +2288,7 @@ function inspectLine(j, k = -1) {
         w != null
           ? `<small>${timing} · ${levelOf("w", w)} 第 ${localId("l", lesson) + 1} 课</small>`
           : "";
-      return `<div class="term ${k === idx ? "accent" : ""}" data-term="${idx}"><div><b lang="ja">${esc(t)}</b><small>${p}</small>${w != null ? aud("w" + w) + star("w" + w) : ""}</div>
+      return `<div class="term ${k === idx ? "accent" : ""}" data-term="${idx}"><div><b lang="ja">${esc(t)}</b><small>${p}</small><button class="linkbtn" data-lookup="${esc(b)}" aria-label="查词 ${esc(b)}">${icon("search")}</button>${w != null ? aud("w" + w) + star("w" + w) : ""}</div>
  ${change ? `<small>${esc(b)} → ${esc(t)} · ${esc(change)}</small>` : ""}
  <p>${esc(note)}</p>${meta}</div>`;
     })

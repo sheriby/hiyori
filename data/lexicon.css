@@ -259,3 +259,34 @@
 #lex-dialog .lex-list:has([data-lookup]) {
   max-height: 42%;
 }
+.lex-course {
+  padding: 10px 0;
+  color: #304e70;
+}
+.lex-course small,
+.lex-example small {
+  display: block;
+  color: var(--muted);
+}
+.lex-course a,
+.lex-example a {
+  font-size: 13px;
+  color: #2665bb;
+}
+.lex-example {
+  padding: 9px 14px;
+  background: #f5f8fc;
+  border-radius: 12px;
+  margin-top: 10px;
+}
+.lex-example [lang="ja"] {
+  font-size: 17px;
+  line-height: 2;
+  margin-top: 5px;
+}
+.word-card .big,
+.usage [lang="ja"],
+.jp,
+.ear-line {
+  cursor: pointer;
+}
