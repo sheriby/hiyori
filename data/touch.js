@@ -43,7 +43,6 @@
       dx > 0
         ? ["learn:1", "grade:1"]
         : ["learn:0", "grade:0", "reveal", "flip"];
-    if (window.mobileAudio) navigator.vibrate?.(12);
     card
       .querySelector(actions.map((a) => '[data-do="' + a + '"]').join(","))
       ?.click();

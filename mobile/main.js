@@ -42,3 +42,4 @@ import "./offline";
 import "./reminder";
 import "./shell";
 import "./study";
+import "./feedback";

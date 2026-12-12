@@ -455,3 +455,24 @@ body #app:not(.study):has(.lex input:focus) {
     from { opacity: .65; translate: 0 4px; }
   }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  body :is(.phone-sheet, #lex-dialog)[open] {
+    animation: sheet-enter 200ms cubic-bezier(.2,.75,.25,1);
+  }
+  @keyframes sheet-enter {
+    from { opacity: .6; translate: 0 32px; }
+  }
+  .lex[data-view="detail"] .lex-title,
+  #app :is(.session-summary, .feedback, .drill-result, .word-card .meaning) {
+    animation: arrive 170ms ease-out;
+  }
+  #app :is(.linkbtn, .round, .transport button, .btn, .option),
+  #nav .navlink {
+    transition: scale 120ms ease-out, background-color 140ms;
+  }
+  #app :is(.linkbtn, .round, .transport button, .btn, .option):active,
+  #nav .navlink:active {
+    scale: .96;
+  }
+}
