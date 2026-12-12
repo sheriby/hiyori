@@ -25,3 +25,34 @@ assert.ok(entry.senses[1][0].includes("生活") && entry.kanji[0][0] === "食");
 assert.ok(search("看").contrast.includes("診る"));
 assert.equal(search("  ").items.length, 0);
 console.log("Japanese and Chinese offline search OK");
+for (const [q, read] of [
+  ["は", "わ"],
+  ["へ", "え"],
+  ["を", "お"],
+  ["の", "の"],
+  ["ます", "ます"],
+]) {
+  const x = search(q).items[0];
+  assert.equal(x.word, q);
+  assert.equal(lookup("x" + x.id)[1], read);
+}
+const words = require("node:vm").runInNewContext(
+  require("node:fs").readFileSync("data/words.js", "utf8") + "\nN5_WORDS",
+);
+for (const [word, reading] of words) {
+  assert.ok(
+    search(word).items.some(({ id }) => {
+      const x = detail(id);
+      return (
+        x.variants.includes(word) &&
+        x.variants.includes(reading) &&
+        x.senses[0][0].length
+      );
+    }),
+    word,
+  );
+}
+console.log(
+  words.length +
+    " N5 entries have matching spelling, reading and Chinese senses",
+);

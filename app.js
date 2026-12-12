@@ -4169,6 +4169,7 @@ function render(reset = true) {
     Lexicon.mount(
       app.querySelector(".lex"),
       new URLSearchParams("q=" + arg).get("q"),
+      /^\d{7}$/.test(part) ? +part : undefined,
     );
   for (const box of app.querySelectorAll(".page-body")) {
     layoutPages(box, anchors.get(box.closest("[data-book]").dataset.book) ?? 0);

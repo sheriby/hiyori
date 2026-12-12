@@ -15,6 +15,7 @@ const Lexicon = (() => {
   ];
   function start(root) {
     const recent = state().history;
+    root.entry = null;
     el(root, ".lex-list").innerHTML =
       `<div class="lex-label">最近查过 ${recent.length ? '<button data-lex="clear">清空</button>' : ""}</div>` +
       (recent.length
@@ -28,7 +29,7 @@ const Lexicon = (() => {
     el(root, ".lex-detail").innerHTML =
       `<div class="lex-label">口语速查</div><div class="lex-picks">${samples.map((t) => `<button data-lookup="${t}">${t}</button>`).join("")}</div>`;
   }
-  function mount(root, query = "", id) {
+  function mount(root, query = "", id, reading) {
     clearTimeout(root.timer);
     root.innerHTML = `<div class="lex-top"><label>${icon("search")}<input type="search" maxlength="64" autocomplete="off" spellcheck="false" aria-label="日中查词" placeholder="日语、中文、罗马音"></label>${panel.contains(root) ? '<a href="#dictionary" data-lex="expand">词典</a><button data-lex="close" aria-label="关闭">×</button>' : "<small>日中词典</small>"}</div><div class="lex-grid"><div class="lex-list"></div><article class="lex-detail"></article></div>`;
     const input = el(root, "input");
@@ -53,14 +54,14 @@ const Lexicon = (() => {
       }
     };
     root.request = (root.request || 0) + 1;
-    search(root, query, true, id);
+    search(root, query, true, id, reading);
   }
   async function get(query) {
     const r = await fetch("/api/lexicon?" + query);
     if (!r.ok) throw Error("词库读取失败");
     return r.json();
   }
-  async function search(root, term, remember, id) {
+  async function search(root, term, remember, id, reading) {
     const query = term.trim(),
       request = ++root.request;
     root.query = query;
@@ -70,6 +71,10 @@ const Lexicon = (() => {
     try {
       const data = await get("q=" + encodeURIComponent(query));
       if (request !== root.request || !root.isConnected) return;
+      if (reading)
+        id =
+          data.items.find((t) => t.kana === reading && t.word === query)?.id ||
+          id;
       root.results = data.items;
       root.contrast = data.contrast;
       left.innerHTML = data.items
@@ -162,7 +167,7 @@ const Lexicon = (() => {
     const loc = wordSection.get(w);
     if (!loc) return "";
     const [i, n] = loc;
-    return `<div class="lex-course"><a href="#flash/lesson/${i}">${unitName(i)} · 第 ${n + 1} 节 ↗</a>　${esc(WORDS[w][2])}
+    return `<div class="lex-course"><a href="#flash/lesson/${i}" data-lex-group="${n}">${unitName(i)} · 第 ${n + 1} 节 ↗</a>　${esc(WORDS[w][2])}
     <small>认词 ${Review.clock(db.review[w])}　听写 ${Review.clock(db.skills.hear[w])}　回忆 ${Review.clock(db.skills.recall[w])}</small></div>`;
   }
   function selection() {
@@ -190,7 +195,7 @@ const Lexicon = (() => {
     if (e.target.closest("button,a,input,[data-token],.lex") || selection())
       return;
     const jp = e.target.closest(
-      ".word-card .big,.usage [lang=ja],.jp,.ear-line,[lang=ja] ruby",
+      ".word-card .big,.usage [lang=ja],.jp,.ear-line,.quiz-media,.quiz-stem,[lang=ja] ruby",
     );
     if (!jp || !app.contains(jp)) return;
     if (jp.matches(".word-card .big")) {
@@ -199,6 +204,7 @@ const Lexicon = (() => {
       return open(
         jp.textContent.trim(),
         clip.startsWith("x") ? +clip.slice(1) : undefined,
+        clip.startsWith("w") ? WORDS[+clip.slice(1)][1] : undefined,
       );
     }
     const at = document.caretPositionFromPoint?.(e.clientX, e.clientY);
@@ -207,7 +213,19 @@ const Lexicon = (() => {
       offset = at?.offset ?? r?.startOffset;
     if (node?.nodeType !== 3 || !jp.contains(node)) return;
     const rb = node.parentElement.closest("ruby");
-    if (rb) return open(rb.firstChild.textContent);
+    // Recover the okurigana after a ruby node before Japanese segmentation.
+    if (rb) {
+      const kanji = rb.firstChild.textContent;
+      const tail = rb.nextSibling?.nodeType === 3 ? rb.nextSibling.data : "";
+      const first = new Intl.Segmenter("ja", { granularity: "word" })
+        .segment(kanji + tail)
+        .containing(0);
+      const stem = first?.segment || kanji;
+      const base = N5_INDEX.tokens.find(
+        ([t, b, p]) => t === stem && ["动词", "形容"].includes(p),
+      )?.[1];
+      return open(base || stem);
+    }
     const part = new Intl.Segmenter("ja", { granularity: "word" })
       .segment(node.data)
       .containing(Math.min(offset, node.length - 1));
@@ -229,7 +247,7 @@ const Lexicon = (() => {
       external = key.startsWith("x"),
       id = +key.slice(1);
     const progress = (external ? extraQueue() : db.review)[id];
-    return `<div class="lex-controls">${star(key)}${progress ? `<a href="#flash/due">复习 · ${Review.clock(progress)}</a>` : '<button data-lex="review">＋ 加入复习</button>'}</div>`;
+    return `<div class="lex-controls">${star(key)}${progress ? (progress.due <= Date.now() ? '<a href="#flash/due">去复习</a>' : `<small>复习 · ${Review.clock(progress)}</small>`) : '<button data-lex="review">＋ 加入复习</button>'}</div>`;
   }
   function savedRow(key) {
     const [word, kana, meaning] = card(key);
@@ -252,6 +270,7 @@ const Lexicon = (() => {
  <div class="lex-reading">${esc(x.kana)}</div>
  ${hint ? `<p class="lex-note">${esc(root.query)} → ${esc(x.word)}<br>${esc(hint)}</p>` : ""}
  ${course(x, w)}
+ ${x.tip ? '<p class="lex-note">' + esc(x.tip) + "</p>" : ""}
  <ol>${x.senses.map(([zh, pos]) => `<li>${pos ? `<small>${esc(pos)}</small>` : ""}${esc(zh)}</li>`).join("")}</ol>
  ${root.contrast ? `<section><h3>「${esc(root.query)}」怎么说</h3>${esc(root.contrast)}</section>` : ""}
  ${examples(x, w)}
@@ -282,7 +301,7 @@ const Lexicon = (() => {
       if (request === root.request) right.textContent = "词条加载失败。";
     }
   }
-  function open(query = "", id) {
+  function open(query = "", id, reading) {
     const root = panel.open ? el(panel, ".lex") : el(app, ".lex");
     if (root) {
       mount(root, query, id);
@@ -290,7 +309,7 @@ const Lexicon = (() => {
     }
     panel.innerHTML = page();
     panel.showModal();
-    mount(el(panel, ".lex"), query, id);
+    mount(el(panel, ".lex"), query, id, reading);
   }
   panel.addEventListener("close", () => {
     if (panel.open) return;
@@ -299,6 +318,17 @@ const Lexicon = (() => {
   });
   window.addEventListener("hashchange", () => panel.close());
   document.addEventListener("click", (e) => {
+    const jump = e.target.closest(".lex a[href]");
+    if (jump && !e.metaKey && !e.ctrlKey) {
+      if (jump.hasAttribute("data-lex-group")) {
+        const i = +jump.hash.split("/").at(-1);
+        const group = (db.groups[i] ??= { passed: [], sessions: {} });
+        group.active = +jump.dataset.lexGroup;
+        save();
+        if (location.hash === jump.hash) render(false);
+      }
+      if (panel.open && jump.hash === location.hash) panel.close();
+    }
     const b = e.target.closest("[data-lex],[data-lookup]");
     if (e.target === panel) {
       panel.close();
@@ -333,7 +363,10 @@ const Lexicon = (() => {
         break;
       case "expand":
         e.preventDefault();
-        location.hash = "dictionary/" + encodeURIComponent(root.query);
+        location.hash =
+          "dictionary/" +
+          encodeURIComponent(root.query) +
+          (root.entry ? "/" + root.entry.id : "");
         panel.close();
         break;
       case "entry":

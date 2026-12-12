@@ -1,4 +1,4 @@
-const { open, detail } = require("./lexicon.cjs");
+const { open, detail, priority, adapt } = require("./lexicon.cjs");
 const syllables = {
   shi: "し",
   chi: "ち",
@@ -180,7 +180,11 @@ function search(raw) {
   const insert = (rows, hint = "") => {
     for (const r of rows)
       if (!items.has(r.id)) {
-        const senses = JSON.parse(r.senses);
+        const { senses, word, kana } = adapt({
+          ...r,
+          senses: JSON.parse(r.senses),
+          variants: [],
+        });
         if (
           hint &&
           termIsVerb(hint) &&
@@ -190,8 +194,8 @@ function search(raw) {
           continue;
         items.set(r.id, {
           id: r.id,
-          word: r.word,
-          kana: r.kana,
+          word,
+          kana,
           level: r.level,
           zh: senses[0][0],
           hint,
@@ -205,6 +209,7 @@ function search(raw) {
     .prepare("select summary,ids from contrast where cn=?")
     .get(raw);
   const byId = db.prepare("select * from words where id=?");
+  if (priority.has(q)) insert([byId.get(priority.get(q))]);
   for (const [term, hint] of candidates(q)) {
     const rows = exact.all(term, 0, term);
     if (!hint && contrast) insert(rows.filter((r) => r.word === raw));
