@@ -1,8 +1,18 @@
-# hiyori
+<h1 align="center"><img src="assets/mark-cat.svg" width="56" alt=""> hiyori</h1>
+
+<p align="center">从五十音到听懂动画，在故事里学日语。</p>
+
+<p align="center">
+  <a href="https://github.com/sheriby/hiyori/actions/workflows/ci.yml"><img src="https://github.com/sheriby/hiyori/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/code-Apache--2.0-316DE4" alt="Apache-2.0"></a>
+  <a href="ANDROID.md"><img src="https://img.shields.io/badge/Android-7.0%2B-168572" alt="Android 7.0+"></a>
+</p>
 
 [English](README.md) · [安卓指南](ANDROID.md) · [资料来源](data/NOTICE.md)
 
 Hiyori 是一款面向中文母语者的本地日语学习应用。从五十音起步，按 N5 到 N2 的顺序学习，每个等级 18 课。目前 N5 的内容最完整，包含 108 个场景、840 句日语。
+
+**N5 开箱即用** · 默认声线和离线词典随项目提供。无需账号，学习进度保存在本机。
 
 ## 应用截图
 
@@ -20,9 +30,11 @@ Hiyori 是一款面向中文母语者的本地日语学习应用。从五十音�
 
 ## 开始学习
 
-准备好 Node.js 24 和 npm，在项目根目录运行以下命令。
+准备好 Node.js 24 和 npm，在终端运行以下命令。
 
 ```sh
+git clone https://github.com/sheriby/hiyori.git
+cd hiyori
 npm ci
 npm start
 ```
@@ -40,13 +52,11 @@ npm start
 
 项目自带日中词典 `lexicon/ja-zh.sqlite.gz`。桌面端首次查词会在同一目录生成 SQLite 缓存。
 
-`assets/voices/` 中已有的 MP3 可以直接播放。不同声线的音频覆盖范围有所差异。缺少的片段需要本地 VOICEVOX 按需合成，仓库不包含引擎、声线模型和生成缓存。
-
-当前合成脚本使用 macOS 的 CPU 推理。它需要安装了 NumPy 和 `voicevox_core` 的 `.voicevox/bin/python`，以及放在 `.voicevox/` 下的 VOICEVOX ONNX Runtime 动态库、Open JTalk 1.11 词典和模型 `0.vvm`、`5.vvm`。编码还需要 `lame`。具体路径见[合成脚本](scripts/word-voice.py)，生成的音频保存在 `.voicevox/cache/`。
+五十音、每日一句、声线试听和 N5 全部 18 课共内置 1,784 个音频片段。默认领读为四国めたん，对话由雨晴はう与春日部つむぎ配音。更换声线、学习其他等级或查询扩展词条时，部分发音需要[本地 VOICEVOX 合成](docs/voicevox.md)。
 
 ## 安卓离线学习
 
-安卓端通过 Capacitor 复用网页课程，内置离线词典。安装 JDK 21 和 Android SDK 36 后，运行 `npm run android:apk` 构建调试版 APK。构建脚本会从本机合成缓存中收录符合条件的课程音频，内置音频范围取决于构建机器。
+安卓端通过 Capacitor 复用网页课程，内置日中词典和默认 N5 音频。安装 JDK 21 和 Android SDK 36 后，运行 `npm run android:apk` 构建调试版 APK。可直接在手机上离线学习 N5。
 
 需要补充整课音频时，让手机和电脑连接同一可信 Wi-Fi，电脑运行 `npm run android:share`，手机输入终端显示的 IP 地址和配对码。下载完成后按 Ctrl+C 停止共享。请勿将 5287 端口暴露到公网。安装和下载步骤见[安卓指南](ANDROID.md)。
 
@@ -54,7 +64,11 @@ npm start
 
 运行 `npm test` 检查课程数据、复习逻辑、罗马音转换、词典和学习统计。项目结构和浏览器测试方法见 [AGENTS.md](AGENTS.md)。
 
+[参与贡献](CONTRIBUTING.md) · [更新日志](CHANGELOG.md) · [安全反馈](SECURITY.md) · [发布流程](docs/releases/README.md)
+
 ## 资料与署名
+
+原创程序代码采用 [Apache-2.0](LICENSE) 许可。课程、词典、配音及插画分别适用其[署名和使用条款](NOTICE)。
 
 - 课程和词典使用了 OpenJLPT、Tomoshi、JMdict 等资料，授权与署名见[资料来源](data/NOTICE.md)。
 - VOICEVOX:四国めたん · VOICEVOX:雨晴はう · VOICEVOX:春日部つむぎ

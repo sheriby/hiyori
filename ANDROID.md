@@ -2,9 +2,9 @@
 
 ## 安装和离线学习
 
-将 APK 传到手机，用文件管理器打开安装。当前为个人测试版，更新时用同一台 Mac 的同一签名直接覆盖安装。卸载或清除应用数据会删除本机学习记录和下载内容。电脑和手机分别保存进度。
+将 APK 传到手机，用文件管理器打开安装。本地调试版更新时需要使用同一签名。卸载或清除应用数据会删除本机学习记录和下载内容。电脑和手机分别保存进度。
 
-手机和 Mac 接入同一可信 Wi-Fi。双击项目中的「share-courses.command」，或在项目目录运行 `npm run android:share`。如 macOS 防火墙询问，允许 Node 接受本地连接。手机点右上角下载图标，输入 Mac 的 Wi-Fi IPv4 地址和 8 位配对码，按课下载。若显示多个地址，选与手机同网段的那一个。首次生成时保持应用在前台，完成后在终端按 Control+C 停止共享。
+默认声线的 N5 全部 18 课已内置。需要补充其他声线或等级时，让手机和 Mac 接入同一可信 Wi-Fi。双击项目中的「share-courses.command」，或在项目目录运行 `npm run android:share`。如 macOS 防火墙询问，允许 Node 接受本地连接。手机点右上角下载图标，输入 Mac 的 Wi-Fi IPv4 地址和 8 位配对码，按课下载。若显示多个地址，选与手机同网段的那一个。首次生成时保持应用在前台，完成后在终端按 Control+C 停止共享。
 
 - 课程文字、练习和日中词典随安装包提供。词典扩展词条的在线发音仍需电脑。
 - 音频按当前声线匹配。更换声线后重新打开下载面板补齐，已有文件会跳过。关闭面板可中止后续下载。点击已下载的课程可删除本机下载的非共用文件。
@@ -16,7 +16,7 @@
 
 ## 构建
 
-使用 Node 24、JDK 21 和 Android SDK 36。在本次配置的 Mac 上可先运行 `source ~/.hiyori-build/env`。
+使用 Node 24、JDK 21 和 Android SDK 36。请设置 `JAVA_HOME` 和 `ANDROID_HOME`。
 
 ```sh
 npm ci
@@ -24,6 +24,6 @@ npm test
 npm run android:apk
 ```
 
-APK 位于 `android/app/build/outputs/apk/debug/app-debug.apk`。构建脚本只收录本机已生成的课程及试听音频，其他机器重新构建时内置音频可能不同。私有词典查询音频、学习进度和合成引擎不会打包。
+APK 位于 `android/app/build/outputs/apk/debug/app-debug.apk`。构建脚本按 `assets/n5-audio.json` 收录默认音频，还会补充本机已生成的其他课程及试听音频。私有词典查询音频、学习进度和合成引擎不会打包。
 
-运行 `npm run android:sync` 后可用 `python3 -m http.server 5299 --bind 127.0.0.1 --directory dist` 预览。在有 Playwright 和 Chrome 的环境运行 `node tests/mobile-ui.cjs`。加上 `STARTER_PACK=1` 可额外验证默认声线的 N5 前两课已完整内置。
+运行 `npm run android:sync` 后可用 `python3 -m http.server 5299 --bind 127.0.0.1 --directory dist` 预览。安装 Chrome 后运行 `npm run test:mobile`，检查 72 课的音频清单和默认声线的 N5 全部内置片段。

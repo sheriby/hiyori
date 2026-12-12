@@ -1,8 +1,18 @@
-# hiyori
+<h1 align="center"><img src="assets/mark-cat.svg" width="56" alt=""> hiyori</h1>
+
+<p align="center">Learn Japanese through stories, from kana to anime dialogue.</p>
+
+<p align="center">
+  <a href="https://github.com/sheriby/hiyori/actions/workflows/ci.yml"><img src="https://github.com/sheriby/hiyori/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/code-Apache--2.0-316DE4" alt="Apache-2.0"></a>
+  <a href="ANDROID.md"><img src="https://img.shields.io/badge/Android-7.0%2B-168572" alt="Android 7.0+"></a>
+</p>
 
 [简体中文](README_CN.md) · [Android guide](ANDROID.md) · [Data credits](data/NOTICE.md)
 
 Hiyori is a local-first Japanese learning app for Chinese speakers. Start with kana, then follow a course from N5 through N2. Each level has 18 lessons. N5 has the most detailed material, with 108 scenes and 840 lines of Japanese.
+
+**N5 works out of the box.** The default voices and offline dictionary are included. No account is required.
 
 ## Screenshots
 
@@ -20,9 +30,11 @@ Hiyori is a local-first Japanese learning app for Chinese speakers. Start with k
 
 ## Try a lesson
 
-Use Node.js 24 and npm. From the repository root, run the following commands.
+Use Node.js 24 and npm. Run these commands in a terminal.
 
 ```sh
+git clone https://github.com/sheriby/hiyori.git
+cd hiyori
 npm ci
 npm start
 ```
@@ -40,13 +52,11 @@ Progress, favorites and voice settings live in browser storage. Use the same bro
 
 The Japanese–Chinese dictionary ships in `lexicon/ja-zh.sqlite.gz`. The first desktop lookup creates a local SQLite cache in that directory.
 
-Existing MP3s in `assets/voices/` play without a synthesis engine. Audio coverage varies by voice. Missing clips require a separate local VOICEVOX setup. A fresh checkout does not include the engine, voice models or generated cache.
-
-The current macOS worker uses CPU synthesis. It expects `.voicevox/bin/python` with NumPy and `voicevox_core`, a VOICEVOX ONNX Runtime dylib, Open JTalk dictionary 1.11, models `0.vvm` and `5.vvm` under `.voicevox/`, and the `lame` executable. See [the worker](scripts/word-voice.py) for exact paths. Generated clips are cached in `.voicevox/cache/`.
+Existing MP3s in The bundle includes 1,784 clips covering kana, daily sentences, voice previews and all 18 N5 lessons with the default cast. Other voices, higher levels and extended dictionary entries may need [local synthesis](docs/voicevox.md). On an Apple Silicon Mac with uv and lame installed, run `npm run voicevox:setup` to install the optional engine.
 
 ## Android
 
-The Capacitor app shares the web course and includes the offline dictionary. With JDK 21 and Android SDK 36 installed, run `npm run android:apk` to build a debug APK. The build includes eligible course clips from the local synthesis cache. Available audio depends on the build machine.
+The Capacitor app includes the offline dictionary and default N5 audio. With JDK 21 and Android SDK 36 installed, run `npm run android:apk` to build a debug APK. You can study N5 offline without a desktop connection.
 
 To download course audio, connect both devices to a trusted Wi-Fi network, run `npm run android:share` and enter the displayed IP address and pairing code on the phone. Stop sharing with Ctrl+C. Keep port 5287 off the public internet. See [ANDROID.md](ANDROID.md) for installation and offline use.
 
@@ -54,7 +64,11 @@ To download course audio, connect both devices to a trusted Wi-Fi network, run `
 
 Run `npm test` for course integrity, review logic, romaji, dictionary and learning statistics. [AGENTS.md](AGENTS.md) covers the project structure and separate browser tests.
 
+[Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md) · [Releases](docs/releases/README.md)
+
 ## Credits
+
+Original source code is licensed under [Apache-2.0](LICENSE). Course data, dictionary content, synthesized audio and artwork have [separate terms](NOTICE).
 
 - Course and dictionary data include material from OpenJLPT, Tomoshi and JMdict. See [data notices](data/NOTICE.md) for attribution and licenses.
 - VOICEVOX:四国めたん · VOICEVOX:雨晴はう · VOICEVOX:春日部つむぎ
