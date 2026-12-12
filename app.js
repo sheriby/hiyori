@@ -290,7 +290,7 @@ function groupHead(i, n, tools = "") {
           (j === n) +
           '">' +
           (passed(i).includes(j) ? "✓ " : "") +
-          (i === 0 ? FIRST_DAY[j].label : j + 1) +
+          (episodes(i).length ? episodes(i)[j].label : j + 1) +
           "</button>",
       )
       .join("") +
@@ -305,6 +305,7 @@ const passageClips = (k) => PASSAGES[k].map((_, j) => "p" + k + "-" + j);
 const isDialogue = (k) => PASSAGES[k].every(([jp]) => jp.startsWith("「"));
 function passageExample(k, id) {
   const j = PASSAGES[k].findIndex((row) => row[2][id]);
+  if (j < 0 && MAIN_SCENES[k]) return storyExample(id);
   if (j < 0) return "";
   const [jp, zh] = PASSAGES[k][j];
   return (
@@ -357,7 +358,7 @@ function passagePage(i, n, b) {
   const action = b.preview
     ? btn("返回学习", "close-reading", "primary")
     : btn("开始本节测验" + icon("arrow"), "start-section", "primary");
-  if (i === 0) return storyReader(n, action);
+  if (episodes(i).length) return storyReader(i * 6 + n, action);
   return (
     '<div class="narrow reader wide-study"><div class="reading-desk"><section class="panel story-panel" data-book="section-' +
     k +
@@ -584,7 +585,7 @@ function groupIndex(i) {
           '<div class="related"><strong>第 ' +
           (j + 1) +
           " 节 " +
-          (i === 0 ? FIRST_DAY[j].label + " " : "") +
+          (episodes(i).length ? episodes(i)[j].label + " " : "") +
           (passed(i).includes(j) ? "✓" : "") +
           '</strong><p lang="ja">' +
           ws.map((w) => esc(WORDS[w][0])).join("　") +
@@ -993,7 +994,7 @@ function speakerRole(lesson, line) {
 function voiceFor(clip, prefs = voices) {
   if (clip.startsWith("s")) {
     const [chapter, line] = clip.slice(1).split("-").map(Number);
-    return FIRST_DAY[chapter].reading
+    return STORIES[chapter].reading
       ? prefs.reader
       : prefs[line % 2 ? "b" : "a"];
   }
@@ -1006,7 +1007,11 @@ function voiceFor(clip, prefs = voices) {
   return prefs[speakerRole(lesson, line)];
 }
 function voiceSource(clip, actor) {
-  clip = clip.replace(/^p([0-3])-/, "s$1-").replace(/^l0-/, "s0-");
+  clip = clip
+    .replace(/^p(\d+)-/, (prefix, k) =>
+      MAIN_SCENES[k] ? "s" + (Math.floor(k / 4) * 6 + (k % 4)) + "-" : prefix,
+    )
+    .replace(/^l0-/, "s0-");
   clip = clip.replace(/^([glw])(\d+)/, (_, k, i) => {
     if (k === "w" && extraVoices.has(+i)) return "w" + extraVoices.get(+i);
     const off = offsets[owners[k][i]];
@@ -1269,7 +1274,7 @@ function updatePlayback() {
         activeAudio === storyClips(+id).join(",") &&
         activeRate === (action === "story" ? voices.speed : 0.75);
     } else if (action === "scene-audio")
-      playing = !activePreview && activeAudio === sceneIds(scene).join(",");
+      playing = !activePreview && activeAudio === previewClips(scene).join(",");
     else if (action === "dialog" || action === "slow")
       playing =
         !activePreview &&
@@ -1463,6 +1468,8 @@ function home() {
       : "开始学习";
   const di = indexDay() % (offsets[stage].g + catalogues[stage][1].length),
     g = GRAMMAR[di];
+const previewClips = (i) =>
+  episodes(i).length ? storyClips(i * 6) : sceneIds(i);
   return (
     head(
       "今日学习",
@@ -1703,8 +1710,8 @@ function catalog() {
           title,
           titleJa,
           ...lines.flat(),
-          ...(i === 0
-            ? FIRST_DAY.flatMap((scene) => [
+          ...(episodes(i).length
+            ? episodes(i).flatMap((scene) => [
                 scene.label,
                 scene.title,
                 ...scene.lines.flatMap(([jp, zh]) => [jp, zh]),
@@ -1719,14 +1726,16 @@ function catalog() {
         .map(
           (i) =>
             '<a class="tile" href="#' +
-            (i === 0 ? "lesson/0" : stepUrl(i, nextStep(i))) +
+            (episodes(i).length ? "lesson/" + i : stepUrl(i, nextStep(i))) +
             '"><span class="chip">' +
             unitName(i) +
             (finished(i) ? " ✓" : "") +
             "</span><h3>" +
             LESSONS[i][0] +
             '</h3><small lang="ja">' +
-            (i === 0 ? "4 段对话 · 1 篇日记 · 口语剧场" : LESSONS[i][1]) +
+            (episodes(i).length
+              ? "4 段对话 · 1 篇短读 · 口语剧场"
+              : LESSONS[i][1]) +
             "</small></a>",
         )
         .join("") +
@@ -1864,19 +1873,24 @@ function listeningCue(i) {
     "</p></details>"
   );
 }
-// N5 lesson 1 shares a single set of lines between study, listening and review.
-const storyClips = (n) => FIRST_DAY[n].lines.map((_, j) => `s${n}-${j}`);
+// Each N5 lesson shares a single set of lines between study, listening and review.
+function episodes(i) {
+  return STORIES.slice(6 * i, 6 * i + 6);
+}
+const storyClips = (n) => STORIES[n].lines.map((_, j) => `s${n}-${j}`);
 const storyNames = ["凛", "美绪"];
-function storyNav(n, listening) {
+function storyNav(i, n, listening) {
   return (
     '<div class="story-tabs">' +
-    FIRST_DAY.map(({ label }, j) =>
-      link(
-        label,
-        (listening ? "listen" : "lesson") + "/0/" + j,
-        j === n ? "chosen" : "",
-      ),
-    ).join("") +
+    episodes(i)
+      .map(({ label }, j) =>
+        link(
+          label,
+          (listening ? "listen" : "lesson") + "/" + i + "/" + j,
+          j === n ? "chosen" : "",
+        ),
+      )
+      .join("") +
     "</div>"
   );
 }
@@ -1979,9 +1993,11 @@ function glossary(
     <div class="book-title"><h3>${icon("book")}词句速查 <small>${lexicon.length}</small></h3>${pager()}</div>
     <div class="page-body gloss-list">${lexicon
       .map(([jp, kana, zh, w]) => {
-        const line = lines.findIndex(
-          ([text, , hits]) => hits?.[w] || plain(text).includes(jp),
-        );
+        const match = lines.findIndex(([, , hits]) => hits?.[w]);
+        const line =
+          match >= 0
+            ? match
+            : lines.findIndex(([text]) => plain(text).includes(jp));
         const label = `<span lang="ja"><b>${esc(jp)}</b>${jp === kana ? "" : `<small>${esc(kana)}</small>`}</span><span>${esc(zh)}</span>`;
         return `<div data-line="${line}">${line < 0 ? `<div>${label}</div>` : `<button title="定位原句" data-do="locate:${line}">${label}</button>`}${w == null ? "" : aud("w" + w, "朗读" + esc(jp))}${bookmarks ? star("w" + w) : ""}</div>`;
       })
@@ -1989,7 +2005,7 @@ function glossary(
 }
 function openStudyTool(tool, n) {
   stopSound();
-  const scene = FIRST_DAY[n],
+  const scene = STORIES[n],
     title = { reply: "接话练习", tips: "学习提示" }[tool];
   const content =
     tool === "reply"
@@ -2009,36 +2025,38 @@ studyDialog.onclick = (e) => {
   if (e.target === studyDialog) studyDialog.close();
 };
 function replyPractice(n) {
-  const prompt = FIRST_DAY[n].reply;
+  const prompt = STORIES[n].reply;
   if (!prompt) return "";
   const display = (jp) => (showRuby ? ruby(jp) : esc(plain(jp)));
   const [j, task] = prompt,
-    lines = FIRST_DAY[n].lines;
+    lines = STORIES[n].lines;
   return `<div class="scene-reply">
     <p>${esc(task)}</p><p lang="ja">${display(lines[j][0])}${aud("s" + n + "-" + j, "听对方说")}</p>
     <details><summary>参考回答</summary><p lang="ja">${display(lines[j + 1][0])}${aud("s" + n + "-" + (j + 1), "听参考回答")}</p><small>${esc(lines[j + 1][1])}</small></details></div>`;
 }
 function storyReader(n, sectionAction = "") {
-  const story = FIRST_DAY[n],
+  const i = Math.floor(n / 6),
+    local = n % 6;
+  const story = STORIES[n],
     ids = storyClips(n);
 
-  const nav = sectionAction ? "" : storyNav(n, false);
+  const nav = sectionAction ? "" : storyNav(i, local, false);
   const actions =
     sectionAction ||
-    (n ? link("上一篇", route + "/0/" + (n - 1)) : "") +
-      (n + 1 < FIRST_DAY.length
+    (local ? link("上一篇", route + "/" + i + "/" + (local - 1)) : "") +
+      (local < 5
         ? link(
-            "下一篇 · " + FIRST_DAY[n + 1].label + icon("arrow"),
-            route + "/0/" + (n + 1),
+            "下一篇 · " + STORIES[n + 1].label + icon("arrow"),
+            route + "/" + i + "/" + (local + 1),
             "btn primary",
           )
-        : nextButton(0, 2));
+        : nextButton(i, 2));
   const rows = story.lines
     .map(
       ([jp, zh], j) => `
     <div class="dialogline turn-${story.reading ? "read" : j % 2}">
-      <span class="speaker">${story.reading ? pad(j + 1) : storyNames[j % 2]}</span>
-      <div><div class="jp" lang="ja">${passageText(jp, story.focus ? [story.focus] : [], showRuby)}</div>
+      <span class="speaker">${story.reading ? pad(j + 1) : story.roles?.[j] || storyNames[j % 2]}</span>
+      <div><div class="jp" lang="ja">${passageText(jp, story.focus ? [story.focus].flat() : [], showRuby)}</div>
       ${showTrans ? `<div class="hint">${esc(zh)}</div>` : ""}</div>
       ${aud(ids[j], "播放第" + (j + 1) + "句")}</div>`,
     )
@@ -2049,7 +2067,7 @@ function storyReader(n, sectionAction = "") {
   const tools = `<div class="reader-tools">
 
     ${story.reply ? `<button data-do="reply:${n}">接话练习</button>` : ""}
-    <button data-do="tips:${n}">提示</button></div>`;
+    ${story.tip ? `<button data-do="tips:${n}">提示</button>` : ""}</div>`;
   return `<div class="narrow reader wide-study">
     ${sectionAction ? "" : `<div class="chapter-bar">${nav}<div class="actions story-next">${actions}</div></div>`}
     <div class="reading-desk">
@@ -2061,10 +2079,10 @@ function storyReader(n, sectionAction = "") {
           <div class="read-switches">${toggle("trans", "译文", showTrans)}${toggle("ruby", "假名", showRuby)}</div>
         </div>
       </div>
-      <p class="scene-intro">${esc(story.note)}</p>
+      ${story.note ? `<p class="scene-intro">${esc(story.note)}</p>` : ""}
       <div class="scene-lines">${rows}</div>
       <div class="story-foot">${tools}${sectionAction}</div>
-    </section>${glossary(n, PLAN[0][n]?.[0] || [], story.lines, FIRST_GLOSS[n])}</div></div>`;
+    </section>${storyGloss(n)}</div></div>`;
 }
 let patternIndex = 0;
 function firstGrammar() {
@@ -2072,6 +2090,68 @@ function firstGrammar() {
     point = FIRST_PATTERNS[n],
     g = PLAN[0][n][1][0];
   return `<div class="narrow wide-study grammar-desk">
+const storyWords = new Map();
+STORIES.forEach(({ lines }, s) =>
+  lines.forEach(([, , hits], j) => {
+    for (const id of Object.keys(hits || {}))
+      if (!storyWords.has(+id)) storyWords.set(+id, [s, j]);
+  }),
+);
+function storyExample(id) {
+  const source = storyWords.get(id);
+  return source ? storyFeedback({ source }) : "";
+}
+function storyGloss(n) {
+  const { lines } = STORIES[n];
+  const ids = new Set(
+    lines.flatMap(([, , hits]) => Object.keys(hits || {}).map(Number)),
+  );
+  if (n >= 6)
+    for (const w of courseWords(Math.floor(n / 6))) {
+      const word = WORDS[w][0];
+      if (word.length >= 2 && lines.some(([jp]) => plain(jp).includes(word)))
+        ids.add(w);
+    }
+  if (n >= 6 && ids.size < 6) {
+    for (const [w] of storyWords) {
+      const word = WORDS[w][0];
+      if (word.length >= 2 && lines.some(([jp]) => plain(jp).includes(word)))
+        ids.add(w);
+      if (ids.size >= 10) break;
+    }
+  }
+  const known = new Set([...ids].map((w) => WORDS[w][0]));
+  const extras =
+    FIRST_GLOSS[n] ??
+    STORY_GLOSS.filter(
+      ([term]) =>
+        !known.has(term) && lines.some(([jp]) => plain(jp).includes(term)),
+    );
+  return glossary(n, [...ids], lines, extras);
+}
+function episodeGrammar(i) {
+  const scenes = episodes(i).slice(0, 4),
+    n = patternIndex,
+    story = scenes[n];
+  const gs = PLAN[i][n][1];
+  const examples = gs.flatMap((g, k) => {
+    const term = story.focus[k],
+      j = story.lines.findIndex(([jp]) => plain(jp).includes(term));
+    const [jp, zh] = story.lines[j];
+    return [
+      [jp, zh, "s" + (i * 6 + n) + "-" + j, term],
+      [GRAMMAR[g][3], GRAMMAR[g][2], "g" + g, ""],
+    ];
+  });
+  return `<div class="narrow wide-study grammar-desk"><div class="rule-column">
+ <div class="story-tabs pattern-tabs">${scenes.map((v, k) => btn(v.label, "pattern:" + k, n === k ? "chosen" : "")).join("")}</div>
+ <section class="panel rule">${gs.map((g) => `<div class="panel-head"><h2>${esc(GRAMMAR[g][0])}</h2>${star("g" + g)}</div><p>${esc(GRAMMAR[g][1])}</p>`).join("")}
+ <div class="contrast">${esc(story.tip)}</div></section>
+ <div class="actions story-next">${link("回到课文", "lesson/" + i + "/" + n)}${n === 3 ? nextButton(i, 3) : btn("下一项 · " + scenes[n + 1].label + icon("arrow"), "pattern:" + (n + 1), "primary")}</div></div>
+ <section class="panel examples" data-book="grammar-${i}-${n}"><div class="book-title"><h3>原句与例句</h3>${pager()}</div>
+ <div class="page-body example-deck">${examples.map(([jp, zh, clip, term], j) => `<article><small>${pad(j + 1)}</small><div><div class="jp" lang="ja"><span>${term ? passageText(jp, [term]) : ruby(jp)}</span>${aud(clip, "朗读")}</div><p>${esc(zh)}</p></div></article>`).join("")}</div></section></div>`;
+}
+
     <div class="rule-column">
       <div class="story-tabs pattern-tabs">${FIRST_PATTERNS.map((_, j) => btn(esc(GRAMMAR[PLAN[0][j][1][0]][0]), "pattern:" + j, n === j ? "chosen" : "")).join("")}</div>
       <section class="panel rule">
@@ -2089,7 +2169,7 @@ function firstGrammar() {
       <div class="page-body example-deck">
           ${point.examples
             .map(([s, j, hit, why], idx) => {
-              const [jp, zh] = FIRST_DAY[s].lines[j];
+              const [jp, zh] = STORIES[s].lines[j];
               return `<article><small>${pad(idx + 1)}</small><div><div class="jp" lang="ja"><span>${passageText(jp, [hit])}</span>${aud("s" + s + "-" + j, "播放例句")}</div>
               <p>${zh}</p><p class="hint">${why}</p></div></article>`;
             })
@@ -2099,7 +2179,7 @@ function firstGrammar() {
 }
 function firstQuiz() {
   return FIRST_CHECK.map(([kind, s, j, stem, options, why, grammar], idx) => {
-    const [jp] = FIRST_DAY[s].lines[j];
+    const [jp] = STORIES[s].lines[j];
     return {
       id: "first-day-" + idx,
       type: "story",
@@ -2119,12 +2199,14 @@ function firstQuiz() {
 }
 function storyFeedback(q) {
   const [s, j] = q.source,
-    [jp, zh] = FIRST_DAY[s].lines[j];
+    [jp, zh] = STORIES[s].lines[j];
   return `<div class="usage"><div lang="ja">${ruby(jp)}${aud("s" + s + "-" + j, "重听原句")}</div><small>${zh}</small></div>`;
 }
 
 function listeningPlayer(i, n) {
-  const story = i === 0 ? FIRST_DAY[n] : null;
+  const local = n;
+  n += i * 6;
+  const story = STORIES[n];
   const lines = story ? story.lines : LESSONS[i][3];
   listening ??= {
     lines,
@@ -2133,15 +2215,15 @@ function listeningPlayer(i, n) {
     slow: false,
   };
   const next =
-    story && n + 1 < FIRST_DAY.length
+    story && local < 5
       ? link(
-          "下一篇 · " + FIRST_DAY[n + 1].label + icon("arrow"),
-          "listen/0/" + (n + 1),
+          "下一篇 · " + STORIES[n + 1].label + icon("arrow"),
+          "listen/" + i + "/" + (local + 1),
           "btn primary",
         )
       : nextButton(i, 4);
   return `<div class="narrow listening">
- ${story ? `<div class="chapter-bar">${storyNav(n, true)}<div class="actions story-next">${next}</div></div>` : ""}
+ ${story ? `<div class="chapter-bar">${storyNav(i, local, true)}<div class="actions story-next">${next}</div></div>` : ""}
  <div class="player-space"><section class="panel ear">
  <div class="ear-heading"><h2 lang="ja">${story ? ruby(story.title) : LESSONS[i][1]}</h2><span aria-live="polite"></span></div>
  <div class="segments">${lines.map((_, j) => `<button data-do="seek:${j}" aria-label="切换到第 ${j + 1} 句"></button>`).join("")}</div>
@@ -2151,6 +2233,120 @@ function listeningPlayer(i, n) {
  <button data-do="seek-next" aria-label="下一句">${icon("chev")}</button>
  </div>
  <div class="ear-controls">
+function episodeQuiz(i) {
+  const result = [],
+    scenes = episodes(i);
+  function add(n, j, kind, stem, options, reading = "", grammar = null) {
+    const s = i * 6 + n;
+    result.push({
+      id: "episode-" + i + "-" + result.length,
+      type: "story",
+      i,
+      kind,
+      stem,
+      opts: shuffled(options),
+      ans: options[0],
+      media: null,
+      source: [s, j],
+      reading,
+      grammar,
+      clip: kind === "听力" ? "s" + s + "-" + j : null,
+      why: grammar == null ? scenes[n].label : scenes[n].tip,
+    });
+  }
+  const mistakes = (rows, j, col) =>
+    shuffled(
+      [...new Set(rows.map((r) => r[col]))].filter((t) => t !== rows[j][col]),
+    ).slice(0, 2);
+  scenes.forEach(({ lines, check, focus }, n) => {
+    if (check) {
+      const [j, stem, ...opts] = check;
+      add(
+        n,
+        j,
+        "阅读",
+        stem,
+        opts,
+        lines
+          .slice(Math.max(0, j - 2), j + 1)
+          .map(
+            ([jp], a) =>
+              (scenes[n].roles?.[Math.max(0, j - 2) + a] ||
+                storyNames[(Math.max(0, j - 2) + a) % 2]) +
+              "　" +
+              ruby(jp),
+          )
+          .join("<br>"),
+      );
+      const hear = (j + 3) % lines.length;
+      add(n, hear, "听力", "这句话是什么意思？", [
+        lines[hear][1],
+        ...mistakes(lines, hear, 1),
+      ]);
+      const a = lines.findIndex(([, , hits]) =>
+        Object.values(hits).some((x) => x.length >= 2),
+      );
+      const [jp, zh, hits] = lines[a],
+        key = Object.values(hits).find((t) => t.length >= 2);
+      const distractors = shuffled(
+        PLAN[i][n][0]
+          .map((w) => WORDS[w][0])
+          .filter(
+            (t) =>
+              !plain(jp).includes(t) &&
+              !Object.keys(hits).some((w) => WORDS[w][0] === t),
+          ),
+      );
+      add(
+        n,
+        a,
+        "词汇",
+        plain(jp).replace(key, "（　）"),
+        [key, ...distractors.slice(0, 2)],
+        esc(zh),
+      );
+      focus.forEach((term, k) => {
+        const row = lines.findIndex(([jp]) => plain(jp).includes(term));
+        add(
+          n,
+          row,
+          "语法",
+          plain(lines[row][0]).replace(term, "（　）"),
+          [term, ...scenes[n].alternatives[k]],
+          esc(lines[row][1]),
+          PLAN[i][n][1][k],
+        );
+      });
+    } else {
+      const j = lines.length - 1;
+      if (n === 5)
+        add(
+          n,
+          j,
+          "口语",
+          "根据本篇对话，下一句是什么？",
+          [plain(lines[j][0]), ...mistakes(lines, j, 0).map(plain)],
+          ruby(lines[j - 1][0]),
+        );
+      else
+        add(
+          n,
+          j,
+          "阅读",
+          "这句话是什么意思？",
+          [lines[j][1], ...mistakes(lines, j, 1)],
+          ruby(lines[j][0]),
+        );
+      const h = 2;
+      add(n, h, "听力", "这句话是什么意思？", [
+        lines[h][1],
+        ...mistakes(lines, h, 1),
+      ]);
+    }
+  });
+  return result;
+}
+
  <button data-do="chain">连播</button><button data-do="pace">慢速</button>
  <button data-do="script">原文</button><button data-do="trans">译文</button>
  </div>
@@ -2207,7 +2403,7 @@ function followLine(box, line) {
 function reader(i, blind) {
   const n = /^[0-5]$/.test(part) ? +part : 0;
   if (blind) return listeningPlayer(i, n);
-  if (i === 0) return storyReader(n);
+  if (episodes(i).length) return storyReader(6 * i + n);
   const [cn, jp, gi, lines] = LESSONS[i],
     num = pad(localId("l", i) + 1),
     ref = owners.l[i] === 1 ? N4_META[localId("l", i)][0] : i + 1,
@@ -2280,11 +2476,7 @@ function reader(i, blind) {
   );
 }
 function wordScene(id, preferred) {
-  if (lessonWords[0].includes(id) && (preferred == null || preferred === 0))
-    return passageExample(
-      PLAN[0].findIndex(([ws]) => ws.includes(id)),
-      id,
-    );
+  if (owners.w[id] === 0 && storyWords.has(id)) return storyExample(id);
   const i = lessonWords[preferred]?.includes(id)
     ? preferred
     : lessonWords.findIndex((row) => row.includes(id));
@@ -2449,6 +2641,7 @@ function verbGuide() {
     ["する", "します", "しない", "して", "した"],
     ["来る", "来ます", "来ない", "来て", "来た"],
   ];
+  if (episodes(i).length) return episodeGrammar(i);
   return (
     '<details class="phonetics"><summary>动词变形速查</summary><p>一类动词按词尾变化。二类动词去掉最后的「る」再接词尾。三类动词「する、来る」要单独记。</p><div class="table-scroll"><table><thead><tr><th>辞书形</th><th>ます形</th><th>ない形</th><th>て形</th><th>た形</th></tr></thead><tbody>' +
     forms
@@ -2817,8 +3010,8 @@ function startQuiz(type, specific) {
     point: GRAMMAR.length,
   };
   let qs = [];
-  if (type === "read" && specific === "0") {
-    qs = firstQuiz();
+  if (type === "read" && specific !== "" && episodes(+specific).length) {
+    qs = +specific === 0 ? firstQuiz() : episodeQuiz(+specific);
   } else if (type === "revisit") {
     qs = dueGrammar()
       .slice(0, 10)
@@ -2914,7 +3107,8 @@ function quizPage() {
       arg === "read" &&
       part !== "" &&
       db.sessions["q" + part] &&
-      (part !== "0" || db.sessions.q0.qs[0]?.type === "story")
+      (!episodes(+part).length ||
+        db.sessions["q" + part].qs[0]?.type === "story")
     )
       quiz = db.sessions["q" + part];
     else startQuiz(arg, part);
@@ -3394,7 +3588,7 @@ document.addEventListener("click", (e) => {
       toggleAudio(["demo"], draftVoices().speed, "style-" + id);
       break;
     case "preview":
-      toggleAudio(sceneIds(scene).slice(0, 2), draftVoices().speed, id);
+      toggleAudio(previewClips(scene).slice(0, 2), draftVoices().speed, id);
       break;
     case "close-voices":
       voiceDialog.close();
@@ -3435,7 +3629,7 @@ document.addEventListener("click", (e) => {
       toggleAudio([id]);
       break;
     case "scene-audio":
-      toggleAudio(sceneIds(scene));
+      toggleAudio(previewClips(scene));
       break;
     case "slow":
       toggleAudio(sceneIds(n), 0.75);

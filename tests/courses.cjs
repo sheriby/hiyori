@@ -7,6 +7,7 @@ const code = [
   "words",
   "grammar",
   "first-day",
+  "stories",
   "lessons",
   "n4",
   "advanced",
@@ -243,7 +244,7 @@ let count = 0;
 for (const [k, rows] of PASSAGES.entries()) {
   const [ws, gs] = sections[k];
   assert.ok(
-    k < 4
+    k < 72
       ? rows.length >= 8 && rows.length <= 12
       : rows.length >= 2 && rows.length <= 4,
   );
@@ -256,7 +257,11 @@ for (const [k, rows] of PASSAGES.entries()) {
     fields([jp, zh], 2);
     for (const [id, token] of Object.entries(hits)) {
       assert.ok(
-        ws.includes(+id) && token && plain(jp).includes(token),
+        (k < 72
+          ? inventory.PLAN[Math.floor(k / 4)].some(([ids]) => ids.includes(+id))
+          : ws.includes(+id)) &&
+          token &&
+          plain(jp).includes(token),
         k + " " + token,
       );
       linked.add(+id);
@@ -345,4 +350,45 @@ console.log(
   "First lesson:",
   FIRST_DAY.flatMap((s) => s.lines).length,
   "lines, 20 annotated examples and 20 review questions",
+);
+const stories = vm.runInNewContext(code + "\nSTORIES");
+assert.equal(stories.length, 108);
+for (let i = 0; i < 18; i++) {
+  const scenes = stories.slice(i * 6, i * 6 + 6);
+  const words = new Set(inventory.PLAN[i].flatMap(([ws]) => ws));
+  const covered = new Set();
+  scenes.forEach((scene, n) => {
+    assert.equal(!!scene.reading, n === 4);
+    assert.ok(scene.lines.length >= 6);
+    if (scene.reply) assert.ok(scene.lines[scene.reply[0] + 1]);
+    if (i && n < 4) {
+      const [line, stem, ...opts] = scene.check;
+      assert.ok(scene.lines[line] && stem && scene.tip);
+      options(opts);
+      scene.focus.forEach((t, k) => options([t, ...scene.alternatives[k]]));
+      assert.equal(scene.focus.length, inventory.PLAN[i][n][1].length);
+      assert.ok(
+        scene.lines.some(([, , hits]) =>
+          Object.values(hits).some((t) => t.length >= 2),
+        ),
+      );
+    }
+    scene.lines.forEach(([jp, zh, hits], j) => {
+      fields([plain(jp), zh], 2);
+      const text = lookup("s" + (i * 6 + n) + "-" + j)?.[0];
+      assert.ok(text && !/[{}|?]/.test(text), text);
+      for (const [w, t] of Object.entries(hits || {})) {
+        assert.ok(words.has(+w) && plain(jp).includes(t), w + " " + t);
+        covered.add(+w);
+      }
+    });
+  });
+  assert.deepEqual(covered, words);
+}
+console.log(
+  "N5:",
+  stories.length,
+  "scenes,",
+  stories.flatMap((s) => s.lines).length,
+  "lines, all target words linked",
 );

@@ -20,13 +20,14 @@ function courseClips() {
       "words",
       "grammar",
       "first-day",
+      "stories",
       "lessons",
       "n4",
       "advanced",
       "context",
       "passages",
     ],
-    "({FIRST_DAY,N5_WORDS,N5_GRAMMAR,N5_LESSONS,N4_WORDS,N4_GRAMMAR,N4_LESSONS,N3_WORDS,N3_GRAMMAR,N3_LESSONS,N2_WORDS,N2_GRAMMAR,N2_LESSONS,KANA_GROUPS,ADDITIONS,PASSAGES,N5_DAILY})",
+    "({STORIES,N5_WORDS,N5_GRAMMAR,N5_LESSONS,N4_WORDS,N4_GRAMMAR,N4_LESSONS,N3_WORDS,N3_GRAMMAR,N3_LESSONS,N2_WORDS,N2_GRAMMAR,N2_LESSONS,KANA_GROUPS,ADDITIONS,PASSAGES,N5_DAILY})",
   );
   const result = new Map();
   function sentence(key, jp) {
@@ -64,11 +65,29 @@ function courseClips() {
     rows.forEach(([jp], j) => sentence("p" + i + "-" + j, jp)),
   );
   // Isolate the expanded story from the original cached passage and lesson IDs.
-  course.FIRST_DAY.forEach(({ lines }, i) =>
+  course.STORIES.forEach(({ lines }, i) =>
     lines.forEach(([jp], j) => {
       const spoken = jp
         .replace(/\{([^|{}]+)\|([^{}]+)\}/g, (_, word, kana) =>
           [
+            "星川",
+            "四時",
+            "十分",
+            "二十日",
+            "辛い",
+            "辛く",
+            "弾き",
+            "弾く",
+            "二十歳",
+            "録",
+            "録っ",
+            "録る",
+            "録り",
+            "大勢",
+            "上手",
+            "下手",
+            "一日",
+            "一番星",
             "温",
             "昨夜",
             "明日",
