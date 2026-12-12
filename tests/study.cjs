@@ -92,3 +92,39 @@ for (const [jp, word, query] of [
   );
   assert.equal(match?.query, query, jp);
 }
+
+const Romaji = vm.runInNewContext(
+  fs.readFileSync("data/romaji.js", "utf8") + "\nRomaji",
+);
+for (const [roman, expected] of [
+  ["tenki", "てんき"],
+  ["gakkou", "がっこう"],
+  ["kyou", "きょう"],
+  ["shashin", "しゃしん"],
+  ["shashinn", "しゃしん"],
+  ["konnichiha", "こんにちは"],
+  ["onna", "おんな"],
+  ["nihongo", "にほんご"],
+  ["shin'you", "しんよう"],
+  ["shinyou", "しにょう"],
+  ["kan'i", "かんい"],
+  ["matcha", "まっちゃ"],
+  ["ryokou", "りょこう"],
+  ["byouin", "びょういん"],
+  ["ＴＥＮＫＩ", "てんき"],
+  ["gakusei", "がくせい"],
+  ["kitte", "きって"],
+  ["切手", "切手"],
+  ["日ようbi", "日ようび"],
+  ["きょう", "きょう"],
+  ["k", "k"],
+  ["gakk", "がっk"],
+])
+  assert.equal(Romaji.convert(roman), expected, roman);
+assert.equal(Romaji.convert("ko-hi-", true), "コーヒー");
+assert.equal(Romaji.convert("てんき", true), "てんき");
+const school = { answer: "学校", also: ["がっこう"] };
+assert.ok(Drills.accepts(school, Romaji.convert("gakkou")));
+assert.ok(!Drills.accepts(school, Romaji.convert("gakou")));
+assert.ok(!Drills.accepts(school, Romaji.convert("gakko")));
+console.log("Romaji conversion and kana grading OK");

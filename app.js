@@ -3339,6 +3339,8 @@ function newDrill(mode) {
   }
   return { mode, qs, idx: 0, score: 0, used: [] };
 }
+const isWordInput = (q) => q.mode === "hear" || q.mode === "recall";
+const usesKatakana = (q) => /^[ァ-ヶー]+$/.test(WORDS[q.w][1]);
 function drillPage() {
   const local = arg === "lesson" && /^(?:[0-9]|1[0-7])$/.test(part);
   const mode = local
@@ -3370,7 +3372,7 @@ function drillPage() {
           range(q.tiles.length).filter((k) => !d.used.includes(k)),
           "in",
         )}</div>`
-      : `<input class="drill-input" aria-label="输入答案" value="${esc(q.input || "")}" placeholder="${q.mode === "particle" ? "输入助词" : "输入日语或假名"}" autocomplete="off" spellcheck="false" ${answered ? "readonly" : ""}>`;
+      : `<input class="drill-input" aria-label="输入答案" value="${esc(q.input || "")}" placeholder="${q.mode === "particle" ? "输入助词" : isWordInput(q) ? "输入罗马音或日语" : "输入日语或假名"}" autocomplete="off" spellcheck="false" ${answered ? "readonly" : ""}>`;
   return `<div class="narrow">${header}<div class="progresslabel"><span>${Drills.modes[q.mode]}</span><span>${d.idx + 1} / ${d.qs.length}</span></div><div class="progressbar"><i style="width:${(100 * (d.idx + 1)) / d.qs.length}%"></i></div>
  <section class="panel drill"><h2>${mixedText(q.stem)} ${q.mode === "hear" ? aud("w" + q.w, "再听一次") : ""}</h2>
  ${q.hint && q.mode !== "recall" ? "<p>" + esc(q.hint) + "</p>" : ""}
@@ -3385,6 +3387,7 @@ function checkDrill(skip) {
     q.mode === "order"
       ? d.used.map((k) => q.tiles[k]).join("")
       : app.querySelector(".drill-input").value;
+  if (isWordInput(q)) q.input = Romaji.convert(q.input, usesKatakana(q));
   if (!skip && !q.input.trim()) {
     toast("先输入答案");
     return;
@@ -4038,6 +4041,7 @@ function readerKeys(e) {
   if (
     route === "train" &&
     e.code === "Enter" &&
+    e.keyCode !== 229 &&
     !e.isComposing &&
     !e.repeat &&
     !document.querySelector("dialog[open]") &&
@@ -4346,7 +4350,9 @@ function render(reset = true) {
   if (route === "train") {
     const q = drill.qs[drill.idx];
     if (q && q.ok == null) {
-      app.querySelector(".drill-input")?.focus({ preventScroll: true });
+      const input = app.querySelector(".drill-input");
+      if (input && isWordInput(q)) Romaji.bind(input, usesKatakana(q));
+      input?.focus({ preventScroll: true });
       if (q.mode === "hear" && !activeClip) toggleAudio(["w" + q.w]);
     }
   }
