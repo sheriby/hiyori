@@ -293,7 +293,7 @@ const Hiyori = (() => {
   // Use the lesson tokenizer even when the same line appears elsewhere without ruby.
   function createTokenizer(tokenIndex, isWord) {
     const indexedLines = new Map();
-    for (const lines of tokenIndex.lines)
+    for (const lines of [...tokenIndex.lines, tokenIndex.extra])
       for (const ids of lines)
         indexedLines.set(
           ids.map((id) => tokenIndex.tokens[id][0]).join(""),
