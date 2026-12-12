@@ -3295,3 +3295,80 @@ body:has(.flowhead) .bar.wrap {
   padding-top: 18px;
   border-top: 1px solid #e6edf7;
 }
+.reading-desk > [hidden] {
+  display: none;
+}
+.scene-lines[data-scene] .dialogline {
+  cursor: pointer;
+}
+.scene-lines .dialogline.selected {
+  background: #f1f6ff;
+  border-radius: 10px;
+}
+.scene-lines [data-token]:hover,
+.scene-lines .picked {
+  color: var(--blue);
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.detail-pane {
+  display: flex;
+  flex-direction: column;
+}
+.detail-pane .book-title button {
+  font-size: 13px;
+  color: var(--blue);
+}
+.term-list {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #ccd9eb transparent;
+}
+.line-meaning,
+.focus-note {
+  background: #f3f7fe;
+  padding: 12px;
+  border-radius: 12px;
+  font-size: 15px;
+  line-height: 1.6;
+  margin: 4px 0;
+}
+.line-meaning .linkbtn {
+  float: right;
+}
+.focus-note {
+  background: #edf8f5;
+  color: #226454;
+  font-size: 14px;
+}
+.term {
+  padding: 10px;
+  border-bottom: 1px solid #edf1f7;
+}
+.term.accent {
+  background: #eef4ff;
+  border-radius: 10px;
+}
+.term > div {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+}
+.term > div small {
+  margin-right: auto;
+}
+.term small {
+  color: #657d9c;
+  font-size: 12px;
+}
+.term p {
+  font-size: 14px;
+  color: #405879;
+  line-height: 1.6;
+  margin: 3px 0;
+}
+.term .linkbtn {
+  padding: 3px;
+}

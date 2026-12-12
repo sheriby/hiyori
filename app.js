@@ -2150,6 +2150,152 @@ function episodeGrammar(i) {
  <div class="page-body example-deck">${examples.map(([jp, zh, clip, term], j) => `<article><small>${pad(j + 1)}</small><div><div class="jp" lang="ja"><span>${term ? passageText(jp, [term]) : ruby(jp)}</span>${aud(clip, "朗读")}</div><p>${esc(zh)}</p></div></article>`).join("")}</div></section></div>`;
 }
 
+const vocabMap = new Map(),
+  wordSection = new Map();
+WORDS.forEach(([word], w) => {
+  if (!vocabMap.has(word)) vocabMap.set(word, w);
+});
+PLAN.forEach((groups, i) =>
+  groups.forEach(([ws], n) => ws.forEach((w) => wordSection.set(w, [i, n]))),
+);
+const extrasMap = new Map(
+  [...FIRST_GLOSS.flat(), ...STORY_GLOSS].map(([jp, , zh]) => [jp, zh]),
+);
+let chosenLine = null;
+function parseLine(s, j) {
+  const tokens = N5_INDEX.lines[s][j].map((key) => N5_INDEX.tokens[key]);
+  const hits = STORIES[s].lines[j][2] || {};
+  return tokens.map(([t, b, p], k) => {
+    const note = Hiyori.explain(tokens, k);
+    const id = Object.keys(hits).find((w) => hits[w] === t);
+    const w =
+      id !== undefined
+        ? +id
+        : ["助词", "助动", "标点", "前缀", "语气"].includes(p) ||
+            Hiyori.speech[t]
+          ? undefined
+          : vocabMap.get(b);
+    const [lesson, group] = wordSection.get(w) || [];
+    const timing =
+      lesson == null
+        ? ""
+        : lesson > Math.floor(s / 6) ||
+            (lesson === Math.floor(s / 6) && group > s % 6)
+          ? "预习"
+          : lesson === Math.floor(s / 6) && group === s % 6
+            ? "本节"
+            : "回顾";
+    const next = tokens[k + 1]?.[0] || "";
+    const change =
+      p === "意向"
+        ? "意向形"
+        : t === b
+          ? ""
+          : p === "动词" || p === "形容"
+            ? /^([てで]|た|だ)/.test(next)
+              ? "接续 " + next
+              : /^ま/.test(next)
+                ? "礼貌形词干"
+                : /^な/.test(next)
+                  ? "否定词干"
+                  : "活用"
+            : "";
+    return {
+      t,
+      b,
+      p,
+      change,
+      w,
+      timing,
+      lesson,
+      note: note || extrasMap.get(b) || WORDS[w]?.[2] || p,
+    };
+  });
+}
+function sentenceHTML(s, j) {
+  const story = STORIES[s],
+    jp = story.lines[j][0],
+    text = plain(jp),
+    terms = [story.focus || []].flat(),
+    tokens = parseLine(s, j);
+  let pos = 0,
+    end = tokens[0].t.length,
+    k = 0;
+  return [...jp.matchAll(/\{[^{}]+\}|./gu)]
+    .map(([a]) => {
+      while (pos >= end && k + 1 < tokens.length) end += tokens[++k].t.length;
+      const start = pos;
+      pos += plain(a).length;
+      const mark = terms.some((x) => {
+        const at = text.indexOf(x);
+        return at >= 0 && start < at + x.length && pos > at;
+      });
+      const unit = showRuby ? ruby(a) : esc(plain(a));
+      return `<span data-token="${k}">${mark ? "<mark>" + unit + "</mark>" : unit}</span>`;
+    })
+    .join("");
+}
+function inspectLine(j, k = -1) {
+  const list = app.querySelector(".scene-lines[data-scene]");
+  if (!list?.children[j]) return;
+  const s = +list.dataset.scene,
+    story = STORIES[s],
+    line = list.children[j],
+    panel = app.querySelector(".detail-pane"),
+    gloss = app.querySelector(".glossary");
+  chosenLine = { s, j, k };
+  gloss.hidden = true;
+  panel.hidden = false;
+  list
+    .querySelectorAll(".selected,.picked")
+    .forEach((x) => x.classList.remove("selected", "picked"));
+  line.classList.add("selected");
+  line
+    .querySelectorAll('[data-token="' + k + '"]')
+    .forEach((x) => x.classList.add("picked"));
+  const [jp, zh] = story.lines[j],
+    clip = "s" + s + "-" + j;
+  const rows = parseLine(s, j)
+    .map(({ t, b, p, w, note, lesson, timing, change }, idx) => {
+      if (p === "标点") return "";
+      const meta =
+        w != null
+          ? `<small>${timing} · ${levelOf("w", w)} 第 ${localId("l", lesson) + 1} 课</small>`
+          : "";
+      return `<div class="term ${k === idx ? "accent" : ""}" data-term="${idx}"><div><b lang="ja">${esc(t)}</b><small>${p}</small>${w != null ? aud("w" + w) + star("w" + w) : ""}</div>
+ ${change ? `<small>${esc(b)} → ${esc(t)} · ${esc(change)}</small>` : ""}
+ <p>${esc(note)}</p>${meta}</div>`;
+    })
+    .join("");
+  const focus = [story.focus || []].flat().some((t) => plain(jp).includes(t));
+  panel.innerHTML = `<div class="book-title"><h3>句子解析 <small>${pad(j + 1)} / ${story.lines.length}</small></h3><button data-do="clear-line">词句速查</button></div>
+ <div class="term-list"><div class="line-meaning">${aud(clip, "重听本句")}${esc(zh)}</div>${focus ? '<div class="focus-note">' + esc(story.tip) + "</div>" : ""}${rows}</div>`;
+  const scroll = panel.querySelector(".term-list"),
+    accent = scroll.querySelector(".accent");
+  if (accent) followLine(scroll, accent);
+  followLine(list, line);
+}
+function clearLine() {
+  chosenLine = null;
+  const pane = app.querySelector(".detail-pane");
+  if (!pane) return;
+  pane.hidden = true;
+  app.querySelector(".glossary").hidden = false;
+  app
+    .querySelectorAll(".scene-lines .selected,.scene-lines .picked")
+    .forEach((x) => x.classList.remove("selected", "picked"));
+}
+app.addEventListener("click", (e) => {
+  const line = e.target.closest(".scene-lines[data-scene] .dialogline");
+  if (!line || e.target.closest("button") || window.getSelection()?.toString())
+    return;
+  const k = e.target.closest("[data-token]")?.dataset.token;
+  inspectLine(
+    [...line.parentElement.children].indexOf(line),
+    k == null ? -1 : +k,
+  );
+});
+
 function storyReader(n, sectionAction = "") {
   const i = Math.floor(n / 6),
     local = n % 6;
@@ -2172,7 +2318,7 @@ function storyReader(n, sectionAction = "") {
       ([jp, zh], j) => `
     <div class="dialogline turn-${story.reading ? "read" : j % 2}">
       <span class="speaker">${story.reading ? pad(j + 1) : story.roles?.[j] || storyNames[j % 2]}</span>
-      <div><div class="jp" lang="ja">${passageText(jp, story.focus ? [story.focus].flat() : [], showRuby)}</div>
+      <div><div class="jp" lang="ja">${sentenceHTML(n, j)}</div>
       ${showTrans ? `<div class="hint">${esc(zh)}</div>` : ""}</div>
       ${aud(ids[j], "播放第" + (j + 1) + "句")}</div>`,
     )
@@ -2196,9 +2342,9 @@ function storyReader(n, sectionAction = "") {
         </div>
       </div>
       ${story.note ? `<p class="scene-intro">${esc(story.note)}</p>` : ""}
-      <div class="scene-lines">${rows}</div>
+      <div class="scene-lines" data-scene="${n}">${rows}</div>
       <div class="story-foot">${tools}${sectionAction}</div>
-    </section>${storyGloss(n)}</div></div>`;
+    </section>${storyGloss(n)}<aside class="panel detail-pane" hidden></aside></div></div>`;
 }
 let patternIndex = 0;
 function firstGrammar() {
@@ -3581,6 +3727,12 @@ function render(reset = true) {
     pageObserver.observe(box);
   }
   const content = app.lastElementChild;
+  if (
+    chosenLine &&
+    chosenLine.s === Number(app.querySelector(".scene-lines")?.dataset.scene)
+  )
+    inspectLine(chosenLine.j, chosenLine.k);
+  else chosenLine = null;
   if (!reset && previousScroll) {
     const lines = app.querySelector(".scene-lines");
     if (
@@ -3784,6 +3936,9 @@ document.addEventListener("click", (e) => {
       stopSound();
       el.outerHTML = autoButton();
       playCurrent(true);
+      break;
+    case "clear-line":
+      clearLine();
       break;
     case "locate": {
       const box = app.querySelector(".scene-lines");
