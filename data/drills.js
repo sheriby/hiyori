@@ -70,7 +70,17 @@ const Drills = (() => {
       "方向助词「へ」写作へ，读作え。",
     ],
   ];
+  const starters = [
+    [
+      "明日|も|晴れ|です",
+      1,
+      "明天也是晴天。",
+      "「也」用も，把明天和今天联系起来。",
+    ],
+    ["元気|です|か", 2, "你好吗？", "礼貌问句末尾用か。"],
+  ];
   const verbs = [
+    "晴れる 晴れます 晴れない 晴れて 晴れた",
     "会う 会います 会わない 会って 会った",
     "聞く 聞きます 聞かない 聞いて 聞いた",
     "話す 話します 話さない 話して 話した",
@@ -110,8 +120,8 @@ const Drills = (() => {
     verb: "动词变形",
     due: "到期训练",
   };
-  function frame(i, mode) {
-    const [s, k, hint, why] = frames[i],
+  function frame(i, mode, source = frames[i]) {
+    const [s, k, hint, why] = source,
       parts = s.split("|");
     return {
       i,
@@ -134,5 +144,13 @@ const Drills = (() => {
       [q.answer, ...(q.also || [])].some((t) => Hiyori.clean(t) === text)
     );
   }
-  return { frame, frames, verbs, modes, reading, accepts };
+  function practiceFrames(i, mode, previous) {
+    const qs = [i, ...previous].slice(0, 10).map((j) => frame(j, mode));
+    for (const row of starters) {
+      if (qs.length >= 3) break;
+      qs.push(frame(0, mode, row));
+    }
+    return qs;
+  }
+  return { practiceFrames, frame, frames, verbs, modes, reading, accepts };
 })();

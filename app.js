@@ -3134,13 +3134,25 @@ function drillWord({ mode, w }) {
     why: kana + " · " + zh,
   };
 }
+function arrangeFrame(q) {
+  if (q.mode === "order") {
+    q.tiles = shuffled(q.parts);
+    if (q.tiles.join("") === q.answer) q.tiles.reverse();
+  }
+  return q;
+}
 function newDrill(mode) {
-  const i = nextUnit(0),
+  const i = mode === "lesson" ? +part : nextUnit(0),
     deck = PLAN.slice(0, 18).flatMap((groups) => groups.flatMap(([ws]) => ws));
   const known = deck.filter((w) => db.review[w]),
     pool = [...new Set([...known, ...courseWords(i)])];
   let qs = [];
-  if (mode === "due") qs = skillsDue().slice(0, 10).map(drillWord);
+  if (mode === "lesson") {
+    const words = shuffled(courseWords(i)).slice(0, 4);
+    qs = words.map((w, j) => drillWord({ mode: j % 2 ? "recall" : "hear", w }));
+    qs.splice(2, 0, Drills.frame(i, "particle"));
+    qs.push(arrangeFrame(Drills.frame(i, "order")));
+  } else if (mode === "due") qs = skillsDue().slice(0, 10).map(drillWord);
   else if (["hear", "recall"].includes(mode)) {
     const due = Review.due(db.skills[mode]);
     const ids = [
@@ -3154,13 +3166,16 @@ function newDrill(mode) {
     qs = ids.slice(0, 10).map((w) => drillWord({ mode, w }));
   } else if (mode === "verb") {
     const forms = ["ます形", "ない形", "て形", "た形"];
-    const verbs = shuffled(Drills.verbs).sort(
-      (a, b) =>
-        Number(pool.includes(vocabMap.get(b[0]))) -
-        Number(pool.includes(vocabMap.get(a[0]))),
+    const learned = new Set(
+      [...known, ...PLAN.slice(0, i + 1).flatMap((_, j) => courseWords(j))].map(
+        (w) => WORDS[w][0],
+      ),
     );
-    qs = verbs.slice(0, 10).map(([v, ...xs], j) => {
-      const k = j % 4,
+    const verbs = shuffled(Drills.verbs.filter(([v]) => learned.has(v)));
+    const start = Math.floor(Math.random() * 4);
+    qs = range(Math.min(10, verbs.length * 4)).map((j) => {
+      const [v, ...xs] = verbs[j % verbs.length],
+        k = (start + (j % verbs.length) + Math.floor(j / verbs.length)) % 4,
         w = vocabMap.get(v),
         kana = WORDS[w]?.[1];
       const prefix = v.slice(0, -1);
@@ -3179,30 +3194,27 @@ function newDrill(mode) {
       };
     });
   } else {
-    const order = [
-      i,
-      ...shuffled(range(i)),
-      ...range(17 - i).map((j) => i + 1 + j),
-    ];
-    qs = order.slice(0, Math.max(3, Math.min(10, i + 1))).map((j) => {
-      const q = Drills.frame(j, mode);
-      if (mode === "particle") return q;
-      q.tiles = shuffled(q.parts);
-      if (q.tiles.join("") === q.answer) q.tiles.reverse();
-      return q;
-    });
+    qs = Drills.practiceFrames(i, mode, shuffled(range(i))).map(arrangeFrame);
   }
   return { mode, qs, idx: 0, score: 0, used: [] };
 }
 function drillPage() {
-  const mode = Object.hasOwn(Drills.modes, arg) ? arg : "hear";
+  const local = arg === "lesson" && /^(?:[0-9]|1[0-7])$/.test(part);
+  const mode = local
+    ? "lesson"
+    : Object.hasOwn(Drills.modes, arg)
+      ? arg
+      : "hear";
   drill ??= newDrill(mode);
   const d = drill,
     q = d.qs[d.idx];
-  const title = Drills.modes[mode],
-    header = back("练习中心", "practice") + head(title, "N5");
+  const title = local ? "本课巩固" : Drills.modes[mode],
+    destination = local ? "lesson/" + part : "practice",
+    label = local ? "回看课文" : "练习中心",
+    header =
+      back(label, destination) + head(title, local ? unitName(+part) : "N5");
   if (!q)
-    return `<div class="narrow">${header}<div class="panel studybox"><h2>${d.qs.length ? "答对 " + d.score + " / " + d.qs.length : "暂时没有到期训练"}</h2><div class="actions center">${d.qs.some((x) => x.ok === false) ? btn("重练错题", "drill-retry") : ""}${btn("再来一组", "drill-again", "primary")}${link("练习中心", "practice")}</div></div></div>`;
+    return `<div class="narrow">${header}<div class="panel studybox"><h2>${d.qs.length ? "答对 " + d.score + " / " + d.qs.length : "暂时没有到期训练"}</h2><div class="actions center">${d.qs.some((x) => x.ok === false) ? btn("重练错题", "drill-retry") : ""}${btn("再来一组", "drill-again", "primary")}${link(label, destination)}</div></div></div>`;
   const answered = q.ok != null;
   const tiles = (ids, pick) =>
     ids
@@ -3574,6 +3586,9 @@ function quizPage() {
         : "") +
       ((arg === "listen" || arg === "read") && part !== "" && LESSONS[+part]
         ? link("回看课文", "lesson/" + part)
+        : "") +
+      (arg === "read" && part !== "" && owners.l[part] === 0
+        ? link("本课巩固", "train/lesson/" + part)
         : "") +
       (arg === "read" && part !== "" && LESSONS[part] && !studied(+part)
         ? link(

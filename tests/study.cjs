@@ -48,3 +48,16 @@ for (let i = 0; i < 18; i++)
       mode === "order" ? f.answer : f.stem.replace("（　）", f.answer),
     );
   }
+for (let i = 0; i < 18; i++) {
+  for (const mode of ["particle", "order"]) {
+    const qs = Drills.practiceFrames(
+      i,
+      mode,
+      Array.from({ length: i }, (_, j) => j),
+    );
+    assert.ok(
+      qs.length >= 3 &&
+        qs.every((q) => q.i <= i && Drills.accepts(q, q.answer)),
+    );
+  }
+}
