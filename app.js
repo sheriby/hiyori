@@ -2191,7 +2191,8 @@ function parseLine(s, j) {
       id !== undefined
         ? +id
         : ["助词", "助动", "标点", "前缀", "语气"].includes(p) ||
-            Hiyori.speech[t]
+            Hiyori.speech[t] ||
+            ["ミオ", "リン", "ソラ", "ちゃん", "さん"].includes(t)
           ? undefined
           : vocabMap.get(b);
     const [lesson, group] = wordSection.get(w) || [];
