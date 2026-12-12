@@ -85,3 +85,4 @@ fs.appendFileSync(
   out + "/data/mobile.css",
   fs.readFileSync("mobile/study.css"),
 );
+fs.appendFileSync(out + "/data/mobile.css", fs.readFileSync("mobile/practice.css"));

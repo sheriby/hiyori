@@ -220,6 +220,41 @@ const { lookup } = require("../scripts/voice-data.cjs");
     );
     await page.locator(".daily-drill .primary").tap();
     await page.waitForURL("**/#quiz/daily");
+    await page.locator(".options").waitFor();
+    for (let i = 0; i < 5; i++) {
+      const choice = await page.evaluate((correct) => {
+        const q = quiz.qs[quiz.idx];
+        return q.opts.findIndex((option) => (option === q.ans) === correct);
+      }, i > 0);
+      await page.locator(".option").nth(choice).tap();
+      await page.locator(`.feedback[data-correct="${i > 0}"]`).waitFor();
+      await page.locator("[data-do=next]").tap();
+    }
+    await page.locator(".score-ring").waitFor();
+    assert.equal(await page.locator(".score-ring").innerText(), "4 / 5");
+    assert.equal(await page.locator(".session-result article").count(), 1);
+    await page.evaluate(() => location.hash = "train/order");
+    await page.locator(".tiles button").first().tap();
+    await page.locator(".placed button").first().tap();
+    const size = await page.evaluate(() => drill.qs.length);
+    for (let i = 0; i < size; i++) {
+      await page.locator("[data-do=drill-skip]").tap();
+      await page.locator("[data-do=drill-next]").tap();
+    }
+    assert.equal(await page.locator(".session-result article").count(), size);
+    await page.locator("[data-do=drill-retry]").tap();
+    await page.locator(".tiles").first().waitFor();
+    const covers = new Set();
+    for (let i = 0; i < 18; i++) {
+      await page.evaluate((i) => location.hash = "listen/" + i, i);
+      await page.waitForFunction((i) =>
+        route === "listen" && Number(arg) === i && document.querySelector(".n5-cover"), i);
+      covers.add(await page.locator(".album").evaluate((el) => {
+        const style = getComputedStyle(el);
+        return style.backgroundImage + style.backgroundPosition;
+      }));
+    }
+    assert.equal(covers.size, 18);
     assert.deepEqual(errors, []);
     console.log("Mobile layout, lookup and 72 audio manifests OK");
   } finally {
