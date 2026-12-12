@@ -259,5 +259,36 @@ const Hiyori = (() => {
       .toLowerCase()
       .replace(/[ァ-ヶ]/g, (x) => String.fromCharCode(x.charCodeAt(0) - 96))
       .replace(/[\s、。！？!?,.…「」『』・]/gu, "");
-  return { explain, speech, clean };
+  // A ruby annotation can cover several tokens (e.g. 天気予報).
+  // Only break at a boundary shared by the annotation and the tokenizer.
+  function readingWords(jp, tokens) {
+    const words = [];
+    let end = 0,
+      first = 0,
+      k = 0,
+      boundary = tokens[0].t.length;
+    let pieces = [];
+    for (const [src, base] of jp.matchAll(/\{([^|{}]+)\|[^{}]+\}|./gu)) {
+      const text = base ?? src;
+      pieces.push({ src, text, offset: end });
+      end += text.length;
+      while (end > boundary) boundary += tokens[++k].t.length;
+      if (end !== boundary) continue;
+      const token = tokens[first];
+      words.push({
+        index: first,
+        query:
+          token.p === "标点"
+            ? ""
+            : first === k
+              ? token.b
+              : pieces.map((p) => p.text).join(""),
+        pieces,
+      });
+      pieces = [];
+      first = k + 1;
+    }
+    return words;
+  }
+  return { explain, speech, clean, readingWords };
 })();

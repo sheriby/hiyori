@@ -2256,23 +2256,26 @@ function sentenceHTML(s, j) {
     text = plain(jp),
     terms = [story.focus || []].flat(),
     tokens = parseLine(s, j);
-  let pos = 0,
-    end = tokens[0].t.length,
-    k = 0;
-  return [...jp.matchAll(/\{[^{}]+\}|./gu)]
-    .map(([a]) => {
-      while (pos >= end && k + 1 < tokens.length) end += tokens[++k].t.length;
-      const start = pos;
-      pos += plain(a).length;
-      const mark = terms.some((x) => {
-        const at = text.indexOf(x);
-        return at >= 0 && start < at + x.length && pos > at;
-      });
-      const known = (db.review[tokens[k].w]?.level || 0) >= 2;
+  return Hiyori.readingWords(jp, tokens)
+    .map(({ index, query, pieces }) => {
+      const known = (db.review[tokens[index].w]?.level || 0) >= 2;
       const hidden =
         readerSettings.mode === 3 || (readerSettings.mode === 1 && known);
-      const unit = hidden ? esc(plain(a)) : ruby(a);
-      return `<span data-token="${k}">${mark ? "<mark>" + unit + "</mark>" : unit}</span>`;
+      const content = pieces
+        .map(({ src, text: part, offset }) => {
+          const mark = terms.some((x) => {
+            const at = text.indexOf(x);
+            return (
+              at >= 0 && offset < at + x.length && offset + part.length > at
+            );
+          });
+          const unit = hidden ? esc(part) : ruby(src);
+          return mark ? "<mark>" + unit + "</mark>" : unit;
+        })
+        .join("");
+      return query
+        ? `<span data-token="${index}" data-word="${esc(query)}">${content}</span>`
+        : content;
     })
     .join("");
 }

@@ -179,17 +179,10 @@ const Lexicon = (() => {
   }
   // Keep single clicks on N5 text for the sentence analysis pane.
   document.addEventListener("dblclick", (e) => {
-    const token = e.target.closest("[data-token]");
-    if (!token || !token.closest(".scene-lines")) return;
-    const line = token.closest(".dialogline");
-    const list = line.parentElement;
-    const t = parseLine(+list.dataset.scene, [...list.children].indexOf(line))[
-      +token.dataset.token
-    ];
-    if (t && t.p !== "标点") {
-      window.getSelection().removeAllRanges();
-      open(t.b);
-    }
+    const token = e.target.closest(".scene-lines [data-word]");
+    if (!token) return;
+    window.getSelection().removeAllRanges();
+    open(token.dataset.word);
   });
   document.addEventListener("click", (e) => {
     if (e.target.closest("button,a,input,[data-token],.lex") || selection())

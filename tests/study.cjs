@@ -14,6 +14,20 @@ for (const [s, story] of STORIES.entries())
       jp.replace(/\{([^|]+)\|[^}]+\}/g, "$1").replaceAll(" ", ""),
     );
     tokens.forEach((_, k) => Hiyori.explain(tokens, k));
+    const words = Hiyori.readingWords(
+      jp,
+      tokens.map(([t, b, p]) => ({ t, b, p })),
+    );
+    assert.equal(words.flatMap((w) => w.pieces.map((p) => p.src)).join(""), jp);
+    for (const word of words) {
+      const surface = word.pieces.map((p) => p.text).join("");
+      if (["おいしい", "冷たい", "天気予報"].includes(surface))
+        assert.equal(word.query, surface);
+    }
+    if (jp === "ありがとう。ああ、おいしいですね！") {
+      const word = words.find((w) => w.query === "おいしい");
+      assert.equal(word.pieces.map((p) => p.text).join(""), "おいしい");
+    }
   }
 assert.equal(Hiyori.clean("　ハロー！"), "はろー");
 console.log("All N5 lines indexed");
