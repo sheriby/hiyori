@@ -28,7 +28,6 @@ const html = fs
     '<script defer src="app.js">',
     '<script defer src="mobile.js"></script>\n    <script defer src="app.js">',
   );
-fs.writeFileSync(out + "/index.html", html);
 esbuild.buildSync({
   entryPoints: ["mobile/lookup-worker.js"],
   outfile: out + "/lookup-worker.js",
@@ -41,3 +40,32 @@ for (const ext of ["js", "wasm"]) {
   fs.copyFileSync("node_modules/sql.js/dist/" + file, out + "/" + file);
 }
 fs.copyFileSync("node_modules/sql.js/LICENSE", out + "/sql-js-license.txt");
+
+// Bundle course clips only. Never export personal dictionary lookups.
+const { cacheClip, styles } = require("./voice-data.cjs");
+const bundled = [];
+for (const actor of styles.keys()) {
+  const dir = ".voicevox/cache/" + actor;
+  if (!fs.existsSync(dir)) continue;
+  for (const filename of fs.readdirSync(dir)) {
+    const clip = filename.match(
+      /^(demo|[wdg]\d+|[lkps]\d+-\d+)(?:_rise1)?\.mp3$/,
+    )?.[1];
+    if (!clip || filename !== cacheClip(clip) + ".mp3") continue;
+    const path = "assets/voices/" + actor + "/" + clip + ".mp3";
+    fs.mkdirSync(out + "/assets/voices/" + actor, { recursive: true });
+    fs.copyFileSync(dir + "/" + filename, out + "/" + path);
+    bundled.push(path);
+  }
+}
+fs.writeFileSync(
+  out + "/bundled.js",
+  "window.bundledAudio=" + JSON.stringify(bundled) + ";",
+);
+fs.writeFileSync(
+  out + "/index.html",
+  html.replace(
+    '<script defer src="mobile.js">',
+    '<script defer src="bundled.js"></script><script defer src="mobile.js">',
+  ),
+);

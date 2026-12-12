@@ -7,7 +7,8 @@
     "start": "node server.cjs",
     "test": "node tests/courses.cjs && node tests/study.cjs && node tests/lexicon.cjs && node tests/insights.cjs",
     "android:sync": "node scripts/mobile-build.cjs && cap sync android",
-    "android:apk": "npm run android:sync && cd android && ./gradlew assembleDebug"
+    "android:apk": "npm run android:sync && cd android && ./gradlew assembleDebug",
+    "android:share": "node server.cjs --audio-only --host 0.0.0.0 --port 5287"
   },
   "dependencies": {
     "@capacitor/android": "^8.7.1",

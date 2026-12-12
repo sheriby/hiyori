@@ -12,6 +12,9 @@ const option = (name, fallback) =>
     : fallback;
 const port = Number(option("--port", process.env.PORT || 5286));
 const host = option("--host", "127.0.0.1");
+const pin = args.includes("--audio-only")
+  ? String(require("node:crypto").randomInt(10000000, 100000000))
+  : "";
 const types = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
@@ -31,6 +34,17 @@ http
     } catch {
       res.writeHead(400).end();
       return;
+    }
+    if (pin) {
+      if (
+        req.method !== "GET" ||
+        !pathname.startsWith("/" + pin + "/assets/voices/") ||
+        pathname.includes("/x")
+      ) {
+        res.writeHead(404).end();
+        return;
+      }
+      pathname = pathname.slice(pin.length + 1);
     }
     if (pathname === "/api/lexicon") {
       res.setHeader("Content-Type", "application/json; charset=utf-8");
@@ -100,4 +114,13 @@ http
       else fs.createReadStream(file, { start, end }).pipe(res);
     });
   })
-  .listen(port, host, () => console.log("Hiyori http://" + host + ":" + port));
+  .listen(port, host, () => {
+    if (!pin) return console.log("Hiyori http://" + host + ":" + port);
+    for (const net of Object.values(
+      require("node:os").networkInterfaces(),
+    ).flat()) {
+      if (net.family === "IPv4" && !net.internal)
+        console.log("手机离线课程  " + net.address + "  配对码 " + pin);
+    }
+    console.log("Ctrl+C 结束共享");
+  });
