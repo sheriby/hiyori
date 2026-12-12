@@ -1050,7 +1050,7 @@ window.addEventListener("storage", (event) => {
 });
 const voiceDialog = $("#voice-dialog");
 const voiceButton = $("#voice-button");
-voiceButton.innerHTML = icon("headphones") + "<span>声线</span>";
+voiceButton.innerHTML = icon("headphones");
 function speakerRole(lesson, line) {
   // These replies span two consecutive lines spoken by the same person.
   if (owners.l[lesson] === 0 && line === 2 && [3, 6, 8, 17].includes(lesson))

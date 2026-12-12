@@ -11,21 +11,52 @@
   gap: 9px;
 }
 .dict-link {
-  font-size: 14px;
-  font-weight: 600;
-  color: #43628b;
+  height: 38px;
+  width: clamp(178px, 16vw, 244px);
+  padding: 0 10px 0 13px;
+  margin-right: 8px;
+  background: #f6f8fc;
+  color: #627692;
+  border: 1px solid #e4eaf3;
+  border-radius: 12px;
+  font-size: 13px;
+  white-space: nowrap;
+  transition:
+    background 0.16s,
+    border-color 0.16s;
+}
+.dict-link kbd {
+  margin-left: auto;
+  font: 500 11px var(--sans);
+  border: 1px solid #dfe6ef;
+  background: white;
+  border-radius: 5px;
+  padding: 2px 5px;
+}
+.dict-link:hover {
+  background: white;
+  border-color: #abc8ff;
 }
 .dict-link:hover,
 .lex button:hover,
 .lex a:hover {
   color: var(--blue);
 }
-@media (max-width: 1140px) {
+@media (max-width: 1040px) {
+  .dict-link {
+    width: auto;
+    margin: 0;
+  }
+  .dict-link kbd {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
   .dict-link span {
     display: none;
   }
-  .account {
-    gap: 10px;
+  .dict-link {
+    padding: 0 9px;
   }
 }
 #lex-dialog {

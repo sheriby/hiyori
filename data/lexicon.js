@@ -381,18 +381,30 @@ const Lexicon = (() => {
         break;
     }
   });
+  function quickLookup(query = "") {
+    const input = el(panel.open ? panel : app, ".lex input");
+    if (input) {
+      input.focus();
+      input.select();
+    } else open(query);
+  }
   document.addEventListener("keydown", (e) => {
     if ((e.metaKey || e.ctrlKey) && e.code === "KeyK" && !e.isComposing) {
       e.preventDefault();
-      const input = el(panel.open ? panel : app, ".lex input");
-      if (input) {
-        input.focus();
-        input.select();
-      } else open(selection());
+      quickLookup(selection());
     }
   });
   document.addEventListener("DOMContentLoaded", () => {
-    el(document, ".dict-link").innerHTML = icon("search") + "<span>词典</span>";
+    const link = el(document, ".dict-link");
+    const shortcut = /Mac/.test(navigator.platform) ? "⌘ K" : "Ctrl K";
+    link.innerHTML =
+      icon("search") + "<span>日中查词</span><kbd>" + shortcut + "</kbd>";
+    link.title = "日中词典 · " + shortcut;
+    link.onclick = (e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      quickLookup();
+    };
   });
   return { page, open, mount, due, card, extraQueue, savedRow };
 })();

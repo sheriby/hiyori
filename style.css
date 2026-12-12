@@ -95,7 +95,7 @@ nav,
   align-items: center;
 }
 .bar {
-  height: 76px;
+  height: 68px;
   justify-content: space-between;
 }
 .brand {
@@ -112,8 +112,7 @@ nav,
   height: auto;
 }
 nav {
-  gap: 36px;
-  align-self: stretch;
+  gap: 4px;
 }
 .icon {
   width: 19px;
@@ -126,30 +125,25 @@ nav {
   stroke-width: 1.7;
 }
 .navlink {
-  gap: 9px;
-  align-self: stretch;
-  position: relative;
-  color: #58687b;
-  font-weight: 520;
-  font-size: 15px;
+  gap: 7px;
+  height: 38px;
+  padding: 0 clamp(8px, 1vw, 16px);
+  border-radius: 12px;
+  color: #536580;
+  font-weight: 550;
+  font-size: 14px;
   white-space: nowrap;
 }
+.navlink:hover {
+  background: #f5f8fd;
+}
 .navlink.active {
+  background: #eaf2ff;
   color: #2962cf;
   font-weight: 650;
 }
-.navlink.active:after {
-  content: "";
-  position: absolute;
-  height: 3px;
-  background: #3e76dc;
-  border-radius: 4px;
-  bottom: 0;
-  left: 0;
-  right: 0;
-}
 .account {
-  gap: 16px;
+  gap: 8px;
 }
 .profile {
   display: grid;
@@ -1051,7 +1045,7 @@ button.linkbtn[data-do^="audio:"].playing {
     width: 93%;
   }
   nav {
-    gap: 22px;
+    gap: 0;
   }
   .modules {
     gap: 12px;
@@ -1342,18 +1336,22 @@ button.linkbtn[data-do^="audio:"].playing {
   }
 }
 #voice-button {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  border-radius: 24px;
-  background: #edf4ff;
-  color: #2962bf;
-  font-size: 14px;
-  padding: 8px 14px;
-  font-weight: 600;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  width: 38px;
+  height: 38px;
+  color: #446083;
+  background: #f0f4fa;
+}
+#voice-button .icon {
+  width: 21px;
+  height: 21px;
+  stroke-width: 1.9;
 }
 #voice-button:hover {
-  background: #dceaff;
+  color: var(--blue);
+  background: #e4eeff;
 }
 #voice-dialog {
   width: min(660px, 95vw);
@@ -1450,23 +1448,6 @@ button.linkbtn[data-do^="audio:"].playing {
   font-size: 14px;
   padding: 6px;
 }
-@media (max-width: 950px) {
-  #voice-button span {
-    display: none;
-  }
-  #voice-button {
-    padding: 9px;
-  }
-}
-@media (max-width: 730px) {
-  #voice-button span {
-    display: block;
-  }
-  #voice-button {
-    padding: 7px 12px;
-    font-size: 13px;
-  }
-}
 @media (max-width: 420px) {
   #voice-form {
     padding: 18px;
@@ -1479,10 +1460,11 @@ button.linkbtn[data-do^="audio:"].playing {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 7px 13px;
-  background: #edf6f5;
-  color: #267a72;
-  border-radius: 20px;
+  padding: 0 12px;
+  height: 38px;
+  background: #f0f4fa;
+  color: #35547c;
+  border-radius: 12px;
   font-weight: 650;
 }
 .level .icon {
@@ -1491,7 +1473,7 @@ button.linkbtn[data-do^="audio:"].playing {
   transform: rotate(90deg);
 }
 .level:hover {
-  background: #deefea;
+  background: #e4eeff;
 }
 .stages,
 .chain,
