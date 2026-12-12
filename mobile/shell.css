@@ -476,3 +476,18 @@ body #app:not(.study):has(.lex input:focus) {
     scale: .96;
   }
 }
+
+/* While the offline course scripts load, avoid showing empty controls. */
+body:has(#app:empty) :is(header, #nav) {
+  visibility: hidden;
+}
+#app:empty::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background:
+    url("../assets/mark-cat.svg") center calc(50% - 24px) / 78px auto no-repeat,
+    url("../assets/hiyori.svg") center calc(50% + 42px) / 104px auto no-repeat,
+    #f5f5f9;
+}
