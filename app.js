@@ -1889,7 +1889,7 @@ function scoped(k, i) {
 }
 function catalog() {
   const levelTag = (kind, i) => window.lessonBadge && filter === "all"
-    ? `<span class="level-tag">${levelOf(kind, i)}</span>`
+    ? `<span class="level-tag" data-level="${levelOf(kind, i)}">${levelOf(kind, i)}</span>`
     : "";
   let filtered = [],
     rows = "",
@@ -1908,11 +1908,11 @@ function catalog() {
         .map(
           (i) =>
             '<div class="listrow"><div><div class="word" lang="ja">' +
-            wordLabel(WORDS[i][0], WORDS[i][0], WORDS[i][1]) + levelTag("w", i) +
+            wordLabel(WORDS[i][0], WORDS[i][0], WORDS[i][1]) +
             '</div><span class="reading">' +
             (window.lessonBadge ? "" : levelOf("w", i) + " · ") +
             wordLabel(WORDS[i][1], WORDS[i][0], WORDS[i][1]) +
-            '</span></div><span class="gloss">' +
+            '</span>' + levelTag("w", i) + '</div><span class="gloss">' +
             esc(WORDS[i][2]) +
             '</span><span class="push"></span>' +
             aud("w" + i) +

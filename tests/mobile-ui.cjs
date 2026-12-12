@@ -66,6 +66,31 @@ const { lookup } = require("../scripts/voice-data.cjs");
       page
         .locator(".phone-sheet[open]")
         .getByRole("button", { name, exact: true });
+    await page.locator(".tab[href='#words']").tap();
+    await page.locator(".listrow").first().waitFor();
+    assert.equal(await page.locator(".listrow .level-tag").count(), 0);
+    await page.locator(".scope-picker").tap();
+    await menuItem("全部等级").tap();
+    await page.locator(".listrow .level-tag").first().waitFor();
+    const aligned = await page.locator(".listrow").evaluateAll((rows) => {
+      const box = (row, selector) => row.querySelector(selector).getBoundingClientRect();
+      const mid = ({ y, height }) => y + height / 2;
+      return rows.slice(0, 8).every((row) => {
+        const word = box(row, ".word");
+        const reading = box(row, ".reading");
+        const tag = box(row, ".level-tag");
+        const gloss = box(row, ".gloss");
+        const play = box(row, "[data-do^='audio:']");
+        const star = box(row, "[data-do^='star:']");
+        return word.right < reading.left && reading.right < tag.left &&
+          Math.abs(mid(word) - mid(tag)) < 1 && Math.abs(mid(word) - mid(reading)) < 1 &&
+          gloss.left === word.left && gloss.top > word.bottom &&
+          play.right < star.left && Math.abs(mid(play) - mid(star)) < 1;
+      });
+    });
+    assert.ok(aligned);
+    await page.locator(".scope-picker").tap();
+    await menuItem("N5").tap();
     await page.locator("#nav a[href='#lessons']").tap();
     await page.locator(".scope-picker").waitFor();
     assert.equal(await page.locator("#query").isVisible(), false);
