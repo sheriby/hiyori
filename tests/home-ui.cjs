@@ -2,7 +2,11 @@
 const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
 (async () => {
-  const browser = await chromium.launch({ channel: "chrome" });
+  const browser = await chromium.launch({
+    channel: "chrome",
+    ignoreDefaultArgs: ["--hide-scrollbars"],
+    args: ["--disable-features=OverlayScrollbar"],
+  });
   try {
     const page = await browser.newPage({
       viewport: { width: 1280, height: 720 },
@@ -74,6 +78,26 @@ const assert = require("node:assert/strict");
     await page.click(".home-progress .section-link");
     await page.waitForSelector(".lessonmap");
     assert.equal(await page.locator(".unitgroup").count(), 6);
+    // Force a classic scrollbar so short and long pages exercise the same header.
+    await page.addStyleTag({ content: "html::-webkit-scrollbar {width:16px}" });
+    const positions = () =>
+      page
+        .locator(".brand,.navlink,.dict-link,#course,#voice-button")
+        .evaluateAll((nodes) =>
+          nodes.map((el) => el.getBoundingClientRect().x),
+        );
+    for (const height of [840, 520]) {
+      await page.setViewportSize({ width: 1300, height });
+      const expected = await positions();
+      for (const name of ["home", "lessons", "practice", "saved", "home"]) {
+        await page.click('#nav a[href="#' + name + '"]');
+        await page.waitForSelector('#nav a.active[href="#' + name + '"]');
+        assert.deepEqual(await positions(), expected, name);
+      }
+      await page.click(".hero .primary");
+      await page.waitForSelector(".flowhead");
+      assert.deepEqual(await positions(), expected, "lesson");
+    }
     assert.deepEqual(errors, []);
     console.log("Home, resume, reviews, weak topics and course map OK");
   } finally {

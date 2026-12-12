@@ -1,5 +1,6 @@
 :root {
   color-scheme: light;
+  scrollbar-gutter: stable;
   --bg: #f8fafc;
   --panel: #fff;
   --line: #e1e8ef;
@@ -2246,28 +2247,28 @@ main.study + footer {
   }
 }
 @media (max-height: 540px) and (min-width: 560px) {
-  body:has(.study) .bar {
+  header .bar {
     height: 46px;
     flex-wrap: nowrap;
   }
-  body:has(.study) .brand {
+  header .brand {
     margin: 0;
     font-size: 17px;
     gap: 5px;
   }
-  body:has(.study) .logo {
+  header .logo {
     width: 30px;
     height: 30px;
   }
-  body:has(.study) nav {
+  header nav {
     width: auto;
     order: 0;
     gap: 14px;
   }
-  body:has(.study) .navlink {
+  header .navlink {
     font-size: 12px;
   }
-  body:has(.study) .navlink .icon {
+  header .navlink .icon {
     display: none;
   }
   .study .flowhead > .panel-head {
@@ -3057,9 +3058,6 @@ html:has(#voice-dialog[open]) {
   .rule-column .panel-head {
     margin-bottom: 6px;
   }
-}
-body:has(.flowhead) .bar.wrap {
-  width: min(94%, 1560px);
 }
 .example-deck .jp > span {
   min-width: 0;
