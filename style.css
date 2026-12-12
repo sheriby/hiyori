@@ -3506,3 +3506,14 @@ body:has(.flowhead) .bar.wrap {
   .transport {
   margin: 10px 0;
 }
+.spoken-pair small {
+  color: #67819e;
+}
+.spoken-pair p[lang] {
+  font-size: 20px;
+  line-height: 2;
+  margin: 7px 0 16px;
+}
+.spoken-pair .focus-note {
+  padding: 14px;
+}

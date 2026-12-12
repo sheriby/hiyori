@@ -2067,14 +2067,23 @@ function glossary(
       })
       .join("")}</div>${footer}</aside>`;
 }
+function spokenPair(i) {
+  const [s, j, formal, tip] = N5_SPOKEN[i];
+  const [jp, zh] = STORIES[s].lines[j];
+  return `<div class="scene-tips spoken-pair"><small>朋友之间 · ${STORIES[s].label}</small><p lang="ja">${ruby(jp)}${aud("s" + s + "-" + j, "听原句")}</p>
+ <small>礼貌说法</small><p lang="ja">${ruby(formal)}${aud("s" + s + "-" + (90 + j), "听礼貌说法")}</p>
+ <p>${esc(zh)}</p><div class="focus-note">${esc(tip)}</div></div>`;
+}
 function openStudyTool(tool, n) {
   stopSound();
   const scene = STORIES[n],
-    title = { reply: "接话练习", tips: "学习提示" }[tool];
+    title = { spoken: "口语对照", reply: "接话练习", tips: "学习提示" }[tool];
   const content =
-    tool === "reply"
-      ? replyPractice(n)
-      : `<div class="scene-tips"><p>${esc(scene.note)}</p><p>${esc(scene.tip)}</p>
+    tool === "spoken"
+      ? spokenPair(n)
+      : tool === "reply"
+        ? replyPractice(n)
+        : `<div class="scene-tips"><p>${esc(scene.note)}</p><p>${esc(scene.tip)}</p>
       ${n === 0 ? '<div class="source-links">' + ext("《彩》问候练习", sourceUrl + "/assets/data/starter/pdf/X_L01.pdf") + ext("基金会原声", sourceUrl + "/starter/audio/lesson1.html") + "</div>" : ""}</div>`;
   studyDialog.innerHTML = `<div class="tool-window" data-book>
     <div class="voice-title"><h2 id="tool-name">${title}</h2><button class="voice-close" aria-label="关闭" data-do="dismiss-tool">×</button></div>
@@ -2341,6 +2350,7 @@ function storyReader(n, sectionAction = "") {
     `<button data-do="${action}" title="${on ? "隐藏" : "显示"}${label}" aria-pressed="${on}">${label}</button>`;
   const tools = `<div class="reader-tools">
 
+    <button data-do="spoken:${i}">口语对照</button>
     ${story.reply ? `<button data-do="reply:${n}">接话练习</button>` : ""}
     ${story.tip ? `<button data-do="tips:${n}">提示</button>` : ""}</div>`;
   return `<div class="narrow reader wide-study">
@@ -4449,6 +4459,7 @@ document.addEventListener("click", (e) => {
       el.parentElement.classList.add("linked");
       break;
     }
+    case "spoken":
     case "reply":
     case "tips":
       openStudyTool(action, n);

@@ -392,3 +392,11 @@ console.log(
   stories.flatMap((s) => s.lines).length,
   "lines, all target words linked",
 );
+const pairs = vm.runInNewContext(code + "\nN5_SPOKEN");
+assert.equal(pairs.length, 18);
+pairs.forEach(([s, j, text, note], i) => {
+  assert.equal(Math.floor(s / 6), i);
+  assert.ok(stories[s].lines[j] && note && stories[s].lines.length < 90);
+  assert.ok(plain(text) !== plain(stories[s].lines[j][0]));
+  assert.ok(lookup("s" + s + "-" + (90 + j))?.[0]);
+});

@@ -27,7 +27,7 @@ function courseClips() {
       "context",
       "passages",
     ],
-    "({STORIES,N5_WORDS,N5_GRAMMAR,N5_LESSONS,N4_WORDS,N4_GRAMMAR,N4_LESSONS,N3_WORDS,N3_GRAMMAR,N3_LESSONS,N2_WORDS,N2_GRAMMAR,N2_LESSONS,KANA_GROUPS,ADDITIONS,PASSAGES,N5_DAILY})",
+    "({N5_SPOKEN,STORIES,N5_WORDS,N5_GRAMMAR,N5_LESSONS,N4_WORDS,N4_GRAMMAR,N4_LESSONS,N3_WORDS,N3_GRAMMAR,N3_LESSONS,N2_WORDS,N2_GRAMMAR,N2_LESSONS,KANA_GROUPS,ADDITIONS,PASSAGES,N5_DAILY})",
   );
   const result = new Map();
   function sentence(key, jp) {
@@ -108,6 +108,13 @@ function courseClips() {
         .replace(/[「」]/g, "");
       sentence("s" + i + "-" + j, spoken);
     }),
+  );
+  // Reserve 90–99 for register comparisons. Offset preserves speaker parity.
+  course.N5_SPOKEN.forEach(([s, j, jp]) =>
+    sentence(
+      "s" + s + "-" + (90 + j),
+      jp.replace("{星川駅|ほしかわえき}", "ほしかわえき"),
+    ),
   );
   course.N5_DAILY.forEach(([jp], i) => sentence("d" + i, jp));
   return result;
