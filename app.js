@@ -1450,7 +1450,12 @@ function toggleAudio(
       index > 1 || (!preview && performance.now() - lastEnded < 3000);
     const seek =
       warm || prefs.lead === 0 ? preRoll : prefs.lead === 1 ? 0 : preRoll / 2;
-    if (seek > 0) audio.currentTime = seek;
+    const position =
+      resumeClip?.id === id && resumeClip.actor === speaker
+        ? resumeClip.at
+        : seek;
+    if (!preview) resumeClip = null;
+    if (position > 0) audio.currentTime = position;
     audio.playbackRate = rate;
     audio.play().catch(fail);
     if (!preview && /^[pls]/.test(id)) {
@@ -2230,7 +2235,10 @@ function sentenceHTML(s, j) {
         const at = text.indexOf(x);
         return at >= 0 && start < at + x.length && pos > at;
       });
-      const unit = showRuby ? ruby(a) : esc(plain(a));
+      const known = (db.review[tokens[k].w]?.level || 0) >= 2;
+      const hidden =
+        readerSettings.mode === 3 || (readerSettings.mode === 1 && known);
+      const unit = hidden ? esc(plain(a)) : ruby(a);
       return `<span data-token="${k}">${mark ? "<mark>" + unit + "</mark>" : unit}</span>`;
     })
     .join("");
@@ -2338,11 +2346,11 @@ function storyReader(n, sectionAction = "") {
         <h2 lang="ja">${showRuby ? ruby(story.title) : esc(plain(story.title))}</h2>
         <div class="read-controls">
           ${btn(icon("play") + "连播", "story:" + n, "primary")}${btn("慢速", "story-slow:" + n)}
-          <div class="read-switches">${toggle("trans", "译文", showTrans)}${toggle("ruby", "假名", showRuby)}</div>
+          <div class="read-switches">${toggle("trans", "译文", showTrans)}${toggle("ruby", rubyModes[readerSettings.mode], readerSettings.mode !== 3)}</div>
         </div>
       </div>
       ${story.note ? `<p class="scene-intro">${esc(story.note)}</p>` : ""}
-      <div class="scene-lines" data-scene="${n}">${rows}</div>
+      <div class="scene-lines ${readerSettings.mode === 2 ? "hover-kana" : ""}" data-scene="${n}">${rows}</div>
       <div class="story-foot">${tools}${sectionAction}</div>
     </section>${storyGloss(n)}<aside class="panel detail-pane" hidden></aside></div></div>`;
 }
@@ -3613,6 +3621,142 @@ function sources() {
     "</div></div></div>"
   );
 }
+const rubyModes = ["全部假名", "生词假名", "悬停假名", "隐藏假名"];
+const readerSettings = readJSON("hiyori-reading") || {
+  mode: 0,
+  translation: false,
+};
+function rememberReading() {
+  try {
+    localStorage.setItem("hiyori-reading", JSON.stringify(readerSettings));
+  } catch {}
+}
+let lastLocation = readJSON("hiyori-desk"),
+  resumeClip;
+if (
+  !location.hash &&
+  lastLocation?.hash?.match(/^#(lesson|flash|listen|point|quiz)\/[\w/-]+$/)
+)
+  history.replaceState(null, "", lastLocation.hash);
+function checkpoint() {
+  if (!app.classList.contains("study")) {
+    try {
+      localStorage.removeItem("hiyori-desk");
+    } catch {}
+    return;
+  }
+  const list = app.querySelector(".scene-lines");
+  const clip = !activePreview && activeClip.startsWith("s") ? activeClip : null;
+  if (clip)
+    resumeClip = { id: clip, at: audio.currentTime, actor: voiceFor(clip) };
+  const pos = {
+    hash: location.hash,
+    line: chosenLine,
+    scroll: list?.scrollTop,
+    scene: list?.dataset.scene,
+    index: listening?.index,
+    slow: listening?.slow,
+    pattern: patternIndex,
+    flash: route === "flash" && arg !== "lesson" ? flash : null,
+    quiz:
+      route === "quiz" && !flowState() && quiz && quiz.idx < quiz.qs.length
+        ? quiz
+        : null,
+    audio: resumeClip,
+  };
+  try {
+    localStorage.setItem("hiyori-desk", JSON.stringify(pos));
+  } catch {}
+}
+window.addEventListener("pagehide", checkpoint);
+function readerKeys(e) {
+  if (
+    e.altKey ||
+    e.ctrlKey ||
+    e.metaKey ||
+    e.isComposing ||
+    e.repeat ||
+    e.target.closest("input,textarea,select,[contenteditable=true]") ||
+    document.querySelector("dialog[open]") ||
+    !app.classList.contains("study")
+  )
+    return;
+  if (e.key === "?") {
+    studyDialog.innerHTML =
+      '<div class="tool-window"><div class="voice-title"><h2 id="tool-name">键盘快捷键</h2><button class="voice-close" data-do="dismiss-tool">×</button></div><div class="scene-tips"><p>空格　播放或停止　　　Enter　继续</p><p>← →　切换句子或词卡　　1–4　选择答案</p><p>F　释义或原文　　R　假名　　T　译文</p><p>S　收藏　　Esc　返回　　?　快捷键</p></div></div>';
+    studyDialog.showModal();
+    return;
+  }
+  const code = e.code,
+    list = app.querySelector(".scene-lines[data-scene]");
+  const index =
+    chosenLine?.j ??
+    (list
+      ? [...list.children].findIndex(
+          (row) =>
+            row.getBoundingClientRect().bottom >
+            list.getBoundingClientRect().top + 8,
+        )
+      : 0);
+  const find = (sel) => app.querySelector(sel),
+    act = (id) => find('[data-do="' + id + '"]');
+  let target;
+  if (code === "Escape") {
+    if (chosenLine) clearLine();
+    else if (act("close-reading")) act("close-reading").click();
+    else if (find(".flowhead .back")) find(".flowhead .back").click();
+    else return;
+  } else if (code === "KeyS")
+    target = find(".word-card")
+      ? find('.round[data-do^="star:w"]')
+      : find('.flowhead [data-do^="star:"]');
+  else if (code === "KeyF")
+    target = act("flip") || act("reveal") || act("script");
+  else if (code === "KeyR") target = act("ruby");
+  else if (code === "KeyT") target = act("trans");
+  else if (code === "Space") {
+    if (activeAudio) stopSound();
+    else if (list)
+      target = list.children[Math.max(0, index)]?.querySelector(
+        '[data-do^="audio:"]',
+      );
+    else
+      target =
+        act("hear") ||
+        find('.word-card [data-do^="audio:"],.panel [data-do^="audio:"]');
+  } else if (code === "Enter") {
+    if (
+      e.target.closest("a,button,summary") &&
+      e.target.matches(":focus-visible")
+    )
+      return;
+    target =
+      act("next") ||
+      act("learn:1") ||
+      act("grade:1") ||
+      act("hear") ||
+      act("start-section") ||
+      find(".story-next .primary");
+  } else if (/^Digit[1-4]$/.test(code))
+    target = act("answer:" + (+code.slice(-1) - 1));
+  else if (["ArrowLeft", "ArrowRight"].includes(code)) {
+    const right = code === "ArrowRight";
+    if (list && !e.target.closest(".glossary")) {
+      stopSound();
+      inspectLine(
+        Math.max(
+          0,
+          Math.min(list.children.length - 1, index + (right ? 1 : -1)),
+        ),
+      );
+    } else if (act("hear")) target = act(right ? "seek-next" : "seek-prev");
+    else return;
+  } else return;
+  if (target) target.click();
+  e.preventDefault();
+}
+document.addEventListener("keydown", readerKeys);
+
 function render(reset = true) {
   const old = route + "/" + arg + "/" + part;
   const previousLines = app.querySelector(".scene-lines");
@@ -3629,10 +3773,13 @@ function render(reset = true) {
   }
   if (studyDialog.open) studyDialog.close();
   [route, arg = "", part = ""] = (location.hash.slice(1) || "home").split("/");
+  const restore = lastLocation?.hash === location.hash ? lastLocation : null;
+  lastLocation = null;
   const openGallery = route === "voices";
   if (openGallery) route = "home";
   if (old !== route + "/" + arg + "/" + part) {
     stopSound();
+    resumeClip = null;
     query = "";
     limit = 30;
     quiz = null;
@@ -3642,6 +3789,18 @@ function render(reset = true) {
     patternIndex = 0;
     showRuby = true;
     showTrans = false;
+  }
+  if (route === "lesson" || route === "flash") {
+    showTrans = readerSettings.translation;
+    if (episodes(route === "lesson" ? +arg : +part).length)
+      showRuby = readerSettings.mode !== 3;
+  }
+  if (restore) {
+    chosenLine = restore.line;
+    resumeClip = restore.audio;
+    patternIndex = restore.pattern || 0;
+    flash = restore.flash;
+    quiz = restore.quiz;
   }
   const flow = flowState();
   if (flow && reset) {
@@ -3727,6 +3886,15 @@ function render(reset = true) {
     pageObserver.observe(box);
   }
   const content = app.lastElementChild;
+  if (restore && listening && listening.lines[restore.index]) {
+    listening.index = restore.index;
+    listening.slow = restore.slow;
+  }
+  if (
+    restore?.scene &&
+    restore.scene === app.querySelector(".scene-lines")?.dataset.scene
+  )
+    app.querySelector(".scene-lines").scrollTop = restore.scroll || 0;
   if (
     chosenLine &&
     chosenLine.s === Number(app.querySelector(".scene-lines")?.dataset.scene)
@@ -3921,10 +4089,18 @@ document.addEventListener("click", (e) => {
     case "trans":
       showTrans = !showTrans;
       if (route === "listen") syncListening();
-      else render(false);
+      else {
+        readerSettings.translation = showTrans;
+        rememberReading();
+        render(false);
+      }
       break;
     case "ruby":
-      showRuby = !showRuby;
+      if (app.querySelector("[data-scene]")) {
+        readerSettings.mode = (readerSettings.mode + 1) % rubyModes.length;
+        rememberReading();
+        showRuby = readerSettings.mode !== 3;
+      } else showRuby = !showRuby;
       render(false);
       break;
     case "auto-read":
@@ -4088,6 +4264,8 @@ document.addEventListener("click", (e) => {
   }
 });
 document.addEventListener("keydown", (e) => {
+  if (e.defaultPrevented || e.isComposing || e.target.closest("input,textarea"))
+    return;
   if (
     ["ArrowLeft", "ArrowRight"].includes(e.code) &&
     !e.altKey &&
@@ -4127,6 +4305,7 @@ document.addEventListener("keydown", (e) => {
 });
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
+    checkpoint();
     lastEnded = -Infinity;
     stopSound();
   }

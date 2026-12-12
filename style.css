@@ -3372,3 +3372,6 @@ body:has(.flowhead) .bar.wrap {
 .term .linkbtn {
   padding: 3px;
 }
+.hover-kana [data-token]:not(:hover):not(.picked) rt {
+  visibility: hidden;
+}
