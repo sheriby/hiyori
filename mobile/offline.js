@@ -121,3 +121,47 @@ button.onclick = async () => {
   dialog.querySelector("button").focus();
 };
 document.querySelector(".account").append(button);
+
+let poll;
+function resetPlayer() {
+  clearInterval(poll);
+  document.querySelector(".screen-listen")?.replaceChildren("锁屏连播");
+}
+window.mobileAudio.stop = () => {
+  if (Capacitor.isNativePlatform()) plugin.stop();
+  resetPlayer();
+};
+async function refreshPlayer() {
+  if (document.hidden) return;
+  if ((await plugin.status()).active) {
+    document.querySelector(".screen-listen")?.replaceChildren("停止锁屏连播");
+  } else resetPlayer();
+}
+document.addEventListener("click", async (e) => {
+  if (!e.target.closest(".screen-listen")) return;
+  if ((await plugin.status()).active) return window.mobileAudio.stop();
+  const clips = listening.ids.map(
+    (id) => voiceSource(id, voiceFor(id)).split("?")[0],
+  );
+  if (!clips.every(available)) return toast("请先下载当前声线的课程音频");
+  stopSound();
+  try {
+    await plugin.listen({
+      clips,
+      index: listening.index,
+      title: Array.from(document.querySelectorAll(".ear-heading h2"))
+        .map((el) => {
+          const copy = el.cloneNode(true);
+          copy.querySelectorAll("rt").forEach((rt) => rt.remove());
+          return copy.textContent;
+        })
+        .join(""),
+      speed: listening.slow ? 0.75 : voices.speed,
+      volume: voices.volume / 100,
+    });
+    clearInterval(poll);
+    poll = setInterval(refreshPlayer, 900);
+  } catch (error) {
+    toast(error.message);
+  }
+});

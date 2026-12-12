@@ -60,3 +60,10 @@
     gap: 4px;
   }
 }
+.study .screen-listen {
+  margin: 12px auto 0;
+  display: flex;
+  color: #285dbe;
+  background: #eef5ff;
+  border: none;
+}

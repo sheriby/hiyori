@@ -78,4 +78,32 @@ public class CourseAudio extends Plugin {
         if (file.exists() && !file.delete()) { call.reject("删除失败"); return; }
         call.resolve();
     }
+
+    @PluginMethod public void listen(PluginCall call) {
+        try {
+            JSArray items = call.getArray("clips");
+            String[] clips = new String[items.length()];
+            int index = call.getInt("index", 0);
+            if (index < 0 || index >= clips.length) throw new IllegalArgumentException();
+            for (int i = 0; i < clips.length; i++) {
+                clips[i] = items.getString(i);
+                if (!valid(clips[i])) throw new IllegalArgumentException();
+            }
+            getContext().startService(new android.content.Intent(getContext(), ListeningService.class)
+                .putExtra("clips", clips).putExtra("index", index)
+                .putExtra("title", call.getString("title", "hiyori"))
+                .putExtra("volume", call.getFloat("volume", 1f))
+                .putExtra("speed", call.getFloat("speed", 1f)));
+            call.resolve();
+        } catch (Exception ex) { call.reject("无法开启锁屏连播"); }
+    }
+
+    @PluginMethod public void stop(PluginCall call) {
+        getContext().stopService(new android.content.Intent(getContext(), ListeningService.class));
+        call.resolve();
+    }
+
+    @PluginMethod public void status(PluginCall call) {
+        call.resolve(new JSObject().put("active", ListeningService.active));
+    }
 }

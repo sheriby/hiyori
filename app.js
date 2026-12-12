@@ -1527,6 +1527,7 @@ function toggleAudio(
   gap = 0,
 ) {
   const key = ids.join(",");
+  window.mobileAudio?.stop();
   if (activeAudio === key && activeRate === rate && activePreview === preview) {
     stopSound();
     return;
@@ -2769,6 +2770,7 @@ function listeningPlayer(i, n) {
  <button data-do="chain">连播</button><button data-do="pace">慢速</button>
  <button data-do="script">原文</button><button data-do="trans">译文</button>
  ${story ? '<button data-do="loop-tools">精听</button><button data-do="write-line">听写</button>' : ""}</div><div class="loop-settings" hidden></div><div class="dictate" hidden></div>
+ ${window.mobileAudio ? '<button class="btn screen-listen">锁屏连播</button>' : ""}
  <div class="ear-line" aria-live="polite"></div>
  </section>${story ? "" : next}</div></div>`;
 }
