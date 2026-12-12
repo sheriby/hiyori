@@ -67,3 +67,10 @@
   background: #eef5ff;
   border: none;
 }
+/* Separate WebView layers prevent the revealed example painting over the actions. */
+.word-card .actions,
+.word-card .word-body {
+  transform: translateZ(0);
+  isolation: isolate;
+  background: white;
+}

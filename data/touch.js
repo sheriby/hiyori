@@ -2,23 +2,23 @@
   const main = document.querySelector("main");
   if (!matchMedia("(pointer: coarse), (max-width: 760px)").matches) return;
   let gesture;
-  main.addEventListener("pointerdown", (e) => {
-    const card = e.target.closest(".word-card");
+  main.addEventListener("touchstart", (e) => {
+    const card = e.target.closest(".panel")?.querySelector(".word-card");
     gesture =
-      e.isPrimary &&
-      e.pointerType === "touch" &&
-      card &&
-      !e.target.closest("button,a")
-        ? { card, x: e.clientX, y: e.clientY }
+      e.touches.length === 1 && card && !e.target.closest("button,a")
+        ? { card, x: e.touches[0].clientX, y: e.touches[0].clientY }
         : null;
   });
-  main.addEventListener("pointercancel", () => (gesture = null));
-  main.addEventListener("pointerup", (e) => {
+  main.addEventListener("touchcancel", () => (gesture = null));
+  main.addEventListener("touchend", (e) => {
     if (!gesture) return;
     const { card, x, y } = gesture;
     gesture = null;
-    const dx = e.clientX - x;
-    if (Math.abs(dx) < 65 || Math.abs(dx) < 2 * Math.abs(e.clientY - y)) return;
+    const touch = e.changedTouches[0];
+    const dx = touch.clientX - x;
+    if (Math.abs(dx) < 65 || Math.abs(dx) < 2 * Math.abs(touch.clientY - y))
+      return;
+    if (e.cancelable) e.preventDefault();
     const actions =
       dx > 0
         ? ["learn:1", "grade:1"]
