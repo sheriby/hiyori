@@ -74,6 +74,21 @@ function practiceLayout() {
 }
 function layout() {
   practiceLayout();
+  const card = find(".word-card");
+  if (card) {
+    const mark = find(".panel-head .round");
+    const read = card.querySelector(".sub");
+    if (mark && read) read.append(mark);
+    const skills = card.querySelector(".skill-time");
+    if (skills) {
+      const labels = skills.textContent.split("　").map((text) => {
+        const tag = document.createElement("span");
+        tag.textContent = text;
+        return tag;
+      });
+      skills.replaceChildren(...labels);
+    }
+  }
   const head = find(".flowhead");
   if (!head) return;
   showChat();

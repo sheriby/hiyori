@@ -631,3 +631,46 @@ body:is([data-page="quiz"], [data-page="train"]) #app.study {
   outline: none;
   box-shadow: inset 0 0 0 2px #78b5ff;
 }
+
+#app .panel:has(> .word-card) {
+  padding-top: 20px;
+  overflow-x: hidden;
+}
+#app .word-card .sub {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+#app .word-card .sub :is(.round, .linkbtn) {
+  width: 38px;
+  height: 38px;
+  background: #eff6ff;
+  border-radius: 50%;
+}
+#app .word-card .sub .round.on {
+  background: #dcecff;
+}
+#app .word-card .usage [lang=ja] {
+  line-break: strict;
+  text-wrap: pretty;
+}
+#app .word-card .skill-time {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  flex-wrap: wrap;
+  color: #555967;
+  font-size: 13px;
+}
+#app .word-card .skill-time span {
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: #f3f4f8;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #app .word-card:not(.dragging) {
+    transition: translate 160ms ease-out, rotate 160ms ease-out;
+  }
+}

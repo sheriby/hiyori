@@ -2,18 +2,38 @@
   const main = document.querySelector("main");
   if (!matchMedia("(pointer: coarse), (max-width: 760px)").matches) return;
   let gesture;
+  const canAnimate = matchMedia("(prefers-reduced-motion: no-preference)");
+  function reset() {
+    if (gesture && window.mobileAudio) {
+      gesture.card.classList.remove("dragging");
+      gesture.card.style.removeProperty("translate");
+      gesture.card.style.removeProperty("rotate");
+    }
+    gesture = null;
+  }
   main.addEventListener("touchstart", (e) => {
+    reset();
     const card = e.target.closest(".panel")?.querySelector(".word-card");
     gesture =
       e.touches.length === 1 && card && !e.target.closest("button,a")
         ? { card, x: e.touches[0].clientX, y: e.touches[0].clientY }
         : null;
   });
-  main.addEventListener("touchcancel", () => (gesture = null));
+  main.addEventListener("touchcancel", reset);
+  main.addEventListener("touchmove", (e) => {
+    if (!gesture || !window.mobileAudio || !canAnimate.matches) return;
+    const { card, x, y } = gesture;
+    const dx = e.touches[0].clientX - x;
+    if (Math.abs(dx) < 2 * Math.abs(e.touches[0].clientY - y)) return;
+    const shift = Math.max(-70, Math.min(70, dx * 0.45));
+    card.classList.add("dragging");
+    card.style.translate = shift + "px";
+    card.style.rotate = shift / 22 + "deg";
+  }, { passive: true });
   main.addEventListener("touchend", (e) => {
     if (!gesture) return;
     const { card, x, y } = gesture;
-    gesture = null;
+    reset();
     const touch = e.changedTouches[0];
     const dx = touch.clientX - x;
     if (Math.abs(dx) < 65 || Math.abs(dx) < 2 * Math.abs(touch.clientY - y))
@@ -23,6 +43,7 @@
       dx > 0
         ? ["learn:1", "grade:1"]
         : ["learn:0", "grade:0", "reveal", "flip"];
+    if (window.mobileAudio) navigator.vibrate?.(12);
     card
       .querySelector(actions.map((a) => '[data-do="' + a + '"]').join(","))
       ?.click();
