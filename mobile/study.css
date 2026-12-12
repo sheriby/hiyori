@@ -674,3 +674,39 @@ body:is([data-page="quiz"], [data-page="train"]) #app.study {
     transition: translate 160ms ease-out, rotate 160ms ease-out;
   }
 }
+
+#app.study .grammar-desk .pattern-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #f0f1f6;
+  border-radius: 13px;
+}
+#app .grammar-desk .rule,
+#app .grammar-desk .examples {
+  padding: 14px 4px;
+  overflow: visible;
+  height: auto;
+}
+#app .grammar-desk .example-deck {
+  overflow: visible;
+  flex: auto;
+}
+#app .grammar-desk .page-turn {
+  display: none;
+}
+#app .grammar-desk .contrast {
+  border-radius: 14px;
+  padding: 14px;
+  color: #146454;
+}
+#app .grammar-desk .example-deck article {
+  padding: 17px 0;
+}
+#app .grammar-desk .story-next {
+  justify-content: space-between;
+  padding-block: 10px;
+}
+#app .grammar-desk .story-next .primary {
+  min-height: 46px;
+}

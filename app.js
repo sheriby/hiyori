@@ -2148,6 +2148,7 @@ function displayPage(box, index) {
   box.scrollTop = 0;
 }
 function layoutPages(box, anchor) {
+  if (window.mobileAudio && box.matches(".grammar-desk .example-deck")) return;
   if (!box?.clientHeight) return;
   const rows = [...box.children];
   anchor ??= rows.findIndex((row) => !row.hidden);

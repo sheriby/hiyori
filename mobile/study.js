@@ -112,7 +112,9 @@ function layout() {
   title.onclick = presentCourse;
   more.onclick = tools;
   head.append(controls);
-  const next = find(".story-next a");
+  const grammar = find(".grammar-desk");
+  if (grammar) grammar.append(grammar.querySelector(".story-next"));
+  const next = find(".chapter-bar .story-next a");
   if (next) {
     const forward = document.createElement("a");
     forward.href = next.href;
