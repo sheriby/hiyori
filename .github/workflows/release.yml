@@ -46,19 +46,7 @@ jobs:
           STORE_PASS: ${{ secrets.ANDROID_STORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          set -eu
-          : "${STORE:?}" "${STORE_PASS:?}" "${KEY_ALIAS:?}" "${KEY_PASS:?}"
-          umask 077
-          key="$RUNNER_TEMP/release.jks"
-          trap 'rm -f "$key"' EXIT
-          printf '%s' "$STORE" | base64 --decode > "$key"
-          apk="hiyori-${TAG#v}-android.apk"
-          tools=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
-          "$tools" sign --ks "$key" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASS \
-            --key-pass env:KEY_PASS --out "$apk" android/app/build/outputs/apk/release/app-release-unsigned.apk
-          "$tools" verify "$apk"
-          sha256sum "$apk" > SHA256SUMS
+        run: bash scripts/sign-apk.sh "hiyori-${TAG#v}-android.apk"
       - name: Publish verified files
         env:
           GH_TOKEN: ${{ github.token }}
