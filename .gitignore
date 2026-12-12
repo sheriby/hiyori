@@ -11,3 +11,6 @@ assets/voices/*/w[2356]???.mp3
 
 # Decompressed local search index
 lexicon/cache-*
+
+# Capacitor web bundle
+dist/

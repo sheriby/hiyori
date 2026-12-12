@@ -5,6 +5,19 @@
   "scripts": {
     "dev": "node server.cjs",
     "start": "node server.cjs",
-    "test": "node tests/courses.cjs && node tests/study.cjs && node tests/lexicon.cjs && node tests/insights.cjs"
+    "test": "node tests/courses.cjs && node tests/study.cjs && node tests/lexicon.cjs && node tests/insights.cjs",
+    "android:sync": "node scripts/mobile-build.cjs && cap sync android",
+    "android:apk": "npm run android:sync && cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.7.1",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/core": "^8.7.1",
+    "@capacitor/local-notifications": "^8.3.1",
+    "sql.js": "^1.17.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.7.1",
+    "esbuild": "^0.28.2"
   }
 }
