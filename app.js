@@ -981,6 +981,7 @@ window.addEventListener("storage", (event) => {
   if (event.key !== "otoniwa-voices" || voiceDialog.open) return;
   voices = preferences();
   audio.volume = voices.volume / 100;
+  prepareChapter();
 });
 const voiceDialog = $("#voice-dialog");
 const voiceButton = $("#voice-button");
@@ -1321,6 +1322,54 @@ function updatePlayback() {
   if (active) followLine(box, active);
   syncListening();
 }
+// One speculative request at a time so a tap never waits behind a whole chapter.
+const prepared = new Set();
+let warmQueue = [],
+  warming = false;
+async function warmClips(ids) {
+  if (location.protocol === "file:") return;
+  warmQueue = ids
+    .map((id) => voiceSource(id, voiceFor(id)))
+    .filter((src) => !prepared.has(src));
+  if (warming) return;
+  warming = true;
+  try {
+    while (warmQueue.length && !document.hidden) {
+      const src = warmQueue.shift();
+      if (prepared.has(src)) continue;
+      const result = await fetch(src, { method: "HEAD", priority: "low" });
+      if (!result.ok) break;
+      prepared.add(src);
+    }
+  } catch {
+  } finally {
+    warming = false;
+  }
+}
+let warmTimer;
+function prepareChapter() {
+  clearTimeout(warmTimer);
+  warmQueue = [];
+  const story = app.querySelector("[data-do^='story:']");
+  const ids = story
+    ? storyClips(+story.dataset.do.split(":")[1])
+    : route === "listen"
+      ? listening?.ids
+      : route === "lesson"
+        ? sceneIds(+arg)
+        : route === "flash" &&
+            arg === "lesson" &&
+            app.querySelector(".word-card") &&
+            episodes(+part).length
+          ? storyClips(6 * +part + nextGroup(+part))
+          : null;
+  if (ids)
+    warmTimer = setTimeout(
+      () => warmClips(ids.slice(listening?.index || 0)),
+      350,
+    );
+}
+
 let loadingAudio;
 function stopSound() {
   clearTimeout(loadingAudio);
@@ -1404,16 +1453,23 @@ function toggleAudio(
     if (seek > 0) audio.currentTime = seek;
     audio.playbackRate = rate;
     audio.play().catch(fail);
-    if (/^[pls]/.test(id) && ids[index] && location.protocol !== "file:") {
-      const upcoming = ids[index];
-      fetch(voiceSource(upcoming, voiceFor(upcoming, prefs)), {
-        method: "HEAD",
-      }).catch(() => {});
+    if (!preview && /^[pls]/.test(id)) {
+      clearTimeout(warmTimer);
+      const track =
+        route === "listen"
+          ? listening?.ids
+          : ids.length === 1 && id.startsWith("s")
+            ? storyClips(+id.slice(1).split("-")[0])
+            : ids;
+      const pos = track?.indexOf(id) ?? -1;
+      if (pos >= 0 && track.length > 1) warmClips(track.slice(pos + 1));
     }
   }
   next();
 }
 let scene = nextUnit();
+const previewClips = (i) =>
+  episodes(i).length ? storyClips(i * 6) : sceneIds(i);
 const sceneIds = (i) => LESSONS[i][3].map((_, j) => "l" + i + "-" + j);
 const lessonWords = [
   courseWords(0),
@@ -1468,8 +1524,6 @@ function home() {
       : "开始学习";
   const di = indexDay() % (offsets[stage].g + catalogues[stage][1].length),
     g = GRAMMAR[di];
-const previewClips = (i) =>
-  episodes(i).length ? storyClips(i * 6) : sceneIds(i);
   return (
     head(
       "今日学习",
@@ -2034,62 +2088,6 @@ function replyPractice(n) {
     <p>${esc(task)}</p><p lang="ja">${display(lines[j][0])}${aud("s" + n + "-" + j, "听对方说")}</p>
     <details><summary>参考回答</summary><p lang="ja">${display(lines[j + 1][0])}${aud("s" + n + "-" + (j + 1), "听参考回答")}</p><small>${esc(lines[j + 1][1])}</small></details></div>`;
 }
-function storyReader(n, sectionAction = "") {
-  const i = Math.floor(n / 6),
-    local = n % 6;
-  const story = STORIES[n],
-    ids = storyClips(n);
-
-  const nav = sectionAction ? "" : storyNav(i, local, false);
-  const actions =
-    sectionAction ||
-    (local ? link("上一篇", route + "/" + i + "/" + (local - 1)) : "") +
-      (local < 5
-        ? link(
-            "下一篇 · " + STORIES[n + 1].label + icon("arrow"),
-            route + "/" + i + "/" + (local + 1),
-            "btn primary",
-          )
-        : nextButton(i, 2));
-  const rows = story.lines
-    .map(
-      ([jp, zh], j) => `
-    <div class="dialogline turn-${story.reading ? "read" : j % 2}">
-      <span class="speaker">${story.reading ? pad(j + 1) : story.roles?.[j] || storyNames[j % 2]}</span>
-      <div><div class="jp" lang="ja">${passageText(jp, story.focus ? [story.focus].flat() : [], showRuby)}</div>
-      ${showTrans ? `<div class="hint">${esc(zh)}</div>` : ""}</div>
-      ${aud(ids[j], "播放第" + (j + 1) + "句")}</div>`,
-    )
-    .join("");
-
-  const toggle = (action, label, on) =>
-    `<button data-do="${action}" title="${on ? "隐藏" : "显示"}${label}" aria-pressed="${on}">${label}</button>`;
-  const tools = `<div class="reader-tools">
-
-    ${story.reply ? `<button data-do="reply:${n}">接话练习</button>` : ""}
-    ${story.tip ? `<button data-do="tips:${n}">提示</button>` : ""}</div>`;
-  return `<div class="narrow reader wide-study">
-    ${sectionAction ? "" : `<div class="chapter-bar">${nav}<div class="actions story-next">${actions}</div></div>`}
-    <div class="reading-desk">
-    <section class="panel story-panel" data-book="story-${n}">
-      <div class="story-head">
-        <h2 lang="ja">${showRuby ? ruby(story.title) : esc(plain(story.title))}</h2>
-        <div class="read-controls">
-          ${btn(icon("play") + "连播", "story:" + n, "primary")}${btn("慢速", "story-slow:" + n)}
-          <div class="read-switches">${toggle("trans", "译文", showTrans)}${toggle("ruby", "假名", showRuby)}</div>
-        </div>
-      </div>
-      ${story.note ? `<p class="scene-intro">${esc(story.note)}</p>` : ""}
-      <div class="scene-lines">${rows}</div>
-      <div class="story-foot">${tools}${sectionAction}</div>
-    </section>${storyGloss(n)}</div></div>`;
-}
-let patternIndex = 0;
-function firstGrammar() {
-  const n = patternIndex,
-    point = FIRST_PATTERNS[n],
-    g = PLAN[0][n][1][0];
-  return `<div class="narrow wide-study grammar-desk">
 const storyWords = new Map();
 STORIES.forEach(({ lines }, s) =>
   lines.forEach(([, , hits], j) => {
@@ -2152,6 +2150,62 @@ function episodeGrammar(i) {
  <div class="page-body example-deck">${examples.map(([jp, zh, clip, term], j) => `<article><small>${pad(j + 1)}</small><div><div class="jp" lang="ja"><span>${term ? passageText(jp, [term]) : ruby(jp)}</span>${aud(clip, "朗读")}</div><p>${esc(zh)}</p></div></article>`).join("")}</div></section></div>`;
 }
 
+function storyReader(n, sectionAction = "") {
+  const i = Math.floor(n / 6),
+    local = n % 6;
+  const story = STORIES[n],
+    ids = storyClips(n);
+
+  const nav = sectionAction ? "" : storyNav(i, local, false);
+  const actions =
+    sectionAction ||
+    (local ? link("上一篇", route + "/" + i + "/" + (local - 1)) : "") +
+      (local < 5
+        ? link(
+            "下一篇 · " + STORIES[n + 1].label + icon("arrow"),
+            route + "/" + i + "/" + (local + 1),
+            "btn primary",
+          )
+        : nextButton(i, 2));
+  const rows = story.lines
+    .map(
+      ([jp, zh], j) => `
+    <div class="dialogline turn-${story.reading ? "read" : j % 2}">
+      <span class="speaker">${story.reading ? pad(j + 1) : story.roles?.[j] || storyNames[j % 2]}</span>
+      <div><div class="jp" lang="ja">${passageText(jp, story.focus ? [story.focus].flat() : [], showRuby)}</div>
+      ${showTrans ? `<div class="hint">${esc(zh)}</div>` : ""}</div>
+      ${aud(ids[j], "播放第" + (j + 1) + "句")}</div>`,
+    )
+    .join("");
+
+  const toggle = (action, label, on) =>
+    `<button data-do="${action}" title="${on ? "隐藏" : "显示"}${label}" aria-pressed="${on}">${label}</button>`;
+  const tools = `<div class="reader-tools">
+
+    ${story.reply ? `<button data-do="reply:${n}">接话练习</button>` : ""}
+    ${story.tip ? `<button data-do="tips:${n}">提示</button>` : ""}</div>`;
+  return `<div class="narrow reader wide-study">
+    ${sectionAction ? "" : `<div class="chapter-bar">${nav}<div class="actions story-next">${actions}</div></div>`}
+    <div class="reading-desk">
+    <section class="panel story-panel" data-book="story-${n}">
+      <div class="story-head">
+        <h2 lang="ja">${showRuby ? ruby(story.title) : esc(plain(story.title))}</h2>
+        <div class="read-controls">
+          ${btn(icon("play") + "连播", "story:" + n, "primary")}${btn("慢速", "story-slow:" + n)}
+          <div class="read-switches">${toggle("trans", "译文", showTrans)}${toggle("ruby", "假名", showRuby)}</div>
+        </div>
+      </div>
+      ${story.note ? `<p class="scene-intro">${esc(story.note)}</p>` : ""}
+      <div class="scene-lines">${rows}</div>
+      <div class="story-foot">${tools}${sectionAction}</div>
+    </section>${storyGloss(n)}</div></div>`;
+}
+let patternIndex = 0;
+function firstGrammar() {
+  const n = patternIndex,
+    point = FIRST_PATTERNS[n],
+    g = PLAN[0][n][1][0];
+  return `<div class="narrow wide-study grammar-desk">
     <div class="rule-column">
       <div class="story-tabs pattern-tabs">${FIRST_PATTERNS.map((_, j) => btn(esc(GRAMMAR[PLAN[0][j][1][0]][0]), "pattern:" + j, n === j ? "chosen" : "")).join("")}</div>
       <section class="panel rule">
@@ -2177,62 +2231,6 @@ function episodeGrammar(i) {
       </div>
     </section></div>`;
 }
-function firstQuiz() {
-  return FIRST_CHECK.map(([kind, s, j, stem, options, why, grammar], idx) => {
-    const [jp] = STORIES[s].lines[j];
-    return {
-      id: "first-day-" + idx,
-      type: "story",
-      kind,
-      i: 0,
-      media: null,
-      grammar,
-      stem,
-      opts: shuffled(options),
-      ans: options[0],
-      why,
-      clip: kind === "听力" ? "s" + s + "-" + j : null,
-      reading: ["阅读", "口语"].includes(kind) ? ruby(jp) : "",
-      source: [s, j],
-    };
-  });
-}
-function storyFeedback(q) {
-  const [s, j] = q.source,
-    [jp, zh] = STORIES[s].lines[j];
-  return `<div class="usage"><div lang="ja">${ruby(jp)}${aud("s" + s + "-" + j, "重听原句")}</div><small>${zh}</small></div>`;
-}
-
-function listeningPlayer(i, n) {
-  const local = n;
-  n += i * 6;
-  const story = STORIES[n];
-  const lines = story ? story.lines : LESSONS[i][3];
-  listening ??= {
-    lines,
-    ids: story ? storyClips(n) : sceneIds(i),
-    index: 0,
-    slow: false,
-  };
-  const next =
-    story && local < 5
-      ? link(
-          "下一篇 · " + STORIES[n + 1].label + icon("arrow"),
-          "listen/" + i + "/" + (local + 1),
-          "btn primary",
-        )
-      : nextButton(i, 4);
-  return `<div class="narrow listening">
- ${story ? `<div class="chapter-bar">${storyNav(i, local, true)}<div class="actions story-next">${next}</div></div>` : ""}
- <div class="player-space"><section class="panel ear">
- <div class="ear-heading"><h2 lang="ja">${story ? ruby(story.title) : LESSONS[i][1]}</h2><span aria-live="polite"></span></div>
- <div class="segments">${lines.map((_, j) => `<button data-do="seek:${j}" aria-label="切换到第 ${j + 1} 句"></button>`).join("")}</div>
- <div class="transport">
- <button data-do="seek-prev" aria-label="上一句">${icon("chev")}</button>
- <button data-do="hear"></button>
- <button data-do="seek-next" aria-label="下一句">${icon("chev")}</button>
- </div>
- <div class="ear-controls">
 function episodeQuiz(i) {
   const result = [],
     scenes = episodes(i);
@@ -2347,6 +2345,62 @@ function episodeQuiz(i) {
   return result;
 }
 
+function firstQuiz() {
+  return FIRST_CHECK.map(([kind, s, j, stem, options, why, grammar], idx) => {
+    const [jp] = STORIES[s].lines[j];
+    return {
+      id: "first-day-" + idx,
+      type: "story",
+      kind,
+      i: 0,
+      media: null,
+      grammar,
+      stem,
+      opts: shuffled(options),
+      ans: options[0],
+      why,
+      clip: kind === "听力" ? "s" + s + "-" + j : null,
+      reading: ["阅读", "口语"].includes(kind) ? ruby(jp) : "",
+      source: [s, j],
+    };
+  });
+}
+function storyFeedback(q) {
+  const [s, j] = q.source,
+    [jp, zh] = STORIES[s].lines[j];
+  return `<div class="usage"><div lang="ja">${ruby(jp)}${aud("s" + s + "-" + j, "重听原句")}</div><small>${zh}</small></div>`;
+}
+
+function listeningPlayer(i, n) {
+  const local = n;
+  n += i * 6;
+  const story = STORIES[n];
+  const lines = story ? story.lines : LESSONS[i][3];
+  listening ??= {
+    lines,
+    ids: story ? storyClips(n) : sceneIds(i),
+    index: 0,
+    slow: false,
+  };
+  const next =
+    story && local < 5
+      ? link(
+          "下一篇 · " + STORIES[n + 1].label + icon("arrow"),
+          "listen/" + i + "/" + (local + 1),
+          "btn primary",
+        )
+      : nextButton(i, 4);
+  return `<div class="narrow listening">
+ ${story ? `<div class="chapter-bar">${storyNav(i, local, true)}<div class="actions story-next">${next}</div></div>` : ""}
+ <div class="player-space"><section class="panel ear">
+ <div class="ear-heading"><h2 lang="ja">${story ? ruby(story.title) : LESSONS[i][1]}</h2><span aria-live="polite"></span></div>
+ <div class="segments">${lines.map((_, j) => `<button data-do="seek:${j}" aria-label="切换到第 ${j + 1} 句"></button>`).join("")}</div>
+ <div class="transport">
+ <button data-do="seek-prev" aria-label="上一句">${icon("chev")}</button>
+ <button data-do="hear"></button>
+ <button data-do="seek-next" aria-label="下一句">${icon("chev")}</button>
+ </div>
+ <div class="ear-controls">
  <button data-do="chain">连播</button><button data-do="pace">慢速</button>
  <button data-do="script">原文</button><button data-do="trans">译文</button>
  </div>
@@ -2356,6 +2410,7 @@ function episodeQuiz(i) {
 function selectSentence(index) {
   if (listening.index === index) return;
   listening.index = index;
+  if (!activeClip) prepareChapter();
   showScript = showTrans = false;
 }
 function syncListening() {
@@ -2586,6 +2641,7 @@ function explainFocus(i) {
 }
 function lessonGrammar(i) {
   if (i === 0) return firstGrammar();
+  if (episodes(i).length) return episodeGrammar(i);
   const [j, expr] = FOCUS[i],
     [sentence, zh] = LESSONS[i][3][j],
     gi = LESSONS[i][2],
@@ -2641,7 +2697,6 @@ function verbGuide() {
     ["する", "します", "しない", "して", "した"],
     ["来る", "来ます", "来ない", "来て", "来た"],
   ];
-  if (episodes(i).length) return episodeGrammar(i);
   return (
     '<details class="phonetics"><summary>动词变形速查</summary><p>一类动词按词尾变化。二类动词去掉最后的「る」再接词尾。三类动词「する、来る」要单独记。</p><div class="table-scroll"><table><thead><tr><th>辞书形</th><th>ます形</th><th>ない形</th><th>て形</th><th>た形</th></tr></thead><tbody>' +
     forms
@@ -3550,6 +3605,7 @@ function render(reset = true) {
     );
   updatePlayback();
   playCurrent();
+  prepareChapter();
   document.title =
     (flow
       ? unitName(flow.i) + " · " + LESSONS[flow.i][0]
