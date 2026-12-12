@@ -1888,6 +1888,9 @@ function scoped(k, i) {
   return filter === "all" || levelOf(k, i) === filter;
 }
 function catalog() {
+  const levelTag = (kind, i) => window.lessonBadge && filter === "all"
+    ? `<span class="level-tag">${levelOf(kind, i)}</span>`
+    : "";
   let filtered = [],
     rows = "",
     due = 0,
@@ -1905,10 +1908,9 @@ function catalog() {
         .map(
           (i) =>
             '<div class="listrow"><div><div class="word" lang="ja">' +
-            wordLabel(WORDS[i][0], WORDS[i][0], WORDS[i][1]) +
+            wordLabel(WORDS[i][0], WORDS[i][0], WORDS[i][1]) + levelTag("w", i) +
             '</div><span class="reading">' +
-            levelOf("w", i) +
-            " · " +
+            (window.lessonBadge ? "" : levelOf("w", i) + " · ") +
             wordLabel(WORDS[i][1], WORDS[i][0], WORDS[i][1]) +
             '</span></div><span class="gloss">' +
             esc(WORDS[i][2]) +
@@ -1948,10 +1950,10 @@ function catalog() {
             (episodes(i).length ? "lesson/" + i : stepUrl(i, nextStep(i))) +
             '"><span class="chip">' +
             (window.lessonBadge
-              ? window.lessonBadge(unitName(i), levelOf("l", i), pad(localId("l", i) + 1), filter === "all", finished(i))
+              ? window.lessonBadge(unitName(i), pad(localId("l", i) + 1), finished(i))
               : unitName(i) + (finished(i) ? " ✓" : "")) +
             "</span><h3>" +
-            LESSONS[i][0] +
+            LESSONS[i][0] + levelTag("l", i) +
             '</h3><small lang="ja">' +
             passageText(LESSONS[i][1]) +
             "</small></a>",
@@ -1973,11 +1975,11 @@ function catalog() {
             '<a class="tile" href="#point/' +
             i +
             '"><span class="chip">' +
-            levelOf("g", i) +
-            " · " +
-            pad(localId("g", i) + 1) +
+            (window.lessonBadge
+              ? window.lessonBadge(levelOf("g", i) + " 语法", pad(localId("g", i) + 1))
+              : levelOf("g", i) + " · " + pad(localId("g", i) + 1)) +
             '</span><h3 lang="ja">' +
-            passageText(GRAMMAR[i][0]) +
+            passageText(GRAMMAR[i][0]) + levelTag("g", i) +
             "</h3><small>" +
             esc(GRAMMAR[i][1]) +
             "</small></a>",

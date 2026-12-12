@@ -186,7 +186,7 @@ function refresh() {
 new MutationObserver(refresh).observe(main, { childList: true });
 
 // Render during catalog creation so search results use the same numbering.
-window.lessonBadge = (title, level, number, mixed, done) =>
+window.lessonBadge = (title, number, done) =>
   `<span class="lesson-number" aria-label="${title}${done ? " 已完成" : ""}">
-    ${mixed ? `<span>${level}</span>` : ""}${number}${done ? icon("check") : ""}
+    ${number}${done ? icon("check") : ""}
   </span>`;
