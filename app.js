@@ -1896,7 +1896,7 @@ const lessonBadge = (title, number, done) =>
 function lessonCover(i) {
   if (window.mobileAudio || owners.l[i] !== 0) return "";
   const cell = localId("l", i) % 9;
-  return `<span aria-hidden="true" class="lesson-cover" style="background-image:url(assets/n5-${i < 9 ? "01-09" : "10-18"}.jpg);background-position:${cell % 3 * 50}% ${Math.floor(cell / 3) * 50}%"></span>`;
+  return `<i aria-hidden="true" class="lesson-cover" style="background-image:url(assets/n5-${i < 9 ? "01-09" : "10-18"}.jpg);background-position:${cell % 3 * 50}% ${Math.floor(cell / 3) * 50}%"></i>`;
 }
 function catalog() {
   const levelTag = (kind, i) => filter === "all"
@@ -2108,6 +2108,14 @@ function episodes(i) {
 }
 const storyClips = (n) => STORIES[n].lines.map((_, j) => `s${n}-${j}`);
 const storyNames = ["凛", "美绪"];
+function speakerLabel(story, j) {
+  if (story.reading) return pad(j + 1);
+  const name = story.roles?.[j] || storyNames[j % 2];
+  const portrait = { 凛: "rin", 美绪: "mio", 老师: "teacher" }[name];
+  return portrait && !window.mobileAudio
+    ? `<img src="assets/avatar-${portrait}.svg" alt="${esc(name)}" title="${esc(name)}">`
+    : esc(name);
+}
 function storyNav(i, n, listening) {
   return (
     '<div class="story-tabs">' +
@@ -2491,7 +2499,7 @@ function storyReader(n, sectionAction = "") {
     .map(
       ([jp, zh], j) => `
     <div class="dialogline turn-${story.reading ? "read" : j % 2}">
-      <span class="speaker">${story.reading ? pad(j + 1) : story.roles?.[j] || storyNames[j % 2]}</span>
+      <span class="speaker">${speakerLabel(story, j)}</span>
       <div><div class="jp" lang="ja">${sentenceHTML(n, j)}</div>
       ${showTrans ? `<div class="hint">${esc(zh)}</div>` : ""}</div>
       ${aud(ids[j], "播放第" + (j + 1) + "句")}</div>`,
@@ -2770,7 +2778,7 @@ function listeningPlayer(i, n) {
   return `<div class="narrow listening">
  ${story ? `<div class="chapter-bar">${storyNav(i, local, true)}<div class="actions story-next">${next}</div></div>` : ""}
  <div class="player-space"><section class="panel ear">
- <div class="ear-heading"><h2 lang="ja">${passageText(story ? story.title : LESSONS[i][1])}</h2><div class="sentence-save"></div><span aria-live="polite"></span></div>
+ <div class="ear-heading">${lessonCover(i)}<h2 lang="ja">${passageText(story ? story.title : LESSONS[i][1])}</h2><div class="sentence-save"></div><span aria-live="polite"></span></div>
  <div class="segments">${lines.map((_, j) => `<button data-do="seek:${j}" aria-label="切换到第 ${j + 1} 句"></button>`).join("")}</div>
  <div class="transport">
  <button data-do="seek-prev" aria-label="上一句">${icon("chev")}</button>

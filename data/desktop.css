@@ -157,3 +157,42 @@
   .desktop.study .drill:has(.drill-result) { padding-block: 20px }
   .desktop.study .panel:has(.options) .feedback { border-radius: 12px; border: none }
 }
+
+@media (min-width: 900px) {
+  body:has(.desktop > .lex) {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    height: 100dvh;
+  }
+  .desktop:has(> .lex) { min-height: 0; padding-block: 20px }
+  #app.desktop > .lex { height: 100%; min-height: 0 }
+  .desktop:has(> .lex) + footer { display: none }
+  .desktop .lex-detail { padding: 24px clamp(24px, 3vw, 44px) }
+  .desktop .scene-lines .speaker:has(img) {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: none;
+  }
+  .desktop .speaker img { width: 100%; border-radius: inherit }
+  .desktop .current .speaker img { outline: 2px solid var(--blue); outline-offset: 2px }
+  .desktop .scene-lines .dialogline:hover { background-color: #f6f9ff }
+  .desktop .ear-heading .lesson-cover {
+    width: 72px;
+    flex: none;
+    margin-right: 18px;
+    border-radius: 16px;
+  }
+  .desktop .ear-heading h2 { min-width: 0; overflow-wrap: anywhere }
+  .desktop .ear-heading > span { white-space: nowrap }
+  .desktop .ear .segments { margin-top: 16px }
+  .desktop .player-space .ear { margin-top: max(0px, 44cqh - 195px); border-radius: 22px }
+  .desktop .word-copy .sub .linkbtn {
+    width: 36px;
+    height: 36px;
+    background: #eff5ff;
+    border-radius: 50%;
+    vertical-align: middle;
+  }
+  .desktop .word-copy .sub .linkbtn:hover { background: #dfeaff }
+}

@@ -41,7 +41,7 @@ function showChat() {
     const name = speaker.textContent;
     const image = document.createElement("img");
     image.alt = "";
-    image.src = "assets/avatars/" + portraits[name] + ".svg";
+    image.src = "assets/avatar-" + portraits[name] + ".svg";
     play.classList.add("chat-avatar");
     play.setAttribute("aria-label", name + "，" + play.getAttribute("aria-label"));
     play.replaceChildren(image);
