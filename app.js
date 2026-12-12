@@ -1617,7 +1617,6 @@ function home() {
         "</section>" +
         link("全部课程 " + icon("chev"), "roadmap", "section-link"),
     ) +
-    stageBar() +
     '<section class="hero"><div class="hero-copy"><div class="eyebrow"><span class="tag">' +
     icon("book") +
     unitName(i) +
