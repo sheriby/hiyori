@@ -29,3 +29,5 @@ assert.doesNotMatch(manual, /contents: write|gh release|git tag|^  push:/m);
 for (const workflow of [manual, readFileSync(".github/workflows/release.yml", "utf8")]) {
   assert.match(workflow, /bash scripts\/sign-apk.sh/);
 }
+const signing = readFileSync("scripts/sign-apk.sh", "utf8");
+assert.match(signing, /build-tools\/36\.0\.0\/apksigner/);
