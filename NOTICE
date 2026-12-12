@@ -1,0 +1,31 @@
+Hiyori
+Copyright 2026 sheriby and Hiyori contributors
+
+Original Hiyori source code is licensed under the Apache License, Version 2.0.
+See LICENSE. This grant does not relicense the following materials.
+
+Course and dictionary data
+  See data/NOTICE.md for source credits, adaptations and applicable terms,
+  including CC BY-SA 4.0. The SQLite dictionary is a derived data file.
+
+Synthesized speech
+  VOICEVOX:四国めたん
+  VOICEVOX:雨晴はう
+  VOICEVOX:春日部つむぎ
+  https://voicevox.hiroshiba.jp/term/
+  https://github.com/VOICEVOX/voicevox_vvm/blob/main/TERMS.txt
+  https://zunko.jp/con_ongen_kiyaku.html
+  https://amehau.com/rules/amehare-hau-rule
+  https://tsumugi-official.studio.site/rule
+  The VOICEVOX engine and voice models are not bundled.
+
+Third-party software
+  data/fsrs.js includes ts-fsrs, copyright 2025 Open Spaced Repetition.
+  Its MIT license is reproduced in that file. The Gradle wrapper and other
+  dependencies retain their upstream licenses. The Android web bundle
+  includes the sql.js license in sql-js-license.txt.
+
+Artwork and identity
+  The Apache license for the code does not grant separate rights to the
+  Hiyori name, marks, illustrations, avatars or screenshots. See
+  assets/illustrations.md and assets/n5-covers.md for artwork provenance.

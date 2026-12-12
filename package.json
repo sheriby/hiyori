@@ -23,5 +23,10 @@
   },
   "browser": {
     "./scripts/sqlite.cjs": "./mobile/sqlite.js"
+  },
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sheriby/hiyori.git"
   }
 }
