@@ -24,22 +24,28 @@ const assert = require("node:assert/strict");
       await page.locator(".chain,.unitgroup,main .stages,.home-weak").count(),
       0,
     );
+    let baseline;
     for (const [width, height] of [
       [1478, 950],
+      [1478, 1080],
       [1440, 800],
       [1280, 720],
     ]) {
       await page.setViewportSize({ width, height });
-      const { gap, overflow } = await page.evaluate(() => ({
-        gap:
-          innerHeight -
-          document.querySelector(".dashboard").getBoundingClientRect().bottom,
+      const { rows, overflow } = await page.evaluate(() => ({
+        rows: [".home-main", ".home-stats"].map(
+          (selector) => document.querySelector(selector).offsetHeight,
+        ),
         overflow: document.documentElement.scrollHeight - innerHeight,
       }));
-      assert.ok(
-        gap >= 0 && gap <= 48,
-        "Unexpected space below dashboard: " + gap,
-      );
+      if (width === 1478) {
+        baseline ??= rows;
+        assert.deepEqual(
+          rows,
+          baseline,
+          "Cards should not stretch on tall screens",
+        );
+      }
       assert.equal(overflow, 0);
     }
     assert.equal(await page.locator(".heatmap i").count(), 112);
