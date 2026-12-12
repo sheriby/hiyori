@@ -1,5 +1,6 @@
 const prepareWord = require("./scripts/word-voice.cjs");
 const { styles, cacheClip } = require("./scripts/voice-data.cjs");
+const bundled = new Set(require("./assets/n5-audio.json"));
 const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -80,7 +81,7 @@ http
       const target = cacheClip(clip);
       const dir = path.join(__dirname, ".voicevox/cache", actor);
       const cached = path.join(dir, target + ".mp3");
-      if (target !== clip || !fs.existsSync(file)) {
+      if ((target !== clip && !bundled.has(name)) || !fs.existsSync(file)) {
         if (!fs.existsSync(cached)) await prepareWord(name);
         if (fs.existsSync(cached)) file = cached;
         else if (!fs.existsSync(file)) file = path.join(dir, clip + ".mp3");

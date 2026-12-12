@@ -42,14 +42,21 @@ const { lookup } = require("../scripts/voice-data.cjs");
     for (const clips of files)
       for (const file of clips)
         assert.ok(lookup(file.split("/").pop().slice(0, -4)), file);
-    if (process.env.STARTER_PACK)
-      assert.deepEqual(
-        await page.evaluate(
-          (paths) => paths.filter((p) => !mobileAudio.source(p)),
-          files.slice(0, 2).flat(),
-        ),
-        [],
-      );
+    const n5 = await page.evaluate((lessons) => {
+      const paths = [
+        ...lessons.flat(),
+        ...kana.flat().map(k => voiceSource(k.id, voices.reader).split("?")[0]),
+        ...N5_DAILY.map((_, i) => voiceSource("d" + i, voices.reader).split("?")[0]),
+        ...VOICE_STYLES.map(({id}) => voiceSource("demo", id).split("?")[0]),
+      ];
+      return [...new Set(paths)].sort();
+    }, files.slice(0, 18));
+    assert.deepEqual(n5, require("../assets/n5-audio.json"));
+    const missing = await page.evaluate(
+      paths => paths.filter(p => !mobileAudio.source(p)), n5,
+    );
+    assert.equal(missing.length, 0, "Missing offline audio " + missing.slice(0, 3));
+    assert.ok(await page.evaluate(() => bundledAudio.every(p => !p.includes("/x"))));
     await page.evaluate(() => location.hash = "dictionary");
     const search = page.locator("#app .lex input");
     await search.fill("天気");

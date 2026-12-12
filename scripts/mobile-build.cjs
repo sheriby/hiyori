@@ -48,7 +48,11 @@ fs.copyFileSync("node_modules/sql.js/LICENSE", out + "/sql-js-license.txt");
 
 // Bundle course clips only. Never export personal dictionary lookups.
 const { cacheClip, styles } = require("./voice-data.cjs");
-const bundled = [];
+const bundled = new Set(require("../assets/n5-audio.json"));
+for (const path of bundled) {
+  fs.mkdirSync(out + "/" + path.slice(0, path.lastIndexOf("/")), { recursive: true });
+  fs.copyFileSync(path, out + "/" + path);
+}
 for (const actor of styles.keys()) {
   const dir = ".voicevox/cache/" + actor;
   if (!fs.existsSync(dir)) continue;
@@ -58,14 +62,15 @@ for (const actor of styles.keys()) {
     )?.[1];
     if (!clip || filename !== cacheClip(clip) + ".mp3") continue;
     const path = "assets/voices/" + actor + "/" + clip + ".mp3";
+    if (bundled.has(path)) continue;
     fs.mkdirSync(out + "/assets/voices/" + actor, { recursive: true });
     fs.copyFileSync(dir + "/" + filename, out + "/" + path);
-    bundled.push(path);
+    bundled.add(path);
   }
 }
 fs.writeFileSync(
   out + "/bundled.js",
-  "window.bundledAudio=" + JSON.stringify(bundled) + ";",
+  "window.bundledAudio=" + JSON.stringify([...bundled]) + ";",
 );
 fs.writeFileSync(
   out + "/index.html",
