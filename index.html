@@ -9,12 +9,14 @@
     <link rel="stylesheet" href="style.css" />
     <script defer src="data/words.js"></script>
     <script defer src="data/grammar.js"></script>
+    <script defer src="data/first-day.js"></script>
     <script defer src="data/lessons.js"></script>
     <script defer src="data/n4.js"></script>
     <script defer src="data/advanced.js"></script>
     <script defer src="data/context.js"></script>
     <script defer src="data/plan.js"></script>
     <script defer src="data/passages.js"></script>
+    <script defer src="data/voices.js"></script>
     <script defer src="app.js"></script>
   </head>
   <body>
@@ -37,7 +39,8 @@
             id="voice-button"
             type="button"
             aria-haspopup="dialog"
-            aria-label="声线设置"
+            aria-label="声线设置与音量"
+            title="声线与音量"
             data-do="voices"
           ></button>
         </div>
@@ -48,8 +51,10 @@
       <span>日和 <small>HIYORI</small></span
       ><a href="#sources">学习资料来源 ↗</a>
     </footer>
+    <dialog id="study-dialog" aria-labelledby="tool-name"></dialog>
+    <dialog id="index-dialog" aria-label="本课目录"></dialog>
     <dialog id="stage-dialog" aria-label="学习阶段"></dialog>
-    <dialog id="voice-dialog" aria-label="声线设置"></dialog>
+    <dialog id="voice-dialog" aria-label="声线设置与音量"></dialog>
     <div id="toast" role="status"></div>
   </body>
 </html>

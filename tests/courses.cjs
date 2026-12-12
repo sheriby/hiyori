@@ -3,7 +3,15 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 const root = path.resolve(__dirname, "..");
-const code = ["words", "grammar", "lessons", "n4", "advanced", "context"]
+const code = [
+  "words",
+  "grammar",
+  "first-day",
+  "lessons",
+  "n4",
+  "advanced",
+  "context",
+]
   .map((file) => fs.readFileSync(path.join(root, "data", file + ".js"), "utf8"))
   .join("\n");
 const data = vm.runInNewContext(
@@ -69,7 +77,7 @@ for (const [level, nWords, nGrammar, base] of [
     lines.forEach((line, j) => {
       fields(line, 2);
       plain(line[0]);
-      clips.add("l" + (base + i) + "-" + j);
+      if (base + i !== 0) clips.add("l" + (base + i) + "-" + j);
     });
     if (level === "N4") {
       const [ref, ids] = data.N4_META[i];
@@ -143,7 +151,8 @@ assert.ok(
 );
 const issues = [];
 let cached = 0;
-for (const v of [2, 3, 8]) {
+const bundledVoices = [2, 8];
+for (const v of bundledVoices) {
   const folder = path.join(root, "assets", "voices", String(v));
   const samples = new Set(fs.readdirSync(folder));
   const lead = fs
@@ -169,8 +178,8 @@ for (const v of [2, 3, 8]) {
 assert.equal(issues.length, 0, issues.slice(0, 4).join(", "));
 console.log(
   cached,
-  "audio files checked across three voices, including",
-  clips.size * 3,
+  "audio files checked across bundled voices, including",
+  clips.size * bundledVoices.length,
   "required lesson and core audio files",
 );
 
@@ -221,7 +230,9 @@ console.log(
   "grammar points",
 );
 const { PASSAGES, PASSAGE_FOCUS } = vm.runInNewContext(
-  fs.readFileSync(path.join(root, "data/passages.js"), "utf8") +
+  code +
+    "\n" +
+    fs.readFileSync(path.join(root, "data/passages.js"), "utf8") +
     "\n({PASSAGES,PASSAGE_FOCUS})",
 );
 const sections = inventory.PLAN.flat();
@@ -231,7 +242,11 @@ const usedWords = new Set();
 let count = 0;
 for (const [k, rows] of PASSAGES.entries()) {
   const [ws, gs] = sections[k];
-  assert.ok(rows.length >= 2 && rows.length <= 4);
+  assert.ok(
+    k < 4
+      ? rows.length >= 8 && rows.length <= 12
+      : rows.length >= 2 && rows.length <= 4,
+  );
   assert.equal(PASSAGE_FOCUS[k].length, gs.length);
   for (const t of PASSAGE_FOCUS[k])
     assert.ok(t && rows.some(([jp]) => plain(jp).includes(t)), k + " " + t);
@@ -249,6 +264,7 @@ for (const [k, rows] of PASSAGES.entries()) {
     }
   }
   assert.ok(linked.size);
+  if (k < 4) assert.equal(linked.size, ws.length);
 }
 console.log(
   PASSAGES.length,
@@ -259,4 +275,74 @@ console.log(
   "matched vocabulary IDs,",
   count,
   "grammar occurrences",
+);
+
+// Every selectable style and course clip must resolve without pre-rendering audio.
+const { styles, lookup } = require("../scripts/voice-data.cjs");
+assert.deepEqual(
+  [...styles.keys()].map(Number).sort((a, b) => a - b),
+  [0, 2, 4, 6, 8, 10, 36, 37],
+);
+assert.deepEqual(new Set(styles.values()), new Set([0, 5]));
+assert.equal(styles.get("0"), 0);
+assert.equal(lookup("w999999"), undefined);
+assert.equal(lookup("p0-999"), undefined);
+const playable = new Set([...clips, ...dictionary, "demo"]);
+playable.delete("sample");
+PASSAGES.forEach((rows, i) =>
+  rows.forEach((_, j) => playable.add("p" + i + "-" + j)),
+);
+for (const clip of playable) {
+  const pair = lookup(clip);
+  assert.ok(
+    pair &&
+      pair.length === 2 &&
+      pair.every((t) => typeof t === "string" && t.trim().length),
+    clip,
+  );
+}
+console.log(
+  styles.size,
+  "voice styles,",
+  playable.size,
+  "synthesis inputs checked",
+);
+
+const { FIRST_DAY, FIRST_PATTERNS, FIRST_CHECK, FIRST_GLOSS } =
+  vm.runInNewContext(
+    code + "\n({FIRST_DAY, FIRST_PATTERNS, FIRST_CHECK, FIRST_GLOSS})",
+  );
+assert.equal(FIRST_DAY.length, 6);
+assert.equal(FIRST_DAY.filter((scene) => scene.reading).length, 1);
+assert.equal(FIRST_PATTERNS.length, 4);
+assert.equal(FIRST_CHECK.length, 20);
+FIRST_DAY.forEach((scene, s) => {
+  assert.ok(scene.lines.length >= 8 && scene.lines.length <= 12);
+  if (scene.reply) assert.ok(scene.lines[scene.reply[0] + 1]);
+  assert.ok(FIRST_GLOSS[s].length);
+  scene.lines.forEach(([jp, zh, hits], j) => {
+    fields([plain(jp), zh], 2);
+    const [text] = lookup("s" + s + "-" + j);
+    assert.ok(text && !/[{}|]/.test(text));
+    for (const [w, form] of Object.entries(hits || {}))
+      assert.equal(form, data.N5_WORDS[w][0]);
+  });
+});
+FIRST_PATTERNS.forEach(({ examples }, i) => {
+  assert.equal(examples.length, 5);
+  for (const [s, j, expr, note] of examples) {
+    assert.ok(plain(FIRST_DAY[s].lines[j][0]).includes(expr) && note);
+    assert.ok(expr.includes(["です", "は", "ね", "よ"][i]));
+  }
+});
+for (const [kind, s, j, stem, opts, why, g] of FIRST_CHECK) {
+  fields([kind, stem, why], 3);
+  options(opts);
+  assert.ok(FIRST_DAY[s].lines[j]);
+  if (g != null) assert.ok(inventory.PLAN[0][s][1].includes(g));
+}
+console.log(
+  "First lesson:",
+  FIRST_DAY.flatMap((s) => s.lines).length,
+  "lines, 20 annotated examples and 20 review questions",
 );

@@ -6,7 +6,8 @@ const { createInterface } = require("node:readline");
 const root = path.resolve(__dirname, "..");
 const python = path.join(root, ".voicevox/bin/python");
 const pending = new Map();
-let reader, idle, vocabulary, passages;
+const { styles, lookup } = require("./voice-data.cjs");
+let reader, idle;
 function start() {
   const child = spawn(python, [path.join(__dirname, "word-voice.py")], {
     stdio: ["pipe", "pipe", "inherit"],
@@ -31,44 +32,12 @@ function start() {
   return child;
 }
 module.exports = function cache(file) {
-  const match = /^assets\/voices\/([238])\/(w\d{4}|p\d{1,3}-[0-3])\.mp3$/.exec(
-    file,
-  );
-  if (!match || !fs.existsSync(python)) return;
-  const actor = Number(match[1]),
-    clip = match[2];
+  const match = /^assets\/voices\/(\d+)\/(\w+(?:-\d+)?)\.mp3$/.exec(file);
+  if (!match || !styles.has(match[1]) || !fs.existsSync(python)) return;
+  const [, actor, clip] = match;
   const key = actor + "/" + clip;
-  let word;
-  if (clip.startsWith("p")) {
-    if (!passages) {
-      const source = fs.readFileSync(
-        path.join(root, "data/passages.js"),
-        "utf8",
-      );
-      passages = require("node:vm").runInNewContext(source + "\nPASSAGES");
-    }
-    const [id, line] = clip.slice(1).split("-").map(Number);
-    const text = passages[id]?.[line]?.[0];
-    if (!text) return;
-    const jp = text
-      .replace(/\{([^|{}]+)\|[^{}]+\}/g, "$1")
-      .replace(/[「」]/g, "");
-    word = [jp, jp];
-  } else {
-    const id = Number(clip.slice(1));
-    const startId = id >= 5000 ? 5000 : 2000;
-    if (!vocabulary) {
-      const source = fs.readFileSync(
-        path.join(root, "data/advanced.js"),
-        "utf8",
-      );
-      vocabulary = require("node:vm").runInNewContext(
-        source + "\n({2000:N3_WORDS,5000:N2_WORDS})",
-      );
-    }
-    word = vocabulary[startId][id - startId];
-    if (!word) return;
-  }
+  const word = lookup(clip);
+  if (!word) return;
   if (pending.has(key)) return pending.get(key).promise;
   if (pending.size >= 30) return;
   clearTimeout(idle);
@@ -78,6 +47,8 @@ module.exports = function cache(file) {
     resolve = r;
   });
   pending.set(key, { resolve, promise });
-  reader.stdin.write(JSON.stringify([actor, clip, word[0], word[1]]) + "\n");
+  reader.stdin.write(
+    JSON.stringify([Number(actor), clip, ...word, styles.get(actor)]) + "\n",
+  );
   return promise;
 };

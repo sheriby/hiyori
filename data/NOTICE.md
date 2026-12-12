@@ -8,9 +8,11 @@ N5 与 N4 的原创对话参考日本国际交流基金《彩》的生活主题�
 
 站内合成语音使用 [VOICEVOX](https://voicevox.hiroshiba.jp/)。
 
-- VOICEVOX:春日部つむぎ
+[官方模型与各角色使用条款](https://github.com/VOICEVOX/voicevox_vvm)
+
 - VOICEVOX:四国めたん
-- VOICEVOX:ずんだもん
+- VOICEVOX:雨晴はう
+- VOICEVOX:春日部つむぎ
 
 ---
 

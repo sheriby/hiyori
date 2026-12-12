@@ -1,5 +1,6 @@
 """Local, lazy VOICEVOX synthesis for the dictionary and readings."""
 from pathlib import Path
+from collections import OrderedDict
 import io
 import json
 import os
@@ -18,22 +19,40 @@ lame = shutil.which("lame") or "/opt/homebrew/bin/lame"
 library = next(runtime.glob("voicevox_onnxruntime-*/lib/libvoicevox_onnxruntime.dylib"))
 ort = Onnxruntime.load_once(filename=str(library))
 dictionary = OpenJtalk(str(runtime / "open_jtalk_dic_utf_8-1.11"))
-engine = Synthesizer(ort, dictionary, acceleration_mode="CPU", cpu_num_threads=2)
-with VoiceModelFile.open(str(runtime / "0.vvm")) as model:
-    engine.load_voice_model(model)
+engine = Synthesizer(ort, dictionary, acceleration_mode="CPU", cpu_num_threads=4)
+loaded = OrderedDict()
+
+
+def ensure_model(pack):
+    if pack in loaded:
+        loaded.move_to_end(pack)
+        return
+    # Retain the reader and both dialogue speakers without loading every voice.
+    if len(loaded) >= 3:
+        engine.unload_voice_model(loaded.popitem(last=False)[1])
+    with VoiceModelFile.open(str(runtime / f"{pack}.vvm")) as model:
+        engine.load_voice_model(model)
+        loaded[pack] = model.id
 
 
 def reading(text):
     return "".join(m.text for phrase in dictionary.analyze(text) for m in phrase.moras)
 
 
-def synthesize(actor, number, word, kana):
-    output = voices / str(actor) / f"{number}.mp3"
+def synthesize(actor, number, word, kana, pack):
+    output = runtime / "cache" / str(actor) / f"{number}.mp3"
     if output.is_file():
         return
+    output.parent.mkdir(parents=True, exist_ok=True)
+    ensure_model(pack)
     text = word if word == kana or reading(word) == reading(kana) else kana
     query = engine.create_audio_query(text, actor)
-    query.speed_scale = (0.94 if int(number[1:-2]) < 144 else 1.0) if number.startswith("p") else 0.9
+    if number.startswith(("w", "k")):
+        query.speed_scale = 0.9
+    elif number.startswith("s"):
+        query.speed_scale = 1.0 if number.startswith("s5-") else 0.94
+    elif number.startswith("p") and int(number[1:].split("-")[0]) < 144:
+        query.speed_scale = 0.94
     query.pre_phoneme_length = 0.085
     query.post_phoneme_length = 0.115
     if len(query.accent_phrases) == 1 and len(query.accent_phrases[0].moras) == 1:
@@ -58,9 +77,9 @@ def synthesize(actor, number, word, kana):
 
 
 for line in sys.stdin:
-    actor, number, word, kana = json.loads(line)
+    actor, number, word, kana, pack = json.loads(line)
     try:
-        synthesize(actor, number, word, kana)
+        synthesize(actor, number, word, kana, pack)
     except Exception as exc:
         print(exc, file=sys.stderr)
     print(f"{actor}/{number}", flush=True)

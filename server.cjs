@@ -1,4 +1,5 @@
 const prepareWord = require("./scripts/word-voice.cjs");
+const { styles } = require("./scripts/voice-data.cjs");
 const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -35,15 +36,25 @@ http
     if (
       !["index.html", "app.js", "style.css"].includes(name) &&
       !/^(assets|data)\/[\w.-]+$/.test(name) &&
-      !/^assets\/voices\/[238]\/(?:sample|[wdg]\d+|[lkp]\d+-\d+)\.mp3$/.test(
-        name,
+      !(
+        styles.has(name.split("/")[2]) &&
+        /^assets\/voices\/\d{1,3}\/(?:demo|sample|[wdg]\d+|[lkps]\d+-\d+)\.mp3$/.test(
+          name,
+        )
       )
     ) {
       res.writeHead(404).end();
       return;
     }
-    const file = path.join(__dirname, name);
-    if (!fs.existsSync(file)) await prepareWord(name);
+    let file = path.join(__dirname, name);
+    if (name.startsWith("assets/voices/") && !fs.existsSync(file)) {
+      file = path.join(
+        __dirname,
+        ".voicevox/cache",
+        name.slice("assets/voices/".length),
+      );
+      if (!fs.existsSync(file)) await prepareWord(name);
+    }
     fs.stat(file, (err, stat) => {
       if (err || !stat.isFile()) {
         res.writeHead(404).end();

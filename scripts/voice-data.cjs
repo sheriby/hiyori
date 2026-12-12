@@ -1,0 +1,101 @@
+// Both the player and the synthesizer use the stable clip IDs in the course files.
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+function load(files, expression) {
+  const code = files
+    .map((name) =>
+      fs.readFileSync(path.join(__dirname, "../data", name + ".js"), "utf8"),
+    )
+    .join("\n");
+  return vm.runInNewContext(code + "\n" + expression);
+}
+const styles = new Map(
+  load(["voices"], "VOICE_STYLES").map((v) => [String(v.id), v.pack]),
+);
+let clips;
+function courseClips() {
+  const course = load(
+    [
+      "words",
+      "grammar",
+      "first-day",
+      "lessons",
+      "n4",
+      "advanced",
+      "context",
+      "passages",
+    ],
+    "({FIRST_DAY,N5_WORDS,N5_GRAMMAR,N5_LESSONS,N4_WORDS,N4_GRAMMAR,N4_LESSONS,N3_WORDS,N3_GRAMMAR,N3_LESSONS,N2_WORDS,N2_GRAMMAR,N2_LESSONS,KANA_GROUPS,ADDITIONS,PASSAGES,N5_DAILY})",
+  );
+  const result = new Map();
+  function sentence(key, jp) {
+    const text = jp
+      .replace(/\{([^|{}]+)\|[^{}]+\}/g, "$1")
+      .replace(/[「」]/g, "");
+    result.set(key, [text, text]);
+  }
+  sentence("demo", "こんにちは！今日は一緒に、図書館で勉強しませんか？");
+  for (const [level, offset] of Object.entries({
+    N5: 0,
+    N4: 1000,
+    N3: 2000,
+    N2: 5000,
+  })) {
+    course[level + "_WORDS"].forEach(([word, kana], i) =>
+      result.set("w" + (offset + i), [word, kana]),
+    );
+    course[level + "_GRAMMAR"].forEach((row, i) =>
+      sentence("g" + (offset + i), row[3]),
+    );
+    course[level + "_LESSONS"].forEach((row, i) =>
+      row[3].forEach(([jp], j) => sentence("l" + (offset + i) + "-" + j, jp)),
+    );
+  }
+  course.ADDITIONS.forEach(([level, word, kana], i) => {
+    if (level >= 0) result.set("w" + (8000 + i), [word, kana]);
+  });
+  course.KANA_GROUPS.forEach(([, hs], i) =>
+    (i === 2 ? hs.split(" ") : [...hs.replaceAll(" ", "")]).forEach((h, j) =>
+      sentence("k" + i + "-" + j, h),
+    ),
+  );
+  course.PASSAGES.forEach((rows, i) =>
+    rows.forEach(([jp], j) => sentence("p" + i + "-" + j, jp)),
+  );
+  // Isolate the expanded story from the original cached passage and lesson IDs.
+  course.FIRST_DAY.forEach(({ lines }, i) =>
+    lines.forEach(([jp], j) => {
+      const spoken = jp
+        .replace(/\{([^|{}]+)\|([^{}]+)\}/g, (_, word, kana) =>
+          [
+            "温",
+            "昨夜",
+            "明日",
+            "二組",
+            "七時",
+            "七時半",
+            "一日目",
+            "一人",
+            "二人",
+            "晩御飯",
+            "夕飯",
+            "晩",
+            "今朝",
+          ].includes(word)
+            ? kana
+            : word,
+        )
+        .replace(/[「」]/g, "");
+      sentence("s" + i + "-" + j, spoken);
+    }),
+  );
+  course.N5_DAILY.forEach(([jp], i) => sentence("d" + i, jp));
+  return result;
+}
+module.exports = {
+  styles,
+  lookup(clip) {
+    return (clips ??= courseClips()).get(clip);
+  },
+};
