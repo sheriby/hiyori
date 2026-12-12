@@ -9,3 +9,28 @@ App.addListener("backButton", ({ canGoBack }) => {
   else if (canGoBack) history.back();
   else location.hash = "home";
 });
+
+let worker,
+  seq = 0;
+const requests = new Map();
+window.offlineLookup = (params) =>
+  new Promise((resolve, reject) => {
+    if (!worker) {
+      worker = new Worker("lookup-worker.js");
+      worker.onmessage = ({ data: { id, result, error } }) => {
+        const request = requests.get(id);
+        requests.delete(id);
+        if (error) request.reject(Error(error));
+        else request.resolve(result);
+      };
+      worker.onerror = () => {
+        for (const request of requests.values())
+          request.reject(Error("词库读取失败"));
+        requests.clear();
+        worker.terminate();
+        worker = null;
+      };
+    }
+    requests.set(++seq, { resolve, reject });
+    worker.postMessage({ id: seq, params: String(params) });
+  });

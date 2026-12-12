@@ -29,3 +29,15 @@ const html = fs
     '<script defer src="mobile.js"></script>\n    <script defer src="app.js">',
   );
 fs.writeFileSync(out + "/index.html", html);
+esbuild.buildSync({
+  entryPoints: ["mobile/lookup-worker.js"],
+  outfile: out + "/lookup-worker.js",
+  bundle: true,
+  platform: "browser",
+});
+fs.copyFileSync("lexicon/ja-zh.sqlite.gz", out + "/dictionary.bin");
+for (const ext of ["js", "wasm"]) {
+  const file = "sql-wasm-browser." + ext;
+  fs.copyFileSync("node_modules/sql.js/dist/" + file, out + "/" + file);
+}
+fs.copyFileSync("node_modules/sql.js/LICENSE", out + "/sql-js-license.txt");

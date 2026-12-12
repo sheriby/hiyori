@@ -57,6 +57,7 @@ const Lexicon = (() => {
     search(root, query, true, id, reading);
   }
   async function get(query) {
+    if (window.offlineLookup) return window.offlineLookup(query);
     const r = await fetch("/api/lexicon?" + query);
     if (!r.ok) throw Error("词库读取失败");
     return r.json();

@@ -19,5 +19,8 @@
   "devDependencies": {
     "@capacitor/cli": "^8.7.1",
     "esbuild": "^0.28.2"
+  },
+  "browser": {
+    "./scripts/sqlite.cjs": "./mobile/sqlite.js"
   }
 }

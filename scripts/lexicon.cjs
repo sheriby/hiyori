@@ -1,23 +1,4 @@
-const fs = require("node:fs"),
-  path = require("node:path"),
-  zlib = require("node:zlib");
-const root = path.resolve(__dirname, "../lexicon");
-let db;
-function open() {
-  if (db) return db;
-  const gz = path.join(root, "ja-zh.sqlite.gz");
-  const filename = path.join(
-    root,
-    "cache-" + fs.statSync(gz).mtimeMs + ".sqlite",
-  );
-  if (!fs.existsSync(filename)) {
-    const temp = filename + "." + process.pid;
-    fs.writeFileSync(temp, zlib.gunzipSync(fs.readFileSync(gz)));
-    fs.renameSync(temp, filename);
-  }
-  db = new (require("node:sqlite").DatabaseSync)(filename, { readOnly: true });
-  return db;
-}
+const { open } = require("./sqlite.cjs");
 // Prefer the grammatical reading for standalone kana. Keep homophones selectable.
 const priority = new Map(
   Object.entries({
@@ -93,10 +74,10 @@ function detail(id) {
   for (const k of ["senses", "variants"]) row[k] = JSON.parse(row[k]);
   adapt(row);
   row.notes = JSON.parse(
-    db.prepare("select info from notes where id=?").get(id)?.info || "null",
+    open().prepare("select info from notes where id=?").get(id)?.info || "null",
   );
   row.kanji = [...new Set(row.word)].flatMap((c) => {
-    const info = db
+    const info = open()
       .prepare("select info from kanji where literal=?")
       .get(c)?.info;
     return info ? [[c, ...JSON.parse(info)]] : [];
