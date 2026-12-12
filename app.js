@@ -310,7 +310,7 @@ function passageExample(k, id) {
   const [jp, zh] = PASSAGES[k][j];
   return (
     '<div class="usage"><div lang="ja">' +
-    ruby(jp) +
+    passageText(jp) +
     aud("p" + k + "-" + j, "重听原句") +
     "</div><small>" +
     esc(zh) +
@@ -329,25 +329,49 @@ function passageToolbar(i, n, b) {
     "</div>"
   );
 }
-// Match the lesson's inflected expression while keeping whole ruby units intact.
-function passageText(jp, terms, withRuby = true) {
+const studyTokens = Hiyori.createTokenizer(N5_INDEX, (text) =>
+  vocabMap.has(text),
+);
+function passageText(
+  jp,
+  terms = [],
+  withRuby = true,
+  tokens = studyTokens(plain(jp)),
+) {
+  if (!jp) return "";
   const text = plain(jp);
-  const spans = terms
+  const ranges = terms
     .map((t) => [text.indexOf(t), t.length])
-    .filter(([start]) => start >= 0);
-  let pos = 0,
-    active = false,
-    out = "";
-  for (const raw of jp.match(/\{[^{}]+\}|./gu) || []) {
-    const token = plain(raw),
-      end = pos + token.length;
-    const marked = spans.some(([at, len]) => end > at && pos < at + len);
-    if (marked !== active) out += marked ? "<mark>" : "</mark>";
-    out += withRuby ? ruby(raw) : esc(token);
-    active = marked;
-    pos = end;
-  }
-  return out + (active ? "</mark>" : "");
+    .filter(([i]) => i >= 0);
+  return Hiyori.readingWords(jp, tokens)
+    .map(({ index, query, pieces }) => {
+      const show =
+        typeof withRuby === "function" ? withRuby(tokens[index]) : withRuby;
+      const content = pieces
+        .map(({ src, text: part, offset }) => {
+          const mark = ranges.some(
+            ([at, len]) => offset < at + len && offset + part.length > at,
+          );
+          const unit = show ? ruby(src) : esc(part);
+          return mark ? "<mark>" + unit + "</mark>" : unit;
+        })
+        .join("");
+      return query
+        ? `<span data-token="${index}" data-word="${esc(query)}">${content}</span>`
+        : content;
+    })
+    .join("");
+}
+// Keep Chinese instructions and translations outside the Japanese lookup targets.
+function mixedText(text) {
+  return String(text)
+    .split(/([\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}ー々]+)/u)
+    .map((s, i) =>
+      i % 2 && (/[ぁ-ヿ]/u.test(s) || vocabMap.has(s))
+        ? passageText(s)
+        : esc(s),
+    )
+    .join("");
 }
 function passagePage(i, n, b) {
   const [ws, gs] = PLAN[i][n],
@@ -397,7 +421,7 @@ function passagePage(i, n, b) {
       gs
         .map(
           (g) =>
-            `<div class="gloss-grammar"><b>${esc(GRAMMAR[g][0])}</b> ${esc(GRAMMAR[g][1])}</div>`,
+            `<div class="gloss-grammar"><b>${mixedText(GRAMMAR[g][0])}</b> ${mixedText(GRAMMAR[g][1])}</div>`,
         )
         .join(""),
     ) +
@@ -547,18 +571,18 @@ function groupPage(i) {
     '<div class="panel-head" data-speak="' +
     clip +
     '"><h2 lang="ja">' +
-    esc(pattern) +
+    mixedText(pattern) +
     "</h2>" +
     star("g" + g) +
     "</div><p>" +
-    esc(note) +
+    mixedText(note) +
     '</p><div class="usage"><div lang="ja">' +
     passageText(line, [term]) +
     aud(clip) +
     "</div><small>" +
     esc(translation) +
     '</small></div><details class="phonetics"><summary>再看一个例句</summary><p lang="ja">' +
-    ruby(jp) +
+    passageText(jp) +
     aud("g" + g) +
     "</p><p>" +
     esc(zh) +
@@ -621,7 +645,7 @@ function exampleFor(id, gs) {
   if (g === undefined) return "";
   return (
     '<div class="usage"><div lang="ja">' +
-    ruby(GRAMMAR[g][3]) +
+    passageText(GRAMMAR[g][3]) +
     aud("g" + g) +
     "</div><small>" +
     esc(GRAMMAR[g][2]) +
@@ -2088,8 +2112,8 @@ function glossary(
 function spokenPair(i) {
   const [s, j, formal, tip] = N5_SPOKEN[i];
   const [jp, zh] = STORIES[s].lines[j];
-  return `<div class="scene-tips spoken-pair"><small>朋友之间 · ${STORIES[s].label}</small><p lang="ja">${ruby(jp)}${aud("s" + s + "-" + j, "听原句")}</p>
- <small>礼貌说法</small><p lang="ja">${ruby(formal)}${aud("s" + s + "-" + (90 + j), "听礼貌说法")}</p>
+  return `<div class="scene-tips spoken-pair"><small>朋友之间 · ${STORIES[s].label}</small><p lang="ja">${passageText(jp)}${aud("s" + s + "-" + j, "听原句")}</p>
+ <small>礼貌说法</small><p lang="ja">${passageText(formal)}${aud("s" + s + "-" + (90 + j), "听礼貌说法")}</p>
  <p>${esc(zh)}</p><div class="focus-note">${esc(tip)}</div></div>`;
 }
 function openStudyTool(tool, n) {
@@ -2118,7 +2142,7 @@ studyDialog.onclick = (e) => {
 function replyPractice(n) {
   const prompt = STORIES[n].reply;
   if (!prompt) return "";
-  const display = (jp) => (showRuby ? ruby(jp) : esc(plain(jp)));
+  const display = (jp) => passageText(jp, [], showRuby);
   const [j, task] = prompt,
     lines = STORIES[n].lines;
   return `<div class="scene-reply">
@@ -2180,11 +2204,11 @@ function episodeGrammar(i) {
   });
   return `<div class="narrow wide-study grammar-desk"><div class="rule-column">
  <div class="story-tabs pattern-tabs">${scenes.map((v, k) => btn(v.label, "pattern:" + k, n === k ? "chosen" : "")).join("")}</div>
- <section class="panel rule">${gs.map((g) => `<div class="panel-head"><h2>${esc(GRAMMAR[g][0])}</h2>${star("g" + g)}</div><p>${esc(GRAMMAR[g][1])}</p>`).join("")}
- <div class="contrast">${esc(story.tip)}</div></section>
+ <section class="panel rule">${gs.map((g) => `<div class="panel-head"><h2>${mixedText(GRAMMAR[g][0])}</h2>${star("g" + g)}</div><p>${mixedText(GRAMMAR[g][1])}</p>`).join("")}
+ <div class="contrast">${mixedText(story.tip)}</div></section>
  <div class="actions story-next">${link("回到课文", "lesson/" + i + "/" + n)}${n === 3 ? nextButton(i, 3) : btn("下一项 · " + scenes[n + 1].label + icon("arrow"), "pattern:" + (n + 1), "primary")}</div></div>
  <section class="panel examples" data-book="grammar-${i}-${n}"><div class="book-title"><h3>原句与例句</h3>${pager()}</div>
- <div class="page-body example-deck">${examples.map(([jp, zh, clip, term], j) => `<article><small>${pad(j + 1)}</small><div><div class="jp" lang="ja"><span>${term ? passageText(jp, [term]) : ruby(jp)}</span>${aud(clip, "朗读")}</div><p>${esc(zh)}</p></div></article>`).join("")}</div></section></div>`;
+ <div class="page-body example-deck">${examples.map(([jp, zh, clip, term], j) => `<article><small>${pad(j + 1)}</small><div><div class="jp" lang="ja"><span>${passageText(jp, term ? [term] : [])}</span>${aud(clip, "朗读")}</div><p>${esc(zh)}</p></div></article>`).join("")}</div></section></div>`;
 }
 
 const vocabMap = new Map(),
@@ -2251,33 +2275,15 @@ function parseLine(s, j) {
   });
 }
 function sentenceHTML(s, j) {
-  const story = STORIES[s],
-    jp = story.lines[j][0],
-    text = plain(jp),
-    terms = [story.focus || []].flat(),
-    tokens = parseLine(s, j);
-  return Hiyori.readingWords(jp, tokens)
-    .map(({ index, query, pieces }) => {
-      const known = (db.review[tokens[index].w]?.level || 0) >= 2;
-      const hidden =
-        readerSettings.mode === 3 || (readerSettings.mode === 1 && known);
-      const content = pieces
-        .map(({ src, text: part, offset }) => {
-          const mark = terms.some((x) => {
-            const at = text.indexOf(x);
-            return (
-              at >= 0 && offset < at + x.length && offset + part.length > at
-            );
-          });
-          const unit = hidden ? esc(part) : ruby(src);
-          return mark ? "<mark>" + unit + "</mark>" : unit;
-        })
-        .join("");
-      return query
-        ? `<span data-token="${index}" data-word="${esc(query)}">${content}</span>`
-        : content;
-    })
-    .join("");
+  const story = STORIES[s];
+  return passageText(
+    story.lines[j][0],
+    [story.focus || []].flat(),
+    (token) =>
+      readerSettings.mode !== 3 &&
+      (readerSettings.mode !== 1 || (db.review[token.w]?.level || 0) < 2),
+    parseLine(s, j),
+  );
 }
 function inspectLine(j, k = -1) {
   const list = app.querySelector(".scene-lines[data-scene]");
@@ -2401,10 +2407,10 @@ function firstGrammar() {
       <div class="story-tabs pattern-tabs">${FIRST_PATTERNS.map((_, j) => btn(esc(GRAMMAR[PLAN[0][j][1][0]][0]), "pattern:" + j, n === j ? "chosen" : "")).join("")}</div>
       <section class="panel rule">
         <div class="panel-head"><h2>${point.title}</h2>${star("g" + g)}</div>
-        <strong class="pattern-form">${point.formula}</strong><p>${point.rule}</p>
+        <strong class="pattern-form">${mixedText(point.formula)}</strong><p>${mixedText(point.rule)}</p>
         <div class="contrast">${point.contrast
           .split("　")
-          .map((part) => `<p>${esc(part)}</p>`)
+          .map((part) => `<p>${mixedText(part)}</p>`)
           .join("")}</div>
       </section>
       <div class="actions story-next">${link("回到课文", "lesson/0/" + n)}${n === 3 ? nextButton(0, 3) : btn("下一项 · " + GRAMMAR[PLAN[0][n + 1][1][0]][0] + icon("arrow"), "pattern:" + (n + 1), "primary")}</div>
@@ -2416,7 +2422,7 @@ function firstGrammar() {
             .map(([s, j, hit, why], idx) => {
               const [jp, zh] = STORIES[s].lines[j];
               return `<article><small>${pad(idx + 1)}</small><div><div class="jp" lang="ja"><span>${passageText(jp, [hit])}</span>${aud("s" + s + "-" + j, "播放例句")}</div>
-              <p>${zh}</p><p class="hint">${why}</p></div></article>`;
+              <p>${zh}</p><p class="hint">${mixedText(why)}</p></div></article>`;
             })
             .join("")}
       </div>
@@ -2559,7 +2565,7 @@ function firstQuiz() {
 function storyFeedback(q) {
   const [s, j] = q.source,
     [jp, zh] = STORIES[s].lines[j];
-  return `<div class="usage"><div lang="ja">${ruby(jp)}${aud("s" + s + "-" + j, "重听原句")}</div><small>${zh}</small></div>`;
+  return `<div class="usage"><div lang="ja">${passageText(jp)}${aud("s" + s + "-" + j, "重听原句")}</div><small>${zh}</small></div>`;
 }
 
 function listenExtras(panel, j) {
@@ -2755,7 +2761,7 @@ function reader(i, blind) {
           speakerRole(i, j).toUpperCase() +
           "</span><div>" +
           '<div class="jp" lang="ja">' +
-          (showRuby ? ruby(s) : plain(s)) +
+          passageText(s, [], showRuby) +
           "</div>" +
           (showTrans ? '<div class="hint">' + t + "</div>" : "") +
           "</div>" +
@@ -2799,7 +2805,7 @@ function wordScene(id, preferred) {
   const [jp, zh] = lines[j];
   return (
     '<div class="usage"><div lang="ja">' +
-    ruby(jp) +
+    passageText(jp) +
     aud("l" + i + "-" + j, "重听原句") +
     "</div><small>" +
     zh +
@@ -2816,7 +2822,7 @@ function recall(i) {
     " · " +
     LESSONS[previous][0] +
     '</summary><div class="usage"><div lang="ja">' +
-    ruby(jp) +
+    passageText(jp) +
     aud("l" + previous + "-" + line, "回听旧课") +
     "</div><small>" +
     esc(zh) +
@@ -2833,9 +2839,9 @@ function bridge(i) {
     '<div class="compare"><h3>' +
     title +
     '</h3><p lang="ja">' +
-    a +
+    passageText(a) +
     '</p><p lang="ja">' +
-    b +
+    passageText(b) +
     "</p><small>" +
     note +
     "</small></div>" +
@@ -2850,9 +2856,9 @@ function bridge(i) {
           '<div class="related"><strong>' +
           esc(pat) +
           "</strong><p>" +
-          esc(desc) +
+          mixedText(desc) +
           '</p><div lang="ja">' +
-          ruby(jp) +
+          passageText(jp) +
           aud("g" + g) +
           "</div><small>" +
           zh +
@@ -2894,24 +2900,20 @@ function lessonGrammar(i) {
     [sentence, zh] = LESSONS[i][3][j],
     gi = LESSONS[i][2],
     g = GRAMMAR[gi];
-  const [before, ...rest] = plain(sentence).split(expr);
+
   return (
     '<div class="narrow wide-study grammar-desk"><div class="rule-column"><section class="panel rule"><div class="panel-head"><h2 lang="ja">' +
-    esc(g[0]) +
+    mixedText(g[0]) +
     "</h2>" +
     star("g" + gi) +
     '</div><div class="dialogline"><div><div class="jp" lang="ja">' +
-    esc(before) +
-    "<mark>" +
-    esc(expr) +
-    "</mark>" +
-    esc(rest.join(expr)) +
+    passageText(sentence, [expr], false) +
     '</div><p class="hint">' +
     zh +
     "</p></div>" +
     aud("l" + i + "-" + j) +
     "</div><p>" +
-    esc(explainFocus(i)) +
+    mixedText(explainFocus(i)) +
     (explainFocus(i) === g[1] ? "" : "</p><p>" + esc(g[1])) +
     '</p></section><div class="actions story-next">' +
     btn("练习原句", "try-focus:" + i) +
@@ -2920,7 +2922,7 @@ function lessonGrammar(i) {
     bridge(i) +
     recall(i) +
     '<details class="phonetics"><summary>再看一个例句</summary><p lang="ja">' +
-    ruby(g[3]) +
+    passageText(g[3]) +
     aud("g" + gi) +
     "</p><p>" +
     esc(g[2]) +
@@ -2974,13 +2976,13 @@ function point(i) {
     back("语法手册", "grammar") +
     head("语法研习", levelOf("g", i) + " · " + pad(localId("g", i) + 1)) +
     '<div class="panel"><div class="panel-head"><h2>' +
-    esc(p) +
+    mixedText(p) +
     "</h2>" +
     star("g" + i, true) +
     "</div><p>" +
-    esc(desc) +
+    mixedText(desc) +
     '</p><div class="dialogline"><div><div class="jp">' +
-    ruby(ex) +
+    passageText(ex) +
     '</div><p class="hint">' +
     esc(zh) +
     "</p></div>" +
@@ -3249,7 +3251,7 @@ function drillPage() {
     ids
       .map(
         (k) =>
-          `<button lang="ja" data-do="tile-${pick}:${k}" ${answered ? "disabled" : ""}>${esc(q.tiles[k])}</button>`,
+          `<button lang="ja" data-do="tile-${pick}:${k}" ${answered ? 'aria-disabled="true"' : ""}>${passageText(q.tiles[k])}</button>`,
       )
       .join("");
   const controls =
@@ -3260,10 +3262,10 @@ function drillPage() {
         )}</div>`
       : `<input class="drill-input" aria-label="输入答案" value="${esc(q.input || "")}" placeholder="${q.mode === "particle" ? "输入助词" : "输入日语或假名"}" autocomplete="off" spellcheck="false" ${answered ? "readonly" : ""}>`;
   return `<div class="narrow">${header}<div class="progresslabel"><span>${Drills.modes[q.mode]}</span><span>${d.idx + 1} / ${d.qs.length}</span></div><div class="progressbar"><i style="width:${(100 * (d.idx + 1)) / d.qs.length}%"></i></div>
- <section class="panel drill"><h2>${esc(q.stem)} ${q.mode === "hear" ? aud("w" + q.w, "再听一次") : ""}</h2>
+ <section class="panel drill"><h2>${mixedText(q.stem)} ${q.mode === "hear" ? aud("w" + q.w, "再听一次") : ""}</h2>
  ${q.hint && q.mode !== "recall" ? "<p>" + esc(q.hint) + "</p>" : ""}
  ${controls}
- ${answered ? `<div class="drill-result"><b>${q.ok ? "正确" : "参考答案"}　${esc(q.answer)}</b>${q.w != null ? aud("w" + q.w) : ""}<p>${esc(q.why)}</p>${q.w != null ? storyExample(q.w) : ""}</div><div class="actions center">${btn("继续", "drill-next", "primary")}</div>` : `<div class="actions center">${q.mode === "recall" ? btn("提示", "drill-hint") : ""}${btn("不会", "drill-skip")}${btn("检查", "drill-check", "primary")}</div>`}</section></div>`;
+ ${answered ? `<div class="drill-result"><b>${q.ok ? "正确" : "参考答案"}　${passageText(q.answer)}</b>${q.w != null ? aud("w" + q.w) : ""}<p>${mixedText(q.why)}</p>${q.w != null ? storyExample(q.w) : ""}</div><div class="actions center">${btn("继续", "drill-next", "primary")}</div>` : `<div class="actions center">${q.mode === "recall" ? btn("提示", "drill-hint") : ""}${btn("不会", "drill-skip")}${btn("检查", "drill-check", "primary")}</div>`}</section></div>`;
 }
 function checkDrill(skip) {
   const d = drill,
@@ -3692,7 +3694,7 @@ function quizPage() {
       ? '<div class="quiz-media" lang="ja">' + q.reading + "</div>"
       : "") +
     '<h2 class="quiz-stem">' +
-    esc(q.stem) +
+    mixedText(q.stem) +
     '</h2><div class="options">' +
     q.opts
       .map(
@@ -3708,20 +3710,26 @@ function quizPage() {
           '" data-do="answer:' +
           j +
           '" ' +
-          (ans !== undefined ? "disabled" : "") +
+          (ans !== undefined ? 'aria-disabled="true"' : "") +
           "><b>" +
           String.fromCharCode(65 + j) +
           "</b>" +
-          esc(o) +
-          "</button>",
+          "<span>" +
+          (["dictation", "focus", "grammar"].includes(q.type) ||
+          ["词汇", "语法", "填空", "应答", "口语"].includes(q.kind)
+            ? passageText(o)
+            : mixedText(o)) +
+          "</span></button>",
       )
       .join("") +
     "</div>" +
     (ans !== undefined
       ? '<div class="feedback"><b>' +
-        (ans === q.ans ? "回答正确" : "正确答案为「" + esc(q.ans) + "」") +
+        (ans === q.ans
+          ? "回答正确"
+          : "正确答案为「" + mixedText(q.ans) + "」") +
         "</b><p>" +
-        esc(q.why) +
+        mixedText(q.why) +
         (q.type === "focus"
           ? aud("l" + q.i + "-" + FOCUS[q.i][0], "重听原句")
           : "") +
@@ -3737,7 +3745,7 @@ function quizPage() {
               .map(
                 ([jp, zh], line) =>
                   '<p lang="ja">' +
-                  ruby(jp) +
+                  passageText(jp) +
                   aud("l" + q.media + "-" + line, "重听原句") +
                   '</p><p class="hint">' +
                   zh +
@@ -4175,6 +4183,28 @@ function render(reset = true) {
     (flow && !(quiz && quiz.idx === quiz.qs.length)
       ? flowHeader(flow.i, flow.step)
       : "") + view;
+  const media = app.querySelector(".quiz-media");
+  if (media) {
+    const lines = [""];
+    for (const node of media.childNodes) {
+      if (node.nodeName === "BR") lines.push("");
+      else if (node.nodeName === "RUBY")
+        lines[lines.length - 1] +=
+          "{" +
+          node.firstChild.textContent +
+          "|" +
+          node.querySelector("rt").textContent +
+          "}";
+      else lines[lines.length - 1] += node.textContent;
+    }
+    media.innerHTML = lines
+      .map((line) =>
+        line.includes("{") || /[ぁ-ヿ]/.test(line)
+          ? passageText(line)
+          : esc(line),
+      )
+      .join("<br>");
+  }
   if (route === "dictionary")
     Lexicon.mount(
       app.querySelector(".lex"),
@@ -4258,8 +4288,42 @@ document.addEventListener("input", (e) => {
   tmp.querySelector(".section-title").remove();
   old.append(...tmp.childNodes);
 });
+// Wait only for pointer clicks on Japanese text. Keyboard and option labels
+// remain instant. A second click must not replace the DOM before dblclick.
+let pendingChoice;
+function commitChoice() {
+  if (!pendingChoice) return;
+  const { button, timer } = pendingChoice;
+  pendingChoice = null;
+  clearTimeout(timer);
+  if (button.isConnected && !document.querySelector("dialog[open]"))
+    button.click();
+}
 document.addEventListener("click", (e) => {
   let el = e.target.closest("[data-do]");
+  if (el?.getAttribute("aria-disabled") === "true") return;
+  if (pendingChoice) {
+    if (pendingChoice.button === el && e.detail > 1) {
+      clearTimeout(pendingChoice.timer);
+      pendingChoice = null;
+      return;
+    }
+    // Commit the previous tile before handling a fast sequence or Check.
+    const action = el?.dataset.do;
+    commitChoice();
+    if (el && !el.isConnected) {
+      if (!action.startsWith("tile-") && !action.startsWith("drill-")) return;
+      el = app.querySelector('[data-do="' + CSS.escape(action) + '"]');
+    }
+  }
+  if (
+    el?.matches(".option,.tiles button") &&
+    e.detail &&
+    e.target.closest("[data-word]")
+  ) {
+    pendingChoice = { button: el, timer: setTimeout(commitChoice, 350) };
+    return;
+  }
   if (!el) return;
   const [action, id] = el.dataset.do.split(":"),
     n = Number(id);

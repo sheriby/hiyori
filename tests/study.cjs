@@ -75,3 +75,18 @@ for (let i = 0; i < 18; i++) {
     );
   }
 }
+const tokenize = Hiyori.createTokenizer(N5_INDEX, () => false);
+for (const [jp, word, query] of [
+  ["ありがとう。ああ、おいしいですね！", "おいしい", "おいしい"],
+  ["おはようございます。", "おはようございます", "おはようございます"],
+  ["{冷|つめ}たい（　）です。", "冷たい", "冷たい"],
+  ["{毎朝|まいあさ}パンを{食|た}べます。", "食べ", "食べる"],
+  ["いい天気", "天気", "天気"],
+]) {
+  const text = jp.replace(/\{([^|]+)\|[^}]+\}/g, "$1");
+  const words = Hiyori.readingWords(jp, tokenize(text));
+  const match = words.find(
+    (w) => w.pieces.map((p) => p.text).join("") === word,
+  );
+  assert.equal(match?.query, query, jp);
+}

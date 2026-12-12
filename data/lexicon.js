@@ -160,7 +160,7 @@ const Lexicon = (() => {
     }
     if (!matches.length) return "";
     const row = ({ jp, zh, clip, url, name }) =>
-      `<div class="lex-example"><a href="#${url}">${esc(name)} ↗</a><div lang="ja">${ruby(jp)}${aud(clip)}</div><small>${esc(zh)}</small></div>`;
+      `<div class="lex-example"><a href="#${url}">${esc(name)} ↗</a><div lang="ja">${passageText(jp)}${aud(clip)}</div><small>${esc(zh)}</small></div>`;
     return `<section><h3>课文例句 · ${matches.length}</h3>${matches.slice(0, 2).map(row).join("")}${matches.length > 2 ? `<details><summary>更多例句</summary>${matches.slice(2).map(row).join("")}</details>` : ""}</section>`;
   }
   function course(x, w) {
@@ -179,7 +179,7 @@ const Lexicon = (() => {
   }
   // Keep single clicks on N5 text for the sentence analysis pane.
   document.addEventListener("dblclick", (e) => {
-    const token = e.target.closest(".scene-lines [data-word]");
+    const token = e.target.closest("[data-word]");
     if (!token) return;
     window.getSelection().removeAllRanges();
     open(token.dataset.word);
@@ -187,9 +187,7 @@ const Lexicon = (() => {
   document.addEventListener("click", (e) => {
     if (e.target.closest("button,a,input,[data-token],.lex") || selection())
       return;
-    const jp = e.target.closest(
-      ".word-card .big,.usage [lang=ja],.jp,.ear-line,.quiz-media,.quiz-stem,[lang=ja] ruby",
-    );
+    const jp = e.target.closest(".word-card .big,.ear-line,[lang=ja] ruby");
     if (!jp || !app.contains(jp)) return;
     if (jp.matches(".word-card .big")) {
       const clip = jp.closest(".panel").querySelector("[data-speak]")

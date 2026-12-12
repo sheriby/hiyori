@@ -294,7 +294,7 @@ main {
 .btn:not(.primary):hover,
 .round:hover,
 .tab:hover,
-.option:not(:disabled):hover {
+.option:not([aria-disabled]):hover {
   border-color: #90b4eb;
   background: #f4f8ff;
 }
@@ -3351,7 +3351,11 @@ body:has(.flowhead) .bar.wrap {
   background: #f1f6ff;
   border-radius: 10px;
 }
-.scene-lines [data-token]:hover,
+[data-word] {
+  cursor: pointer;
+}
+[data-word]:hover,
+[data-word]:hover mark,
 .scene-lines .picked {
   color: var(--blue);
   text-decoration: underline;

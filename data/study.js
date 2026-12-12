@@ -290,5 +290,56 @@ const Hiyori = (() => {
     }
     return words;
   }
-  return { explain, speech, clean, readingWords };
+  // Use the lesson tokenizer even when the same line appears elsewhere without ruby.
+  function createTokenizer(tokenIndex, isWord) {
+    const indexedLines = new Map();
+    for (const lines of tokenIndex.lines)
+      for (const ids of lines)
+        indexedLines.set(
+          ids.map((id) => tokenIndex.tokens[id][0]).join(""),
+          ids,
+        );
+    const segmenter = new Intl.Segmenter("ja", { granularity: "word" });
+    // Browser segmentation may split okurigana (食 + べ) and set phrases.
+    // Merge adjacent segments only at valid boundaries, preferring longer forms.
+    const byInitial = new Map();
+    for (const token of tokenIndex.tokens) {
+      const [t, , p] = token;
+      if (t.length < 2 || p === "标点") continue;
+      if (!byInitial.has(t[0])) byInitial.set(t[0], []);
+      byInitial.get(t[0]).push(token);
+    }
+    for (const group of byInitial.values())
+      group.sort((a, b) => b[0].length - a[0].length);
+    return function studyTokens(text) {
+      const ids = indexedLines.get(text);
+      if (ids)
+        return ids.map((id) => {
+          const [t, b, p] = tokenIndex.tokens[id];
+          return { t, b, p };
+        });
+      if (isWord(text)) return [{ t: text, b: text }];
+      const parts = [...segmenter.segment(text)],
+        ends = new Set(parts.map((x) => x.index + x.segment.length));
+      const tokens = [];
+      for (let i = 0; i < parts.length; i++) {
+        const { segment, index, isWordLike } = parts[i];
+        const phrase =
+          isWordLike &&
+          byInitial
+            .get(segment[0])
+            ?.find(
+              ([t]) => text.startsWith(t, index) && ends.has(index + t.length),
+            );
+        if (phrase) {
+          const [t, b] = phrase;
+          tokens.push({ t, b });
+          while (parts[i + 1]?.index < index + t.length) i++;
+        } else
+          tokens.push({ t: segment, b: segment, p: isWordLike ? "" : "标点" });
+      }
+      return tokens;
+    };
+  }
+  return { explain, speech, clean, readingWords, createTokenizer };
 })();
