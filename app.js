@@ -742,6 +742,9 @@ function flowHeader(i, step) {
     "<strong>" +
     LESSONS[i][0] +
     "</strong>" +
+    '<button class="linkbtn" data-lookup="" title="查词 · ⌘ K" aria-label="查词">' +
+    icon("search") +
+    "</button>" +
     star("l" + i) +
     '</div><div class="flowtabs">' +
     flowLabels
@@ -3842,7 +3845,7 @@ function sources() {
     ext("Tomoshi", "https://github.com/tomoshi-app/tomoshi-dict-data") +
     "，本站补充讲解及译文。改编数据依 " +
     ext("CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/") +
-    ' 共享。分级采用社区整理的参考范围。</p><p>词表参考 Jonathan Waller 的 JLPT Resources 与 EDRDG 的 JMdict。完整上游署名见 <a href="data/NOTICE.md">数据来源说明</a>。</p><hr class="divider"><h2>课文与听力</h2><p>' +
+    ' 共享。分级采用社区整理的参考范围。</p><p>词表参考 Jonathan Waller 的 JLPT Resources 与 EDRDG 的 JMdict。日中词典的中文释义、用词辨析来自 Tomoshi © Y1Z，含模型辅助翻译，汉字资料来自 EDRDG 的 KANJIDIC2。完整上游署名见 <a href="data/NOTICE.md">数据来源说明</a>。</p><hr class="divider"><h2>课文与听力</h2><p>' +
     LESSONS.length +
     " 篇双语课文涵盖日本国际交流基金《彩》" +
     "入门及初级主题与原创动画制作故事" +
@@ -3940,7 +3943,7 @@ function readerKeys(e) {
     return;
   if (e.key === "?") {
     studyDialog.innerHTML =
-      '<div class="tool-window"><div class="voice-title"><h2 id="tool-name">键盘快捷键</h2><button class="voice-close" data-do="dismiss-tool">×</button></div><div class="scene-tips"><p>空格　播放或停止　　　Enter　继续</p><p>← →　切换句子或词卡　　1–4　选择答案</p><p>F　释义或原文　　R　假名　　T　译文</p><p>S　收藏　　Esc　返回　　?　快捷键</p></div></div>';
+      '<div class="tool-window"><div class="voice-title"><h2 id="tool-name">键盘快捷键</h2><button class="voice-close" data-do="dismiss-tool">×</button></div><div class="scene-tips"><p>空格　播放或停止　　　Enter　继续</p><p>← →　切换句子或词卡　　1–4　选择答案</p><p>F　释义或原文　　R　假名　　T　译文</p><p>S　收藏　　Esc　返回　　⌘ K　查词　　?　快捷键</p></div></div>';
     studyDialog.showModal();
     return;
   }
@@ -4121,7 +4124,8 @@ function render(reset = true) {
     )
     .join("");
   let view;
-  if (route === "home") view = home();
+  if (route === "dictionary") view = Lexicon.page();
+  else if (route === "home") view = home();
   else if (["kana", "words", "lessons", "grammar"].includes(route))
     view = resourcePage();
   else if (route === "train") view = drillPage();
@@ -4145,6 +4149,11 @@ function render(reset = true) {
     (flow && !(quiz && quiz.idx === quiz.qs.length)
       ? flowHeader(flow.i, flow.step)
       : "") + view;
+  if (route === "dictionary")
+    Lexicon.mount(
+      app.querySelector(".lex"),
+      new URLSearchParams("q=" + arg).get("q"),
+    );
   for (const box of app.querySelectorAll(".page-body")) {
     layoutPages(box, anchors.get(box.closest("[data-book]").dataset.book) ?? 0);
     pageObserver.observe(box);
