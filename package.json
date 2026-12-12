@@ -5,10 +5,12 @@
   "scripts": {
     "dev": "node server.cjs",
     "start": "node server.cjs",
-    "test": "node tests/courses.cjs && node tests/study.cjs && node tests/lexicon.cjs && node tests/insights.cjs",
+    "test": "node tests/courses.cjs && node tests/study.cjs && node tests/lexicon.cjs && node tests/insights.cjs && node tests/conventions.cjs",
     "android:sync": "node scripts/mobile-build.cjs && cap sync android",
     "android:apk": "npm run android:sync && cd android && ./gradlew :app:assembleDebug",
-    "android:share": "node server.cjs --audio-only --host 0.0.0.0 --port 5287"
+    "android:share": "node server.cjs --audio-only --host 0.0.0.0 --port 5287",
+    "check:commits": "node scripts/conventions.cjs commits",
+    "check:release": "node scripts/conventions.cjs release"
   },
   "dependencies": {
     "@capacitor/android": "^8.7.1",

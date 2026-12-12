@@ -59,3 +59,9 @@ HIYORI_URL=http://127.0.0.1:5299/ node tests/mobile-ui.cjs
 ```
 
 浏览器预览只覆盖网页层。涉及原生通知、锁屏播放、系统返回键或下载存储时，另用安卓设备或模拟器验证。音频共享限可信局域网，避免公开配对码和私人查词记录。
+
+## 项目工作流
+
+- 变更行为前参考 [测试驱动开发](.agents/skills/hiyori-tdd/SKILL.md)，先确认目标断言失败，再实现与回归。
+- 每次提交前参考 [提交信息](.agents/skills/hiyori-commit-message/SKILL.md)，按功能划分提交并写明验证边界。
+- 准备版本时参考 [发布流程](.agents/skills/hiyori-release/SKILL.md)。代码推送与公开发版分别处理。
