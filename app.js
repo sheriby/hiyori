@@ -254,6 +254,7 @@ const cardClip = (id) => (typeof id === "string" ? id : "w" + id);
 // The old completion flag still records the dialogue test. Groups have independent checkpoints.
 db.groups ??= {};
 db.grammarReview ??= {};
+db.points ??= [];
 const dueGrammar = () => Review.due(db.grammarReview);
 const passed = (i) => db.groups[i]?.passed || [];
 const studied = (i) => passed(i).length === PLAN[i].length;
@@ -725,6 +726,9 @@ function learnNext(i, ok) {
   if (b.pos < ids.length) {
     trackWord(ids[b.pos], ok);
     scheduleWord(ids[b.pos], ok);
+  } else {
+    const gi = gs[b.pos - ids.length];
+    if (gi != null && !db.points.includes(gi)) db.points.push(gi);
   }
   b.pos++;
   lastSpeak = "";
@@ -862,12 +866,10 @@ function stageBar() {
     "</div>"
   );
 }
-function routeList(s, compact = false) {
-  const active = nextUnit(s),
-    group = Math.floor(localId("l", active) / 3);
+function routeList(s) {
+  const active = nextUnit(s);
   return chapters[s]
     .map((name, n) => {
-      if (compact && group !== n) return "";
       return (
         '<section class="panel unitgroup"><h3><small>' +
         STAGES[s] +
@@ -1578,6 +1580,7 @@ function toggleAudio(
       if (token === playToken && activeClip === id) toast("正在准备发音…");
     }, 1100);
     audio.onplaying = () => {
+      if (!preview) studyInteraction();
       clearTimeout(loadingAudio);
       if (blocked) {
         blocked = false;
@@ -1659,143 +1662,153 @@ let route = "",
   showScript = false,
   flash = null,
   quiz = null;
+function homeReview() {
+  const words = dueCards().length,
+    grammar = dueGrammar().length,
+    skills = skillsDue().length,
+    wrong = Object.keys(db.mistakes).length;
+  const tasks = [
+    [
+      "cards",
+      "词汇复习",
+      words ? words + " 个到期" : "背一组新词",
+      words ? "flash/due" : "flash",
+    ],
+    [
+      "grammar",
+      "语法复习",
+      grammar ? grammar + " 项到期" : "语法练习",
+      grammar ? "quiz/revisit" : "quiz/grammar",
+    ],
+    ...(skills || stage === 0
+      ? [
+          [
+            "headphones",
+            "听写与回忆",
+            skills ? skills + " 项到期" : "听写练习",
+            skills ? "train/due" : "train/hear",
+          ],
+        ]
+      : [["headphones", "听力练习", "听音选义", "quiz/listen"]]),
+    ...(wrong
+      ? [["bookmark", "错题重练", wrong + " 道待练", "quiz/wrong"]]
+      : []),
+    [
+      "pen",
+      "每日巩固",
+      db.daily[today()]?.completed ? "已完成" : "5 道题",
+      "quiz/daily",
+    ],
+  ];
+  return `<section class="panel home-review">
+    <div class="home-heading"><h2>今日复习</h2>${link("练习中心" + icon("chev"), "practice", "section-link")}</div>
+    ${tasks.map(([ic, name, count, url]) => link(`<span class="task-icon ${ic}">${icon(ic)}</span><strong>${name}</strong><span>${count}</span>${icon("chev")}`, url, "home-task")).join("")}
+    </section>`;
+}
+function homeActivity() {
+  const now = new Date(),
+    key = day(now),
+    { cells, streak } = Insights.calendar(db.days, studyTimes, +now, day);
+  const minutes = (ms) =>
+    ms < 60000 ? "不足 1 分钟" : Math.floor(ms / 60000) + " 分钟";
+  const stat = (title, value) =>
+    `<div><dt>${title}</dt><dd>${value}</dd></div>`;
+  const grid = cells
+    .map(({ date, ms, level, future }) => {
+      if (future) return "<i></i>";
+      const title =
+        date + " · " + (ms ? minutes(ms) : level ? "已学习" : "无记录");
+      return `<i data-heat="${level}" title="${title}" aria-label="${title}" ${key === date ? 'aria-current="date"' : ""}></i>`;
+    })
+    .join("");
+  return `<section class="panel home-activity">
+    <div class="home-heading"><h2>学习记录</h2><span>近 16 周</span></div>
+    <div class="activity-summary"><dl>
+      ${stat("连续学习", streak + " 天")}
+      ${stat("今日学习", studyTimes[key] ? minutes(studyTimes[key]) : "—")}
+    </dl>
+    <div class="heat-block"><div class="heatmap">${grid}</div>
+    <div class="heat-key">少${range(5)
+      .map((n) => `<i data-heat="${n}"></i>`)
+      .join("")}多</div></div></div></section>`;
+}
+function homeProgress() {
+  function row(name, url, counts, unit) {
+    const { total, mastered, learning, touched } = counts;
+    const values = [mastered, learning, touched];
+    const detail = unit
+      ? "已完成 " + mastered + " 课"
+      : "已掌握 " + mastered + " · 学习中 " + learning + " · 已接触 " + touched;
+    const bars = values
+      .map((n) => `<i style="width:${(100 * n) / total}%"></i>`)
+      .join("");
+    return link(
+      `<span title="${detail}">${name}</span><span class="stage-meter" title="${detail}" aria-label="${detail}">${bars}</span><span><b>${mastered}</b> / ${total}</span>`,
+      url,
+      "stage-row",
+    );
+  }
+  const units = inStage("l", stage);
+  return `<section class="panel home-progress">
+    <div class="home-heading"><h2>${STAGES[stage]} 学习进度</h2>${link("全部课程" + icon("chev"), "roadmap", "section-link")}</div>
+    ${row("单词", "words", Insights.progress(inStage("w", stage), db.review))}
+    ${row("语法", "grammar", Insights.progress(inStage("g", stage), db.grammarReview, new Set(db.points)))}
+    ${row("课程", "roadmap", { mastered: units.filter(finished).length, total: units.length, learning: 0, touched: 0 }, true)}
+    <div class="meter-key"><span>已掌握</span><span>学习中</span><span>已接触</span></div></section>`;
+}
+function homeWeak() {
+  const items = Object.entries(db.weak)
+    .filter(([key]) => owners[key[0]]?.[+key.slice(1)] === stage)
+    .sort((a, b) => b[1].misses - a[1].misses)
+    .slice(0, 6);
+  if (!items.length) return "";
+  return `<section class="panel home-weak"><h2>重点巩固</h2>${items
+    .map(([key, stat]) => {
+      const id = +key.slice(1),
+        word = key[0] === "w";
+      const name = word
+        ? wordLabel(WORDS[id][0], WORDS[id][0], WORDS[id][1])
+        : mixedText(GRAMMAR[id][0]);
+      return link(
+        `${name}<small>${stat.misses} 次失误</small>${icon("chev")}`,
+        "quiz/" + (word ? "word/" : "point/") + id,
+        "weak-link",
+      );
+    })
+    .join("")}</section>`;
+}
 function home() {
   const i = nextUnit(),
     step = nextStep(i),
     unit = LESSONS[i],
-    done = finished(i),
-    due = dueCards().length,
-    wrong = Object.keys(db.mistakes).length;
+    done = finished(i);
+  const n = passed(i).length,
+    total = PLAN[i].length;
   const label = done
     ? "重新学习"
-    : db.history[stage]?.i === i
-      ? step === 0
+    : step === 0
+      ? db.history[stage]?.i === i || n
         ? "继续第 " + (nextGroup(i) + 1) + " 节"
-        : "继续学习"
-      : "开始学习";
+        : "开始学习"
+      : "继续" + flowLabels[step];
   const di = indexDay() % (offsets[stage].g + catalogues[stage][1].length),
     g = GRAMMAR[di];
-  return (
-    head(
-      "今日学习",
-      "TODAY",
-      '<section class="daily-phrase"><h2>每日一句</h2><div class="daily-copy">' +
-        link(passageText(g[3]), "point/" + di, "quotejp") +
-        "<p>" +
-        esc(g[2]) +
-        "</p></div>" +
-        aud("g" + di, "播放每日一句") +
-        "</section>" +
-        link("全部课程 " + icon("chev"), "roadmap", "section-link"),
-    ) +
-    '<section class="hero"><div class="hero-copy"><div class="eyebrow"><span class="tag">' +
-    icon("book") +
-    unitName(i) +
-    " · " +
-    chapters[stage][Math.floor(localId("l", i) / 3)] +
-    '</span></div><h2 lang="ja" class="' +
-    (unit[1].length > 8 ? "long" : "") +
-    '">' +
-    passageText(unit[1]) +
-    '</h2><p class="hero-sub">' +
-    unit[0] +
-    '</p><div class="meta"><span>' +
-    PLAN[i].length +
-    " 节</span><span>" +
-    courseWords(i).length +
-    " 个词</span><span>" +
-    courseGrammar(i).length +
-    ' 项语法</span></div><div class="actions">' +
-    link(icon("play") + label, stepUrl(i, step), "btn primary") +
-    btn(icon("headphones") + " 试听", "scene-audio", "softplay") +
-    "</div></div></section>" +
-    '<div class="chain">' +
-    flowLabels
-      .map((name, j) =>
-        link(
-          "<b>" +
-            (visited(i, j) && j !== step ? "✓" : pad(j + 1)) +
-            "</b>" +
-            name,
-          stepUrl(i, j),
-          step === j ? "chosen" : "",
-        ),
-      )
-      .join("") +
-    "</div>" +
-    '<div class="lower"><div>' +
-    section(
-      "本单元",
-      "LESSONS",
-      stage === 0
-        ? link("五十音入门" + icon("chev"), "kana", "section-link")
-        : "",
-    ) +
-    routeList(stage, true) +
-    "</div><div>" +
-    section(
-      "今日复习",
-      "REVIEW",
-      link("练习中心" + icon("chev"), "practice", "section-link"),
-    ) +
-    '<section class="panel study-tasks">' +
-    [
-      [
-        "cards",
-        "到期词卡",
-        due ? due + " 个待复习" : "背一组新词",
-        due ? "flash/due" : "flash",
-      ],
-      ...(skillsDue().length
-        ? [
-            [
-              "headphones",
-              "听写与回忆",
-              skillsDue().length + " 项待复习",
-              "train/due",
-            ],
-          ]
-        : []),
-      ...(dueGrammar().length
-        ? [
-            [
-              "grammar",
-              "到期语法",
-              dueGrammar().length + " 项待复习",
-              "quiz/revisit",
-            ],
-          ]
-        : []),
-      [
-        "pen",
-        "每日巩固",
-        db.daily[today()]?.completed ? "已完成" : "5 道题",
-        "quiz/daily",
-      ],
-      [
-        "bookmark",
-        "错题重练",
-        wrong ? wrong + " 道题" : "暂无错题",
-        "quiz/wrong",
-      ],
-    ]
-      .map(([ic, t, sub, u]) =>
-        link(
-          '<span class="route-num">' +
-            icon(ic) +
-            "</span><strong>" +
-            t +
-            '</strong><span class="push"></span><span class="tiny">' +
-            sub +
-            "</span>" +
-            icon("chev"),
-          u,
-          "route-item",
-        ),
-      )
-      .join("") +
-    "</section></div></div>"
-  );
+  return `<div class="dashboard">
+    <div class="home-main">
+      <section class="hero"><div class="hero-copy">
+        <div class="eyebrow"><span class="tag">${icon("book")}${unitName(i)} · ${chapters[stage][Math.floor(localId("l", i) / 3)]}</span></div>
+        <h1 lang="ja" class="${plain(unit[1]).length > 8 ? "long" : ""}">${passageText(unit[1])}</h1>
+        <p class="hero-sub">${unit[0]}</p>
+        <div class="lesson-completion"><span>已完成 ${n} / ${total} 节</span><div class="progressbar"><i style="width:${(n / total) * 100}%"></i></div></div>
+        <div class="actions">${link(icon("play") + label, stepUrl(i, step), "btn primary")}${btn(icon("headphones") + " 试听", "scene-audio", "softplay")}</div>
+      </div></section>
+      ${homeReview()}
+    </div>
+    <section class="daily-phrase"><h2>每日一句</h2><div class="daily-copy">
+      ${link(passageText(g[3]), "point/" + di, "quotejp")}<p>${esc(g[2])}</p></div>${aud("g" + di, "播放每日一句")}</section>
+    <div class="home-stats">${homeActivity()}${homeProgress()}</div>
+    ${homeWeak()}
+  </div>`;
 }
 function roadmap() {
   return (
@@ -3896,15 +3909,8 @@ function recordAnswer(j) {
   const topic = topicOf(q);
   if (topic) Insights.track(db.weak, topic, a === q.ans);
   if (arg === "read" && part !== "") db.sessions["q" + part] = quiz;
-  if (q.grammar != null || ["point", "grammar", "focus"].includes(q.type)) {
-    const gi =
-      q.grammar ??
-      (q.type === "focus"
-        ? LESSONS[q.i][2]
-        : q.type === "point"
-          ? q.i
-          : CLOZE[q.i][2]);
-    db.points ??= [];
+  if (topic?.startsWith("g")) {
+    const gi = Number(topic.slice(1));
     if (!db.points.includes(gi)) db.points.push(gi);
     if (
       a !== q.ans ||
@@ -4290,6 +4296,7 @@ function render(reset = true) {
     )
     .join("");
   let view;
+  if (route === "home") filter = STAGES[stage];
   if (route === "dictionary") view = Lexicon.page();
   else if (route === "home") view = home();
   else if (["kana", "words", "lessons", "grammar"].includes(route))
