@@ -1,0 +1,123 @@
+import { Capacitor, registerPlugin } from "@capacitor/core";
+import { lessonFiles } from "./lesson";
+const plugin = registerPlugin("CourseAudio");
+const bundled = new Set(window.bundledAudio);
+const files = {};
+const available = (path) => bundled.has(path) || !!files[path];
+const ready = Capacitor.isNativePlatform()
+  ? plugin.list().then((result) => Object.assign(files, result))
+  : Promise.resolve();
+function source(path) {
+  return bundled.has(path)
+    ? path
+    : files[path]
+      ? Capacitor.convertFileSrc(files[path])
+      : null;
+}
+window.mobileAudio = { source };
+let busy = false;
+const dialog = document.createElement("dialog");
+dialog.id = "downloads";
+dialog.innerHTML = `<div class="voice-title"><h2>离线课程</h2><button aria-label="关闭" class="voice-close">×</button></div>
+<div id="reminder"></div>
+<div class="pair"><input aria-label="Mac 局域网地址" placeholder="Mac 局域网 IP" autocomplete="off"><input aria-label="配对码" placeholder="配对码" maxlength="8" inputmode="numeric" autocomplete="off"></div>
+<p role="status"></p><div class="packages"></div>`;
+document.body.append(dialog);
+const [host, pin] = dialog.querySelectorAll("input");
+host.value = localStorage.getItem("macHost") || "";
+const status = dialog.querySelector("p");
+const rows = dialog.querySelector(".packages");
+dialog.querySelector("button").onclick = () => dialog.close();
+dialog.onclose = () => {
+  cancel = true;
+};
+let cancel = false;
+function show() {
+  rows.replaceChildren();
+  const groups = catalogues[stage][2].map(([name], j) => [
+    STAGES[stage] + " · " + pad(j + 1) + " " + name,
+    lessonFiles(offsets[stage].l + j),
+  ]);
+  if (!stage)
+    groups.unshift([
+      "五十音",
+      kana.flat().map((k) => voiceSource(k.id, voices.reader)),
+    ]);
+  for (const [title, paths] of groups) {
+    const missing = paths.filter((path) => !available(path));
+    const row = document.createElement("div");
+    const label = document.createElement("span");
+    const action = document.createElement("button");
+    const saved = paths.filter((path) => files[path]);
+    label.textContent = title;
+    row.append(label, action);
+    action.className = "btn";
+    action.textContent = missing.length
+      ? "下载 " + (paths.length - missing.length) + "/" + paths.length
+      : saved.length
+        ? "已下载"
+        : "已内置";
+    action.disabled = busy || (!missing.length && !saved.length);
+    action.onclick = async () => {
+      if (busy) return;
+      if (!missing.length) {
+        if (!confirm("删除本课下载的音频？共用音频会保留。")) return;
+      } else if (!host.value.trim() || pin.value.length !== 8) {
+        status.textContent = "请输入 Mac 地址和 8 位配对码";
+        return;
+      }
+      busy = true;
+      cancel = false;
+      status.textContent = "";
+      try {
+        if (!missing.length) {
+          for (const path of saved) {
+            if (
+              groups.some(
+                ([_, other]) =>
+                  other !== paths &&
+                  other.includes(path) &&
+                  other.every(available),
+              )
+            )
+              continue;
+            await plugin.remove({ path });
+            delete files[path];
+          }
+        } else {
+          localStorage.setItem("macHost", host.value.trim());
+          let count = paths.length - missing.length;
+          for (const path of missing) {
+            if (cancel) break;
+            action.textContent = ++count + " / " + paths.length;
+            files[path] = (
+              await plugin.download({
+                path,
+                host: host.value.trim(),
+                pin: pin.value.trim(),
+              })
+            ).file;
+          }
+        }
+      } catch (e) {
+        status.textContent = e.message;
+      } finally {
+        busy = false;
+        show();
+      }
+    };
+    rows.append(row);
+  }
+}
+const button = document.createElement("button");
+button.className = "level";
+button.setAttribute("aria-label", "离线课程与提醒");
+button.innerHTML =
+  '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>';
+button.onclick = async () => {
+  await ready;
+  show();
+  dialog.showModal();
+  dialog.querySelector("button").focus();
+};
+document.querySelector(".account").append(button);

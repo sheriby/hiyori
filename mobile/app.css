@@ -1,0 +1,62 @@
+#downloads {
+  width: min(95vw, 490px);
+  max-height: 85dvh;
+  padding: 18px;
+  border: 0;
+  border-radius: 22px;
+  color: var(--ink);
+}
+#downloads::backdrop {
+  background: #12244055;
+}
+#downloads .pair,
+.packages > div,
+#reminder {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 0;
+}
+#downloads .pair input,
+#downloads input[type="time"] {
+  min-width: 0;
+  border-radius: 10px;
+  border: 1px solid #dae4f1;
+  padding: 10px;
+  background: #f6f9fe;
+  color: #21416d;
+}
+#downloads .pair input:first-child {
+  width: 60%;
+}
+#downloads .pair input:last-child {
+  width: 40%;
+}
+#downloads p {
+  font-size: 13px;
+  color: #a1463c;
+}
+.packages > div {
+  font-size: 14px;
+  border-top: 1px solid #edf1f6;
+}
+.packages .btn {
+  padding: 7px 9px;
+  white-space: nowrap;
+  font-size: 13px;
+  color: #2c60c6;
+}
+.account button[aria-label="离线课程与提醒"] {
+  padding: 0;
+  width: 36px;
+  justify-content: center;
+}
+@media (max-width: 380px) {
+  .bar .brand .wordmark {
+    width: 54px;
+  }
+  .bar .account {
+    gap: 4px;
+  }
+}

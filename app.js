@@ -1464,6 +1464,7 @@ const prepared = new Set();
 let warmQueue = [],
   warming = false;
 async function warmClips(ids) {
+  if (window.mobileAudio) return;
   if (location.protocol === "file:") return;
   warmQueue = ids
     .map((id) => voiceSource(id, voiceFor(id)))
@@ -1585,7 +1586,14 @@ function toggleAudio(
           );
       }
     };
-    audio.src = voiceSource(id, speaker);
+    const url = voiceSource(id, speaker);
+    const src = window.mobileAudio ? window.mobileAudio.source(url.split("?")[0]) : url;
+    if (!src) {
+      stopSound();
+      if (!automatic) toast(id.startsWith("x") ? "词典扩展发音需在电脑播放" : "请先下载当前声线的课程音频");
+      return;
+    }
+    audio.src = src;
     // Keep the lead-in on a cold start. A continuous dialogue only needs it once.
     const warm =
       index > 1 || (!preview && performance.now() - lastEnded < 3000);

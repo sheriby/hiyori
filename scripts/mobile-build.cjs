@@ -69,3 +69,4 @@ fs.writeFileSync(
     '<script defer src="bundled.js"></script><script defer src="mobile.js">',
   ),
 );
+fs.appendFileSync(out + "/data/mobile.css", fs.readFileSync("mobile/app.css"));

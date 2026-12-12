@@ -34,3 +34,4 @@ window.offlineLookup = (params) =>
     requests.set(++seq, { resolve, reject });
     worker.postMessage({ id: seq, params: String(params) });
   });
+import "./offline";
