@@ -286,8 +286,7 @@
 }
 .word-card .big,
 .usage [lang="ja"],
-.jp,
-.ear-line {
+.jp {
   cursor: pointer;
 }
 .lex-title {

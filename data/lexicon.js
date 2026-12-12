@@ -187,7 +187,7 @@ const Lexicon = (() => {
   document.addEventListener("click", (e) => {
     if (e.target.closest("button,a,input,[data-token],.lex") || selection())
       return;
-    const jp = e.target.closest(".word-card .big,.ear-line,[lang=ja] ruby");
+    const jp = e.target.closest(".word-card .big,[lang=ja] ruby");
     if (!jp || !app.contains(jp)) return;
     if (jp.matches(".word-card .big")) {
       const clip = jp.closest(".panel").querySelector("[data-speak]")

@@ -2699,7 +2699,7 @@ function syncListening() {
   listenExtras(panel, j);
   const [jp, zh] = lines[j];
   panel.querySelector(".ear-line").innerHTML =
-    (showScript ? `<div lang="ja">${ruby(jp)}</div>` : "") +
+    (showScript ? `<div lang="ja">${passageText(jp)}</div>` : "") +
     (showTrans ? `<div class="hint">${esc(zh)}</div>` : "");
 }
 function followLine(box, line) {
