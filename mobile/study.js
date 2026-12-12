@@ -130,7 +130,11 @@ function layout() {
     cover.className = "album";
     const lesson = Number(arg);
     const art = lesson % 5;
-    if (art) {
+    if (owners.l[lesson] === 0) {
+      const cell = lesson % 9;
+      cover.classList.add("n5-cover", lesson < 9 ? "first-half" : "second-half");
+      cover.style.backgroundPosition = `${(cell % 3) * 50}% ${Math.floor(cell / 3) * 50}%`;
+    } else if (art) {
       cover.classList.add("illustrated");
       cover.style.backgroundPosition = ["", "right top", "left bottom", "left top", "right bottom"][art];
     }
