@@ -48,7 +48,32 @@ function showChat() {
     speaker.remove();
   }
 }
+function practiceLayout() {
+  const page = find(".narrow:not(.flowhead)");
+  if (!page || !page.querySelector(".drill,.options,.studybox:not(.word-card)")) return;
+  if (!["train", "quiz"].includes(route) && !page.querySelector(".options")) return;
+  const back = page.querySelector(":scope > .back");
+  const heading = page.querySelector("h1");
+  if (back && heading) {
+    const bar = document.createElement("div");
+    bar.className = "study-bar practice-bar";
+    back.setAttribute("aria-label", "返回" + back.textContent.trim());
+    back.innerHTML = icon("chev");
+    const label = page.querySelector(".progresslabel span");
+    if (label?.textContent === heading.textContent) label.textContent = "";
+    bar.append(back, heading);
+    page.querySelector(".titleline")?.replaceWith(bar);
+  }
+  const footer = page.querySelector(".drill > .actions, .feedback + [data-do=next]");
+  if (footer) {
+    footer.classList.add("practice-actions");
+    page.append(footer);
+    const feedback = page.querySelector(".feedback");
+    if (feedback) feedback.scrollIntoView({ block: "nearest" });
+  }
+}
 function layout() {
+  practiceLayout();
   const head = find(".flowhead");
   if (!head) return;
   showChat();
