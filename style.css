@@ -2460,7 +2460,7 @@ main.study + footer {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.voice-roles span {
+.voice-roles button > span {
   font-size: 12px;
 }
 .voice-tools,
@@ -2641,7 +2641,7 @@ html:has(#voice-dialog[open]) {
     min-width: 0;
   }
   .voice-roles small,
-  .voice-roles span {
+  .voice-roles button > span {
     flex: none;
   }
   .voice-roles strong {
@@ -3250,7 +3250,7 @@ body:has(.flowhead) .bar.wrap {
   font-size: 23px;
   line-height: 1.6;
 }
-.ear-heading span {
+.ear-heading > span {
   color: #617894;
   font-variant-numeric: tabular-nums;
   font-size: 14px;

@@ -22,12 +22,12 @@ const Lexicon = (() => {
         ? recent
             .map(
               (x) =>
-                `<button class="lex-row" data-lookup="${esc(x.word)}" data-entry="${x.id}"><strong>${esc(x.word)}</strong><small>${esc(x.kana)} · ${x.count} 次</small></button>`,
+                `<button class="lex-row" data-lookup="${esc(x.word)}" data-entry="${x.id}"><strong>${wordLabel(x.word, x.word, x.kana, x.id)}</strong><small>${wordLabel(x.kana, x.word, x.kana, x.id)} · ${x.count} 次</small></button>`,
             )
             .join("")
         : '<p class="lex-muted">暂无记录</p>');
     el(root, ".lex-detail").innerHTML =
-      `<div class="lex-label">口语速查</div><div class="lex-picks">${samples.map((t) => `<button data-lookup="${t}">${t}</button>`).join("")}</div>`;
+      `<div class="lex-label">口语速查</div><div class="lex-picks">${samples.map((t) => `<button data-lookup="${t}">${passageText(t)}</button>`).join("")}</div>`;
   }
   function mount(root, query = "", id, reading) {
     clearTimeout(root.timer);
@@ -80,7 +80,7 @@ const Lexicon = (() => {
       left.innerHTML = data.items
         .map(
           (x) =>
-            `<button class="lex-row" data-lex="entry" data-id="${x.id}"><strong lang="ja">${esc(x.word)}</strong><small>${esc(x.kana)}</small><span>${esc(x.zh)}</span></button>`,
+            `<button class="lex-row" data-lex="entry" data-id="${x.id}"><strong lang="ja">${wordLabel(x.word, x.word, x.kana, x.id)}</strong><small>${wordLabel(x.kana, x.word, x.kana, x.id)}</small><span>${esc(x.zh)}</span></button>`,
         )
         .join("");
       if (!id && !data.items.length) {
@@ -177,50 +177,62 @@ const Lexicon = (() => {
     frag.querySelectorAll("rt,button").forEach((n) => n.remove());
     return frag.textContent.trim().slice(0, 64);
   }
-  // Keep single clicks on N5 text for the sentence analysis pane.
+  // A double click must not run the link/button's first click. Keyboard
+  // activation and clicks outside a word still run immediately.
+  let pending;
+  function finishClick() {
+    if (!pending) return;
+    const { control, timer } = pending;
+    clearTimeout(timer);
+    pending = null;
+    if (control.isConnected && !control.closest("dialog:not([open])"))
+      control.click();
+  }
+  document.addEventListener(
+    "click",
+    (e) => {
+      if (!e.detail || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+      let control = e.target.closest("a,button,summary");
+      const word = e.target.closest("[data-word]");
+      if (pending) {
+        if (control === pending.control && e.detail > 1) {
+          clearTimeout(pending.timer);
+          pending = null;
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          return;
+        }
+        const action = control?.dataset.do;
+        finishClick();
+        if (control && !control.isConnected) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          if (!/^(tile-|drill-)/.test(action)) return;
+          control = app.querySelector('[data-do="' + CSS.escape(action) + '"]');
+          if (!control) return;
+          if (!word) {
+            control.click();
+            return;
+          }
+        }
+      }
+      if (!word || !control) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (control.getAttribute("aria-disabled") !== "true")
+        pending = { control, timer: setTimeout(finishClick, 380) };
+    },
+    true,
+  );
   document.addEventListener("dblclick", (e) => {
     const token = e.target.closest("[data-word]");
     if (!token) return;
+    e.preventDefault();
+    clearTimeout(pending?.timer);
+    pending = null;
     window.getSelection().removeAllRanges();
-    open(token.dataset.word);
-  });
-  document.addEventListener("click", (e) => {
-    if (e.target.closest("button,a,input,[data-token],.lex") || selection())
-      return;
-    const jp = e.target.closest(".word-card .big,[lang=ja] ruby");
-    if (!jp || !app.contains(jp)) return;
-    if (jp.matches(".word-card .big")) {
-      const clip = jp.closest(".panel").querySelector("[data-speak]")
-        .dataset.speak;
-      return open(
-        jp.textContent.trim(),
-        clip.startsWith("x") ? +clip.slice(1) : undefined,
-        clip.startsWith("w") ? WORDS[+clip.slice(1)][1] : undefined,
-      );
-    }
-    const at = document.caretPositionFromPoint?.(e.clientX, e.clientY);
-    const r = at ? null : document.caretRangeFromPoint?.(e.clientX, e.clientY);
-    const node = at?.offsetNode || r?.startContainer,
-      offset = at?.offset ?? r?.startOffset;
-    if (node?.nodeType !== 3 || !jp.contains(node)) return;
-    const rb = node.parentElement.closest("ruby");
-    // Recover the okurigana after a ruby node before Japanese segmentation.
-    if (rb) {
-      const kanji = rb.firstChild.textContent;
-      const tail = rb.nextSibling?.nodeType === 3 ? rb.nextSibling.data : "";
-      const first = new Intl.Segmenter("ja", { granularity: "word" })
-        .segment(kanji + tail)
-        .containing(0);
-      const stem = first?.segment || kanji;
-      const base = N5_INDEX.tokens.find(
-        ([t, b, p]) => t === stem && ["动词", "形容"].includes(p),
-      )?.[1];
-      return open(base || stem);
-    }
-    const part = new Intl.Segmenter("ja", { granularity: "word" })
-      .segment(node.data)
-      .containing(Math.min(offset, node.length - 1));
-    if (part?.isWordLike) open(part.segment);
+    const { word, entry, reading } = token.dataset;
+    open(word, Number(entry) || undefined, reading);
   });
   function cardKey(x) {
     const w = courseId(x);
@@ -242,7 +254,7 @@ const Lexicon = (() => {
   }
   function savedRow(key) {
     const [word, kana, meaning] = card(key);
-    return `<div class="listrow"><button data-lookup="${esc(word)}" data-entry="${key.slice(1)}"><small class="tiny">词典 · </small><strong>${esc(word)}</strong><small class="reading">${esc(kana)} · ${esc(meaning)}</small></button><span class="push"></span>${aud(key)}${star(key)}</div>`;
+    return `<div class="listrow"><button data-lookup="${esc(word)}" data-entry="${key.slice(1)}"><small class="tiny">词典 · </small><strong>${wordLabel(word, word, kana, key.slice(1))}</strong><small class="reading">${wordLabel(kana, word, kana, key.slice(1))} · ${esc(meaning)}</small></button><span class="push"></span>${aud(key)}${star(key)}</div>`;
   }
   document.addEventListener(
     "click",
@@ -257,17 +269,17 @@ const Lexicon = (() => {
     const level = w >= 0 ? levelOf("w", w) : x.level;
     const hint = root.results.find((t) => t.id === x.id)?.hint;
     const note = x.notes?.[0];
-    return `<div class="lex-title"><h2 lang="ja">${esc(x.word)}</h2>${aud("x" + x.id)}${level ? "<span>" + esc(level) + "</span>" : ""}${controls(x)}</div>
- <div class="lex-reading">${esc(x.kana)}</div>
+    return `<div class="lex-title"><h2 lang="ja">${wordLabel(x.word, x.word, x.kana, x.id)}</h2>${aud("x" + x.id)}${level ? "<span>" + esc(level) + "</span>" : ""}${controls(x)}</div>
+ <div class="lex-reading">${wordLabel(x.kana, x.word, x.kana, x.id)}</div>
  ${hint ? `<p class="lex-note">${esc(root.query)} → ${esc(x.word)}<br>${esc(hint)}</p>` : ""}
  ${course(x, w)}
  ${x.tip ? '<p class="lex-note">' + esc(x.tip) + "</p>" : ""}
  <ol>${x.senses.map(([zh, pos]) => `<li>${pos ? `<small>${esc(pos)}</small>` : ""}${esc(zh)}</li>`).join("")}</ol>
  ${root.contrast ? `<section><h3>「${esc(root.query)}」怎么说</h3>${esc(root.contrast)}</section>` : ""}
  ${examples(x, w)}
- ${note ? `<section><h3>近义辨析</h3>${esc(note)}${x.notes[1].map(([w, t, n]) => `<details><summary>${esc(w)}　${esc(t || "")}</summary>${esc(n)}</details>`).join("")}</section>` : ""}
- ${x.variants.length > 2 ? `<section><h3>写法与读音</h3>${x.variants.map(esc).join("　")}</section>` : ""}
- ${x.kanji.length ? `<section><h3>汉字</h3>${x.kanji.map(([c, on, kun, count]) => `<div class="lex-kanji"><b>${esc(c)}</b><div>${count || ""} 画　音　${esc(on?.join("、") || "—")}<br>训　${esc(kun?.join("、") || "—")}</div></div>`).join("")}</section>` : ""}
+ ${note ? `<section><h3>近义辨析</h3>${esc(note)}${x.notes[1].map(([w, t, n]) => `<details><summary>${wordLabel(w)}　${esc(t || "")}</summary>${esc(n)}</details>`).join("")}</section>` : ""}
+ ${x.variants.length > 2 ? `<section><h3>写法与读音</h3>${x.variants.map((t) => wordLabel(t, x.word, x.kana, x.id)).join("　")}</section>` : ""}
+ ${x.kanji.length ? `<section><h3>汉字</h3>${x.kanji.map(([c, on, kun, count]) => `<div class="lex-kanji"><b>${wordLabel(c)}</b><div>${count || ""} 画　音　${on?.map((t) => wordLabel(t, c)).join("、") || "—"}<br>训　${kun?.map((t) => wordLabel(t, c)).join("、") || "—"}</div></div>`).join("")}</section>` : ""}
  <a class="lex-credit" href="#sources">Tomoshi · JMdict · CC BY-SA 4.0 ↗</a>`;
   }
   async function show(root, id, remember) {
@@ -293,9 +305,13 @@ const Lexicon = (() => {
     }
   }
   function open(query = "", id, reading) {
-    const root = panel.open ? el(panel, ".lex") : el(app, ".lex");
+    const root = panel.open
+      ? el(panel, ".lex")
+      : document.querySelector("dialog[open]")
+        ? null
+        : el(app, ".lex");
     if (root) {
-      mount(root, query, id);
+      mount(root, query, id, reading);
       return;
     }
     panel.innerHTML = page();

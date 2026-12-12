@@ -137,7 +137,7 @@
   padding: 8px 12px;
   justify-content: space-between;
 }
-.lex-row span {
+.lex-row > span {
   width: 100%;
   overflow: hidden;
   white-space: nowrap;
@@ -168,7 +168,7 @@
   line-height: 1.35;
   margin: 0;
 }
-.lex-title span {
+.lex-title > span {
   background: #e5f6f2;
   color: #13796a;
   font-size: 13px;
@@ -249,7 +249,7 @@
 #lex-dialog .lex-row[data-id] strong {
   font-size: 15px;
 }
-#lex-dialog .lex-row[data-id] span {
+#lex-dialog .lex-row[data-id] > span {
   display: none;
 }
 #lex-dialog .lex-detail {

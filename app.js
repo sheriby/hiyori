@@ -332,14 +332,10 @@ function passageToolbar(i, n, b) {
 const studyTokens = Hiyori.createTokenizer(N5_INDEX, (text) =>
   vocabMap.has(text),
 );
-function passageText(
-  jp,
-  terms = [],
-  withRuby = true,
-  tokens = studyTokens(plain(jp)),
-) {
+function passageText(jp, terms = [], withRuby = true, sceneTokens) {
   if (!jp) return "";
   const text = plain(jp);
+  const tokens = sceneTokens ?? studyTokens(text);
   const ranges = terms
     .map((t) => [text.indexOf(t), t.length])
     .filter(([i]) => i >= 0);
@@ -355,7 +351,8 @@ function passageText(
     const whole = pieces.every(marked);
     if (whole !== active) out += whole ? "<mark>" : "</mark>";
     active = whole;
-    if (query) out += `<span data-token="${index}" data-word="${esc(query)}">`;
+    if (query)
+      out += `<span ${sceneTokens ? 'data-token="' + index + '" ' : ""}data-word="${esc(query)}">`;
     let partial = false;
     for (const piece of pieces) {
       const selected = !whole && marked(piece);
@@ -379,6 +376,39 @@ function mixedText(text) {
     )
     .join("");
 }
+// Explicit labels preserve dictionary readings and conjugation bases. Also
+// pick up kana in Chinese notes and dynamic dialogs without touching inputs.
+function wordLabel(label, word = label, reading = "", entry = "") {
+  if (!label) return "";
+  return `<bdi data-word="${esc(word)}"${reading ? ' data-reading="' + esc(reading) + '"' : ""}${entry ? ' data-entry="' + esc(entry) + '"' : ""}>${esc(label)}</bdi>`;
+}
+function annotateJapanese(root) {
+  if (root.nodeType !== Node.ELEMENT_NODE && root.nodeType !== Node.TEXT_NODE)
+    return;
+  const skip =
+    "script,style,svg,textarea,input,select,option,[contenteditable],ruby,[data-word],[data-no-lookup]";
+  if (
+    !root.isConnected ||
+    (root.nodeType === 3 ? root.parentElement : root)?.closest(skip)
+  )
+    return;
+  const nodes = [];
+  if (root.nodeType === 3) nodes.push(root);
+  else {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+  }
+  for (const node of nodes) {
+    if (!/[ぁ-ゖァ-ヶ]/u.test(node.data) || node.parentElement.closest(skip))
+      continue;
+    const html = mixedText(node.data);
+    if (!html.includes("data-word=")) continue;
+    const fragment = document.createElement("template");
+    fragment.innerHTML = html;
+    node.replaceWith(fragment.content);
+  }
+}
+
 function passagePage(i, n, b) {
   const [ws, gs] = PLAN[i][n],
     k = passageId(i, n),
@@ -618,13 +648,15 @@ function groupIndex(i) {
           (episodes(i).length ? episodes(i)[j].label + " " : "") +
           (passed(i).includes(j) ? "✓" : "") +
           '</strong><p lang="ja">' +
-          ws.map((w) => esc(WORDS[w][0])).join("　") +
+          ws
+            .map((w) => wordLabel(WORDS[w][0], WORDS[w][0], WORDS[w][1]))
+            .join("　") +
           "</p>" +
           gs
             .map(
               (g) =>
                 '<p lang="ja">' +
-                esc(GRAMMAR[g][0]) +
+                passageText(GRAMMAR[g][0]) +
                 "　<small>" +
                 esc(GRAMMAR[g][1]) +
                 "</small></p>",
@@ -1138,7 +1170,7 @@ function showVoices() {
   grid.innerHTML = groups
     .map(
       ([name, variants], index) => `
-    <section><div><strong lang="ja">${esc(name)}</strong><button type="button" data-use="${index}"></button></div>
+    <section><div><strong lang="ja">${wordLabel(name)}</strong><button type="button" data-use="${index}"></button></div>
     <div class="voice-tones">${variants.map((v) => `<button type="button" data-do="audition:${v.id}" title="${esc(name + " · " + v.tone)}" aria-label="试听 ${esc(name + " " + toneLabel(v))}"><i>${icon("play")}</i>${esc(toneLabel(v))}</button>`).join("")}</div></section>`,
     )
     .join("");
@@ -1155,8 +1187,8 @@ function showVoices() {
         v = styleById.get(draftCast[key]);
       button.setAttribute("aria-pressed", String(role === key));
       button.title = v.name + " · " + toneLabel(v);
-      button.querySelector("strong").textContent = v.name;
-      button.querySelector("span").textContent = toneLabel(v);
+      button.querySelector("strong").innerHTML = wordLabel(v.name);
+      button.querySelector(":scope > span").textContent = toneLabel(v);
     }
     groups.forEach(([name, variants], index) => {
       const id = picks.get(name) ?? variants[0].id;
@@ -1587,7 +1619,7 @@ function home() {
     '</span></div><h2 lang="ja" class="' +
     (unit[1].length > 8 ? "long" : "") +
     '">' +
-    unit[1] +
+    passageText(unit[1]) +
     '</h2><p class="hero-sub">' +
     unit[0] +
     '</p><div class="meta"><span>' +
@@ -1691,7 +1723,7 @@ function home() {
     "</span></div>" +
     aud("g" + di) +
     "</div>" +
-    link(ruby(g[3]), "point/" + di, "quotejp") +
+    link(passageText(g[3]), "point/" + di, "quotejp") +
     "<p>" +
     esc(g[2]) +
     "</p></section>"
@@ -1797,11 +1829,11 @@ function catalog() {
         .map(
           (i) =>
             '<div class="listrow"><div><div class="word" lang="ja">' +
-            esc(WORDS[i][0]) +
+            wordLabel(WORDS[i][0], WORDS[i][0], WORDS[i][1]) +
             '</div><span class="reading">' +
             levelOf("w", i) +
             " · " +
-            esc(WORDS[i][1]) +
+            wordLabel(WORDS[i][1], WORDS[i][0], WORDS[i][1]) +
             '</span></div><span class="gloss">' +
             esc(WORDS[i][2]) +
             '</span><span class="push"></span>' +
@@ -1847,7 +1879,7 @@ function catalog() {
             '</h3><small lang="ja">' +
             (episodes(i).length
               ? "4 段对话 · 1 篇短读 · 口语剧场"
-              : LESSONS[i][1]) +
+              : passageText(LESSONS[i][1])) +
             "</small></a>",
         )
         .join("") +
@@ -1872,7 +1904,7 @@ function catalog() {
             " · " +
             pad(localId("g", i) + 1) +
             '</span><h3 lang="ja">' +
-            esc(GRAMMAR[i][0]) +
+            passageText(GRAMMAR[i][0]) +
             "</h3><small>" +
             esc(GRAMMAR[i][1]) +
             "</small></a>",
@@ -1915,7 +1947,7 @@ function kanaPage() {
       '" data-do="kana:' +
       k.id +
       '" lang="ja">' +
-      (kType ? k.k : k.h) +
+      wordLabel(kType ? k.k : k.h) +
       "<small>" +
       k.r +
       "</small></button>"
@@ -1961,7 +1993,9 @@ function kanaPage() {
     btn("おばさん " + icon("speaker"), "audio:w125") +
     btn("おばあさん " + icon("speaker"), "audio:w124") +
     btn("コーヒー " + icon("speaker"), "audio:w233") +
-    "</div><p>小写的「っ」表示促音，先停一拍再发下一个音。切手（きって）读作 ki、停一拍、te。</p>" +
+    "</div><p>小写的「っ」表示促音，先停一拍再发下一个音。" +
+    wordLabel("切手") +
+    "（きって）读作 ki、停一拍、te。</p>" +
     btn("きって " + icon("speaker"), "audio:w185") +
     '</details><div class="source-links">' +
     ext(
@@ -1977,7 +2011,7 @@ function listeningCue(i) {
   const [line, expression, hint] = CUES[i];
   return (
     '<details class="phonetics"><summary>口语拆解</summary><p><strong lang="ja">' +
-    esc(expression) +
+    passageText(expression) +
     "</strong>" +
     aud("l" + i + "-" + line, "重听原句") +
     "</p><p>" +
@@ -2110,7 +2144,7 @@ function glossary(
           match >= 0
             ? match
             : lines.findIndex(([text]) => plain(text).includes(jp));
-        const label = `<span lang="ja"><b>${esc(jp)}</b>${jp === kana ? "" : `<small>${esc(kana)}</small>`}</span><span>${esc(zh)}</span>`;
+        const label = `<span lang="ja"><b>${wordLabel(jp, jp, kana)}</b>${jp === kana ? "" : `<small>${wordLabel(kana, jp, kana)}</small>`}</span><span>${esc(zh)}</span>`;
         return `<div data-line="${line}">${line < 0 ? `<div>${label}</div>` : `<button title="定位原句" data-do="locate:${line}">${label}</button>`}${w == null ? "" : aud("w" + w, "朗读" + esc(jp))}${bookmarks ? star("w" + w) : ""}</div>`;
       })
       .join("")}</div>${footer}</aside>`;
@@ -2318,8 +2352,8 @@ function inspectLine(j, k = -1) {
         w != null
           ? `<small>${timing} · ${levelOf("w", w)} 第 ${localId("l", lesson) + 1} 课</small>`
           : "";
-      return `<div class="term ${k === idx ? "accent" : ""}" data-term="${idx}"><div><b lang="ja">${esc(t)}</b><small>${p}</small><button class="linkbtn" data-lookup="${esc(b)}" aria-label="查词 ${esc(b)}">${icon("search")}</button>${w != null ? aud("w" + w) + star("w" + w) : ""}</div>
- ${change ? `<small>${esc(b)} → ${esc(t)} · ${esc(change)}</small>` : ""}
+      return `<div class="term ${k === idx ? "accent" : ""}" data-term="${idx}"><div><b lang="ja">${wordLabel(t, b)}</b><small>${p}</small><button class="linkbtn" data-lookup="${esc(b)}" aria-label="查词 ${esc(b)}">${icon("search")}</button>${w != null ? aud("w" + w) + star("w" + w) : ""}</div>
+ ${change ? `<small>${wordLabel(b)} → ${wordLabel(t, b)} · ${esc(change)}</small>` : ""}
  <p>${esc(note)}</p>${meta}</div>`;
     })
     .join("");
@@ -2392,7 +2426,7 @@ function storyReader(n, sectionAction = "") {
     <div class="reading-desk">
     <section class="panel story-panel" data-book="story-${n}">
       <div class="story-head">
-        <h2 lang="ja">${showRuby ? ruby(story.title) : esc(plain(story.title))}</h2>
+        <h2 lang="ja">${passageText(story.title, [], showRuby)}</h2>
         <div class="read-controls">
           ${btn(icon("play") + "连播", "story:" + n, "primary")}${btn("慢速", "story-slow:" + n)}
           <div class="read-switches">${toggle("trans", "译文", showTrans)}${toggle("ruby", rubyModes[readerSettings.mode], readerSettings.mode !== 3)}</div>
@@ -2652,7 +2686,7 @@ function listeningPlayer(i, n) {
   return `<div class="narrow listening">
  ${story ? `<div class="chapter-bar">${storyNav(i, local, true)}<div class="actions story-next">${next}</div></div>` : ""}
  <div class="player-space"><section class="panel ear">
- <div class="ear-heading"><h2 lang="ja">${story ? ruby(story.title) : LESSONS[i][1]}</h2><div class="sentence-save"></div><span aria-live="polite"></span></div>
+ <div class="ear-heading"><h2 lang="ja">${passageText(story ? story.title : LESSONS[i][1])}</h2><div class="sentence-save"></div><span aria-live="polite"></span></div>
  <div class="segments">${lines.map((_, j) => `<button data-do="seek:${j}" aria-label="切换到第 ${j + 1} 句"></button>`).join("")}</div>
  <div class="transport">
  <button data-do="seek-prev" aria-label="上一句">${icon("chev")}</button>
@@ -2680,7 +2714,7 @@ function syncListening() {
   if (playing >= 0) selectSentence(playing);
   const j = listening.index;
   const control = (name) => panel.querySelector('[data-do="' + name + '"]');
-  panel.querySelector(".ear-heading span").textContent =
+  panel.querySelector(".ear-heading > span").textContent =
     pad(j + 1) + " / " + pad(lines.length);
   panel.querySelectorAll(".segments button").forEach((b, k) => {
     b.classList.toggle("past", k < j);
@@ -2752,7 +2786,7 @@ function reader(i, blind) {
     '"><div class="panel-head"><div><span class="en">LESSON ' +
     num +
     '</span><h2 lang="ja">' +
-    jp +
+    passageText(jp) +
     "</h2></div>" +
     '</div><div class="actions">' +
     btn(icon("play") + "播放对话", "dialog:" + i, "primary") +
@@ -2968,7 +3002,9 @@ function verbGuide() {
               "</th></tr>"
             : "") +
           "<tr>" +
-          row.map((word) => '<td lang="ja">' + word + "</td>").join("") +
+          row
+            .map((word) => '<td lang="ja">' + wordLabel(word, row[0]) + "</td>")
+            .join("") +
           "</tr>",
       )
       .join("") +
@@ -3097,9 +3133,12 @@ function wordCard(id, revealed, action, example) {
     " VOCABULARY</span>" +
     star(clip, true) +
     '</div><div class="studybox word-card"><div class="word-body"><div class="word-copy"><div class="big" lang="ja">' +
-    esc(word) +
+    wordLabel(word, word, reading, external ? clip.slice(1) : "") +
     '</div><div class="sub">' +
-    (word === reading ? "" : esc(reading) + " ") +
+    (word === reading
+      ? ""
+      : wordLabel(reading, word, reading, external ? clip.slice(1) : "") +
+        " ") +
     aud(clip) +
     "</div>" +
     (revealed
@@ -3819,7 +3858,7 @@ function savedPage() {
         const [s, j] = key.slice(1).split("-").map(Number);
         const item = STORIES[s]?.lines[j];
         if (!item) return "";
-        return `<div class="listrow">${link('<small class="tiny">N5 · ' + pad(Math.floor(s / 6) + 1) + " · " + STORIES[s].label + "</small><strong>" + esc(plain(item[0])) + '</strong><small class="reading">' + esc(item[1]) + "</small>", "listen/" + Math.floor(s / 6) + "/" + (s % 6) + "/" + j, "")}<span class="push"></span>${aud(key)}${star(key)}</div>`;
+        return `<div class="listrow">${link('<small class="tiny">N5 · ' + pad(Math.floor(s / 6) + 1) + " · " + STORIES[s].label + "</small><strong>" + passageText(item[0], [], false) + '</strong><small class="reading">' + esc(item[1]) + "</small>", "listen/" + Math.floor(s / 6) + "/" + (s % 6) + "/" + j, "")}<span class="push"></span>${aud(key)}${star(key)}</div>`;
       }
       const t = key[0],
         i = Number(key.slice(1)),
@@ -3835,9 +3874,19 @@ function savedPage() {
         '<small class="tiny">' +
         levelOf(t, i) +
         " · </small><strong>" +
-        esc(title) +
+        (t === "w"
+          ? wordLabel(title, title, WORDS[i][1])
+          : t === "g"
+            ? passageText(title)
+            : esc(title)) +
         '</strong><small class="reading">' +
-        esc(sub) +
+        (t === "w"
+          ? wordLabel(WORDS[i][1], title, WORDS[i][1]) +
+            " · " +
+            esc(WORDS[i][2])
+          : t === "l"
+            ? passageText(sub)
+            : mixedText(sub)) +
         "</small>";
       return (
         '<div class="listrow">' +
@@ -3890,7 +3939,9 @@ function sources() {
     " 篇双语课文涵盖日本国际交流基金《彩》" +
     "入门及初级主题与原创动画制作故事" +
     '。N5、N4 附教材与原声链接。站内配音由 VOICEVOX 合成。</p><p lang="ja">' +
-    [...castGroups.keys()].map((name) => "VOICEVOX:" + esc(name)).join("<br>") +
+    [...castGroups.keys()]
+      .map((name) => "VOICEVOX:" + wordLabel(name))
+      .join("<br>") +
     '</p><p><a href="https://voicevox.hiroshiba.jp/" target="_blank" rel="noopener noreferrer">VOICEVOX ↗</a></p><div class="source-links">' +
     ext("《彩》入门篇", sourceUrl + "/starter/pdf.html") +
     ext("《彩》初级 1", sourceUrl + "/elementary01/pdf.html") +
@@ -4294,42 +4345,9 @@ document.addEventListener("input", (e) => {
   tmp.querySelector(".section-title").remove();
   old.append(...tmp.childNodes);
 });
-// Wait only for pointer clicks on Japanese text. Keyboard and option labels
-// remain instant. A second click must not replace the DOM before dblclick.
-let pendingChoice;
-function commitChoice() {
-  if (!pendingChoice) return;
-  const { button, timer } = pendingChoice;
-  pendingChoice = null;
-  clearTimeout(timer);
-  if (button.isConnected && !document.querySelector("dialog[open]"))
-    button.click();
-}
 document.addEventListener("click", (e) => {
-  let el = e.target.closest("[data-do]");
+  const el = e.target.closest("[data-do]");
   if (el?.getAttribute("aria-disabled") === "true") return;
-  if (pendingChoice) {
-    if (pendingChoice.button === el && e.detail > 1) {
-      clearTimeout(pendingChoice.timer);
-      pendingChoice = null;
-      return;
-    }
-    // Commit the previous tile before handling a fast sequence or Check.
-    const action = el?.dataset.do;
-    commitChoice();
-    if (el && !el.isConnected) {
-      if (!action.startsWith("tile-") && !action.startsWith("drill-")) return;
-      el = app.querySelector('[data-do="' + CSS.escape(action) + '"]');
-    }
-  }
-  if (
-    el?.matches(".option,.tiles button") &&
-    e.detail &&
-    e.target.closest("[data-word]")
-  ) {
-    pendingChoice = { button: el, timer: setTimeout(commitChoice, 350) };
-    return;
-  }
   if (!el) return;
   const [action, id] = el.dataset.do.split(":"),
     n = Number(id);
@@ -4789,6 +4807,17 @@ $("#stage-dialog").onclick = (e) => {
 };
 $("#index-dialog").addEventListener("click", (e) => {
   if (e.target === e.currentTarget) e.currentTarget.close();
+});
+const japaneseObserver = new MutationObserver((records) => {
+  for (const record of records) {
+    if (record.type === "characterData") annotateJapanese(record.target);
+    else for (const node of record.addedNodes) annotateJapanese(node);
+  }
+});
+japaneseObserver.observe(document.body, {
+  childList: true,
+  subtree: true,
+  characterData: true,
 });
 window.addEventListener("hashchange", () => {
   if (voiceDialog.open) voiceDialog.close();
