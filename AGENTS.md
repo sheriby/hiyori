@@ -30,17 +30,10 @@ npm test
 npm start
 ```
 
-`npm test` 覆盖课程、学习逻辑、词典和统计。桌面浏览器测试需要本地服务、Chrome 和可被 Node 加载的 Playwright。项目未将 Playwright 列为依赖。可在另一个终端临时安装并运行。
+`npm test` 覆盖课程、学习逻辑、词典和统计。桌面浏览器测试需要本地服务和 Chrome。Playwright 已列为开发依赖。在另一个终端运行以下命令。
 
 ```sh
-test_dir=$(mktemp -d)
-npm install --prefix "$test_dir" playwright
-export NODE_PATH="$test_dir/node_modules"
-export HIYORI_URL=http://127.0.0.1:5286/
-node tests/home-ui.cjs
-node tests/desktop-ui.cjs
-node tests/lookup-ui.cjs
-node tests/romaji-ui.cjs
+HIYORI_URL=http://127.0.0.1:5286/ npm run test:desktop
 ```
 
 检查桌面布局时可对照 1280 × 720 和 1440 × 900，覆盖长词、展开译文、答错和空列表等状态。浏览器测试会拦截部分音频请求，涉及声音的改动另行试听。
@@ -52,10 +45,10 @@ node scripts/mobile-build.cjs
 python3 -m http.server 5299 --bind 127.0.0.1 --directory dist
 ```
 
-在已配置 Playwright 的终端运行以下测试。
+在另一个终端运行以下测试。
 
 ```sh
-HIYORI_URL=http://127.0.0.1:5299/ node tests/mobile-ui.cjs
+HIYORI_URL=http://127.0.0.1:5299/ npm run test:mobile
 ```
 
 浏览器预览只覆盖网页层。涉及原生通知、锁屏播放、系统返回键或下载存储时，另用安卓设备或模拟器验证。音频共享限可信局域网，避免公开配对码和私人查词记录。

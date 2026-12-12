@@ -10,7 +10,9 @@
     "android:apk": "npm run android:sync && cd android && ./gradlew :app:assembleDebug",
     "android:share": "node server.cjs --audio-only --host 0.0.0.0 --port 5287",
     "check:commits": "node scripts/conventions.cjs commits",
-    "check:release": "node scripts/conventions.cjs release"
+    "check:release": "node scripts/conventions.cjs release",
+    "test:desktop": "node tests/home-ui.cjs && node tests/desktop-ui.cjs && node tests/lookup-ui.cjs && node tests/romaji-ui.cjs",
+    "test:mobile": "node tests/mobile-ui.cjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.7.1",
@@ -21,7 +23,8 @@
   },
   "devDependencies": {
     "@capacitor/cli": "^8.7.1",
-    "esbuild": "^0.28.2"
+    "esbuild": "^0.28.2",
+    "playwright": "1.66.0"
   },
   "browser": {
     "./scripts/sqlite.cjs": "./mobile/sqlite.js"
