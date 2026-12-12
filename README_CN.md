@@ -4,6 +4,20 @@
 
 Hiyori 是一款面向中文母语者的本地日语学习应用。从五十音起步，按 N5 到 N2 的顺序学习，每个等级 18 课。目前 N5 的内容最完整，包含 108 个场景、840 句日语。
 
+## 应用截图
+
+### 桌面端
+
+| 学习首页 | 课文与词句速查 |
+| --- | --- |
+| ![课程进度和今日复习](docs/screenshots/desktop-home.png) | ![N5 对话与右侧词句速查](docs/screenshots/desktop-lesson.png) |
+
+### 安卓端
+
+| 单词卡片 | 课文对话 | 专项练习 |
+| --- | --- | --- |
+| ![展开释义和例句的单词卡片](docs/screenshots/android-flash.png) | ![凛和美绪的晨间对话](docs/screenshots/android-lesson.png) | ![每日巩固和 N5 专项练习](docs/screenshots/android-practice.png) |
+
 ## 开始学习
 
 准备好 Node.js 24 和 npm，在项目根目录运行以下命令。

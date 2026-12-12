@@ -4,6 +4,20 @@
 
 Hiyori is a local-first Japanese learning app for Chinese speakers. Start with kana, then follow a course from N5 through N2. Each level has 18 lessons. N5 has the most detailed material, with 108 scenes and 840 lines of Japanese.
 
+## Screenshots
+
+### Desktop
+
+| Study dashboard | Dialogue and vocabulary lookup |
+| --- | --- |
+| ![Home with lesson progress and daily review](docs/screenshots/desktop-home.png) | ![N5 dialogue with a vocabulary sidebar](docs/screenshots/desktop-lesson.png) |
+
+### Android
+
+| Flashcards | Dialogue | Practice |
+| --- | --- | --- |
+| ![Word card with an example sentence](docs/screenshots/android-flash.png) | ![Conversation between Rin and Mio](docs/screenshots/android-lesson.png) | ![Daily quiz and N5 exercises](docs/screenshots/android-practice.png) |
+
 ## Try a lesson
 
 Use Node.js 24 and npm. From the repository root, run the following commands.
