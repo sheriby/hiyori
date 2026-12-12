@@ -343,24 +343,30 @@ function passageText(
   const ranges = terms
     .map((t) => [text.indexOf(t), t.length])
     .filter(([i]) => i >= 0);
-  return Hiyori.readingWords(jp, tokens)
-    .map(({ index, query, pieces }) => {
-      const show =
-        typeof withRuby === "function" ? withRuby(tokens[index]) : withRuby;
-      const content = pieces
-        .map(({ src, text: part, offset }) => {
-          const mark = ranges.some(
-            ([at, len]) => offset < at + len && offset + part.length > at,
-          );
-          const unit = show ? ruby(src) : esc(part);
-          return mark ? "<mark>" + unit + "</mark>" : unit;
-        })
-        .join("");
-      return query
-        ? `<span data-token="${index}" data-word="${esc(query)}">${content}</span>`
-        : content;
-    })
-    .join("");
+  // Keep a continuous highlight across word boundaries, while preserving
+  // the lookup target when a grammar pattern covers only part of a word.
+  const marked = ({ offset, text }) =>
+    ranges.some(([at, len]) => offset < at + len && offset + text.length > at);
+  let out = "",
+    active = false;
+  for (const { index, query, pieces } of Hiyori.readingWords(jp, tokens)) {
+    const show =
+      typeof withRuby === "function" ? withRuby(tokens[index]) : withRuby;
+    const whole = pieces.every(marked);
+    if (whole !== active) out += whole ? "<mark>" : "</mark>";
+    active = whole;
+    if (query) out += `<span data-token="${index}" data-word="${esc(query)}">`;
+    let partial = false;
+    for (const piece of pieces) {
+      const selected = !whole && marked(piece);
+      if (selected !== partial) out += selected ? "<mark>" : "</mark>";
+      partial = selected;
+      out += show ? ruby(piece.src) : esc(piece.text);
+    }
+    if (partial) out += "</mark>";
+    if (query) out += "</span>";
+  }
+  return out + (active ? "</mark>" : "");
 }
 // Keep Chinese instructions and translations outside the Japanese lookup targets.
 function mixedText(text) {
