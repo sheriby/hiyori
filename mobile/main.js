@@ -35,3 +35,4 @@ window.offlineLookup = (params) =>
     worker.postMessage({ id: seq, params: String(params) });
   });
 import "./offline";
+import "./reminder";
