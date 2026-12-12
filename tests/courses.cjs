@@ -400,3 +400,14 @@ pairs.forEach(([s, j, text, note], i) => {
   assert.ok(plain(text) !== plain(stories[s].lines[j][0]));
   assert.ok(lookup("s" + s + "-" + (90 + j))?.[0]);
 });
+
+const { speechText, cacheClip } = require("../scripts/voice-data.cjs");
+assert.equal(speechText("そうか。行きませんか。"), "そうか。行きませんか？");
+assert.equal(speechText("いいですか。はい。"), "いいですか？はい。");
+assert.equal(
+  speechText("いつか。まさか。行くものか。いいですか？"),
+  "いつか。まさか。行くものか。いいですか？",
+);
+assert.equal(cacheClip("s0-2"), "s0-2_rise1");
+assert.ok(lookup("s0-2")[0].endsWith("ですか？"));
+assert.equal(cacheClip("s0-1"), "s0-1");

@@ -1021,7 +1021,14 @@ function voiceSource(clip, actor) {
     const off = offsets[owners[k][i]];
     return k + (Number(i) - off[k] + off.voice);
   });
-  return "assets/voices/" + actor + "/" + clip + ".mp3";
+  return (
+    "assets/voices/" +
+    actor +
+    "/" +
+    clip +
+    ".mp3" +
+    (/^[sgpld]/.test(clip) ? "?intonation=1" : "")
+  );
 }
 function choices(name, label, options, format) {
   return (

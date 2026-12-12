@@ -1,5 +1,5 @@
 const prepareWord = require("./scripts/word-voice.cjs");
-const { styles } = require("./scripts/voice-data.cjs");
+const { styles, cacheClip } = require("./scripts/voice-data.cjs");
 const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -60,13 +60,17 @@ http
       return;
     }
     let file = path.join(__dirname, name);
-    if (name.startsWith("assets/voices/") && !fs.existsSync(file)) {
-      file = path.join(
-        __dirname,
-        ".voicevox/cache",
-        name.slice("assets/voices/".length),
-      );
-      if (!fs.existsSync(file)) await prepareWord(name);
+    if (name.startsWith("assets/voices/")) {
+      const actor = name.split("/")[2],
+        clip = path.basename(name, ".mp3");
+      const target = cacheClip(clip);
+      const dir = path.join(__dirname, ".voicevox/cache", actor);
+      const cached = path.join(dir, target + ".mp3");
+      if (target !== clip || !fs.existsSync(file)) {
+        if (!fs.existsSync(cached)) await prepareWord(name);
+        if (fs.existsSync(cached)) file = cached;
+        else if (!fs.existsSync(file)) file = path.join(dir, clip + ".mp3");
+      }
     }
     fs.stat(file, (err, stat) => {
       if (err || !stat.isFile()) {

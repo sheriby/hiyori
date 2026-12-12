@@ -14,6 +14,20 @@ const styles = new Map(
   load(["voices"], "VOICE_STYLES").map((v) => [String(v.id), v.pack]),
 );
 let clips;
+const revised = new Set();
+// Japanese textbook questions often use 。. Only mark direct questions
+// for Open JTalk, leaving quotations, exclamations and そうか。 alone.
+function speechText(text) {
+  return text.replace(
+    /(です|ます|ません|ました|でした|でしょう|ましょう|帰ろう|待とう|変えよう|撮ろう|試そう)か(?:。|$)/gu,
+    "$1か？",
+  );
+}
+function cacheClip(clip) {
+  if (!/^[sgpld]/.test(clip)) return clip;
+  clips ??= courseClips();
+  return revised.has(clip) ? clip + "_rise1" : clip;
+}
 function courseClips() {
   const course = load(
     [
@@ -34,7 +48,9 @@ function courseClips() {
     const text = jp
       .replace(/\{([^|{}]+)\|[^{}]+\}/g, "$1")
       .replace(/[「」]/g, "");
-    result.set(key, [text, text]);
+    const spoken = speechText(text);
+    if (spoken !== text) revised.add(key);
+    result.set(key, [spoken, spoken]);
   }
   sentence("demo", "こんにちは！今日は一緒に、図書館で勉強しませんか？");
   for (const [level, offset] of Object.entries({
@@ -121,6 +137,8 @@ function courseClips() {
 }
 module.exports = {
   styles,
+  speechText,
+  cacheClip,
   lookup(clip) {
     if (/^x[0-9]{7}$/.test(clip))
       return require("./lexicon.cjs").voice(+clip.slice(1));

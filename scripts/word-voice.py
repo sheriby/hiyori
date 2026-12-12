@@ -58,7 +58,7 @@ def synthesize(actor, number, word, kana, pack):
     if len(query.accent_phrases) == 1 and len(query.accent_phrases[0].moras) == 1:
         mora = query.accent_phrases[0].moras[0]
         mora.vowel_length = max(0.19, mora.vowel_length)
-    with wave.open(io.BytesIO(engine.synthesis(query, actor)), "rb") as audio:
+    with wave.open(io.BytesIO(engine.synthesis(query, actor, enable_interrogative_upspeak=True)), "rb") as audio:
         assert audio.getframerate() == 24000
         samples = np.frombuffer(audio.readframes(audio.getnframes()), "<i2").astype(float)
     peak = np.max(np.abs(samples))

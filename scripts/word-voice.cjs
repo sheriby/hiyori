@@ -6,7 +6,7 @@ const { createInterface } = require("node:readline");
 const root = path.resolve(__dirname, "..");
 const python = path.join(root, ".voicevox/bin/python");
 const pending = new Map();
-const { styles, lookup } = require("./voice-data.cjs");
+const { styles, lookup, cacheClip } = require("./voice-data.cjs");
 let reader, idle;
 function start() {
   const child = spawn(python, [path.join(__dirname, "word-voice.py")], {
@@ -35,7 +35,8 @@ module.exports = function cache(file) {
   const match = /^assets\/voices\/(\d+)\/(\w+(?:-\d+)?)\.mp3$/.exec(file);
   if (!match || !styles.has(match[1]) || !fs.existsSync(python)) return;
   const [, actor, clip] = match;
-  const key = actor + "/" + clip;
+  const target = cacheClip(clip);
+  const key = actor + "/" + target;
   const word = lookup(clip);
   if (!word) return;
   if (pending.has(key)) return pending.get(key).promise;
@@ -48,7 +49,7 @@ module.exports = function cache(file) {
   });
   pending.set(key, { resolve, promise });
   reader.stdin.write(
-    JSON.stringify([Number(actor), clip, ...word, styles.get(actor)]) + "\n",
+    JSON.stringify([Number(actor), target, ...word, styles.get(actor)]) + "\n",
   );
   return promise;
 };
