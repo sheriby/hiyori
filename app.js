@@ -242,19 +242,11 @@ function selectStage(s) {
 }
 const inStage = (k, s) =>
   range(owners[k].length).filter((i) => owners[k][i] === s);
-const dueWords = () =>
-  Object.keys(db.review)
-    .map(Number)
-    .filter((i) => db.review[i].due <= Date.now())
-    .sort((a, b) => db.review[a].due - db.review[b].due);
+const dueWords = () => Review.due(db.review);
 // The old completion flag still records the dialogue test. Groups have independent checkpoints.
 db.groups ??= {};
 db.grammarReview ??= {};
-const dueGrammar = () =>
-  Object.keys(db.grammarReview)
-    .map(Number)
-    .filter((i) => db.grammarReview[i].due <= Date.now())
-    .sort((a, b) => db.grammarReview[a].due - db.grammarReview[b].due);
+const dueGrammar = () => Review.due(db.grammarReview);
 const passed = (i) => db.groups[i]?.passed || [];
 const studied = (i) => passed(i).length === PLAN[i].length;
 const finished = (i) => studied(i) && db.done.includes(i);
@@ -3007,12 +2999,7 @@ function scheduleWord(i, ok) {
   schedule(db.review, i, ok);
 }
 function schedule(queue, i, ok) {
-  const old = queue[i]?.level || 0,
-    level = ok ? Math.min(5, old + 1) : 0;
-  queue[i] = {
-    level,
-    due: Date.now() + (ok ? [0, 1, 3, 7, 14, 30][level] * 86400000 : 600000),
-  };
+  queue[i] = Review.grade(queue[i], ok);
 }
 function grade(ok) {
   const i = flash.ids[flash.idx];
@@ -3530,7 +3517,11 @@ function recordAnswer(j) {
     )
       schedule(db.grammarReview, gi, a === q.ans);
   }
-  if (a !== q.ans && q.type === "word") scheduleWord(q.i, false);
+  if (
+    q.type === "word" &&
+    (a !== q.ans || !db.review[q.i] || db.review[q.i].due <= Date.now())
+  )
+    scheduleWord(q.i, a === q.ans);
   if (a === q.ans) {
     delete db.mistakes[q.id];
   } else db.mistakes[q.id] = q;

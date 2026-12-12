@@ -17,3 +17,18 @@ for (const [s, story] of STORIES.entries())
   }
 assert.equal(Hiyori.clean("　ハロー！"), "はろー");
 console.log("All N5 lines indexed");
+const Review = vm.runInNewContext(
+  fs.readFileSync("data/fsrs.js", "utf8") +
+    "\n" +
+    fs.readFileSync("data/review.js", "utf8") +
+    "\nReview",
+);
+const now = Date.UTC(2026, 1, 1);
+for (const old of [null, { level: 3, due: now }]) {
+  const again = Review.grade(old, false, now);
+  const good = Review.grade(old, true, now);
+  assert.ok(again.due > now && again.due < good.due);
+  const second = Review.grade(JSON.parse(JSON.stringify(good)), true, good.due);
+  assert.ok(second.card.reps > good.card.reps && second.due > good.due);
+  assert.equal(Review.due({ 1: again, 2: good }, again.due).join(","), "1");
+}
