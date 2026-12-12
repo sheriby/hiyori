@@ -484,40 +484,63 @@ section.block {
   font-size: 12px;
   color: #426eb0;
 }
-.quote {
-  position: relative;
-  overflow: hidden;
-  isolation: isolate;
-  background: linear-gradient(110deg, #fff 10%, #f1f8ff);
+.titleline:has(.daily-phrase) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 24px;
 }
-.quote:after {
-  content: "”";
-  position: absolute;
-  color: #deebfa;
+.daily-phrase {
+  justify-self: center;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 100%;
+  min-width: 0;
+}
+.daily-phrase h2 {
+  flex: none;
+  font-size: 13px;
+  font-weight: 600;
+  color: #3666b6;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.daily-phrase h2::before {
+  content: "“";
+  height: 24px;
+  color: #80a7ec;
   font:
-    165px/1 Georgia,
+    bold 34px/1 Georgia,
     serif;
-  right: 14px;
-  top: 12px;
-  z-index: -1;
+}
+.daily-copy {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  overflow-wrap: anywhere;
 }
 .quotejp {
   font:
-    600 clamp(22px, 2.1vw, 30px)/1.8 "Hiragino Mincho ProN",
+    600 18px/1.6 "Hiragino Mincho ProN",
     "Songti SC",
     serif;
   color: #243e5f;
-  margin-top: 23px;
 }
-.quote p {
-  font-size: 14px;
+.daily-copy p {
+  font-size: 13px;
   color: var(--muted);
-  margin-bottom: 16px;
 }
-.quote .section-link {
-  color: #3567b7;
-  gap: 7px;
-  padding: 0;
+@media (max-width: 800px) {
+  .titleline:has(.daily-phrase) {
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+  }
+  .daily-phrase {
+    grid-area: 2 / 1 / 3 / -1;
+    justify-self: start;
+  }
 }
 .progressbar {
   height: 5px;
@@ -1094,9 +1117,6 @@ button.linkbtn[data-do^="audio:"].playing {
   .panel {
     padding: 19px;
   }
-  .quotejp {
-    font-size: 22px;
-  }
 }
 @media (max-width: 730px) {
   .wrap {
@@ -1237,9 +1257,6 @@ button.linkbtn[data-do^="audio:"].playing {
     grid-template-columns: 1fr;
     gap: 14px;
     margin-top: 16px;
-  }
-  .quotejp {
-    font-size: clamp(18px, 5.8vw, 26px);
   }
   .panel {
     padding: 16px;
@@ -1633,13 +1650,6 @@ button.linkbtn[data-do^="audio:"].playing {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px;
   margin-top: 20px;
-}
-.phrase {
-  margin-top: 20px;
-}
-.phrase .quotejp {
-  display: inline-block;
-  margin-top: 0;
 }
 .hero h2.long {
   font-size: clamp(24px, 3.2vw, 43px);

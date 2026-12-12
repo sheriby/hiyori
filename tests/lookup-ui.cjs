@@ -79,6 +79,14 @@ const origin = process.env.HIYORI_URL || "http://127.0.0.1:5286/";
     await p.click(".brand");
     await p.waitForSelector(".hero");
     await lookup(".hero [data-word]");
+    const daily = p.locator(".daily-phrase");
+    assert.equal(await daily.count(), 1);
+    assert(
+      await daily.evaluate(
+        (el) => el.getBoundingClientRect().bottom <= innerHeight,
+      ),
+    );
+    assert.equal(await daily.locator('[data-do^="audio:g"]').count(), 1);
     await lookup(".quotejp [data-word]");
     await p.click("#voice-button");
     await audit();

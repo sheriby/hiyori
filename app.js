@@ -1608,7 +1608,14 @@ function home() {
     head(
       "今日学习",
       "TODAY",
-      link("全部课程 " + icon("chev"), "roadmap", "section-link"),
+      '<section class="daily-phrase"><h2>每日一句</h2><div class="daily-copy">' +
+        link(passageText(g[3]), "point/" + di, "quotejp") +
+        "<p>" +
+        esc(g[2]) +
+        "</p></div>" +
+        aud("g" + di, "播放每日一句") +
+        "</section>" +
+        link("全部课程 " + icon("chev"), "roadmap", "section-link"),
     ) +
     stageBar() +
     '<section class="hero"><div class="hero-copy"><div class="eyebrow"><span class="tag">' +
@@ -1717,16 +1724,7 @@ function home() {
         ),
       )
       .join("") +
-    "</section></div></div>" +
-    '<section class="panel quote phrase"><div class="panel-head"><div class="heading"><h2>每日一句</h2><span class="en">' +
-    levelOf("g", di) +
-    "</span></div>" +
-    aud("g" + di) +
-    "</div>" +
-    link(passageText(g[3]), "point/" + di, "quotejp") +
-    "<p>" +
-    esc(g[2]) +
-    "</p></section>"
+    "</section></div></div>"
   );
 }
 function roadmap() {
