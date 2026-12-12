@@ -1,0 +1,183 @@
+.touch-gloss {
+  display: none;
+}
+@media (max-width: 760px) {
+  header .bar {
+    height: 56px;
+    flex-wrap: nowrap;
+  }
+  .bar .account {
+    gap: 6px;
+  }
+  .bar .brand {
+    margin: 0;
+  }
+  .bar .wordmark {
+    width: 72px;
+  }
+  #nav {
+    position: fixed;
+    inset: auto 0 0;
+    display: flex;
+    height: 62px;
+    border-top: 1px solid #e6edf8;
+    background: white;
+    padding: 5px 12px;
+    gap: 6px;
+  }
+  #nav .navlink {
+    flex: 1;
+    flex-direction: column;
+    height: 100%;
+    font-size: 12px;
+    gap: 3px;
+    justify-content: center;
+  }
+  body:not(:has(main.study)) {
+    padding-bottom: 68px;
+  }
+  body:has(main.study) #nav {
+    display: none;
+  }
+  .home-main,
+  .home-stats,
+  .dashboard {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dashboard .hero-copy {
+    background: linear-gradient(90deg, #f4faffbf, transparent);
+  }
+  .dashboard h1 {
+    font-size: clamp(25px, 7.4vw, 34px);
+  }
+  .daily-phrase .daily-copy {
+    display: grid;
+    gap: 2px;
+  }
+  .study:has(.flowhead) {
+    --space: 9px;
+    --inset: 12px;
+  }
+  .study:has(.flowhead) .flowhead {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .study:has(.flowhead) .flowhead .panel-head {
+    gap: 6px;
+  }
+  .study:has(.flowhead) .flowhead strong {
+    font-size: 15px;
+  }
+  .study:has(.flowhead) .flowtabs {
+    flex: auto;
+    width: 100%;
+  }
+  .study:has(.flowhead) .flowtabs a {
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .study .lesson-tools,
+  .story-foot,
+  .reader-tools,
+  .read-controls {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .study .lesson-tools .groupbar,
+  .story-tabs {
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .study .lesson-tools .groupbar button,
+  .story-tabs > * {
+    flex: none;
+    min-width: auto;
+  }
+  .study .word-card {
+    touch-action: pan-y;
+  }
+  .chapter-bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .study > .wide-study > .reading-desk,
+  .study > .wide-study.grammar-desk:last-child:not(.panel) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .study > .wide-study.grammar-desk:last-child:not(.panel) {
+    display: block;
+    overflow: auto;
+  }
+  .grammar-desk .examples {
+    margin-top: 10px;
+  }
+  .reading-desk {
+    position: relative;
+  }
+  .wide-study .story-panel {
+    padding: 12px;
+  }
+  .wide-study .glossary:not(.expanded) {
+    display: none;
+  }
+  .reading-desk .glossary.expanded,
+  .reading-desk .detail-pane {
+    position: absolute;
+    inset: 0 0 60px;
+    z-index: 3;
+    overflow: auto;
+    box-shadow: 0 8px 22px #23335424;
+  }
+  .reader-tools .touch-gloss {
+    display: inline-flex;
+  }
+  .story-head {
+    gap: 6px;
+  }
+  .study .story-head h2 {
+    font-size: 18px;
+  }
+  .scene-lines .dialogline:is(.turn-0, .turn-1) {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 4px 8px;
+    padding: 10px 12px;
+    margin: 10px 0;
+    border: none;
+    border-radius: 14px;
+    background: #f3f7fc;
+    width: 94%;
+  }
+  .scene-lines .dialogline.turn-1 {
+    margin-left: auto;
+    background: #eef9f6;
+  }
+  .scene-lines .dialogline .speaker {
+    justify-self: start;
+  }
+  .scene-lines .dialogline:is(.turn-0, .turn-1) > div {
+    grid-row: 2;
+    grid-column: 1/-1;
+  }
+  .scene-lines .dialogline .jp {
+    font-size: 17px;
+  }
+  .study .ear-controls {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+  .ear-controls button {
+    white-space: nowrap;
+  }
+  #lex-dialog {
+    width: 100%;
+    inset: auto 0 0;
+    height: 80dvh;
+    border-radius: 20px 20px 0 0;
+  }
+}

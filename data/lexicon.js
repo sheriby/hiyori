@@ -195,6 +195,18 @@ const Lexicon = (() => {
       if (!e.detail || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
       let control = e.target.closest("a,button,summary");
       const word = e.target.closest("[data-word]");
+      if (
+        word &&
+        !control &&
+        e.pointerType === "touch" &&
+        !word.closest("#lex-dialog,.lex")
+      ) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        const { entry, reading } = word.dataset;
+        open(word.dataset.word, Number(entry) || undefined, reading);
+        return;
+      }
       if (pending) {
         if (control === pending.control && e.detail > 1) {
           clearTimeout(pending.timer);
