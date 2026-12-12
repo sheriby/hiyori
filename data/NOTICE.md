@@ -1,0 +1,69 @@
+# 日和课程资料
+
+N5 至 N2 的词汇、语法条目及日语例句参考 [OpenJLPT](https://github.com/evanclan/OpenJLPT)。日和修订了部分词形，补充中文词义、语法讲解及译文，改编数据按 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 共享。分级供学习参考。
+
+N3 与 N2 词条根据 JMdict ID 匹配 [Tomoshi 开放词典](https://github.com/tomoshi-app/tomoshi-dict-data/releases/tag/v2026-11-16) 的简体中文释义，择取常用义项，并作缩写、修订和补充。Tomoshi 的释义基于 EDRDG 的 JMdict，并采用模型辅助翻译与校对，按 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 共享。N3 与 N2 的校园短片和动画工作室系列为原创会话。
+
+N5 与 N4 的原创对话参考日本国际交流基金《彩》的生活主题，课文页附相应的 [入门](https://www.irodori.jpf.go.jp/starter/pdf.html)、[初级 1](https://www.irodori.jpf.go.jp/elementary01/pdf.html) 或 [初级 2](https://www.irodori.jpf.go.jp/elementary02/pdf.html) 教材和原声链接。
+
+站内合成语音使用 [VOICEVOX](https://voicevox.hiroshiba.jp/)。
+
+- VOICEVOX:春日部つむぎ
+- VOICEVOX:四国めたん
+- VOICEVOX:ずんだもん
+
+---
+
+# NOTICE — Data Sources & Attribution
+
+OpenJLPT is a **derived work**. It is assembled from the open sources below, plus original
+content written for the project (the grammar dataset and the corrections file). Because it
+incorporates data licensed under **CC BY-SA 4.0** (a share-alike license), the entire
+OpenJLPT dataset is released under **CC BY-SA 4.0** (see `LICENSE`).
+
+If you use OpenJLPT, you must:
+
+1. Give appropriate credit to OpenJLPT **and** the upstream sources listed here.
+2. Provide a link to the CC BY-SA 4.0 license.
+3. Distribute any derivative dataset under CC BY-SA 4.0 (ShareAlike).
+
+A line like this is enough:
+
+> Contains data from [OpenJLPT](https://github.com/evanclan/OpenJLPT) (CC BY-SA 4.0), which uses
+> JMdict and KANJIDIC2 (EDRDG), Jonathan Waller's JLPT lists, and Tatoeba.
+
+## Sources
+
+| Source | Used for | License | Link |
+|---|---|---|---|
+| **Jonathan Waller's JLPT Resources** (tanos.co.uk) | The **N5–N1 level assignments** for vocabulary and kanji, plus the English glosses for vocabulary. A verbatim snapshot is in `sources/waller/`. | CC BY | https://www.tanos.co.uk/jlpt/ |
+| **JMdict** — Electronic Dictionary Research and Development Group (EDRDG) | Vocabulary `jmdict_id` and `pos`, verification and repair of readings, spellings and truncated glosses | CC BY-SA 4.0 | https://www.edrdg.org/jmdict/j_jmdict.html |
+| **KANJIDIC2** — EDRDG | Kanji readings, meanings, stroke counts, grade, frequency, radical and name readings | CC BY-SA 4.0 | https://www.edrdg.org/wiki/KANJIDIC_Project.html |
+| **Tatoeba** | Vocabulary example sentences (Japanese + English), found via Tatoeba's Japanese word index (the Tanaka Corpus "B lines") | CC BY 2.0 FR | https://tatoeba.org |
+| **KanjiVG** (website only) | Stroke-order diagrams shown on the website's kanji pages; not included in the dataset | CC BY-SA 3.0 | https://kanjivg.tagaini.net/ |
+| **OpenJLPT contributors** | Grammar points (explanations and example sentences), `sources/corrections/` | CC BY-SA 4.0 | this repository |
+
+The EDRDG files (JMdict, KANJIDIC2) are the property of the Electronic Dictionary Research and
+Development Group, and are used in conformance with the Group's
+[licence](https://www.edrdg.org/edrdg/licence.html).
+
+Example sentences from [Tatoeba](https://tatoeba.org) are licensed
+[CC BY 2.0 FR](https://creativecommons.org/licenses/by/2.0/fr/). Each carries its Tatoeba
+sentence ID (`tatoeba_id`), which links to the sentence and its contributors at
+`https://tatoeba.org/sentences/show/<id>`. Combining CC BY material into this CC BY-SA 4.0
+dataset is permitted, and attribution to Tatoeba is given here.
+
+## Important note on JLPT levels
+
+The Japan Foundation / JLPT organisation does **not** publish official N5–N1 vocabulary, kanji
+or grammar lists. Vocabulary and kanji levels come from **Jonathan Waller's community-standard
+lists**, which are widely used and reliable, but they are *unofficial approximations* of the
+real (undisclosed) test content. KANJIDIC2's own `jlpt` field refers to the **pre-2010
+four-level system (1–4)** and is intentionally **not** used for level assignment. Grammar
+levels follow the consensus of common JLPT preparation materials.
+
+## Data freshness
+
+Per the EDRDG license, projects redistributing this data should keep it reasonably current.
+OpenJLPT rebuilds from upstream monthly (`.github/workflows/update-data.yml`), and
+`data/json/meta.json` records the upstream versions used.

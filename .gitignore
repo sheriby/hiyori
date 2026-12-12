@@ -1,0 +1,10 @@
+.DS_Store
+.voicevox/
+node_modules/
+__pycache__/
+*.pyc
+assets/voices/**/*.part
+
+# Keep new audio generated on demand out of the working tree status.
+assets/voices/*/p*-*.mp3
+assets/voices/*/w[2356]???.mp3

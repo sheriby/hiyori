@@ -1,0 +1,75 @@
+const prepareWord = require("./scripts/word-voice.cjs");
+const http = require("node:http");
+const fs = require("node:fs");
+const path = require("node:path");
+const args = process.argv.slice(2);
+const option = (name, fallback) =>
+  args.includes(name) &&
+  args[args.indexOf(name) + 1] &&
+  !args[args.indexOf(name) + 1].startsWith("-")
+    ? args[args.indexOf(name) + 1]
+    : fallback;
+const port = Number(option("--port", process.env.PORT || 5286));
+const host = option("--host", "127.0.0.1");
+const types = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".jpg": "image/jpeg",
+  ".mp3": "audio/mpeg",
+  ".md": "text/plain; charset=utf-8",
+};
+http
+  .createServer(async (req, res) => {
+    let pathname;
+    try {
+      pathname = decodeURIComponent(
+        new URL(req.url, "http://localhost").pathname,
+      );
+    } catch {
+      res.writeHead(400).end();
+      return;
+    }
+    const name = pathname === "/" ? "index.html" : pathname.slice(1);
+    if (
+      !["index.html", "app.js", "style.css"].includes(name) &&
+      !/^(assets|data)\/[\w.-]+$/.test(name) &&
+      !/^assets\/voices\/[238]\/(?:sample|[wdg]\d+|[lkp]\d+-\d+)\.mp3$/.test(
+        name,
+      )
+    ) {
+      res.writeHead(404).end();
+      return;
+    }
+    const file = path.join(__dirname, name);
+    if (!fs.existsSync(file)) await prepareWord(name);
+    fs.stat(file, (err, stat) => {
+      if (err || !stat.isFile()) {
+        res.writeHead(404).end();
+        return;
+      }
+      const headers = {
+        "Content-Type": types[path.extname(file)] || "application/octet-stream",
+        "Accept-Ranges": "bytes",
+      };
+      const range = req.headers.range?.match(/^bytes=(\d+)-(\d*)$/);
+      const start = range ? Number(range[1]) : 0,
+        end =
+          range && range[2]
+            ? Math.min(+range[2], stat.size - 1)
+            : stat.size - 1;
+      if (start > end) {
+        res.writeHead(416, { "Content-Range": "bytes */" + stat.size }).end();
+        return;
+      }
+      if (range)
+        headers["Content-Range"] =
+          "bytes " + start + "-" + end + "/" + stat.size;
+      headers["Content-Length"] = end - start + 1;
+      res.writeHead(range ? 206 : 200, headers);
+      if (req.method === "HEAD") res.end();
+      else fs.createReadStream(file, { start, end }).pipe(res);
+    });
+  })
+  .listen(port, host, () => console.log("Hiyori http://" + host + ":" + port));
