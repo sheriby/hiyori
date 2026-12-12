@@ -122,6 +122,8 @@ function courseClips() {
 module.exports = {
   styles,
   lookup(clip) {
+    if (/^x[0-9]{7}$/.test(clip))
+      return require("./lexicon.cjs").voice(+clip.slice(1));
     return (clips ??= courseClips()).get(clip);
   },
 };

@@ -32,13 +32,26 @@ http
       res.writeHead(400).end();
       return;
     }
+    if (pathname === "/api/lexicon") {
+      res.setHeader("Content-Type", "application/json; charset=utf-8");
+      try {
+        const data = require("./scripts/search.cjs").query(
+          new URL(req.url, "http://localhost"),
+        );
+        res.writeHead(data ? 200 : 404).end(JSON.stringify(data));
+      } catch (error) {
+        console.error(error);
+        res.writeHead(500).end("{}");
+      }
+      return;
+    }
     const name = pathname === "/" ? "index.html" : pathname.slice(1);
     if (
       !["index.html", "app.js", "style.css"].includes(name) &&
       !/^(assets|data)\/[\w.-]+$/.test(name) &&
       !(
         styles.has(name.split("/")[2]) &&
-        /^assets\/voices\/\d{1,3}\/(?:demo|sample|[wdg]\d+|[lkps]\d+-\d+)\.mp3$/.test(
+        /^assets\/voices\/\d{1,3}\/(?:demo|sample|[wdgx]\d+|[lkps]\d+-\d+)\.mp3$/.test(
           name,
         )
       )
