@@ -722,7 +722,10 @@ function learnNext(i, ok) {
   const n = nextGroup(i),
     b = groupSession(i);
   const [ids, gs] = PLAN[i][n];
-  if (b.pos < ids.length) scheduleWord(ids[b.pos], ok);
+  if (b.pos < ids.length) {
+    trackWord(ids[b.pos], ok);
+    scheduleWord(ids[b.pos], ok);
+  }
   b.pos++;
   lastSpeak = "";
   b.flip = false;
@@ -921,6 +924,74 @@ function save() {
   } catch {
     toast("此浏览器无法保存学习进度");
   }
+}
+const timeKey = "hiyori-study-time";
+let studyTimes = readJSON(timeKey) || {};
+const trackTime = Insights.clock((start, end) => {
+  while (start < end) {
+    const date = new Date(start);
+    const key = day(date);
+    const next = Math.min(end, date.setHours(24, 0, 0, 0));
+    studyTimes[key] = (studyTimes[key] || 0) + next - start;
+    start = next;
+  }
+  try {
+    localStorage.setItem(timeKey, JSON.stringify(studyTimes));
+  } catch {}
+});
+function studyVisible() {
+  return (
+    !document.hidden &&
+    document.hasFocus() &&
+    (app.classList.contains("study") || route === "kana")
+  );
+}
+function syncTime() {
+  trackTime(Date.now(), studyVisible());
+}
+let lastInteraction = 0;
+function studyInteraction() {
+  const now = Date.now();
+  if (now - lastInteraction < 1000 || !studyVisible()) return;
+  lastInteraction = now;
+  trackTime(now, true, true);
+}
+for (const event of ["pointerdown", "keydown", "wheel", "input"])
+  document.addEventListener(event, studyInteraction, {
+    capture: true,
+    passive: true,
+  });
+document.addEventListener("visibilitychange", syncTime);
+window.addEventListener("focus", syncTime);
+window.addEventListener("blur", () => trackTime(Date.now(), false));
+window.addEventListener("pagehide", () => trackTime(Date.now(), false));
+window.addEventListener("storage", (e) => {
+  if (e.key === timeKey) studyTimes = readJSON(timeKey) || {};
+});
+setInterval(syncTime, 15000);
+
+function topicOf(q) {
+  if (q.type === "word") return "w" + q.i;
+  const gi =
+    q.grammar ??
+    (q.type === "focus"
+      ? LESSONS[q.i]?.[2]
+      : q.type === "point"
+        ? q.i
+        : q.type === "grammar"
+          ? CLOZE[q.i]?.[2]
+          : null);
+  return gi == null ? null : "g" + gi;
+}
+if (!db.weak) {
+  db.weak = {};
+  for (const q of Object.values(db.mistakes)) {
+    const key = topicOf(q);
+    if (key) Insights.track(db.weak, key, false);
+  }
+}
+function trackWord(i, ok) {
+  if (typeof i === "number") Insights.track(db.weak, "w" + i, ok);
 }
 function activity() {
   db.days[today()] = true;
@@ -3162,6 +3233,7 @@ function schedule(queue, i, ok) {
 }
 function grade(ok) {
   const i = flash.ids[flash.idx];
+  trackWord(i, ok);
   scheduleWord(i, ok);
   if (!ok) flash.again.push(i);
   flash.idx++;
@@ -3323,7 +3395,10 @@ function checkDrill(skip) {
   }
   q.ok = !skip && Drills.accepts(q, q.input);
   if (q.ok) d.score++;
-  if (q.w != null) schedule(db.skills[q.mode], q.w, q.ok);
+  if (q.w != null) {
+    trackWord(q.w, q.ok);
+    schedule(db.skills[q.mode], q.w, q.ok);
+  }
   activity();
   stopSound();
   render(false);
@@ -3818,6 +3893,8 @@ function recordAnswer(j) {
     return;
   const a = q.opts[j];
   quiz.answers.push(a);
+  const topic = topicOf(q);
+  if (topic) Insights.track(db.weak, topic, a === q.ans);
   if (arg === "read" && part !== "") db.sessions["q" + part] = quiz;
   if (q.grammar != null || ["point", "grammar", "focus"].includes(q.type)) {
     const gi =
@@ -4110,6 +4187,7 @@ function readerKeys(e) {
 document.addEventListener("keydown", readerKeys);
 
 function render(reset = true) {
+  syncTime();
   const old = route + "/" + arg + "/" + part;
   const previousLines = app.querySelector(".scene-lines");
   const previousScroll = previousLines?.scrollTop;
@@ -4232,6 +4310,7 @@ function render(reset = true) {
     "study",
     ["flash", "lesson", "listen", "point", "quiz", "train"].includes(route),
   );
+  syncTime();
   if (reset && $("#index-dialog").open) $("#index-dialog").close();
   app.innerHTML =
     (flow && !(quiz && quiz.idx === quiz.qs.length)

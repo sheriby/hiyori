@@ -5,6 +5,6 @@
   "scripts": {
     "dev": "node server.cjs",
     "start": "node server.cjs",
-    "test": "node tests/courses.cjs && node tests/study.cjs && node tests/lexicon.cjs"
+    "test": "node tests/courses.cjs && node tests/study.cjs && node tests/lexicon.cjs && node tests/insights.cjs"
   }
 }
