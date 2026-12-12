@@ -22,7 +22,7 @@ function tools() {
   const items = [
     ["本课目录", index, "library"],
     ...many(
-      ".lesson-tools .section-tools button,.reader-tools button:not(.touch-gloss),.story-head [data-do^=story-slow],.ear-controls button:nth-child(n+5)",
+      ".lesson-tools .section-tools button,.reader-tools button:not(.touch-gloss),.story-head [data-do^=story-slow],.ear-controls button:nth-child(n+5),.screen-listen",
     ).map((el) => [el.textContent, el]),
     ["查词", find(".flowhead [data-lookup]"), "search"],
     ["收藏本课", find(".flowhead [data-do^='star:']"), "bookmark"],
@@ -128,6 +128,15 @@ function layout() {
   if (caption) {
     const cover = document.createElement("div");
     cover.className = "album";
+    const lesson = Number(arg);
+    const art = lesson % 5;
+    if (art) {
+      cover.classList.add("illustrated");
+      cover.style.backgroundPosition = ["", "right top", "left bottom", "left top", "right bottom"][art];
+    }
+    caption.parentElement.style.setProperty("--lyric-bg",
+      ["#e5f2ff", "#e6f6ee", "#fff4df", "#e9efff", "#f3ebfc"][art]);
+    cover.setAttribute("aria-hidden", "true");
     caption.before(cover);
   }
 }

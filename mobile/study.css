@@ -336,7 +336,7 @@
   display: flex;
   flex-direction: column;
   max-height: none;
-  gap: 20px;
+  gap: clamp(14px, 2.6svh, 24px);
   padding: 4px 6px 14px;
   overflow: visible;
 }
@@ -417,12 +417,23 @@
 #app:has(.study-bar) .ear-controls button:nth-child(n + 5) {
   display: none;
 }
-#app .screen-listen {
-  margin: 0 auto;
-  padding: 9px 20px;
-  color: #007aff;
-  background: none;
-  font-size: 16px;
+#app:has(.study-bar) .screen-listen {
+  display: none;
+}
+#app .album.illustrated {
+  background-image: url("../assets/study.jpg");
+  background-size: 200% 200%;
+  box-shadow: 0 8px 30px #24335b14;
+}
+#app .ear-line .hint {
+  font-weight: 400;
+  color: #535e71;
+  margin-top: 8px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #app .ear-line > div {
+    animation: arrive 200ms ease-out;
+  }
 }
 @media (max-height: 720px) {
   #app .ear {
@@ -452,7 +463,10 @@
   flex: none;
   overflow: auto;
   padding: 18px;
-  background: linear-gradient(145deg, #edf5ff, #f3f2ff);
+  background: linear-gradient(155deg, var(--lyric-bg), #fafafd);
+  text-align: center;
+  font-weight: 600;
+  justify-content: safe center;
   margin: 0 0 10px;
   border: 0;
   border-radius: 23px;
