@@ -3440,3 +3440,69 @@ body:has(.flowhead) .bar.wrap {
 .drill-result .usage {
   margin: 12px auto;
 }
+.ear-heading .sentence-save {
+  margin-left: auto;
+  margin-right: 12px;
+}
+.ear-controls:has([data-do="loop-tools"]) button {
+  padding-inline: 12px;
+}
+.ear-controls [aria-expanded="true"] {
+  background: #e6efff;
+  color: #215bc5;
+}
+.loop-settings {
+  margin-top: 16px;
+  display: grid;
+  gap: 7px;
+  padding: 12px;
+  background: #f5f8fc;
+  border-radius: 14px;
+}
+.loop-settings[hidden] {
+  display: none;
+}
+.loop-settings > div {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  color: #617894;
+}
+.loop-settings button {
+  background: white;
+  border-radius: 8px;
+  font-size: 13px;
+  flex: 1;
+  padding: 5px;
+}
+.loop-settings button[aria-pressed="true"] {
+  background: #306be4;
+  color: white;
+}
+.dictate form {
+  margin-top: 14px;
+  display: flex;
+  gap: 10px;
+}
+.dictate input {
+  min-width: 0;
+  flex: 1;
+  border: 1px solid #ccd9eb;
+  border-radius: 10px;
+  padding-inline: 12px;
+  font-size: 16px;
+}
+.dictate p {
+  font-size: 14px;
+  margin-top: 6px;
+  color: #386395;
+}
+.player-space:has(.loop-settings:not([hidden]), .dictate:not([hidden])) .ear {
+  margin-top: max(0px, 50cqh - 315px);
+  padding-block: 16px;
+}
+.player-space:has(.loop-settings:not([hidden]), .dictate:not([hidden]))
+  .transport {
+  margin: 10px 0;
+}

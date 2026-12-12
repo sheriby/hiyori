@@ -1362,8 +1362,9 @@ function prepareChapter() {
     );
 }
 
-let loadingAudio;
+let loadingAudio, gapTimer;
 function stopSound() {
+  clearTimeout(gapTimer);
   clearTimeout(loadingAudio);
   audio.onplaying = null;
   playToken++;
@@ -1377,6 +1378,7 @@ function toggleAudio(
   rate = voices.speed,
   preview = "",
   automatic = false,
+  gap = 0,
 ) {
   const key = ids.join(",");
   if (activeAudio === key && activeRate === rate && activePreview === preview) {
@@ -1417,7 +1419,8 @@ function toggleAudio(
     audio.onended = () => {
       if (token !== playToken) return;
       lastEnded = performance.now();
-      next();
+      if (gap && index < ids.length) gapTimer = setTimeout(next, gap * 1000);
+      else next();
     };
     audio.onerror = fail;
     loadingAudio = setTimeout(() => {
@@ -2279,7 +2282,7 @@ function inspectLine(j, k = -1) {
     .join("");
   const focus = [story.focus || []].flat().some((t) => plain(jp).includes(t));
   panel.innerHTML = `<div class="book-title"><h3>句子解析 <small>${pad(j + 1)} / ${story.lines.length}</small></h3><button data-do="clear-line">词句速查</button></div>
- <div class="term-list"><div class="line-meaning">${aud(clip, "重听本句")}${esc(zh)}</div>${focus ? '<div class="focus-note">' + esc(story.tip) + "</div>" : ""}${rows}</div>`;
+ <div class="term-list"><div class="line-meaning">${star(clip)}${aud(clip, "重听本句")}${esc(zh)}</div>${focus ? '<div class="focus-note">' + esc(story.tip) + "</div>" : ""}${rows}</div>`;
   const scroll = panel.querySelector(".term-list"),
     accent = scroll.querySelector(".accent");
   if (accent) followLine(scroll, accent);
@@ -2527,6 +2530,57 @@ function storyFeedback(q) {
   return `<div class="usage"><div lang="ja">${ruby(jp)}${aud("s" + s + "-" + j, "重听原句")}</div><small>${zh}</small></div>`;
 }
 
+function listenExtras(panel, j) {
+  const l = listening;
+  if (!l.story) return;
+  panel.querySelector(".sentence-save").innerHTML = star(l.ids[j]);
+  const toggle = panel.querySelector('[data-do="loop-tools"]');
+  toggle.setAttribute("aria-expanded", String(!!l.tools));
+  const tray = panel.querySelector(".loop-settings");
+  tray.hidden = !l.tools;
+  const button = (key, txt, active) =>
+    `<button data-do="${key}" aria-pressed="${active}">${txt}</button>`;
+  tray.innerHTML = `<div>循环 ${[1, 2, 3, 5].map((n) => button("repeat:" + n, n + " 次", l.repeat === n)).join("")}</div>
+ <div>留白 ${[0, 1, 2, 4].map((n) => button("pause-gap:" + n, n ? n + " 秒" : "无", l.gap === n)).join("")}</div>
+ <div>选段 ${button("loop-a", "A · " + (l.from == null ? "起句" : l.from + 1), l.from != null)}${button("loop-b", "B · " + (l.to == null ? "末句" : l.to + 1), l.to != null)}${button("loop-clear", "清除", false)}</div>`;
+  toggle.textContent =
+    l.repeat > 1 || l.gap || l.from != null || l.to != null
+      ? `${l.repeat} 次 · ${l.gap}s`
+      : "精听";
+  panel.querySelector('[data-do="chain"]').textContent = activeAudio.includes(
+    ",",
+  )
+    ? "停止"
+    : l.from != null || l.to != null
+      ? "选段"
+      : "连播";
+  const target = panel.querySelector(".dictate");
+  if (target.dataset.line !== String(j)) {
+    target.dataset.line = j;
+    target.innerHTML =
+      '<form><input aria-label="听写本句" autocomplete="off" placeholder="听写本句，可用假名"><button class="btn">核对</button></form><p aria-live="polite"></p>';
+  }
+  target.hidden = !l.write;
+  panel
+    .querySelector('[data-do="write-line"]')
+    .setAttribute("aria-pressed", String(!!l.write));
+}
+app.addEventListener("submit", (e) => {
+  if (!e.target.closest(".dictate")) return;
+  e.preventDefault();
+  const l = listening,
+    src = l.lines[l.index][0],
+    input = e.target.querySelector("input").value;
+  const ok = Drills.accepts(
+    { answer: plain(src), also: [Drills.reading(src)] },
+    input,
+  );
+  e.target.nextElementSibling.textContent = ok
+    ? "正确，试着跟读一遍。"
+    : "和原句有差异，可以重听或查看原文。";
+  if (ok) activity();
+});
+
 function listeningPlayer(i, n) {
   const local = n;
   n += i * 6;
@@ -2535,7 +2589,12 @@ function listeningPlayer(i, n) {
   listening ??= {
     lines,
     ids: story ? storyClips(n) : sceneIds(i),
-    index: 0,
+    story: !!story,
+    repeat: story ? readerSettings.repeat || 1 : 1,
+    gap: story ? readerSettings.gap || 0 : 0,
+    index: lines[+location.hash.split("/")[3]]
+      ? +location.hash.split("/")[3]
+      : 0,
     slow: false,
   };
   const next =
@@ -2549,7 +2608,7 @@ function listeningPlayer(i, n) {
   return `<div class="narrow listening">
  ${story ? `<div class="chapter-bar">${storyNav(i, local, true)}<div class="actions story-next">${next}</div></div>` : ""}
  <div class="player-space"><section class="panel ear">
- <div class="ear-heading"><h2 lang="ja">${story ? ruby(story.title) : LESSONS[i][1]}</h2><span aria-live="polite"></span></div>
+ <div class="ear-heading"><h2 lang="ja">${story ? ruby(story.title) : LESSONS[i][1]}</h2><div class="sentence-save"></div><span aria-live="polite"></span></div>
  <div class="segments">${lines.map((_, j) => `<button data-do="seek:${j}" aria-label="切换到第 ${j + 1} 句"></button>`).join("")}</div>
  <div class="transport">
  <button data-do="seek-prev" aria-label="上一句">${icon("chev")}</button>
@@ -2559,7 +2618,7 @@ function listeningPlayer(i, n) {
  <div class="ear-controls">
  <button data-do="chain">连播</button><button data-do="pace">慢速</button>
  <button data-do="script">原文</button><button data-do="trans">译文</button>
- </div>
+ ${story ? '<button data-do="loop-tools">精听</button><button data-do="write-line">听写</button>' : ""}</div><div class="loop-settings" hidden></div><div class="dictate" hidden></div>
  <div class="ear-line" aria-live="polite"></div>
  </section>${story ? "" : next}</div></div>`;
 }
@@ -2599,6 +2658,7 @@ function syncListening() {
     trans: showTrans,
   }))
     control(name).setAttribute("aria-pressed", String(on));
+  listenExtras(panel, j);
   const [jp, zh] = lines[j];
   panel.querySelector(".ear-line").innerHTML =
     (showScript ? `<div lang="ja">${ruby(jp)}</div>` : "") +
@@ -3686,6 +3746,12 @@ function recordAnswer(j) {
 function savedPage() {
   const rows = db.stars
     .map((key) => {
+      if (key.startsWith("s")) {
+        const [s, j] = key.slice(1).split("-").map(Number);
+        const item = STORIES[s]?.lines[j];
+        if (!item) return "";
+        return `<div class="listrow">${link('<small class="tiny">N5 · ' + pad(Math.floor(s / 6) + 1) + " · " + STORIES[s].label + "</small><strong>" + esc(plain(item[0])) + '</strong><small class="reading">' + esc(item[1]) + "</small>", "listen/" + Math.floor(s / 6) + "/" + (s % 6) + "/" + j, "")}<span class="push"></span>${aud(key)}${star(key)}</div>`;
+      }
       const t = key[0],
         i = Number(key.slice(1)),
         title =
@@ -3872,9 +3938,13 @@ function readerKeys(e) {
     else if (find(".flowhead .back")) find(".flowhead .back").click();
     else return;
   } else if (code === "KeyS")
-    target = find(".word-card")
-      ? find('.round[data-do^="star:w"]')
-      : find('.flowhead [data-do^="star:"]');
+    target =
+      find(
+        ".sentence-save button,.detail-pane:not([hidden]) .line-meaning [data-do^='star:']",
+      ) ||
+      (find(".word-card")
+        ? find('.round[data-do^="star:w"]')
+        : find('.flowhead [data-do^="star:"]'));
   else if (code === "KeyF")
     target = act("flip") || act("reveal") || act("script");
   else if (code === "KeyR") target = act("ruby");
@@ -4263,6 +4333,41 @@ document.addEventListener("click", (e) => {
       toggleAudio([id]);
       break;
     }
+    case "loop-tools":
+      listening.tools = !listening.tools;
+      syncListening();
+      break;
+    case "write-line":
+      listening.write = !listening.write;
+      syncListening();
+      if (listening.write) app.querySelector(".dictate input").focus();
+      break;
+    case "repeat":
+    case "pause-gap": {
+      stopSound();
+      const key = action === "repeat" ? "repeat" : "gap";
+      readerSettings[key] = listening[key] = n;
+      rememberReading();
+      syncListening();
+      break;
+    }
+    case "loop-a":
+    case "loop-b":
+    case "loop-clear": {
+      stopSound();
+      const l = listening;
+      if (action === "loop-a") {
+        l.from = l.index;
+        if (l.to < l.index) l.to = null;
+      }
+      if (action === "loop-b") {
+        l.to = l.index;
+        if (l.from > l.index) l.from = null;
+      }
+      if (action === "loop-clear") l.from = l.to = null;
+      syncListening();
+      break;
+    }
     case "seek":
     case "seek-prev":
     case "seek-next":
@@ -4281,17 +4386,24 @@ document.addEventListener("click", (e) => {
       break;
     case "hear":
     case "chain": {
-      const { ids, index, slow } = listening;
-      if (
-        ids.includes(activeClip) &&
-        (action === "hear" || activeAudio.includes(","))
-      )
-        stopSound();
-      else
+      const { ids, index, slow, repeat, gap, from, to } = listening;
+      if (ids.includes(activeClip)) stopSound();
+      else {
+        const section =
+          action === "hear"
+            ? [ids[index]]
+            : ids.slice(
+                from ?? (to == null ? index : 0),
+                to == null ? ids.length : to + 1,
+              );
         toggleAudio(
-          action === "hear" ? [ids[index]] : ids.slice(index),
+          Array(repeat).fill(section).flat(),
           slow ? 0.75 : voices.speed,
+          "",
+          false,
+          gap,
         );
+      }
       break;
     }
     case "script":
