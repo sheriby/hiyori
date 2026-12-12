@@ -31,3 +31,4 @@ for (const workflow of [manual, readFileSync(".github/workflows/release.yml", "u
 }
 const signing = readFileSync("scripts/sign-apk.sh", "utf8");
 assert.match(signing, /build-tools\/36\.0\.0\/apksigner/);
+assert.match(manual, /cache: gradle/);

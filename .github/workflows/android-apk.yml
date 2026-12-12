@@ -24,6 +24,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+          cache: gradle
       - run: npm ci
       - run: npm run android:sync
       - run: cd android && ./gradlew :app:assembleRelease
