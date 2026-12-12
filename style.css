@@ -79,7 +79,6 @@ header {
 nav,
 .navlink,
 .level,
-.section-title,
 .titleline,
 .meta,
 .actions,
@@ -163,7 +162,6 @@ main {
   padding: 30px 0 44px;
 }
 .titleline,
-.section-title,
 .panel-head,
 .progresslabel {
   justify-content: space-between;
@@ -343,11 +341,9 @@ main {
 section.block {
   margin-top: 30px;
 }
-.section-title,
 .panel-head {
   margin-bottom: 15px;
 }
-.section-title h2,
 .panel-head h2 {
   font-size: 21px;
   font-weight: 700;
@@ -1199,12 +1195,8 @@ button.linkbtn[data-do^="audio:"].playing {
   section.block {
     margin-top: 22px;
   }
-  .section-title h2,
   .panel-head h2 {
     font-size: 18px;
-  }
-  .section-title {
-    margin-bottom: 12px;
   }
   .section-link {
     font-size: 12px;
@@ -3825,4 +3817,64 @@ main:has(.dashboard) {
   .activity-summary {
     padding-top: 0;
   }
+}
+
+.library-bar,
+.library-tools,
+.daily-drill,
+.saved-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.library-bar,
+.saved-tools {
+  justify-content: space-between;
+}
+.library-bar .tabbar,
+.library-bar .filters,
+.library-tools .scopes {
+  margin: 0;
+}
+.library-tools {
+  margin: 18px 0;
+}
+.library-tools .searchbox,
+.daily-drill .actions {
+  margin-left: auto;
+}
+.library-tools .btn {
+  min-height: 37px;
+  padding: 6px 15px;
+}
+.library-bar + .panel {
+  margin-top: 18px;
+}
+.daily-drill h2 {
+  font-size: 19px;
+}
+.drill-grid .tile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 600;
+  padding: 22px;
+}
+.drill-grid .icon:first-child {
+  color: var(--blue);
+}
+.drill-grid .icon:last-child {
+  margin-left: auto;
+  color: #8496ad;
+  width: 16px;
+}
+.saved-tools:has(+ .listrow) {
+  margin-bottom: 12px;
+}
+
+.library-tools .count,
+.saved-tools .count,
+.daily-drill .count {
+  font: 13px var(--sans);
 }

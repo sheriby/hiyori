@@ -1030,14 +1030,6 @@ const back = (label, route) => link(icon("arrow") + label, route, "back"),
     if (location.hash === "#" + url) render();
     else location.hash = url;
   };
-const section = (label, en, action = "") =>
-  '<div class="section-title"><div class="heading"><h2>' +
-  label +
-  '</h2><span class="en">' +
-  en +
-  "</span></div>" +
-  action +
-  "</div>";
 const star = (id, round = false) =>
   '<button class="' +
   (round ? "round" : "linkbtn") +
@@ -1701,7 +1693,7 @@ function homeReview() {
     ],
   ];
   return `<section class="panel home-review">
-    <div class="home-heading"><h2>今日复习</h2>${link("练习中心" + icon("chev"), "practice", "section-link")}</div>
+    <div class="home-heading"><h2>今日复习</h2>${link("全部练习" + icon("chev"), "practice", "section-link")}</div>
     ${tasks.map(([ic, name, count, url]) => link(`<span class="task-icon ${ic}">${icon(ic)}</span><strong>${name}</strong><span>${count}</span>${icon("chev")}`, url, "home-task")).join("")}
     </section>`;
 }
@@ -1856,13 +1848,10 @@ function search() {
 }
 function resourcePage() {
   return (
-    head(
-      "学习资料",
-      "LIBRARY",
-      link("学习路线" + icon("chev"), "roadmap", "section-link"),
-    ) +
+    '<div class="library-bar">' +
     tabs() +
-    (route === "kana" ? "" : filters()) +
+    link("学习路线" + icon("chev"), "roadmap", "section-link") +
+    "</div>" +
     (route === "kana"
       ? kanaPage()
       : '<div id="results">' + catalog() + "</div>")
@@ -1892,13 +1881,10 @@ function scoped(k, i) {
 function catalog() {
   let filtered = [],
     rows = "",
-    name = "",
+    due = 0,
     action = "";
   if (route === "words") {
-    const due = Object.values(db.review).filter(
-      (v) => v.due <= Date.now(),
-    ).length;
-    name = "词库" + (due ? " · 待复习 " + due : "");
+    due = Object.values(db.review).filter((v) => v.due <= Date.now()).length;
     action = link(icon("cards") + "开始背词", "flash", "btn primary");
     filtered = range(WORDS.length).filter(
       (i) => scoped("w", i) && WORDS[i].join("").includes(query),
@@ -1926,7 +1912,6 @@ function catalog() {
       "</div>";
   }
   if (route === "lessons") {
-    name = "情景课文";
     filtered = range(LESSONS.length).filter((i) => {
       const [title, titleJa, , lines] = LESSONS[i];
       return (
@@ -1958,16 +1943,13 @@ function catalog() {
             "</span><h3>" +
             LESSONS[i][0] +
             '</h3><small lang="ja">' +
-            (episodes(i).length
-              ? "4 段对话 · 1 篇短读 · 口语剧场"
-              : passageText(LESSONS[i][1])) +
+            passageText(LESSONS[i][1]) +
             "</small></a>",
         )
         .join("") +
       "</div>";
   }
   if (route === "grammar") {
-    name = "语法手册";
     action = link("练习填空", "quiz/grammar", "btn primary");
     filtered = range(GRAMMAR.length).filter(
       (i) => scoped("g", i) && GRAMMAR[i].join("").includes(query),
@@ -1994,12 +1976,16 @@ function catalog() {
       "</div>";
   }
   return (
-    section(name, "", action) +
-    '<div class="panel-head">' +
-    search() +
+    '<div class="library-tools">' +
+    filters() +
     '<span class="count">' +
     filtered.length +
-    " 项</span></div>" +
+    " 项" +
+    (due ? " · 待复习 " + due : "") +
+    "</span>" +
+    search() +
+    action +
+    "</div>" +
     (filtered.length ? rows : '<div class="empty">没有找到匹配的内容</div>') +
     (filtered.length > limit && route !== "lessons"
       ? '<div class="actions center above">' +
@@ -2035,12 +2021,7 @@ function kanaPage() {
     );
   };
   return (
-    section(
-      "五十音入门",
-      "KANA",
-      link("认读测验", "quiz/kana/" + kGroup + "-" + kType, "btn primary"),
-    ) +
-    '<div class="panel"><div class="filters">' +
+    '<div class="panel"><div class="library-bar"><div class="filters">' +
     ["平假名", "片假名"]
       .map(
         (n, i) =>
@@ -2053,6 +2034,8 @@ function kanaPage() {
           "</button>",
       )
       .join("") +
+    "</div>" +
+    link("认读测验", "quiz/kana/" + kGroup + "-" + kType, "btn primary") +
     '</div><div class="filters">' +
     KANA_GROUPS.map(
       ([n], i) =>
@@ -3154,7 +3137,7 @@ function flashPage() {
   const returnLabel = lessonWords[f.lesson]
     ? "返回课文"
     : f.mode === "saved"
-      ? "我的收藏"
+      ? "收藏"
       : "返回词库";
   if (i === undefined)
     return (
@@ -3368,7 +3351,7 @@ function drillPage() {
     q = d.qs[d.idx];
   const title = local ? "本课巩固" : Drills.modes[mode],
     destination = local ? "lesson/" + part : "practice",
-    label = local ? "回看课文" : "练习中心",
+    label = local ? "回看课文" : "练习",
     header =
       back(label, destination) + head(title, local ? unitName(+part) : "N5");
   if (!q)
@@ -3417,7 +3400,8 @@ function checkDrill(skip) {
   render(false);
 }
 function drillLinks() {
-  return `<section class="panel above"><div class="panel-head"><h2>N5 专项练习</h2>${link("到期训练 · " + skillsDue().length, "train/due", "section-link")}</div><div class="actions">${Object.entries(
+  const due = skillsDue().length;
+  return `<section class="panel above"><div class="panel-head"><h2>N5 专项练习</h2>${due ? link("到期训练 · " + due, "train/due", "section-link") : ""}</div><div class="actions">${Object.entries(
     Drills.modes,
   )
     .filter(([k]) => k !== "due")
@@ -3426,62 +3410,29 @@ function drillLinks() {
 }
 
 function practice() {
+  const words = dueCards().length,
+    grammar = dueGrammar().length,
+    wrong = Object.keys(db.mistakes).length;
   const groups = [
-    ["point", "读例句，辨别句意", "句"],
-    ["kana", "假名与罗马音", "あ"],
-    ["word", "从日文回忆中文释义", "語"],
-    ["grammar", "选择正确的助词或词尾", "文"],
-    ["read", "读对话，理解关键信息", "読"],
-    ["listen", "听场景对话，抓住细节", "聴"],
-    ["wrong", "还有 " + Object.keys(db.mistakes).length + " 道待复习", "復"],
+    ["point", "book"],
+    ["kana", "grid"],
+    ["word", "cards"],
+    ["grammar", "grammar"],
+    ["read", "library"],
+    ["listen", "headphones"],
   ];
-  return (
-    head(
-      "练习中心",
-      "PRACTICE",
-      link("到期词卡 · " + dueCards().length, "flash/due", "section-link"),
-    ) +
-    '<section class="panel"><div class="panel-head"><div><span class="en">DAILY PRACTICE</span><h2>每日巩固</h2></div><span class="chip">5 道题</span></div><p class="hint">' +
-    '从当前课程和学过的内容中抽题。</p><div class="above">' +
-    (dueGrammar().length
-      ? link("复习语法 · " + dueGrammar().length, "quiz/revisit", "btn") + " "
-      : "") +
-    link(
-      icon("play") +
-        (db.daily[today()]?.completed ? "再次练习" : "开始今日练习"),
-      "quiz/daily",
-      "btn primary",
-    ) +
-    "</div></section>" +
-    drillLinks() +
-    '<section class="block">' +
-    section("专项训练", "TRAINING") +
-    filters() +
-    '<div class="catalog">' +
-    groups
-      .map(
-        ([id, desc, c]) =>
-          '<a class="tile" href="#quiz/' +
-          id +
-          '"><span class="chip">' +
-          c +
-          " · " +
-          (id === "wrong"
-            ? "全部"
-            : id === "kana"
-              ? "入门"
-              : filter === "all"
-                ? "综合"
-                : filter) +
-          "</span><h3>" +
-          quizNames[id] +
-          "</h3><small>" +
-          desc +
-          "</small></a>",
-      )
-      .join("") +
-    "</div></section>"
-  );
+  return `<section class="panel daily-drill">
+    <h2>每日巩固</h2><span class="count">5 道题</span>
+    <div class="actions">
+    ${words ? link("到期词卡 · " + words, "flash/due") : ""}
+    ${grammar ? link("到期语法 · " + grammar, "quiz/revisit") : ""}
+    ${wrong ? link("错题重练 · " + wrong, "quiz/wrong") : ""}
+    ${link(icon("play") + (db.daily[today()]?.completed ? "再次练习" : "开始练习"), "quiz/daily", "btn primary")}
+    </div></section>
+    ${drillLinks()}
+    <section class="block">${filters()}<div class="catalog drill-grid">
+    ${groups.map(([id, ic]) => link(icon(ic) + quizNames[id] + icon("chev"), "quiz/" + id, "tile")).join("")}
+    </div></section>`;
 }
 function mkQ(type, i, r = Math.random, katakana = false, lesson = null) {
   let stem,
@@ -3714,7 +3665,7 @@ function quizPage() {
     let score = z.qs.filter((x, i) => x.ans === z.answers[i]).length;
     return (
       '<div class="narrow">' +
-      back("练习中心", "practice") +
+      back("练习", "practice") +
       head(quizNames[arg] || "练习", "RESULT") +
       '<div class="panel studybox"><span class="en">' +
       (z.qs.length ? "SESSION COMPLETE" : "REVIEW") +
@@ -3786,7 +3737,7 @@ function quizPage() {
         ? link("继续盲听", stepUrl(+part, 3), "btn primary")
         : "") +
       (arg === "kana" ? link("去学第一课", stepUrl(0), "btn primary") : "") +
-      (arg === "read" && part !== "" ? "" : link("返回练习中心", "practice")) +
+      (arg === "read" && part !== "" ? "" : link("返回练习", "practice")) +
       "</div></div></div>"
     );
   }
@@ -3794,7 +3745,7 @@ function quizPage() {
     '<div class="narrow">' +
     (flowState()
       ? ""
-      : back("练习中心", "practice") + head(quizNames[arg], "PRACTICE")) +
+      : back("练习", "practice") + head(quizNames[arg], "PRACTICE")) +
     '<div class="progresslabel"><span>' +
     (kindOf[q.type] ? levelOf(kindOf[q.type], q.i) + " · " : "") +
     (z.type === "group" ? "第 " + (nextGroup(+part) + 1) + " 节 · " : "") +
@@ -3981,27 +3932,24 @@ function savedPage() {
     })
     .join("");
   return (
-    head("我的收藏", "COLLECTION") +
-    '<div class="panel"><div class="panel-head"><h2>已收藏 <span class="count">' +
-    db.stars.length +
-    "</span></h2>" +
+    '<div class="panel"><div class="saved-tools">' +
+    (rows ? '<span class="count">共 ' + db.stars.length + " 项</span>" : "") +
+    '<div class="actions">' +
     (db.stars.some((s) => /^[wx]/.test(s))
       ? link("复习收藏词", "flash/saved", "btn")
       : "") +
-    "</div>" +
-    (rows ||
-      '<div class="empty">点按书签，收藏想再学一遍的词汇、语法和课文。</div>') +
-    '</div><div class="panel above"><div class="panel-head"><h2>错题本</h2><span class="count">' +
-    Object.keys(db.mistakes).length +
-    " 题</span></div>" +
-    link("进入错题重练" + icon("arrow"), "quiz/wrong", "btn") +
+    (Object.keys(db.mistakes).length
+      ? link("错题本 · " + Object.keys(db.mistakes).length, "quiz/wrong", "btn")
+      : "") +
+    "</div></div>" +
+    (rows || '<div class="empty">暂无收藏</div>') +
     "</div>"
   );
 }
 function sources() {
   return (
     '<div class="narrow resources">' +
-    back("今日学习", "home") +
+    back("首页", "home") +
     head("学习资料来源", "SOURCES") +
     '<div class="panel"><h2>词汇与语法</h2><p>' +
     "N5 至 N2 的 " +
@@ -4258,10 +4206,10 @@ function render(reset = true) {
   }
   scene = nextUnit();
   const navs = [
-      ["home", "grid", "今日学习"],
-      ["lessons", "library", "学习资料"],
-      ["practice", "pen", "练习中心"],
-      ["saved", "bookmark", "我的收藏"],
+      ["home", "grid", "首页"],
+      ["lessons", "library", "课程"],
+      ["practice", "pen", "练习"],
+      ["saved", "bookmark", "收藏"],
     ],
     sectionId = flow
       ? "lessons"
@@ -4406,7 +4354,9 @@ function render(reset = true) {
   document.title =
     (flow
       ? unitName(flow.i) + " · " + LESSONS[flow.i][0]
-      : app.querySelector("h1")?.textContent || "学习总览") + " · hiyori";
+      : app.querySelector("h1")?.textContent ||
+        $("#nav .active")?.textContent ||
+        "学习总览") + " · hiyori";
   if (openGallery && reset) showVoices();
   if (reset) {
     window.scrollTo(0, 0);
@@ -4420,12 +4370,11 @@ document.addEventListener("input", (e) => {
   const old = $("#results"),
     tmp = document.createElement("div");
   tmp.innerHTML = catalog();
-  const panel = old.querySelector(".panel-head");
+  const panel = old.querySelector(".library-tools");
   panel.querySelector(".count").textContent =
     tmp.querySelector(".count").textContent;
   while (panel.nextElementSibling) panel.nextElementSibling.remove();
-  tmp.querySelector(".panel-head").remove();
-  tmp.querySelector(".section-title").remove();
+  tmp.querySelector(".library-tools").remove();
   old.append(...tmp.childNodes);
 });
 document.addEventListener("click", (e) => {

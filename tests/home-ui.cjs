@@ -98,6 +98,26 @@ const assert = require("node:assert/strict");
       await page.waitForSelector(".flowhead");
       assert.deepEqual(await positions(), expected, "lesson");
     }
+    assert.deepEqual(await page.locator("#nav a").allTextContents(), [
+      "首页",
+      "课程",
+      "练习",
+      "收藏",
+    ]);
+    await page.click('#nav a[href="#lessons"]');
+    await page.waitForSelector("#query");
+    assert.equal(await page.locator("main .titleline").count(), 0);
+    await page.fill("#query", "zzzzzz");
+    assert.equal(await page.innerText(".library-tools .count"), "0 项");
+    await page.fill("#query", "");
+    await page.click('[data-do="scope:N5"]');
+    assert.equal(await page.locator(".catalog .tile").count(), 18);
+    await page.click('#nav a[href="#practice"]');
+    await page.waitForSelector(".daily-drill");
+    assert.equal(await page.locator(".drill-grid a").count(), 6);
+    await page.click('#nav a[href="#saved"]');
+    await page.waitForSelector(".saved-tools");
+    assert.equal(await page.locator(".saved-tools .count").count(), 0);
     assert.deepEqual(errors, []);
     console.log("Home, resume, reviews, weak topics and course map OK");
   } finally {
