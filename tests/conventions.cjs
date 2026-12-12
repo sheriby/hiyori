@@ -24,7 +24,7 @@ const { readFileSync } = require("node:fs");
 const manual = readFileSync(".github/workflows/android-apk.yml", "utf8");
 assert.match(manual, /^  workflow_dispatch:/m);
 assert.match(manual, /github.ref == 'refs\/heads\/main'/);
-assert.match(manual, /actions\/upload-artifact@[a-f0-9]{40}/);
+assert.match(manual, /actions\/upload-artifact@[a-f0-9]{40} # v7\b/);
 assert.doesNotMatch(manual, /contents: write|gh release|git tag|^  push:/m);
 for (const workflow of [manual, readFileSync(".github/workflows/release.yml", "utf8")]) {
   assert.match(workflow, /bash scripts\/sign-apk.sh/);
