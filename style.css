@@ -99,26 +99,17 @@ nav,
   justify-content: space-between;
 }
 .brand {
-  gap: 10px;
-  font-size: 24px;
-  letter-spacing: 2px;
-  font-weight: 780;
-  line-height: 1.05;
-  white-space: nowrap;
-}
-.brand small {
-  display: block;
-  font: 9px var(--sans);
-  font-weight: 600;
-  letter-spacing: 0.18em;
-  text-align: center;
-  color: #697c90;
-  margin-top: 5px;
+  gap: 8px;
+  flex: none;
+  font-size: 22px;
 }
 .logo {
-  background: url("assets/mark.svg") center/contain no-repeat;
-  width: 43px;
-  height: 43px;
+  width: 40px;
+  height: 40px;
+}
+.wordmark {
+  width: 3.75em;
+  height: auto;
 }
 nav {
   gap: 36px;
@@ -1128,9 +1119,6 @@ button.linkbtn[data-do^="audio:"].playing {
   .brand .logo {
     width: 35px;
     height: 35px;
-  }
-  .brand small {
-    font-size: 8px;
   }
   .level {
     font-size: 12px;

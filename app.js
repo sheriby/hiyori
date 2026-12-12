@@ -4323,7 +4323,7 @@ function render(reset = true) {
   document.title =
     (flow
       ? unitName(flow.i) + " · " + LESSONS[flow.i][0]
-      : app.querySelector("h1")?.textContent || "学习总览") + " · 日和 HIYORI";
+      : app.querySelector("h1")?.textContent || "学习总览") + " · hiyori";
   if (openGallery && reset) showVoices();
   if (reset) {
     window.scrollTo(0, 0);
