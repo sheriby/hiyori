@@ -8,6 +8,7 @@ for (const file of [
   "app.js",
   "style.css",
   "data",
+  "assets/avatars",
   "assets/mark-cat.svg",
   "assets/hiyori.svg",
   "assets/coast.jpg",

@@ -110,6 +110,21 @@ const { lookup } = require("../scripts/voice-data.cjs");
         hash,
       );
       if (hash === "lesson/0/0") {
+        const avatars = page.locator(".scene-lines .chat-avatar");
+        assert.equal(await page.locator(".scene-lines .speaker").count(), 0);
+        const rin = avatars.first();
+        const mio = avatars.nth(1);
+        assert.match(await rin.getAttribute("aria-label"), /凛/);
+        assert.match(await mio.getAttribute("aria-label"), /美绪/);
+        assert.ok((await rin.boundingBox()).x < (await mio.boundingBox()).x);
+        await rin.tap();
+        await page.locator(".turn-0.current .chat-avatar.playing").first().waitFor();
+        await rin.tap();
+        const translate = page.locator(".read-switches [data-do=trans]");
+        await translate.tap();
+        await page.locator(".scene-lines .hint").first().waitFor();
+        assert.equal(await avatars.count(), 10);
+        await translate.tap();
         await page.locator(".scene-lines [data-word]").first().tap();
         await page.locator("#lex-dialog[open]").waitFor();
         await page.evaluate(() =>

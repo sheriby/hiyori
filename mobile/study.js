@@ -32,9 +32,26 @@ function tools() {
     ["", settings().slice(1, 3)],
   ]);
 }
+const portraits = { 凛: "rin", 美绪: "mio", 老师: "teacher" };
+function showChat() {
+  for (const line of many(".scene-lines .dialogline:is(.turn-0, .turn-1)")) {
+    const speaker = line.querySelector(".speaker");
+    const play = line.querySelector("button[data-do^='audio:']");
+    if (!speaker || !play) continue;
+    const name = speaker.textContent;
+    const image = document.createElement("img");
+    image.alt = "";
+    image.src = "assets/avatars/" + portraits[name] + ".svg";
+    play.classList.add("chat-avatar");
+    play.setAttribute("aria-label", name + "，" + play.getAttribute("aria-label"));
+    play.replaceChildren(image);
+    speaker.remove();
+  }
+}
 function layout() {
   const head = find(".flowhead");
   if (!head) return;
+  showChat();
   const step = find(".flowtabs .chosen");
   const current = find(".groupbar .chosen,.chapter-bar .story-tabs .chosen");
   const controls = document.createElement("div");

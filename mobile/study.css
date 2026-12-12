@@ -202,24 +202,69 @@
   scrollbar-width: none;
 }
 #app .scene-lines .dialogline:is(.turn-0, .turn-1) {
-  display: grid;
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: flex-start;
+  gap: 13px;
   width: fit-content;
-  max-width: 94%;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  padding: 11px 15px 14px;
-  gap: 4px 12px;
-  border-radius: 20px 20px 20px 5px;
-  margin: 14px 0;
-  background: #f2f2f7;
+  max-width: 95%;
+  margin: 16px 0;
+  padding: 0;
+  background: none;
+  box-shadow: none;
 }
 #app .scene-lines .dialogline.turn-1 {
+  flex-direction: row;
   margin-left: auto;
-  background: #e7f2ff;
-  border-radius: 20px 20px 5px 20px;
 }
-#app .scene-lines .dialogline.selected {
+#app .scene-lines .dialogline:is(.turn-0, .turn-1) > div {
+  position: relative;
+  min-width: 0;
+  padding: 8px 13px;
+  border-radius: 14px;
+  background: #f2f2f7;
+}
+#app .scene-lines .dialogline.turn-1 > div {
+  background: #e7f2ff;
+}
+/* Keep the tail level with the avatar even when translations expand. */
+#app .scene-lines .dialogline:is(.turn-0, .turn-1) > div::before {
+  content: "";
+  position: absolute;
+  top: 14px;
+  left: -7px;
+  width: 8px;
+  height: 16px;
+  background: inherit;
+  clip-path: path("M8 0 Q7 4 1 7 Q-1 8 1 9 Q7 12 8 16 Z");
+  pointer-events: none;
+}
+#app .scene-lines .dialogline.turn-1 > div::before {
+  left: auto;
+  right: -7px;
+  transform: scaleX(-1);
+}
+#app .scene-lines .dialogline.selected > div {
   box-shadow: inset 0 0 0 1px #007aff;
+}
+#app .scene-lines .dialogline .chat-avatar {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  margin: 0;
+  background: none;
+  border-radius: 50%;
+}
+#app .chat-avatar img {
+  width: 100%;
+  border-radius: 50%;
+  pointer-events: none;
+}
+#app .chat-avatar.playing img {
+  box-shadow: inset 0 0 0 2px white;
+  outline: 2px solid #007aff;
+  outline-offset: -2px;
 }
 #app .dialogline .speaker {
   color: #6b6b73;
@@ -229,10 +274,7 @@
   border: 0;
   min-width: 0;
 }
-#app .turn-1 .speaker {
-  color: #1474d5;
-}
-#app .scene-lines .dialogline .linkbtn {
+#app .scene-lines .dialogline.turn-read .linkbtn {
   width: 26px;
   height: 26px;
   color: #007aff;
