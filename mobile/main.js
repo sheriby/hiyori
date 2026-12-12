@@ -36,3 +36,5 @@ window.offlineLookup = (params) =>
   });
 import "./offline";
 import "./reminder";
+import "./shell";
+import "./study";

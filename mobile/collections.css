@@ -1,0 +1,494 @@
+#app .library-bar {
+  display: block;
+  margin: 0 0 14px;
+}
+#app :is(.tabbar, .scopes) {
+  display: flex;
+  gap: 2px;
+  border: 0;
+  background: #e7e7ec;
+  border-radius: 12px;
+  padding: 3px;
+  width: 100%;
+  flex-wrap: nowrap;
+}
+#app .tabbar a {
+  flex: 1;
+  justify-content: center;
+  text-align: center;
+  background: none;
+  border: 0;
+  color: var(--ink);
+  border-radius: 9px;
+  padding: 8px 2px;
+  font-weight: 530;
+  font-size: 14px;
+}
+#app .tabbar a.active {
+  background: white;
+  box-shadow: 0 1px 5px #0002;
+}
+#app .library-tools {
+  display: flex;
+  margin-bottom: 10px;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+#app .library-tools .searchbox {
+  order: -1;
+  width: 100%;
+  flex: 1 0 100%;
+  margin: 0;
+  background: #e9e9ee;
+  border: 0;
+  border-radius: 13px;
+  height: 42px;
+  justify-content: flex-start;
+}
+#app .library-tools input {
+  font-size: 16px;
+}
+#app .scopes:has(+ .scope-picker) {
+  display: none;
+}
+#app .scope-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 650;
+  color: #007aff;
+  font-size: 16px;
+  background: none;
+  padding: 6px 0;
+}
+#app .scope-picker svg {
+  transform: rotate(90deg);
+  width: 16px;
+}
+.library-tools .section-link {
+  margin-left: auto;
+}
+#app #results .catalog:has(a.tile),
+#app .drill-grid {
+  display: block;
+  background: white;
+  border-radius: 20px;
+  padding: 0 16px;
+}
+#app #results .catalog a.tile {
+  display: grid;
+  grid-template-columns: 62px 1fr 14px;
+  gap: 4px 12px;
+  position: relative;
+  align-items: center;
+  background: none;
+  border-radius: 0;
+  padding: 16px 0;
+  min-height: 82px;
+}
+#app #results a.tile + .tile,
+#app .drill-grid a + a {
+  border-top: 1px solid #ececf1;
+}
+#app #results .catalog a.tile .chip {
+  grid-row: 1/3;
+  background: #ecf4ff;
+  color: #0675e8;
+  line-height: 1.6;
+  white-space: normal;
+  width: 62px;
+  text-align: center;
+  border-radius: 12px;
+  font-size: 12px;
+  padding: 9px 2px;
+  font-weight: 650;
+}
+#app #results .catalog a.tile h3,
+#app #results .catalog a.tile small {
+  grid-column: 2;
+  margin: 0;
+}
+#app #results .catalog a.tile h3 {
+  font-size: 17px;
+}
+#app #results .catalog a.tile small {
+  font-size: 14px;
+  color: #85858c;
+}
+#app #results .catalog a.tile:after,
+.daily-drill + .panel .actions a:after {
+  content: "";
+  height: 8px;
+  width: 8px;
+  border: solid #c5c5cc;
+  border-width: 2px 2px 0 0;
+  transform: rotate(45deg);
+  grid-column: 3;
+  grid-row: 1/3;
+  margin-left: auto;
+}
+#app .daily-drill {
+  --art-size: clamp(80px, 25vw, 94px);
+  --label-inset: 10px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--art-size);
+  align-items: center;
+  gap: 0 10px;
+  padding: clamp(16px, 5vw, 22px);
+  background: white;
+}
+#app .daily-drill h2 {
+  margin: 0;
+  align-self: end;
+  font-size: 22px;
+  line-height: 1.3;
+}
+#app .daily-drill .count {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  align-self: start;
+  margin-top: 9px;
+  padding: 4px var(--label-inset);
+  border-radius: 16px;
+  color: #516582;
+  background: #f1f5fc;
+  font-size: 13px;
+  white-space: nowrap;
+}
+#app .daily-drill:after {
+  content: "";
+  grid-column: 2;
+  grid-row: 1/3;
+  width: var(--art-size);
+  height: var(--art-size);
+  background: url("../assets/study.jpg") right bottom/200% 200%;
+}
+#app .daily-drill .actions {
+  grid-column: 1/-1;
+  margin: 20px 0 0;
+}
+#app .daily-drill .actions .primary {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  border-radius: 15px;
+  font-size: 16px;
+  gap: 9px;
+}
+#app .daily-drill .primary .icon {
+  width: 17px;
+  height: 17px;
+}
+#app .daily-drill + .panel {
+  margin: 24px 0;
+  padding: 0;
+  background: transparent;
+}
+#app .daily-drill + .panel h2 {
+  font-size: 20px;
+}
+#app .daily-drill + .panel .actions {
+  display: block;
+  background: white;
+  border-radius: 20px;
+  padding: 0 16px;
+  margin-top: 11px;
+}
+#app .daily-drill + .panel .actions a,
+#app .drill-grid a {
+  display: flex;
+  gap: 14px;
+  padding: 0;
+  border-radius: 0;
+  height: 54px;
+  align-items: center;
+  justify-content: start;
+  font-size: 16px;
+  font-weight: 500;
+  background: none;
+  color: #17171a;
+}
+#app .daily-drill + .panel .actions a + a {
+  border-top: 1px solid #eee;
+}
+#app .daily-drill + .panel .icon:first-child,
+#app .drill-grid .icon:first-child {
+  color: #007aff;
+  width: 22px;
+  height: 22px;
+}
+#app .drill-grid .icon:last-child {
+  margin-left: auto;
+  color: #bdbdc4;
+}
+#app .daily-drill ~ .block {
+  margin-top: 12px;
+}
+#app .saved-tools + .empty {
+  height: 55dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  font-weight: 650;
+  color: #19191b;
+  gap: 14px;
+}
+#app .panel:has(.saved-tools + .empty) {
+  background: none;
+}
+#app .saved-tools + .empty:before {
+  content: "";
+  width: 105px;
+  height: 100px;
+  background: url("../assets/study.jpg") -105px 0 /210px 210px;
+  border-radius: 20px;
+  mix-blend-mode: multiply;
+}
+#app .empty a {
+  font-size: 16px;
+  font-weight: 500;
+  color: #007aff;
+}
+#app .library-tools .searchbox[hidden] {
+  display: none;
+}
+#app .searchbox button {
+  flex: none;
+  background: none;
+  color: #007aff;
+  padding: 8px 0;
+}
+#app .searchbox input {
+  min-width: 0;
+}
+#app .panel > .library-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#app .panel .filters .tab {
+  border: 0;
+  border-radius: 11px;
+  font-size: 14px;
+  color: #66666e;
+  padding: 8px 10px;
+}
+#app .panel .filters .tab.active {
+  background: #eaf4ff;
+  color: #007aff;
+}
+#app .panel .kanacell {
+  border: 0;
+  border-radius: 14px;
+  background: #f5f5f8;
+}
+#app .panel .kanacell.heard {
+  background: #e6f7ef;
+}
+#app .library-bar > .section-link {
+  margin-top: 10px;
+}
+#app .library-bar .filters {
+  margin: 0;
+}
+#app .panel .library-bar .btn {
+  padding: 8px 12px;
+}
+body
+  :is(
+    #downloads,
+    #voice-dialog,
+    #stage-dialog,
+    #index-dialog,
+    #study-dialog,
+    #lex-dialog
+  ) {
+  margin: auto auto 0;
+  inset: auto 0 0;
+  border-radius: 26px 26px 0 0;
+  border: 0;
+  width: min(100%, 620px);
+  max-width: none;
+  max-height: 92dvh;
+  box-shadow: none;
+}
+body #downloads {
+  background: #f2f2f7;
+}
+#downloads .packages {
+  border-radius: 18px;
+  background: white;
+  padding: 0 14px;
+}
+#downloads .pair input {
+  background: white;
+  border: 0;
+  font-size: 15px;
+}
+#downloads .packages > div {
+  font-size: 15px;
+}
+#downloads .packages .btn,
+#downloads #reminder button {
+  color: #007aff;
+  background: #edf5ff;
+  border: 0;
+  border-radius: 20px;
+}
+#downloads .packages .btn:disabled {
+  background: none;
+  color: #707078;
+}
+body .voice-title h2 {
+  font-size: 20px;
+  letter-spacing: 0;
+}
+body .voice-title > div > span,
+.voice-tools > span {
+  display: none;
+}
+#voice-dialog .voice-tools {
+  justify-content: end;
+}
+body .voice-close,
+#lex-dialog .lex-close {
+  border-radius: 50%;
+  background: #f1f1f5;
+  color: #64646d;
+  display: grid;
+  place-content: center;
+  width: 34px;
+  height: 34px;
+}
+#lex-dialog .lex {
+  border: 0;
+}
+#lex-dialog .lex-row[data-id] {
+  border-radius: 14px;
+}
+body .voice-roles button {
+  border-radius: 16px;
+  border: none;
+  background: #f3f3f7;
+}
+body .voice-roles button[aria-pressed="true"] {
+  background: #eaf4ff;
+}
+body #voice-form .btn {
+  border-radius: 24px;
+  box-shadow: none;
+}
+body #toast {
+  border-radius: 24px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open] {
+    animation: sheet-in 0.22s ease-out;
+  }
+  @keyframes sheet-in {
+    from {
+      transform: translateY(24px);
+      opacity: 0.5;
+    }
+    to {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  }
+}
+#app #results .catalog a.tile:has(.lesson-number) {
+  grid-template-columns: 42px minmax(0, 1fr) 14px;
+  gap: 3px 14px;
+  padding: 14px 0;
+  min-height: 74px;
+}
+#app #results .catalog a.tile .chip:has(.lesson-number) {
+  width: auto;
+  padding: 0;
+  background: transparent;
+}
+.lesson-number {
+  width: 42px;
+  display: grid;
+  position: relative;
+  place-content: center;
+  height: 42px;
+  border-radius: 13px;
+  color: #1572df;
+  background: #edf5ff;
+  font:
+    600 17px/1.1 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+.lesson-number span {
+  font-size: 10px;
+  opacity: 0.8;
+  margin-bottom: 2px;
+}
+.lesson-number .icon {
+  position: absolute;
+  right: -4px;
+  bottom: -3px;
+  width: 17px;
+  height: 17px;
+  padding: 2px;
+  border: 1px solid white;
+  border-radius: 50%;
+  background: #23b573;
+  color: white;
+  stroke-width: 3;
+}
+.practice-review {
+  grid-column: 1/-1;
+  margin-top: 14px;
+  background: #f5f6fa;
+  border-radius: 15px;
+  padding: 0 15px;
+}
+#app .practice-review a {
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  font-size: 16px;
+  color: var(--ink);
+  font-weight: 500;
+}
+#app .practice-review a + a {
+  border-top: 1px solid #e6e6ec;
+}
+.practice-review b {
+  background: #e9edf6;
+  text-align: center;
+  min-width: 24px;
+  padding: 3px 7px;
+  border-radius: 14px;
+  margin-left: auto;
+  font-size: 15px;
+  font-weight: 550;
+  color: #516582;
+  font-variant-numeric: tabular-nums;
+}
+.practice-review .icon:first-child {
+  color: #007aff;
+  width: 21px;
+  height: 21px;
+}
+.practice-review .icon:last-child {
+  color: #bdbdc4;
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.5;
+}

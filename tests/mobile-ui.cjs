@@ -50,7 +50,47 @@ const { lookup } = require("../scripts/voice-data.cjs");
         ),
         [],
       );
+    const menuItem = (name) =>
+      page
+        .locator(".phone-sheet[open]")
+        .getByRole("button", { name, exact: true });
+    await page.locator("#nav a[href='#lessons']").tap();
+    await page.locator(".scope-picker").waitFor();
+    assert.equal(await page.locator("#query").isVisible(), false);
+    await page.locator(".scope-picker").tap();
+    await menuItem("搜索课文").tap();
+    await page.fill("#query", "初次");
+    const number = page.locator(".lesson-number").first();
+    assert.equal((await number.innerText()).trim(), "01");
+    const badge = await number.boundingBox();
+    assert.equal(badge.width, badge.height);
+    await page.locator(".searchbox button").tap();
+    assert.equal(await page.locator("#query").isVisible(), false);
+    await page.locator("#results a[href='#lesson/0']").first().tap();
+    await page.locator(".lesson-picker").tap();
+    await menuItem("盲听").tap();
+    await page.locator(".album").waitFor();
+    const play = page.locator("[data-do=hear]");
+    await page.evaluate(() =>
+      Promise.all(
+        document
+          .querySelector(".listening")
+          .getAnimations()
+          .map((a) => a.finished),
+      ),
+    );
+    const position = await play.boundingBox();
+    await page.locator("[data-do=script]").tap();
+    await page.locator(".ear-line [lang=ja]").waitFor();
+    assert.ok(Math.abs(position.y - (await play.boundingBox()).y) < 2);
+    await page.locator(".study-bar button:last-child").tap();
+    await menuItem("听写").tap();
+    await page.locator(".dictate input").waitFor();
     for (const hash of [
+      "lessons",
+      "words",
+      "kana",
+      "grammar",
       "flash/lesson/0",
       "lesson/0/0",
       "listen/0",
@@ -77,6 +117,56 @@ const { lookup } = require("../scripts/voice-data.cjs");
         );
       }
     }
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.evaluate(() => {
+      db.review[0] = { due: 1 };
+      db.grammarReview[0] = { due: 1 };
+      db.mistakes.test = true;
+      location.hash = "practice";
+    });
+    await page.locator(".practice-review").waitFor();
+    assert.equal(await page.locator(".daily-drill .actions a").count(), 1);
+    assert.deepEqual(
+      await page
+        .locator(".practice-review a")
+        .evaluateAll((rows) => rows.map((a) => a.hash)),
+      ["#flash/due", "#quiz/revisit", "#quiz/wrong"],
+    );
+    assert.ok(
+      await page
+        .locator(".daily-drill")
+        .evaluate((el) => el.scrollWidth <= el.clientWidth),
+    );
+    const title = await page.locator(".daily-drill h2").boundingBox();
+    const start = await page.locator(".daily-drill .primary").boundingBox();
+    assert.equal(start.x, title.x);
+    const count = await page.locator(".daily-drill .count").boundingBox();
+    const review = await page.locator(".practice-review").boundingBox();
+    assert.equal(count.x, title.x);
+    const [titleText, labelText] = await page
+      .locator(".daily-drill h2, .daily-drill .count")
+      .evaluateAll((elements) =>
+        elements.map((element) => {
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          return range.getBoundingClientRect().left;
+        }),
+      );
+    assert.equal(titleText, count.x);
+    assert.ok(labelText > titleText);
+    assert.ok(count.y >= title.y + title.height - 1);
+    assert.ok(start.y >= count.y + count.height);
+    assert.ok(review.y >= start.y + start.height);
+    assert.equal(review.x, start.x);
+    assert.equal(review.width, start.width);
+    assert.equal(
+      await page
+        .locator(".daily-drill")
+        .evaluate((el) => getComputedStyle(el, "::after").gridColumnStart),
+      "2",
+    );
+    await page.locator(".daily-drill .primary").tap();
+    await page.waitForURL("**/#quiz/daily");
     assert.deepEqual(errors, []);
     console.log("Mobile layout, lookup and 72 audio manifests OK");
   } finally {

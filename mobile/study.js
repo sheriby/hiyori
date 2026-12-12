@@ -1,0 +1,75 @@
+import { settings, showSheet } from "./shell";
+const main = document.querySelector("main");
+const find = (selector) => main.querySelector(selector);
+const many = (selector) => Array.from(main.querySelectorAll(selector));
+function presentCourse() {
+  const stages = many(".flowtabs a").map((a, i) => [
+    flowLabels[i],
+    a,
+    ["cards", "book", "grammar", "headphones", "test"][i],
+    a.matches(".chosen"),
+  ]);
+  const chapters = many(".groupbar button,.chapter-bar .story-tabs a").map(
+    (a) => [a.textContent, a, null, a.matches(".chosen")],
+  );
+  showSheet(find(".flowhead strong").textContent, [
+    ["", stages],
+    ["小节", chapters],
+  ]);
+}
+function tools() {
+  const index = find(".lesson-tools .index-btn");
+  const items = [
+    ["本课目录", index, "library"],
+    ...many(
+      ".lesson-tools .section-tools button,.reader-tools button:not(.touch-gloss),.story-head [data-do^=story-slow],.ear-controls button:nth-child(n+5)",
+    ).map((el) => [el.textContent, el]),
+    ["查词", find(".flowhead [data-lookup]"), "search"],
+    ["收藏本课", find(".flowhead [data-do^='star:']"), "bookmark"],
+  ];
+  showSheet("更多", [
+    ["", items],
+    ["", settings().slice(1, 3)],
+  ]);
+}
+function layout() {
+  const head = find(".flowhead");
+  if (!head) return;
+  const step = find(".flowtabs .chosen");
+  const current = find(".groupbar .chosen,.chapter-bar .story-tabs .chosen");
+  const controls = document.createElement("div");
+  controls.className = "study-bar";
+  controls.innerHTML =
+    '<button aria-label="返回课程">' +
+    icon("chev") +
+    '</button><button class="lesson-picker" aria-haspopup="dialog"><span></span>' +
+    icon("chev") +
+    '</button><button aria-label="更多操作"><svg width="23" height="24" fill="currentColor" viewBox="0 0 24 24"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>';
+  const [back, title, more] = controls.children;
+  back.onclick = () => find(".flowhead a.back").click();
+  const label = step.lastChild.textContent;
+  title.querySelector("span").textContent =
+    label +
+    " · " +
+    (current?.textContent || find(".flowhead strong").textContent);
+  title.onclick = presentCourse;
+  more.onclick = tools;
+  head.append(controls);
+  const next = find(".story-next a");
+  if (next) {
+    const forward = document.createElement("a");
+    forward.href = next.href;
+    forward.className = "phone-next";
+    forward.setAttribute("aria-label", next.textContent);
+    forward.innerHTML = icon("chev");
+    const target = find(".story-foot,.ear-heading");
+    target?.append(forward);
+  }
+  const caption = find(".ear-heading");
+  if (caption) {
+    const cover = document.createElement("div");
+    cover.className = "album";
+    caption.before(cover);
+  }
+}
+new MutationObserver(layout).observe(main, { childList: true });

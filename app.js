@@ -1947,8 +1947,9 @@ function catalog() {
             '<a class="tile" href="#' +
             (episodes(i).length ? "lesson/" + i : stepUrl(i, nextStep(i))) +
             '"><span class="chip">' +
-            unitName(i) +
-            (finished(i) ? " ✓" : "") +
+            (window.lessonBadge
+              ? window.lessonBadge(unitName(i), levelOf("l", i), pad(localId("l", i) + 1), filter === "all", finished(i))
+              : unitName(i) + (finished(i) ? " ✓" : "")) +
             "</span><h3>" +
             LESSONS[i][0] +
             '</h3><small lang="ja">' +
