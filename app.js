@@ -1586,6 +1586,16 @@ function home() {
         due ? due + " 个待复习" : "背一组新词",
         due ? "flash/due" : "flash",
       ],
+      ...(skillsDue().length
+        ? [
+            [
+              "headphones",
+              "听写与回忆",
+              skillsDue().length + " 项待复习",
+              "train/due",
+            ],
+          ]
+        : []),
       ...(dueGrammar().length
         ? [
             [
@@ -2987,7 +2997,13 @@ function wordCard(id, revealed, action, example) {
     aud("w" + id) +
     "</div>" +
     (revealed
-      ? '<div class="meaning">' + esc(meaning) + "</div>" + example()
+      ? '<div class="meaning">' +
+        esc(meaning) +
+        "</div>" +
+        example() +
+        (owners.w[id] === 0
+          ? `<small class="skill-time">认词 ${Review.clock(db.review[id])}　听写 ${Review.clock(db.skills.hear[id])}　回忆 ${Review.clock(db.skills.recall[id])}</small>`
+          : "")
       : "") +
     '</div></div><div class="actions center">' +
     left +
@@ -3029,6 +3045,143 @@ const quizNames = {
   point: "句意理解",
   wrong: "错题重练",
 };
+db.skills ??= { hear: {}, recall: {} };
+let drill;
+function skillsDue() {
+  return ["hear", "recall"]
+    .flatMap((mode) => Review.due(db.skills[mode]).map((w) => ({ mode, w })))
+    .sort((a, b) => db.skills[a.mode][a.w].due - db.skills[b.mode][b.w].due);
+}
+function drillWord({ mode, w }) {
+  const [jp, kana, zh] = WORDS[w];
+  return {
+    mode,
+    w,
+    stem: mode === "hear" ? "听音写出单词" : zh,
+    hint: mode === "hear" ? "" : kana[0] + "…",
+    answer: jp,
+    also: [kana],
+    why: kana + " · " + zh,
+  };
+}
+function newDrill(mode) {
+  const i = nextUnit(0),
+    deck = PLAN.slice(0, 18).flatMap((groups) => groups.flatMap(([ws]) => ws));
+  const known = deck.filter((w) => db.review[w]),
+    pool = [...new Set([...known, ...courseWords(i)])];
+  let qs = [];
+  if (mode === "due") qs = skillsDue().slice(0, 10).map(drillWord);
+  else if (["hear", "recall"].includes(mode)) {
+    const due = Review.due(db.skills[mode]);
+    const ids = [
+      ...new Set([
+        ...due,
+        ...shuffled(known.filter((w) => !db.skills[mode][w])),
+        ...shuffled(pool.filter((w) => !db.skills[mode][w])),
+        ...shuffled(pool),
+      ]),
+    ];
+    qs = ids.slice(0, 10).map((w) => drillWord({ mode, w }));
+  } else if (mode === "verb") {
+    const forms = ["ます形", "ない形", "て形", "た形"];
+    const verbs = shuffled(Drills.verbs).sort(
+      (a, b) =>
+        Number(pool.includes(vocabMap.get(b[0]))) -
+        Number(pool.includes(vocabMap.get(a[0]))),
+    );
+    qs = verbs.slice(0, 10).map(([v, ...xs], j) => {
+      const k = j % 4,
+        w = vocabMap.get(v),
+        kana = WORDS[w]?.[1];
+      const prefix = v.slice(0, -1);
+      const read =
+        v === "来る"
+          ? ["きます", "こない", "きて", "きた"][k]
+          : kana && xs[k].startsWith(prefix)
+            ? kana.slice(0, -1) + xs[k].slice(prefix.length)
+            : xs[k];
+      return {
+        mode,
+        stem: v + " → " + forms[k],
+        answer: xs[k],
+        also: [read],
+        why: xs.join("　"),
+      };
+    });
+  } else {
+    const order = [
+      i,
+      ...shuffled(range(i)),
+      ...range(17 - i).map((j) => i + 1 + j),
+    ];
+    qs = order.slice(0, Math.max(3, Math.min(10, i + 1))).map((j) => {
+      const q = Drills.frame(j, mode);
+      if (mode === "particle") return q;
+      q.tiles = shuffled(q.parts);
+      if (q.tiles.join("") === q.answer) q.tiles.reverse();
+      return q;
+    });
+  }
+  return { mode, qs, idx: 0, score: 0, used: [] };
+}
+function drillPage() {
+  const mode = Object.hasOwn(Drills.modes, arg) ? arg : "hear";
+  drill ??= newDrill(mode);
+  const d = drill,
+    q = d.qs[d.idx];
+  const title = Drills.modes[mode],
+    header = back("练习中心", "practice") + head(title, "N5");
+  if (!q)
+    return `<div class="narrow">${header}<div class="panel studybox"><h2>${d.qs.length ? "答对 " + d.score + " / " + d.qs.length : "暂时没有到期训练"}</h2><div class="actions center">${d.qs.some((x) => x.ok === false) ? btn("重练错题", "drill-retry") : ""}${btn("再来一组", "drill-again", "primary")}${link("练习中心", "practice")}</div></div></div>`;
+  const answered = q.ok != null;
+  const tiles = (ids, pick) =>
+    ids
+      .map(
+        (k) =>
+          `<button lang="ja" data-do="tile-${pick}:${k}" ${answered ? "disabled" : ""}>${esc(q.tiles[k])}</button>`,
+      )
+      .join("");
+  const controls =
+    q.mode === "order"
+      ? `<div class="tiles placed">${tiles(d.used, "out")}</div><div class="tiles">${tiles(
+          range(q.tiles.length).filter((k) => !d.used.includes(k)),
+          "in",
+        )}</div>`
+      : `<input class="drill-input" aria-label="输入答案" value="${esc(q.input || "")}" placeholder="${q.mode === "particle" ? "输入助词" : "输入日语或假名"}" autocomplete="off" spellcheck="false" ${answered ? "readonly" : ""}>`;
+  return `<div class="narrow">${header}<div class="progresslabel"><span>${Drills.modes[q.mode]}</span><span>${d.idx + 1} / ${d.qs.length}</span></div><div class="progressbar"><i style="width:${(100 * (d.idx + 1)) / d.qs.length}%"></i></div>
+ <section class="panel drill"><h2>${esc(q.stem)} ${q.mode === "hear" ? aud("w" + q.w, "再听一次") : ""}</h2>
+ ${q.hint && q.mode !== "recall" ? "<p>" + esc(q.hint) + "</p>" : ""}
+ ${controls}
+ ${answered ? `<div class="drill-result"><b>${q.ok ? "正确" : "参考答案"}　${esc(q.answer)}</b>${q.w != null ? aud("w" + q.w) : ""}<p>${esc(q.why)}</p>${q.w != null ? storyExample(q.w) : ""}</div><div class="actions center">${btn("继续", "drill-next", "primary")}</div>` : `<div class="actions center">${q.mode === "recall" ? btn("提示", "drill-hint") : ""}${btn("不会", "drill-skip")}${btn("检查", "drill-check", "primary")}</div>`}</section></div>`;
+}
+function checkDrill(skip) {
+  const d = drill,
+    q = d.qs[d.idx];
+  if (!q || q.ok != null) return;
+  q.input =
+    q.mode === "order"
+      ? d.used.map((k) => q.tiles[k]).join("")
+      : app.querySelector(".drill-input").value;
+  if (!skip && !q.input.trim()) {
+    toast("先输入答案");
+    return;
+  }
+  q.ok = !skip && Drills.accepts(q, q.input);
+  if (q.ok) d.score++;
+  if (q.w != null) schedule(db.skills[q.mode], q.w, q.ok);
+  activity();
+  stopSound();
+  render(false);
+}
+function drillLinks() {
+  return `<section class="panel above"><div class="panel-head"><h2>N5 专项练习</h2>${link("到期训练 · " + skillsDue().length, "train/due", "section-link")}</div><div class="actions">${Object.entries(
+    Drills.modes,
+  )
+    .filter(([k]) => k !== "due")
+    .map(([k, v]) => link(v, "train/" + k))
+    .join("")}</div></section>`;
+}
+
 function practice() {
   const groups = [
     ["point", "读例句，辨别句意", "句"],
@@ -3056,7 +3209,9 @@ function practice() {
       "quiz/daily",
       "btn primary",
     ) +
-    '</div></section><section class="block">' +
+    "</div></section>" +
+    drillLinks() +
+    '<section class="block">' +
     section("专项训练", "TRAINING") +
     filters() +
     '<div class="catalog">' +
@@ -3626,7 +3781,9 @@ let lastLocation = readJSON("hiyori-desk"),
   resumeClip;
 if (
   !location.hash &&
-  lastLocation?.hash?.match(/^#(lesson|flash|listen|point|quiz)\/[\w/-]+$/)
+  lastLocation?.hash?.match(
+    /^#(lesson|flash|listen|point|quiz|train)\/[\w/-]+$/,
+  )
 )
   history.replaceState(null, "", lastLocation.hash);
 function checkpoint() {
@@ -3640,8 +3797,11 @@ function checkpoint() {
   const clip = !activePreview && activeClip.startsWith("s") ? activeClip : null;
   if (clip)
     resumeClip = { id: clip, at: audio.currentTime, actor: voiceFor(clip) };
+  if (drill?.qs[drill.idx] && app.querySelector(".drill-input"))
+    drill.qs[drill.idx].input = app.querySelector(".drill-input").value;
   const pos = {
     hash: location.hash,
+    drill: route === "train" ? drill : null,
     line: chosenLine,
     scroll: list?.scrollTop,
     scene: list?.dataset.scene,
@@ -3661,6 +3821,20 @@ function checkpoint() {
 }
 window.addEventListener("pagehide", checkpoint);
 function readerKeys(e) {
+  if (
+    route === "train" &&
+    e.code === "Enter" &&
+    !e.isComposing &&
+    !e.repeat &&
+    !document.querySelector("dialog[open]") &&
+    !e.target.closest("button,a")
+  ) {
+    e.preventDefault();
+    app
+      .querySelector('[data-do="drill-check"],[data-do="drill-next"]')
+      ?.click();
+    return;
+  }
   if (
     e.altKey ||
     e.ctrlKey ||
@@ -3775,6 +3949,7 @@ function render(reset = true) {
     limit = 30;
     quiz = null;
     flash = null;
+    drill = null;
     listening = null;
     showScript = false;
     patternIndex = 0;
@@ -3790,6 +3965,7 @@ function render(reset = true) {
     chosenLine = restore.line;
     resumeClip = restore.audio;
     patternIndex = restore.pattern || 0;
+    drill = restore.drill;
     flash = restore.flash;
     quiz = restore.quiz;
   }
@@ -3830,7 +4006,7 @@ function render(reset = true) {
             "roadmap",
           ].includes(route)
         ? "lessons"
-        : route === "quiz"
+        : route === "quiz" || route === "train"
           ? "practice"
           : route;
   $("#nav").innerHTML = navs
@@ -3852,6 +4028,7 @@ function render(reset = true) {
   if (route === "home") view = home();
   else if (["kana", "words", "lessons", "grammar"].includes(route))
     view = resourcePage();
+  else if (route === "train") view = drillPage();
   else if (route === "practice") view = practice();
   else if (route === "quiz") view = quizPage();
   else if (route === "saved") view = savedPage();
@@ -3865,7 +4042,7 @@ function render(reset = true) {
   else view = home();
   app.classList.toggle(
     "study",
-    ["flash", "lesson", "listen", "point", "quiz"].includes(route),
+    ["flash", "lesson", "listen", "point", "quiz", "train"].includes(route),
   );
   if (reset && $("#index-dialog").open) $("#index-dialog").close();
   app.innerHTML =
@@ -3916,6 +4093,13 @@ function render(reset = true) {
     );
   updatePlayback();
   playCurrent();
+  if (route === "train") {
+    const q = drill.qs[drill.idx];
+    if (q && q.ok == null) {
+      app.querySelector(".drill-input")?.focus({ preventScroll: true });
+      if (q.mode === "hear" && !activeClip) toggleAudio(["w" + q.w]);
+    }
+  }
   prepareChapter();
   document.title =
     (flow
@@ -3948,6 +4132,43 @@ document.addEventListener("click", (e) => {
   const [action, id] = el.dataset.do.split(":"),
     n = Number(id);
   switch (action) {
+    case "tile-in":
+    case "tile-out": {
+      const d = drill;
+      if (action === "tile-in") d.used.push(n);
+      else d.used = d.used.filter((k) => k !== n);
+      render(false);
+      break;
+    }
+    case "drill-skip":
+    case "drill-check":
+      checkDrill(action === "drill-skip");
+      break;
+    case "drill-hint":
+      toast(drill.qs[drill.idx].hint);
+      break;
+    case "drill-next":
+      drill.idx++;
+      drill.used = [];
+      stopSound();
+      render(false);
+      break;
+    case "drill-again":
+      drill = null;
+      render(false);
+      break;
+    case "drill-retry":
+      drill = {
+        ...drill,
+        score: 0,
+        used: [],
+        idx: 0,
+        qs: drill.qs
+          .filter((q) => !q.ok)
+          .map((q) => ({ ...q, ok: null, input: "" })),
+      };
+      render(false);
+      break;
     case "voices":
       showVoices();
       break;

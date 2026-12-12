@@ -3375,3 +3375,68 @@ body:has(.flowhead) .bar.wrap {
 .hover-kana [data-token]:not(:hover):not(.picked) rt {
   visibility: hidden;
 }
+.skill-time {
+  display: block;
+  color: #647a93;
+  font-size: 12px;
+  margin-top: 9px;
+}
+.drill {
+  text-align: center;
+  line-height: 1.65;
+}
+.drill h2 {
+  font-size: clamp(22px, 2vw, 30px);
+  margin: 14px 0;
+}
+.drill p {
+  font-size: 15px;
+  color: #506986;
+}
+.drill-input {
+  background: #f7faff;
+  color: var(--ink);
+  padding: 14px 22px;
+  font-size: 22px;
+  border: 1px solid #dce6f6;
+  border-radius: 14px;
+  text-align: center;
+  margin: 20px auto;
+  width: min(100%, 480px);
+  display: block;
+}
+.drill-input:focus {
+  outline: 2px solid #accbff;
+}
+.tiles {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 60px;
+  margin: 14px auto;
+  padding: 10px;
+}
+.tiles button {
+  font-size: 17px;
+  background: #eaf2ff;
+  color: #2359aa;
+  border-radius: 10px;
+  padding: 7px 13px;
+}
+.tiles.placed {
+  border: 1px dashed #c8d9ed;
+  border-radius: 12px;
+}
+.tiles.placed button {
+  background: #e1f5ef;
+  color: #117663;
+}
+.drill-result {
+  margin: 10px auto 20px;
+  font-size: 19px;
+  color: #2359a7;
+}
+.drill-result .usage {
+  margin: 12px auto;
+}

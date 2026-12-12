@@ -32,3 +32,19 @@ for (const old of [null, { level: 3, due: now }]) {
   assert.ok(second.card.reps > good.card.reps && second.due > good.due);
   assert.equal(Review.due({ 1: again, 2: good }, again.due).join(","), "1");
 }
+const Drills = vm.runInNewContext(
+  fs.readFileSync("data/study.js", "utf8") +
+    "\n" +
+    fs.readFileSync("data/drills.js", "utf8") +
+    "\nDrills",
+);
+for (let i = 0; i < 18; i++)
+  for (const mode of ["order", "particle"]) {
+    const f = Drills.frame(i, mode);
+    assert.ok(Drills.accepts(f, f.answer));
+    assert.ok(!Drills.accepts(f, ""));
+    assert.equal(
+      f.parts.join(""),
+      mode === "order" ? f.answer : f.stem.replace("（　）", f.answer),
+    );
+  }
