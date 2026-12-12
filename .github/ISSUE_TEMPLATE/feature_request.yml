@@ -1,0 +1,18 @@
+name: 功能建议
+description: 描述希望改善的学习体验
+body:
+  - type: textarea
+    attributes:
+      label: 使用场景
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: 目前遇到的困难
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: 期望的行为
+    validations:
+      required: true

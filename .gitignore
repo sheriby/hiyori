@@ -14,3 +14,13 @@ lexicon/cache-*
 
 # Capacitor web bundle
 dist/
+
+# Local credentials and Android signing material
+.env
+.env.*
+!.env.example
+*.keystore
+*.jks
+*.p12
+*.pem
+key.properties

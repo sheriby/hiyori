@@ -1,0 +1,18 @@
+name: 课程纠错
+description: 反馈日语、中文释义或发音问题
+body:
+  - type: textarea
+    attributes:
+      label: 等级、课号与具体位置
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: 原文与问题（发音请注明声线）
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: 建议修改与参考依据
+    validations:
+      required: true
