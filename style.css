@@ -1028,6 +1028,26 @@ button.playing:not(.btn) {
   box-shadow: 0 0 0 3px #ddecff;
   border-radius: 10px;
 }
+/* Audio icons must not inherit the line height of Japanese text and ruby. */
+button.linkbtn[data-do^="audio:"] {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  line-height: 1;
+  vertical-align: middle;
+  border-radius: 50%;
+}
+button.linkbtn[data-do^="audio:"]:hover {
+  background: #e5efff;
+}
+button.linkbtn[data-do^="audio:"].playing {
+  background: #d9e9ff;
+  color: #1857bf;
+  box-shadow: none;
+}
 .btn.playing {
   background: #234f9b;
   color: white;
@@ -1807,6 +1827,28 @@ mark {
   border-radius: 14px;
   max-width: 480px;
   color: #335174;
+}
+.feedback .usage {
+  max-width: 580px;
+}
+.usage > div[lang="ja"],
+.lex-example > div[lang="ja"],
+.phonetics p[lang="ja"]:has(> .linkbtn),
+.scene-tips p[lang="ja"]:has(> .linkbtn) {
+  position: relative;
+  padding-right: 38px;
+  min-height: 30px;
+}
+:is(.usage, .lex-example, .phonetics, .scene-tips)
+  > [lang="ja"]
+  > .linkbtn[data-do^="audio:"] {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.word-card .usage > div[lang="ja"] {
+  padding-left: 38px;
 }
 .usage > div {
   font-size: 17px;
