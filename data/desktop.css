@@ -1,0 +1,87 @@
+.desktop .level-tag {
+  display: inline-block;
+  vertical-align: middle;
+  margin-left: 8px;
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: #edf2fc;
+  color: #48659a;
+  font: 600 12px/1.2 var(--sans);
+}
+.desktop .level-tag[data-level=N4] { color: #24796c; background: #e8f6f2 }
+.desktop .level-tag[data-level=N3] { color: #8051b5; background: #f3edfc }
+.desktop .level-tag[data-level=N2] { color: #9d601e; background: #fff2df }
+.desktop .saved-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+.desktop .saved-filters button {
+  padding: 7px 16px;
+  border-radius: 10px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.desktop .saved-filters button:hover,
+.desktop .saved-filters [aria-pressed=true] { background: #eaf2ff; color: #2662d6 }
+.desktop .listrow[hidden] { display: none }
+.desktop .listrow .tiny { display: block; margin-bottom: 3px }
+.desktop .listrow .reading { font-size: 14px }
+.desktop .listrow > .linkbtn {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border-radius: 50%;
+}
+.desktop .listrow > [data-do^="audio:"] { background: #f3f6fc }
+.desktop .listrow > .linkbtn:hover { background: #e4eeff }
+.desktop .listrow > .on .icon { fill: currentColor }
+.desktop .lesson-cover {
+  display: block;
+  width: 82px;
+  aspect-ratio: 1;
+  border-radius: 12px;
+  background-size: 300% 300%;
+}
+.desktop #results .tile:has(.lesson-cover) { padding-left: 114px; position: relative }
+.desktop .chip .lesson-cover { position: absolute; left: 16px; top: calc(50% - 41px) }
+.desktop .lesson-number { display: inline-flex; align-items: center; gap: 6px; font-size: 13px }
+.desktop .lesson-number .icon { color: #178777 }
+@media (min-width: 900px) {
+  .desktop .panel:has(.saved-tools) { max-width: 900px; margin-inline: auto }
+  .desktop .word-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0,1fr));
+    gap: 12px;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    padding: 0;
+  }
+  .desktop .word-list .listrow {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) auto auto;
+    gap: 4px 8px;
+    padding: 16px 20px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: white;
+  }
+  .desktop .word-list .listrow:hover { border-color: #bfd5fa }
+  .desktop .word-list .listrow > div {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 2px 10px;
+  }
+  .desktop .word-list .level-tag { margin: 0 }
+  .desktop .word-list .word { font-size: 20px }
+  .desktop .word-list .push { display: none }
+  .desktop .word-list .gloss { grid-area: 2 / 1; font-size: 15px }
+  .desktop .word-list [data-do^="audio:"] { grid-area: 1 / 2 / 3 }
+  .desktop .word-list [data-do^="star:"] { grid-area: 1 / 3 / 3 }
+}

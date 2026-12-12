@@ -1,4 +1,3 @@
-import { savedFilters } from "./saved";
 const main = document.querySelector("main");
 const bar = document.querySelector(".bar");
 document.body.append(document.querySelector("#nav"));
@@ -170,7 +169,6 @@ function refresh() {
         icon(["headphones", "cards", "pen", "library", "grammar"][i]) + "",
       ),
     );
-  savedFilters(main);
   const empty = main.querySelector(".saved-tools+.empty");
   if (empty)
     empty.insertAdjacentHTML("beforeend", '<a href="#lessons">浏览课程</a>');
@@ -198,9 +196,3 @@ function refresh() {
   }
 }
 new MutationObserver(refresh).observe(main, { childList: true });
-
-// Render during catalog creation so search results use the same numbering.
-window.lessonBadge = (title, number, done) =>
-  `<span class="lesson-number" aria-label="${title}${done ? " 已完成" : ""}">
-    ${number}${done ? icon("check") : ""}
-  </span>`;

@@ -1887,8 +1887,19 @@ function filters() {
 function scoped(k, i) {
   return filter === "all" || levelOf(k, i) === filter;
 }
+// Render during catalog creation so search results use the same numbering.
+const lessonBadge = (title, number, done) =>
+  `<span class="lesson-number" aria-label="${title}${done ? " 已完成" : ""}">
+    ${number}${done ? icon("check") : ""}
+  </span>`;
+
+function lessonCover(i) {
+  if (window.mobileAudio || owners.l[i] !== 0) return "";
+  const cell = localId("l", i) % 9;
+  return `<span aria-hidden="true" class="lesson-cover" style="background-image:url(assets/n5-${i < 9 ? "01-09" : "10-18"}.jpg);background-position:${cell % 3 * 50}% ${Math.floor(cell / 3) * 50}%"></span>`;
+}
 function catalog() {
-  const levelTag = (kind, i) => window.lessonBadge && filter === "all"
+  const levelTag = (kind, i) => filter === "all"
     ? `<span class="level-tag" data-level="${levelOf(kind, i)}">${levelOf(kind, i)}</span>`
     : "";
   let filtered = [],
@@ -1902,7 +1913,7 @@ function catalog() {
       (i) => scoped("w", i) && WORDS[i].join("").includes(query),
     );
     rows =
-      '<div class="panel">' +
+      '<div class="panel word-list">' +
       filtered
         .slice(0, limit)
         .map(
@@ -1910,7 +1921,6 @@ function catalog() {
             '<div class="listrow"><div><div class="word" lang="ja">' +
             wordLabel(WORDS[i][0], WORDS[i][0], WORDS[i][1]) +
             '</div><span class="reading">' +
-            (window.lessonBadge ? "" : levelOf("w", i) + " · ") +
             wordLabel(WORDS[i][1], WORDS[i][0], WORDS[i][1]) +
             '</span>' + levelTag("w", i) + '</div><span class="gloss">' +
             esc(WORDS[i][2]) +
@@ -1949,9 +1959,8 @@ function catalog() {
             '<a class="tile" href="#' +
             (episodes(i).length ? "lesson/" + i : stepUrl(i, nextStep(i))) +
             '"><span class="chip">' +
-            (window.lessonBadge
-              ? window.lessonBadge(unitName(i), pad(localId("l", i) + 1), finished(i))
-              : unitName(i) + (finished(i) ? " ✓" : "")) +
+            lessonCover(i) +
+            lessonBadge(unitName(i), pad(localId("l", i) + 1), finished(i)) +
             "</span><h3>" +
             LESSONS[i][0] + levelTag("l", i) +
             '</h3><small lang="ja">' +
@@ -1975,9 +1984,7 @@ function catalog() {
             '<a class="tile" href="#point/' +
             i +
             '"><span class="chip">' +
-            (window.lessonBadge
-              ? window.lessonBadge(levelOf("g", i) + " 语法", pad(localId("g", i) + 1))
-              : levelOf("g", i) + " · " + pad(localId("g", i) + 1)) +
+            lessonBadge(levelOf("g", i) + " 语法", pad(localId("g", i) + 1)) +
             '</span><h3 lang="ja">' +
             passageText(GRAMMAR[i][0]) + levelTag("g", i) +
             "</h3><small>" +
@@ -4289,6 +4296,8 @@ function render(reset = true) {
     (flow && !(quiz && quiz.idx === quiz.qs.length)
       ? flowHeader(flow.i, flow.step)
       : "") + view;
+  app.classList.toggle("desktop", !window.mobileAudio);
+  savedFilters(app);
   const media = app.querySelector(".quiz-media");
   if (media) {
     const lines = [""];
