@@ -74,7 +74,8 @@ body:has(main.study) {
   background: white;
 }
 body:not(:has(main.study)) {
-  padding-bottom: 94px;
+  padding-bottom: 0;
+  overflow: hidden;
 }
 body:not(:has(main.study)) #nav {
   position: fixed;
@@ -117,8 +118,12 @@ body #nav .icon {
   stroke-width: 2;
 }
 body #app:not(.study) {
-  width: min(700px, calc(100% - 36px));
-  padding: 0;
+  width: min(736px, 100%);
+  height: calc(100dvh - 156px);
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: none;
+  padding: 0 18px 12px;
   margin: auto;
 }
 #app .panel,
@@ -149,7 +154,7 @@ body #app:not(.study) {
   border: 0;
   border-radius: 25px;
   background:
-    linear-gradient(0deg, #071930c9, transparent 62%),
+    linear-gradient(20deg, #071930ed, #10254666 40%, transparent 66%),
     url("../assets/coast.jpg") 84% center/cover;
   height: clamp(216px, 28svh, 318px);
   min-height: 0;
@@ -299,19 +304,22 @@ body #app:not(.study) {
 }
 #app .task-icon {
   border-radius: 9px;
-  background: #007aff;
-  color: white;
+  background: #e6f2ff;
+  color: #007aff;
   width: 32px;
   height: 32px;
 }
 #app .task-icon.grammar {
-  background: #25b67b;
+  background: #e1f7ef;
+  color: #0b956a;
 }
 #app .task-icon.headphones {
-  background: #8755ed;
+  background: #f1ebff;
+  color: #784ade;
 }
 #app .task-icon.pen {
-  background: #ff941c;
+  background: #fff3de;
+  color: #cc7208;
 }
 #app .home-task > .icon {
   color: #babac2;
@@ -426,4 +434,24 @@ body dialog::backdrop {
 .sheet-content button.current,
 .sheet-content button.current .icon {
   color: #007aff;
+}
+body #app:not(.study):has(.lex input:focus) {
+  height: calc(100dvh - 62px);
+}
+#app .hero .home-streak {
+  display: inline-block;
+  border-radius: 20px;
+  color: #fff;
+  background: #152c4eaa;
+  padding: 5px 10px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #app:not(.study) > :first-child {
+    animation: arrive 160ms ease-out;
+  }
+  @keyframes arrive {
+    from { opacity: .65; translate: 0 4px; }
+  }
 }

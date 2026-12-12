@@ -169,6 +169,13 @@ function refresh() {
     empty.insertAdjacentHTML("beforeend", '<a href="#lessons">浏览课程</a>');
   const hero = main.querySelector(".hero");
   if (hero) {
+    const streak = main.querySelector(".activity-summary dd");
+    if (streak && parseInt(streak.textContent, 10)) {
+      const badge = document.createElement("span");
+      badge.className = "home-streak";
+      badge.textContent = "连续 " + streak.textContent;
+      hero.querySelector(".tag").after(badge);
+    }
     const primary = hero.querySelector(".primary");
     primary.setAttribute("aria-label", primary.textContent);
     hero.querySelector(".lesson-completion span").textContent =
