@@ -32,6 +32,14 @@ async function main() {
       page.on("pageerror", e => errors.push(e.message));
       await page.goto(url + "#words");
       await page.waitForSelector(".listrow");
+      const stable = await page.evaluate(() => {
+        const field = document.querySelector("#query");
+        document.querySelector('[data-do="scope:N4"]').click();
+        const same = field === document.querySelector("#query");
+        document.querySelector('[data-do="scope:N5"]').click();
+        return same;
+      });
+      assert.ok(stable, "keep the catalog toolbar when changing levels");
       const result = await page.evaluate(expand);
       console.log(mobile ? "mobile" : "desktop", JSON.stringify(result));
       if (process.env.BASELINE) continue;

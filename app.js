@@ -196,8 +196,13 @@ function selectStage(s) {
   u.searchParams.set("stage", STAGES[s]);
   history.replaceState(null, "", u.href);
 }
-const inStage = (k, s) =>
-  range(owners[k].length).filter((i) => owners[k][i] === s);
+const stageIds = new Map();
+function inStage(k, s) {
+  const key = k + s;
+  if (!stageIds.has(key))
+    stageIds.set(key, range(owners[k].length).filter(i => owners[k][i] === s));
+  return stageIds.get(key);
+}
 const dueWords = () => Review.due(db.review);
 const dueCards = () => {
   const when = (id) =>
@@ -1912,7 +1917,10 @@ function lessonCover(i) {
 function mountPages() {
   if (pages) pages.append($("#results [data-pages]"));
 }
-function catalog() {
+function catalogIds(kind) {
+  return filter === "all" ? range(owners[kind].length) : inStage(kind, STAGES.indexOf(filter));
+}
+function catalog(tools) {
   const levelTag = (kind, i) => filter === "all"
     ? `<span class="level-tag" data-level="${levelOf(kind, i)}">${levelOf(kind, i)}</span>`
     : "";
@@ -1923,9 +1931,8 @@ function catalog() {
   if (route === "words") {
     due = Object.values(db.review).filter((v) => v.due <= Date.now()).length;
     action = link(icon("cards") + "开始背词", "flash", "btn primary");
-    filtered = range(WORDS.length).filter(
-      (i) => scoped("w", i) && WORDS[i].join("").includes(query),
-    );
+    filtered = catalogIds("w");
+    if (query) filtered = filtered.filter(i => WORDS[i].join("").includes(query));
     rows = '<div class="panel word-list" data-pages></div>';
     if (filtered.length) pages = HiyoriCore.catalogPages(filtered, (i) =>
       '<div class="listrow"><div><div class="word" lang="ja">' +
@@ -1941,10 +1948,10 @@ function catalog() {
     );
   }
   if (route === "lessons") {
-    filtered = range(LESSONS.length).filter((i) => {
+    filtered = catalogIds("l");
+    if (query) filtered = filtered.filter((i) => {
       const [title, titleJa, , lines] = LESSONS[i];
       return (
-        scoped("l", i) &&
         [
           title,
           titleJa,
@@ -1980,9 +1987,8 @@ function catalog() {
   }
   if (route === "grammar") {
     action = link("练习填空", "quiz/grammar", "btn primary");
-    filtered = range(GRAMMAR.length).filter(
-      (i) => scoped("g", i) && GRAMMAR[i].join("").includes(query),
-    );
+    filtered = catalogIds("g");
+    if (query) filtered = filtered.filter(i => GRAMMAR[i].join("").includes(query));
     rows = '<div class="catalog" data-pages></div>';
     if (filtered.length) pages = HiyoriCore.catalogPages(filtered, (i) =>
       '<a class="tile" href="#point/' +
@@ -1996,17 +2002,13 @@ function catalog() {
       "</small></a>",
     );
   }
+  const count = filtered.length + " 项" + (due ? " · 待复习 " + due : "");
+  if (tools) tools.querySelector(".count").textContent = count;
+  const toolbar = tools ? "" :
+    '<div class="library-tools">' + filters() +
+    '<span class="count">' + count + "</span>" + search() + action + "</div>";
   return (
-    '<div class="library-tools">' +
-    filters() +
-    '<span class="count">' +
-    filtered.length +
-    " 项" +
-    (due ? " · 待复习 " + due : "") +
-    "</span>" +
-    search() +
-    action +
-    "</div>" +
+    toolbar +
     (filtered.length ? rows : '<div class="empty">没有找到匹配的内容</div>') +
     (pages
       ? '<div class="actions center above">' +
@@ -4403,19 +4405,17 @@ function render(reset = true) {
 document.addEventListener("input", (e) => {
   if (e.target.id !== "query") return;
   query = e.target.value;
+  refreshCatalog();
+});
+function refreshCatalog() {
   pages?.disconnect();
   pages = null;
-  const old = $("#results"),
-    tmp = document.createElement("div");
-  tmp.innerHTML = catalog();
-  const panel = old.querySelector(".library-tools");
-  panel.querySelector(".count").textContent =
-    tmp.querySelector(".count").textContent;
-  while (panel.nextElementSibling) panel.nextElementSibling.remove();
-  tmp.querySelector(".library-tools").remove();
-  old.append(...tmp.childNodes);
+  const tools = $("#results .library-tools");
+  while (tools.nextElementSibling) tools.nextElementSibling.remove();
+  tools.insertAdjacentHTML("afterend", catalog(tools));
   mountPages();
-});
+  updatePlayback();
+}
 document.addEventListener("click", (e) => {
   const el = e.target.closest("[data-do]");
   if (el?.getAttribute("aria-disabled") === "true") return;
@@ -4482,7 +4482,15 @@ document.addEventListener("click", (e) => {
       break;
     case "scope":
       filter = id;
-      render(false);
+      if (!$("#results .library-tools")) render(false);
+      else {
+        const scopes = $("#results .scopes");
+        for (const item of scopes.children)
+          item.setAttribute("aria-pressed", String(item === el));
+        const picker = $("#results .scope-picker");
+        if (picker) picker.firstChild.textContent = el.textContent;
+        refreshCatalog();
+      }
       break;
     case "try-focus":
       go("quiz/focus/" + id);
