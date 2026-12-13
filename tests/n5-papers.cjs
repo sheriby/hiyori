@@ -1,0 +1,19 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const {papers} = require("../scripts/n5-papers.cjs");
+const read = file => fs.readFileSync(path.join(__dirname, "../docs/n5/v2", file+".md"),"utf8");
+const review = read("R1");
+const [unit] = papers("R1",review);
+assert.equal(unit.questions.length,12);
+assert.equal(unit.questions[8].turns[0].role,"访客");
+assert(unit.reading.join("").includes("時間は同じです"));
+for(const broken of [review.replace("代读 09","代读 10"),review.replace("| 11 |","| 12 |"),
+  review.replace(/^(\| 01 .*?\| )([ABC]) \|/m,"$1D |"),review.replace(/^> .*$/gm,"")]) {
+  assert.throws(()=>papers("R1",broken),assert.AssertionError);
+}
+for(const id of ["02","03"]) {
+  const sets = papers(id,read(id+"-quiz"));
+  assert.deepEqual(sets.map(set=>set.questions.length),[8,8,8,8,20]);
+  assert.equal(sets.flatMap(set=>set.questions).filter(q=>q.turns).length,8);
+}

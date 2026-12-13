@@ -233,6 +233,8 @@ for(const [file,min,max] of [["01",35,65],["sample",35,65],["20",145,210],["20-t
   assert(size>=min && size<=max,file+" 阅读字数 "+size);
 }
 const wrongReadings={
+  "03.1/01":["なめ","なまい"], "03.2/02":["さいこ"], "03.3/01":["じょうす"],
+  "03.4/01":["ばんくみ","ばんぐむ"], "03.5/02":["ほうそぶ","ほうそうぷ"],
   "02.1/02":["かいたん","かだん"], "02.2/01":["けんこう","げんこ"],
   "02.4/01":["ろくいん","ろっおん"], "02.5/01":["おんかくしつ","おんがくしゅつ"],
   "01.2/03":["ほうそ","ほそお"], "01.3/03":["はる","はり"], "01.4/03":["ほうそうしゅつ","ほそうしつ"],
@@ -241,7 +243,8 @@ const wrongReadings={
 };
 const chineseChoices=new Set("老师 美绪 听者 她自己 明天 今天 昨天 今天晴，明天雨 今天雨，明天晴 今天雨，明天阴 提前 不变或相同 推迟 练习 播出 问早 八点 八点半 九点".split(" "));
 const {papers}=require("./n5-papers.cjs");
-const manuscripts=["01","02","20"];
+const manuscripts=lessons.filter(id=>fs.existsSync(path.join(dir,id+".md")));
+assert.deepEqual(manuscripts,rows("README").filter(([title])=>/^\d{2}　/.test(title)).map(([title])=>title.slice(0,2)));
 for(const lesson of manuscripts) {
   const blocks=get(lesson).split(new RegExp("^## "+lesson+"\\.\\d","gm")).slice(1);
   assert.equal(blocks.length,6,lesson);
@@ -253,7 +256,7 @@ for(const lesson of manuscripts) {
     assert(pages.length,key);
     for(const page of pages) assert(page.match(/^- .+／.+/gm)?.length>=2,key+" 缺对照例句");
     for(const line of lines) checkDraft(key,"课文",line);
-    for(const [,line] of block.matchAll(/^- (.+?)／/gm)) checkDraft(key,"精讲",line);
+    for(const [,line] of pages.join("\n").matchAll(/^- (.+?)／/gm)) checkDraft(key,"精讲",line);
   }
   if(lesson==="01") assert(/学生/.test(blocks[1].split("场记")[1]),"01.2 缺学生的使用语境");
   if(lesson==="20") checkDraft("20.4","阅读理解",blocks[4].split("### 阅读理解")[1].split("### 阅读精讲")[0]);
@@ -334,15 +337,17 @@ function checkDraft(key,label,text,local=[]) {
   if(label==="课文" && key>="01.2") tokens.push("どうぞ");
   if(label==="课文" && key==="01.3") tokens.push("どうですか");
   if(label==="阅读" && key==="01.4") tokens.push("じゃありません");
+  if(key>="03.1") tokens.push("あ");
+  if(["03.3","03.4"].includes(key) && label==="课文") tokens.push("担当");
   if(key>="20.1") tokens.push("あ","うん","ううん","だった","そうだね");
   if(key>="20.2") tokens.push("わたしたち");
-  if(label.startsWith("整课")) tokens.push("ユキ","ケン");
+  if(label.startsWith("整课") || label==="阅读" && key==="03.4") tokens.push("ユキ","ケン");
   for(const [start,group] of Object.entries(fragments)) if(start<=key) tokens.push(...group.split(" "));
   for(const [unit,start] of units) if(start<=key) tokens.push(unit);
   for(const [id,start] of required) if(start<=key) {
     const lemma=lexicon.get(id);
     const kana=id.startsWith("X") ? extras.find(row=>row[0]===id)[3] : words[+id.slice(1)][1];
-    if(kana?.length>=3 || ["晴れ","白"].includes(lemma)) tokens.push(kana);
+    if(kana?.length>=3 || ["晴れ","白","下手","声","人"].includes(lemma)) tokens.push(kana);
     tokens.push(lemma,...(aliases.get(lemma)?.split(" ") || []));
   }
   for(const [id,lemma] of lexicon) {
@@ -361,6 +366,15 @@ for(const [,line] of get("20-test").matchAll(/^1[3-5]　(.+)$/gm))
   checkDraft("20.4","整课听力",line.replace(/[甲乙店员]/g,""));
 for(const [,line] of turns) checkDraft("20.4","整课听力",line);
 
+const [unit1]=papers("R1",get("R1"));
+checkDraft("03.4","R1 阅读",unit1.reading.join(" "));
+for(const [i,q] of unit1.questions.entries()) {
+  const label="R1 "+pad(i+1);
+  for(const {jp} of q.turns || []) checkDraft("03.4",label+" 代读",jp);
+  for(const [,jp] of q.ask.matchAll(/「([^」]+)」/g)) checkDraft("03.4",label,jp);
+  for(const option of q.options) if(/[ぁ-ヿ]/.test(option))
+    checkDraft("03.4",label,option,["いちねん","にくみ","いちくみ","くじ","しちじ","はん"]);
+}
 for(const f of fs.readdirSync(dir).filter(f=>f.endsWith(".md"))){
   for(const [,dest] of load(path.join(dir,f)).matchAll(/\]\((?!https?:)([^)]+)\)/g)){
     const [name,id]=dest.split("#");
@@ -368,4 +382,4 @@ for(const f of fs.readdirSync(dir).filter(f=>f.endsWith(".md"))){
     if(id) assert(text.includes('id="'+id+'"'),dest);
   }
 }
-console.log("24 lessons, 96 scenes, 8 reviews, 81+27 grammar items,",manuscripts.length,"manuscripts. Vocabulary (core / companion / recognition / grouped / extra / gloss):",totals);
+console.log("24 lesson plans, 96 scenes, 8 review plans, 1 authored review, 81+27 grammar items,",manuscripts.length,"manuscripts. Vocabulary (core / companion / recognition / grouped / extra / gloss):",totals);
