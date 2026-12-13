@@ -413,7 +413,7 @@ function checkDraft(key,label,text,local=[]) {
   for(const [id,start] of required) if(start<=key) {
     const lemma=lexicon.get(id);
     const kana=id.startsWith("X") ? extras.find(row=>row[0]===id)[3] : words[+id.slice(1)][1];
-    if(kana?.length>=3 || ["晴れ","白","下手","声","人","午後","顔","今朝","夜","箱","部屋","下","窓","外","肉","川","飴","塩","空","風","夏","傘","雪","服","押す","切る","音","喉","駅","鳥","海","冬"].includes(lemma)) tokens.push(kana);
+    if(kana?.length>=3 || ["晴れ","白","下手","声","人","午後","顔","今朝","夜","箱","部屋","下","窓","外","肉","川","飴","塩","空","風","夏","傘","雪","服","押す","切る","音","喉","駅","鳥","海","冬","席","数"].includes(lemma)) tokens.push(kana);
     tokens.push(lemma,...(aliases.get(lemma)?.split(" ") || []));
   }
   for(const [id,lemma] of lexicon) {
