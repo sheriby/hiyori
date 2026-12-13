@@ -141,6 +141,8 @@ const levelOf = (k, i) => STAGES[owners[k][i]];
 const unitName = (i) =>
   levelOf("l", i) + " · 第 " + pad(localId("l", i) + 1) + " 课";
 const progressKey = "hiyori-progress";
+const platform = HiyoriCore.createPlatform(window);
+const updateNavigation = HiyoriCore.navigation($("#nav"), icon);
 function stored(key) {
   try {
     return localStorage.getItem(key);
@@ -218,15 +220,9 @@ const courseWords = (i) => PLAN[i].flatMap((row) => row[0]);
 const courseGrammar = (i) => [...new Set(PLAN[i].flatMap((row) => row[1]))];
 // Browsing a section or previewing its text must not move the study bookmark.
 let browsingSection = null, previewReading = false;
-const hasSectionWork = b => !!(b?.pos || b?.phase || b?.quiz);
+const { hasSectionWork, resumeSection } = HiyoriCore;
 function nextGroup(i) {
-  if (browsingSection?.i === i) return browsingSection.n;
-  const b = db.groups[i];
-  const pending = j => !passed(i).includes(j);
-  const started = j => pending(j) && hasSectionWork(b?.sessions[j]);
-  if (b?.active != null && started(b.active)) return b.active;
-  const resume = sections[i].findIndex((_, j) => started(j));
-  return resume >= 0 ? resume : sections[i].findIndex((_, j) => pending(j));
+  return browsingSection?.i === i ? browsingSection.n : resumeSection(sections[i].length, db.groups[i]);
 }
 function groupSession(i) {
   const b = (db.groups[i] ??= { passed: [], sessions: {} });
@@ -1419,7 +1415,7 @@ function updatePlayback() {
         "story-slow",
       ].includes(action)
     ) {
-      if (window.mobileAudio && action === "story") {
+      if (platform.mobile && action === "story") {
         button.innerHTML = playing ? icon("stop") + "停止连播" : icon("play") + "连播";
         return;
       }
@@ -1454,7 +1450,7 @@ const prepared = new Set();
 let warmQueue = [],
   warming = false;
 async function warmClips(ids) {
-  if (window.mobileAudio) return;
+  if (platform.mobile) return;
   if (location.protocol === "file:") return;
   warmQueue = ids
     .map((id) => voiceSource(id, voiceFor(id)))
@@ -1517,7 +1513,7 @@ function toggleAudio(
   gap = 0,
 ) {
   const key = ids.join(",");
-  window.mobileAudio?.stop();
+  platform.stop();
   if (activeAudio === key && activeRate === rate && activePreview === preview) {
     stopSound();
     return;
@@ -1578,7 +1574,7 @@ function toggleAudio(
       }
     };
     const url = voiceSource(id, speaker);
-    const src = window.mobileAudio ? window.mobileAudio.source(url.split("?")[0]) : url;
+    const src = platform.source(url);
     if (!src) {
       stopSound();
       if (!automatic) toast(id.startsWith("x") ? "词典扩展发音需在电脑播放" : "请先下载当前声线的课程音频");
@@ -1896,7 +1892,7 @@ const lessonBadge = (title, number, done) =>
   </span>`;
 
 function lessonCover(i) {
-  if (window.mobileAudio || owners.l[i] !== 0) return "";
+  if (platform.mobile || owners.l[i] !== 0) return "";
   const cell = localId("l", i) % 9;
   return `<i aria-hidden="true" class="lesson-cover" style="background-image:url(assets/n5-${i < 9 ? "01-09" : "10-18"}.jpg);background-position:${cell % 3 * 50}% ${Math.floor(cell / 3) * 50}%"></i>`;
 }
@@ -2114,7 +2110,7 @@ function speakerLabel(story, j) {
   if (story.reading) return pad(j + 1);
   const name = story.roles?.[j] || storyNames[j % 2];
   const portrait = { 凛: "rin", 美绪: "mio", 老师: "teacher" }[name];
-  return portrait && !window.mobileAudio
+  return portrait && !platform.mobile
     ? `<img src="assets/avatar-${portrait}.svg" alt="${esc(name)}" title="${esc(name)}">`
     : esc(name);
 }
@@ -2165,7 +2161,7 @@ function displayPage(box, index) {
   box.scrollTop = 0;
 }
 function layoutPages(box, anchor) {
-  if (window.mobileAudio && box.matches(".grammar-desk .example-deck")) return;
+  if (platform.mobile && box.matches(".grammar-desk .example-deck")) return;
   if (!box?.clientHeight) return;
   const rows = [...box.children];
   anchor ??= rows.findIndex((row) => !row.hidden);
@@ -2836,7 +2832,7 @@ function listeningPlayer(i, n, session) {
  <button data-do="chain">连播</button><button data-do="pace">慢速</button>
  <button data-do="script">原文</button><button data-do="trans">译文</button>
  ${story ? '<button data-do="loop-tools">精听</button><button data-do="write-line">听写</button>' : ""}</div><div class="loop-settings" hidden></div><div class="dictate" hidden></div>
- ${window.mobileAudio ? '<button class="btn screen-listen">锁屏连播</button>' : ""}
+ ${platform.mobile ? '<button class="btn screen-listen">锁屏连播</button>' : ""}
  <div class="ear-line" aria-live="polite"></div>
  </section>${story && !session ? "" : next}</div></div>`;
 }
@@ -3482,7 +3478,7 @@ function drillLinks() {
     Drills.modes,
   )
     .filter(([k]) => k !== "due")
-    .map(([k, v]) => link(window.mobileAudio ? v : icon(symbols[k]) + v + icon("chev"), "train/" + k))
+    .map(([k, v]) => link(platform.mobile ? v : icon(symbols[k]) + v + icon("chev"), "train/" + k))
     .join("")}</div></section>`;
 }
 
@@ -4060,7 +4056,7 @@ function sources() {
   );
 }
 const rubyModes = ["全部假名", "生词假名", "悬停假名", "隐藏假名"];
-const rubyCycle = window.mobileAudio ? [0, 1, 3] : [0, 1, 2, 3];
+const rubyCycle = platform.mobile ? [0, 1, 3] : [0, 1, 2, 3];
 const readerSettings = readJSON("hiyori-reading") || {
   mode: 0,
   translation: false,
@@ -4277,44 +4273,7 @@ function render(reset = true) {
   }
   const flow = flowState();
   scene = nextUnit();
-  const navs = [
-      ["home", "grid", "首页"],
-      ["lessons", "library", "课程"],
-      ["practice", "pen", "练习"],
-      ["saved", "bookmark", "收藏"],
-    ],
-    sectionId = flow
-      ? "lessons"
-      : [
-            "kana",
-            "words",
-            "grammar",
-            "lessons",
-            "point",
-            "lesson",
-            "listen",
-            "flash",
-            "roadmap",
-          ].includes(route)
-        ? "lessons"
-        : route === "quiz" || route === "train"
-          ? "practice"
-          : route;
-  $("#nav").innerHTML = navs
-    .map(
-      ([id, ic, title]) =>
-        '<a href="#' +
-        id +
-        '" class="navlink ' +
-        (sectionId === id ? "active" : "") +
-        '" ' +
-        (sectionId === id ? 'aria-current="page"' : "") +
-        ">" +
-        icon(ic) +
-        title +
-        "</a>",
-    )
-    .join("");
+  updateNavigation(route, !!flow);
   let view;
   if (route === "home") filter = STAGES[stage];
   if (route === "dictionary") view = Lexicon.page();
@@ -4343,11 +4302,11 @@ function render(reset = true) {
     (flow && !(quiz && quiz.idx === quiz.qs.length)
       ? flowHeader(flow.i, flow.step)
       : "") + view;
-  app.classList.toggle("desktop", !window.mobileAudio);
+  app.classList.toggle("desktop", !platform.mobile);
   savedFilters(app);
   if (route === "quiz" || route === "train") {
     const progress = app.querySelector(".progresslabel span");
-    if (!window.mobileAudio && progress && progress.textContent === app.querySelector("h1")?.textContent)
+    if (!platform.mobile && progress && progress.textContent === app.querySelector("h1")?.textContent)
       progress.textContent = "";
     const result = app.querySelector(".panel.studybox");
     if (result) showResult(result, route === "train" ? drill : quiz, route === "train");
@@ -4430,7 +4389,7 @@ function render(reset = true) {
       const input = app.querySelector(".drill-input");
       if (input && isWordInput(q)) {
         Romaji.bind(input, usesKatakana(q));
-        window.mobileUI?.setupRomajiPad(input);
+        platform.setupRomajiPad(input);
       }
       input?.focus({ preventScroll: true });
       if (q.mode === "hear" && !activeClip) toggleAudio(["w" + q.w]);
@@ -4443,7 +4402,7 @@ function render(reset = true) {
       : app.querySelector("h1")?.textContent ||
         $("#nav .active")?.textContent ||
         "学习总览") + " · hiyori";
-  window.mobileUI?.mount();
+  platform.mount();
   if (openGallery && reset) showVoices();
   if (reset) {
     window.scrollTo(0, 0);
@@ -4741,7 +4700,7 @@ document.addEventListener("click", (e) => {
     case "start-section": {
       const i = +part, section = nextGroup(i), b = groupSession(i);
       stopSound();
-      if (listening) window.mobileAudio?.stop();
+      if (listening) platform.stop();
       listening = null;
       rememberSection(i);
       if (action === "start-section") b.quiz = groupTest(i, section);
@@ -4770,7 +4729,7 @@ document.addEventListener("click", (e) => {
     case "group":
       $("#index-dialog").close();
       stopSound();
-      if (listening) window.mobileAudio?.stop();
+      if (listening) platform.stop();
       listening = null;
       browsingSection = { i: +part, n };
       previewReading = false;

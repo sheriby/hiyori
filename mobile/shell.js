@@ -79,7 +79,7 @@ const symbols = [
 export function refresh() {
   document.body.dataset.page = route;
   document.querySelectorAll("#nav a").forEach((el, i) => {
-    if (el.classList.contains("active"))
+    if (el.classList.contains("active") && !el.querySelector('path[fill="currentColor"]'))
       el.querySelector("svg").innerHTML =
         '<path fill="currentColor" stroke="none" d="' + symbols[i] + '"/>';
   });

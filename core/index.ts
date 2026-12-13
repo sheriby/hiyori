@@ -1,3 +1,6 @@
 export { openProgress } from "./progress";
 export { theme } from "./theme";
 export * from "./drill";
+export * from "./platform";
+export * from "./navigation";
+export * from "./sections";

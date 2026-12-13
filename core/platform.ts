@@ -1,0 +1,15 @@
+interface Host {
+  mobileAudio?: { source(path: string): string; stop(): void };
+  mobileUI?: { mount(): void; setupRomajiPad(input: HTMLInputElement): void };
+}
+
+export function createPlatform(host: Host) {
+  const { mobileAudio, mobileUI } = host;
+  return {
+    mobile: Boolean(mobileUI),
+    source: (url: string) => mobileAudio ? mobileAudio.source(url.split("?")[0]) : url,
+    stop: () => mobileAudio?.stop(),
+    mount: () => mobileUI?.mount(),
+    setupRomajiPad: (input: HTMLInputElement) => mobileUI?.setupRomajiPad(input),
+  };
+}

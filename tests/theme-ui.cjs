@@ -11,6 +11,7 @@ const { chromium } = require("playwright");
       isMobile: mobile, hasTouch: mobile,
     });
     const errors = [];
+
     page.on("pageerror", e => errors.push(e.message));
     page.setDefaultTimeout(3500);
     const scheme = () => page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
@@ -58,6 +59,7 @@ const { chromium } = require("playwright");
     assert.equal(await scheme(), "dark");
     await choose("跟随系统");
     assert.equal(await scheme(), "light");
+    const navItem = await page.locator("#nav a").first().elementHandle();
     for (const colorScheme of ["light", "dark"]) {
       await page.emulateMedia({ colorScheme });
       await page.waitForFunction(mode => document.documentElement.dataset.theme === mode, colorScheme);
@@ -79,6 +81,7 @@ const { chromium } = require("playwright");
       }
     }
     await page.evaluate(() => location.hash = "train/recall");
+    assert.ok(await navItem.evaluate(el => el.isConnected), "Keep the navigation mounted");
     const field = page.locator(".drill-input");
     await field.fill("あき");
     const original = await field.elementHandle();
