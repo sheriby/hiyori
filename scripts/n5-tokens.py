@@ -8,7 +8,7 @@ import ipadic
 tagger = fugashi.GenericTagger(ipadic.MECAB_ARGS)
 stories = json.loads(subprocess.check_output(["node", "-e", """
 const fs=require("fs"),vm=require("vm");
-console.log(JSON.stringify(vm.runInNewContext(["first-day","stories"].map(x=>fs.readFileSync("data/"+x+".js","utf8")).join("\\n")+"\\nSTORIES")));
+console.log(JSON.stringify(vm.runInNewContext(["words","grammar","context","plan","n5"].map(x=>fs.readFileSync("data/"+x+".js","utf8")).join("\\n")+"\\nSTORIES")));
 """]))
 # Keep functional endings and high-frequency phrases together.
 chunks = """おはようございます ありがとうございます ありがとうございました こんにちは こんばんは お願いします どういたしまして すみません いただきます ごちそうさま よろしく はじめまして さようなら ごめんなさい もしもし ううん うん えっ ねえ あれ ほら えっと ふふっ にゃあ ごうごう うがい いつ そうですね もう一度 いっしょ お兄さん お姉さん お父さん お母さん お祖父さん おばあさん お風呂 みなさん 皆さん わたし 日本語 星川 図書館 映画館 放送室 放送 録音 一番星 一人 二人 三人 一つ 二つ 二十日 二十歳 毎朝 毎日 家族 お酒 お茶 お皿 お祭り 電話 名前 何時 何か 誰か どこか どちら どっち どれ どの どこ ここ そこ あそこ どなた どのくらい という ている でいる ていません てくれる てもいい てもらう てください ないでください てはいけません ではありません なければなりません なくてもいい たことがある だことがある てから た後で 前に ましょうか ましょう ませんか ませんでした ません ました です でした でしょう んだって んだ んです だって じゃん ちゃった じゃった てる でる じゃない てない でない てた でた てみよう ながら たり ぐらい くらい ごろ のに より ずつ ちゃん さん""".split()
@@ -49,13 +49,13 @@ rows=[ [encode(line[0]) for line in scene["lines"]] for scene in stories]
 # Store token IDs only. Sentence keys are reconstructed from their surfaces.
 course = json.loads(subprocess.check_output(["node", "-e", r"""
 const fs=require("fs"),vm=require("vm");
-const code=["words","grammar","first-day","stories","lessons","n4","advanced","context","passages","drills"]
-  .map(x=>fs.readFileSync("data/"+x+".js","utf8")).join("\n")+"\n"+fs.readFileSync("scripts/n5-course.js","utf8");
+const code=["words","grammar","n4","advanced","context","plan","n5","passages","drills"]
+  .map(x=>fs.readFileSync("data/"+x+".js","utf8")).join("\n");
 const rows=vm.runInNewContext(code+`
 ;(()=>{
  const out=[...STORIES.map(s=>s.title),...N5_SPOKEN.map(a=>a[2]),
    ...PASSAGES.flatMap(rows=>rows.map(a=>a[0])),...PAIRS.flatMap(a=>a?a.slice(1,3):[]),
-   ...Drills.frames.map(a=>a[0].replaceAll("|","")), ...FIRST_CHECK.flatMap(a=>[a[3],...a[4]])];
+   ...Drills.frames.map(a=>a[0].replaceAll("|",""))];
  for(const [grammar,lessons,cloze] of [
    [N5_GRAMMAR,N5_LESSONS,N5_CLOZE],[N4_GRAMMAR,N4_LESSONS,N4_CLOZE],
    [N3_GRAMMAR,N3_LESSONS,N3_CLOZE],[N2_GRAMMAR,N2_LESSONS,N2_CLOZE]
@@ -64,10 +64,12 @@ const rows=vm.runInNewContext(code+`
    for(const l of lessons)out.push(l[1],...l[3].map(a=>a[0]));
    for(const c of cloze)out.push(c[0],...c[1]);
  }
- for(const unit of RADIO_COURSE) for(const section of unit.sections){
-   out.push(section.title);
-   for(const rule of section.rules)for(const [jp] of rule.examples || [])out.push(jp);
-   for(const [jp] of [...section.lines,...(section.listen?.lines || [])])out.push(jp);
+ for(const section of STORIES){
+   for(const rule of section.rules||[])for(const [jp] of rule.examples)out.push(jp);
+ }
+ for(const paper of [...N5_PAPERS,...N5_REVIEWS,...STORIES.filter(s=>s.rules).map(s=>({questions:s.tasks}))]){
+   for(const q of paper.questions)out.push(q.ask,...q.options,...(q.turns||[]).map(t=>t.jp));
+   for(const block of paper.blocks||[])out.push(...block.lines);
  }
  return out.filter(t=>typeof t==="string");
 })()`);

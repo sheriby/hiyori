@@ -2,7 +2,7 @@ const fs = require("node:fs"),
   vm = require("node:vm"),
   assert = require("node:assert/strict");
 const { STORIES, N5_INDEX, Hiyori } = vm.runInNewContext(
-  ["first-day", "stories", "n5-tokens", "study"]
+  ["words", "grammar", "plan", "context", "n5", "n5-tokens", "study"]
     .map((name) => fs.readFileSync("data/" + name + ".js", "utf8"))
     .join("\n") + "\n;({STORIES,N5_INDEX,Hiyori})",
 );
@@ -52,7 +52,7 @@ const Drills = vm.runInNewContext(
     fs.readFileSync("data/drills.js", "utf8") +
     "\nDrills",
 );
-for (let i = 0; i < 18; i++)
+for (let i = 0; i < 24; i++)
   for (const mode of ["order", "particle"]) {
     const f = Drills.frame(i, mode);
     assert.ok(Drills.accepts(f, f.answer));
@@ -62,7 +62,7 @@ for (let i = 0; i < 18; i++)
       mode === "order" ? f.answer : f.stem.replace("（　）", f.answer),
     );
   }
-for (let i = 0; i < 18; i++) {
+for (let i = 0; i < 24; i++) {
   for (const mode of ["particle", "order"]) {
     const qs = Drills.practiceFrames(
       i,
