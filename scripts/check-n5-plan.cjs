@@ -239,6 +239,8 @@ for(const [file,min,max] of [["01",35,65],["sample",35,65],["20",145,210],["20-t
   assert(size>=min && size<=max,file+" 阅读字数 "+size);
 }
 const wrongReadings={
+  "09.1/02":["えいか","えが"], "09.1/03":["泳ります"],
+  "09.3/04":["楽しいくない"], "09.3/05":["いいくない"], "09.5/07":["大きない"],
   "07.5/03":["撮つ","撮りる"], "07.5/07":["持りました"],
   "05.1/05":["洗ます"], "05.2/01":["ぎゅにゅう","ぎゅうにゅ"],
   "05.2/04":["飲りました"], "05.5/02":["め","て"], "05.5/06":["洗ました"],
@@ -359,6 +361,8 @@ assert(turns.length>=8 && turns.length<=12);
 function checkDraft(key,label,text,local=[]) {
   const tokens=["１","２",...local];
   if(key>="07.2") tokens.push("にじゅういっさい");
+  if(key==="09.4" && label==="课文") tokens.push("アンケート");
+  if(label.startsWith("09-quiz 5/")) tokens.push("ユキ","ケン");
   if(label.startsWith("08-quiz 5/")) tokens.push("ケン");
   if(label.startsWith("07-quiz 5/")) tokens.push("ユキ");
   if(key>="06.1") tokens.push("ごがつ","しちがつ","くがつ");
