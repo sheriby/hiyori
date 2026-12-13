@@ -96,6 +96,8 @@
     flex: none;
     min-width: auto;
   }
+  .study .scene-lines,
+  .study .ear,
   .study .grammar-desk:has(.pattern-tabs),
   .study .pattern-tabs {
     touch-action: pan-y pinch-zoom;

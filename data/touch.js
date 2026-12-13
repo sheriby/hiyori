@@ -11,14 +11,27 @@
     }
     gesture = null;
   }
+  function swipeSelection(target) {
+    const ear = target.closest(".ear");
+    if (ear && ear.querySelector(".dictate:not([hidden])")) return null;
+    if (target.closest(".segments, .transport"))
+      return ear?.querySelector(".segments [aria-current=true]");
+    const chapter = target.closest(".reader, .listening")
+      ?.querySelector(".chapter-bar .story-tabs .chosen");
+    if (chapter) return chapter;
+    if (ear) return ear.querySelector(".segments [aria-current=true]");
+    return target.closest(".grammar-desk")?.querySelector(".pattern-tabs .chosen");
+  }
   main.addEventListener("touchstart", (e) => {
     reset();
     if (e.touches.length !== 1) return;
-    if (e.target.closest("button,a") && !e.target.closest(".pattern-tabs")) return;
-    const card = e.target.closest(".panel")?.querySelector(".word-card");
-    const pattern = e.target.closest(".grammar-desk")?.querySelector(".pattern-tabs .chosen");
-    if (card || pattern)
-      gesture = { card, pattern, x: e.touches[0].clientX, y: e.touches[0].clientY };
+    const target = e.target;
+    if (target.closest("input,textarea,select,.glossary,.detail-pane,.loop-settings")) return;
+    const selected = swipeSelection(target);
+    if (!selected && target.closest("button,a")) return;
+    const card = selected ? null : target.closest(".panel")?.querySelector(".word-card");
+    if (card || selected)
+      gesture = { card, selected, x: e.touches[0].clientX, y: e.touches[0].clientY };
   });
   main.addEventListener("touchcancel", reset);
   main.addEventListener("touchmove", (e) => {
@@ -33,15 +46,15 @@
   }, { passive: true });
   main.addEventListener("touchend", (e) => {
     if (!gesture) return;
-    const { card, pattern, x, y } = gesture;
+    const { card, selected, x, y } = gesture;
     reset();
     const touch = e.changedTouches[0];
     const dx = touch.clientX - x;
     if (Math.abs(dx) < 65 || Math.abs(dx) < 2 * Math.abs(touch.clientY - y))
       return;
     if (e.cancelable) e.preventDefault();
-    if (pattern) {
-      const next = dx < 0 ? pattern.nextElementSibling : pattern.previousElementSibling;
+    if (selected) {
+      const next = dx < 0 ? selected.nextElementSibling : selected.previousElementSibling;
       if (next?.isConnected) next.click();
       return;
     }

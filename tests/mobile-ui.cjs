@@ -69,6 +69,20 @@ const { lookup } = require("../scripts/voice-data.cjs");
     await result.waitFor();
     await page.evaluate(() => location.hash = "grammar");
     assert.equal(await page.locator(".lesson-number").first().innerText(), "01");
+    const touch = await page.context().newCDPSession(page);
+    async function swipe(x, y, dx, dy = 0) {
+      const send = (type, touchPoints) =>
+        touch.send("Input.dispatchTouchEvent", { type, touchPoints });
+      await send("touchStart", [{ x, y }]);
+      for (let j = 1; j <= 5; j++)
+        await send("touchMove", [{ x: x + dx * j / 5, y: y + dy * j / 5 }]);
+      await send("touchEnd", []);
+    }
+    async function swipeAcross(selector, direction) {
+      const box = await page.locator(selector).first().boundingBox();
+      const y = box.y + Math.min(box.height / 2, 240);
+      await swipe(direction > 0 ? 275 : 115, y, -direction * 160);
+    }
     const menuItem = (name) =>
       page
         .locator(".phone-sheet[open]")
@@ -111,24 +125,22 @@ const { lookup } = require("../scripts/voice-data.cjs");
     await page.locator(".searchbox button").tap();
     assert.equal(await page.locator("#query").isVisible(), false);
     await page.locator("#results a[href='#lesson/0']").first().tap();
+    await page.locator(".scene-lines").waitFor();
+    await swipeAcross(".scene-lines", 1);
+    await page.locator('.scene-lines[data-scene="1"]').waitFor();
+    await swipeAcross(".scene-lines", -1);
+    await page.locator('.scene-lines[data-scene="0"]').waitFor();
     for (let n = 1; n < 6; n++) {
       await page.locator(".story-foot .phone-next").tap();
       await page.waitForFunction(previous => document.querySelector(".scene-lines")?.dataset.scene !== previous, String(n - 1));
       assert.equal(await page.locator(".scene-lines").getAttribute("data-scene"), String(n));
     }
+    await swipeAcross(".scene-lines", 1);
+    assert.equal(await page.locator(".scene-lines").getAttribute("data-scene"), "5");
     assert.match(await page.locator(".story-foot .phone-next").getAttribute("href"), /#point\//);
     await page.locator(".story-foot .phone-next").tap();
     const tabs = page.locator(".pattern-tabs");
     await tabs.waitFor();
-    const touch = await page.context().newCDPSession(page);
-    async function swipe(x, y, dx, dy = 0) {
-      const send = (type, touchPoints) =>
-        touch.send("Input.dispatchTouchEvent", { type, touchPoints });
-      await send("touchStart", [{ x, y }]);
-      for (let j = 1; j <= 5; j++)
-        await send("touchMove", [{ x: x + dx * j / 5, y: y + dy * j / 5 }]);
-      await send("touchEnd", []);
-    }
     const activePattern = () => tabs.locator(".chosen").getAttribute("data-do");
     const bar = await tabs.boundingBox();
     await swipe(290, bar.y + bar.height / 2, -180);
@@ -143,10 +155,18 @@ const { lookup } = require("../scripts/voice-data.cjs");
     assert.equal(await activePattern(), "pattern:3");
     await swipe(200, 470, -20, -150);
     assert.equal(await activePattern(), "pattern:3");
-    await touch.detach();
     await page.locator(".lesson-picker").tap();
     await menuItem("盲听").tap();
     await page.locator(".album").waitFor();
+    await swipeAcross(".album", 1);
+    await page.waitForURL("**/#listen/0/1");
+    await swipeAcross(".album", -1);
+    await page.waitForURL("**/#listen/0/0");
+    await swipeAcross(".segments", 1);
+    assert.equal(await page.evaluate(() => listening.index), 1);
+    await swipeAcross(".segments", -1);
+    assert.equal(await page.evaluate(() => listening.index), 0);
+    assert.equal(await page.evaluate(() => activeClip), "");
     const play = page.locator("[data-do=hear]");
     await page.evaluate(() =>
       Promise.all(
@@ -163,6 +183,8 @@ const { lookup } = require("../scripts/voice-data.cjs");
     await page.locator(".study-bar button:last-child").tap();
     await menuItem("听写").tap();
     await page.locator(".dictate input").waitFor();
+    await swipeAcross(".segments", 1);
+    assert.equal(await page.evaluate(() => listening.index), 0);
     for (const hash of [
       "lessons",
       "words",
@@ -247,6 +269,7 @@ const { lookup } = require("../scripts/voice-data.cjs");
     assert.equal(await page.locator(".listrow:visible").count(), 1);
     await page.locator(".saved-filters [value=s]").tap();
     assert.equal(await page.locator(".listrow:visible").count(), 1);
+    await touch.detach();
     await page.setViewportSize({ width: 320, height: 700 });
     await page.evaluate(() => {
       db.review[0] = { due: 1 };
