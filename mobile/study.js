@@ -124,7 +124,7 @@ function layout() {
   head.append(controls);
   const grammar = find(".grammar-desk");
   if (grammar) grammar.append(grammar.querySelector(".story-next"));
-  const next = find(".chapter-bar .story-next a");
+  const next = find(".chapter-bar .story-next a.primary");
   if (next) {
     const forward = document.createElement("a");
     forward.href = next.href;

@@ -111,6 +111,12 @@ const { lookup } = require("../scripts/voice-data.cjs");
     await page.locator(".searchbox button").tap();
     assert.equal(await page.locator("#query").isVisible(), false);
     await page.locator("#results a[href='#lesson/0']").first().tap();
+    for (let n = 1; n < 6; n++) {
+      await page.locator(".story-foot .phone-next").tap();
+      await page.waitForFunction(previous => document.querySelector(".scene-lines")?.dataset.scene !== previous, String(n - 1));
+      assert.equal(await page.locator(".scene-lines").getAttribute("data-scene"), String(n));
+    }
+    assert.match(await page.locator(".story-foot .phone-next").getAttribute("href"), /#point\//);
     await page.locator(".lesson-picker").tap();
     await menuItem("盲听").tap();
     await page.locator(".album").waitFor();
