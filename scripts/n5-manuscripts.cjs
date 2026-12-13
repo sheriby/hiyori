@@ -90,4 +90,4 @@ function compile(){
   const extra=rows(read("extra")).filter(([id])=>/^X/.test(id)).map(([id,,jp,kana,zh])=>({id,jp,kana,zh}));
   return {lessons,reviews,extra};
 }
-module.exports={compile};
+module.exports={compile,annotate:require("./n5-ruby.cjs").annotate};
