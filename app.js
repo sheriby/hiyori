@@ -511,6 +511,7 @@ function passageQuestions(i, n) {
   ];
 }
 
+const applicationTitle = scene => scene.reading ? "长句拆解" : "口语精讲";
 function applicationPage(i, n, session, scene) {
   const s = i * 6 + n;
   if (session.phase === "listen") return listeningPlayer(i, n, session);
@@ -519,22 +520,27 @@ function applicationPage(i, n, session, scene) {
       ${replyPractice(s)}
       <div class="actions">${btn("回到盲听", "section-listen")}${btn("接话挑战", "start-section", "primary")}</div></div>`;
   }
-  const title = scene.reading ? "长句拆解" : "口语精讲";
   if (session.phase !== "grammar")
-    return storyReader(s, btn(title + icon("arrow"), "section-grammar", "primary"));
-
-  const j = scene.reading ? scene.split[0] : scene.reply[0];
-  const indices = scene.reading ? [j] : [j, j + 1];
+    return storyReader(s, btn(applicationTitle(scene) + icon("arrow"), "section-grammar", "primary"));
   const action = scene.reading
     ? btn("阅读理解", "start-section", "primary")
     : btn("本节盲听", "section-listen", "primary");
+  return applicationExplanation(s, scene, {
+    tabs: "",
+    actions: btn("回到课文", "section-reading") + action,
+  });
+}
+
+function applicationExplanation(s, scene, nav) {
+  const j = scene.reading ? scene.split[0] : scene.reply[0];
+  const indices = scene.reading ? [j] : [j, j + 1];
   const focus = scene.reading
     ? `<p class="chunked" lang="ja">${scene.split[1].split("/").map(t => "<span>" + passageText(t) + "</span>").join("")}</p>`
     : `<p>${esc(scene.cue)}</p>`;
   return `<div class="narrow wide-study grammar-desk application">
-    <div class="rule-column"><section class="panel rule"><h2>${title}</h2>
+    <div class="rule-column">${nav.tabs}<section class="panel rule"><h2>${applicationTitle(scene)}</h2>
       ${focus}<div class="contrast">${mixedText(scene.explanation || scene.speech)}</div></section>
-      <div class="actions story-next">${btn("回到课文", "section-reading")}${action}</div></div>
+      <div class="actions story-next">${nav.actions}</div></div>
     <section class="panel examples"><h3>${scene.reading ? "原句" : "对话原声"}</h3>
       <div class="example-deck">${indices.map(k => {
         const [jp, zh] = scene.lines[k];
@@ -1766,7 +1772,7 @@ function sectionLabel(i) {
   const { words, scene } = sections[i][n];
   const phase = session?.quiz ? "测验"
     : session?.phase === "reply" ? "接话"
-    : scene && session?.phase === "grammar" ? (scene.reading ? "长句拆解" : "口语精讲")
+    : scene && session?.phase === "grammar" ? applicationTitle(scene)
     : session?.phase === "listen" ? "盲听"
     : session?.phase === "grammar" ? "精讲"
     : (scene || session?.pos >= words.length) ? "课文" : "单词";
@@ -2315,12 +2321,16 @@ function storyGloss(n) {
     );
   return glossary(n, [...ids], lines, extras);
 }
-function grammarNavigation(i, section, labels) {
+function grammarNavigation(i, section) {
   if (section != null) return {
     tabs: "",
     actions: btn("回到课文", "section-reading") +
       btn("本节盲听" + icon("arrow"), "section-listen", "primary"),
   };
+  const labels = sections[i].map(({ scene, label, grammar }) => {
+    if (scene) return applicationTitle(scene);
+    return i === 0 ? GRAMMAR[grammar[0]][0] : label;
+  });
   const n = patternIndex;
   const tabs = labels.map((label, j) =>
     btn(esc(label), "pattern:" + j, n === j ? "chosen" : ""),
@@ -2334,13 +2344,12 @@ function grammarNavigation(i, section, labels) {
   };
 }
 function episodeGrammar(i, section) {
-  const scenes = episodes(i).slice(0, 4),
-    n = section ?? patternIndex,
-    story = scenes[n],
+  const n = section ?? patternIndex,
+    story = episodes(i)[n],
     k = passageId(i, n),
     lines = story?.lines ?? PASSAGES[k],
     focus = story?.focus ?? PASSAGE_FOCUS[k];
-  const nav = grammarNavigation(i, section, scenes.map(scene => scene.label));
+  const nav = grammarNavigation(i, section);
   const gs = PLAN[i][n][1];
   const examples = gs.flatMap((g, index) => {
     const term = focus[index],
@@ -2552,7 +2561,7 @@ function firstGrammar(section) {
   const n = section ?? patternIndex,
     point = FIRST_PATTERNS[n],
     g = PLAN[0][n][1][0];
-  const nav = grammarNavigation(0, section, PLAN[0].map(([, gs]) => GRAMMAR[gs[0]][0]));
+  const nav = grammarNavigation(0, section);
   return `<div class="narrow wide-study grammar-desk">
     <div class="rule-column">
       ${nav.tabs}
@@ -3055,6 +3064,8 @@ function explainFocus(i) {
   return GRAMMAR[LESSONS[i][2]][1];
 }
 function lessonGrammar(i) {
+  const scene = sections[i][patternIndex]?.scene;
+  if (scene) return applicationExplanation(i * 6 + patternIndex, scene, grammarNavigation(i));
   if (i === 0) return firstGrammar();
   if (episodes(i).length) return episodeGrammar(i);
   const [j, expr] = FOCUS[i],

@@ -169,6 +169,23 @@ module.exports = async function sectionFlow(browser, mobile) {
     }
     startQuiz("daily", "");
   });
+  const before = await page.evaluate(() => JSON.stringify([db.history, db.groups]));
+  for (let i = 0; i < 18; i++) {
+    await page.goto(url + "#" + await page.evaluate(i => stepUrl(i, 2), i));
+    await page.waitForSelector(".pattern-tabs");
+    const tabs = page.locator(".pattern-tabs button");
+    assert.equal(await tabs.count(), 6);
+    await tabs.nth(4).click();
+    await page.waitForSelector(".chunked");
+    assert.equal(await page.locator(".story-next a").first().getAttribute("href"), "#lesson/" + i + "/4");
+    await page.locator(".story-next .primary").click();
+    assert.equal(await tabs.nth(5).innerText(), "口语精讲");
+    assert.equal(await page.locator(".application article").count(), 2);
+    assert.equal(await page.locator(".story-next .primary").getAttribute("href"), "#listen/" + i);
+    assert.equal(await page.locator("[data-do^=section-]").count(), 0);
+    assert.ok(await page.locator(".pattern-tabs").evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+  }
+  assert.equal(await page.evaluate(() => JSON.stringify([db.history, db.groups])), before);
   assert.deepEqual(errors, []);
   await page.close();
 };
