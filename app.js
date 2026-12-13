@@ -1958,10 +1958,16 @@ const lessonBadge = (title, number, done) =>
     ${number}${done ? icon("check") : ""}
   </span>`;
 
+// First two sheets hold illustrated scenes. The last one holds the radio motifs.
+const n5Art=[0,7,1,2,8,18,19,6,10,4,5,20,21,22,13,23,12,24,3,9,25,15,11,26];
+function coverStyle(id){
+  const cell=id%9;
+  const sheet=["n5-01-09.jpg","n5-10-18.jpg","radio.svg"][Math.floor(id/9)];
+  return `background-image:url(assets/${sheet});background-size:300% 300%;background-position:${cell%3*50}% ${Math.floor(cell/3)*50}%`;
+}
 function lessonCover(i) {
   if (platform.mobile || owners.l[i] !== 0) return "";
-  const cell = localId("l", i) % 9;
-  return `<i aria-hidden="true" class="lesson-cover" style="background-image:url(assets/n5-${i < 9 ? "01-09" : "10-18"}.jpg);background-position:${cell % 3 * 50}% ${Math.floor(cell / 3) * 50}%"></i>`;
+  return `<i aria-hidden="true" class="lesson-cover" style="${coverStyle(n5Art[i])}"></i>`;
 }
 function mountPages() {
   if (pages) pages.append($("#results [data-pages]"));
@@ -4096,10 +4102,9 @@ function sources() {
     ext("CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/") +
     ' 共享。分级采用社区整理的参考范围。</p><p>词表参考 Jonathan Waller 的 JLPT Resources 与 EDRDG 的 JMdict。日中词典的中文释义、用词辨析来自 Tomoshi © Y1Z，含模型辅助翻译，汉字资料来自 EDRDG 的 KANJIDIC2。完整上游署名见 <a href="data/NOTICE.md">数据来源说明</a>。</p><hr class="divider"><h2>课文与听力</h2><p>' +
     LESSONS.length +
-    " 篇双语课文涵盖日本国际交流基金《彩》" +
-    "入门及初级主题与原创动画制作故事" +
-    '。N5、N4 附教材与原声链接。五十音采用 <a href="https://webjapanese.com/archives/6539">WEB JAPANESE BOOKS《Minimum Japanese》</a> 教材录音（CC BY-SA，已裁剪、调平并转码）。其他站内配音由 VOICEVOX 合成。</p><p lang="ja">' +
-    [...castGroups.keys()]
+    " 课涵盖原创校园广播故事、日本国际交流基金《彩》初级主题与原创动画制作故事" +
+    '。N4 附教材与原声链接。五十音采用 <a href="https://webjapanese.com/archives/6539">WEB JAPANESE BOOKS《Minimum Japanese》</a> 教材录音（CC BY-SA，已裁剪、调平并转码）。其他站内配音由 VOICEVOX 合成。</p><p lang="ja">' +
+    [...castGroups.keys(),"冥鳴ひまり","玄野武宏"]
       .map((name) => "VOICEVOX:" + wordLabel(name))
       .join("<br>") +
     '</p><p><a href="https://voicevox.hiroshiba.jp/" target="_blank" rel="noopener noreferrer">VOICEVOX ↗</a></p><div class="source-links">' +

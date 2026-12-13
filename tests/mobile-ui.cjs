@@ -446,7 +446,7 @@ const { lookup } = require("../scripts/voice-data.cjs");
     await page.locator("[data-do=drill-retry]").tap();
     await page.locator(".tiles").first().waitFor();
     const covers = new Set();
-    for (let i = 0; i < 18; i++) {
+    for (let i = 0; i < 24; i++) {
       await page.evaluate((i) => location.hash = "listen/" + i, i);
       await page.waitForFunction((i) =>
         route === "listen" && Number(arg) === i && document.querySelector(".n5-cover"), i);
@@ -455,7 +455,7 @@ const { lookup } = require("../scripts/voice-data.cjs");
         return style.backgroundImage + style.backgroundPosition;
       }));
     }
-    assert.equal(covers.size, 18);
+    assert.equal(covers.size, 24);
     await require("./section-flow.cjs")(browser, true);
     assert.deepEqual(errors, []);
     console.log("Mobile layout, lookup and 78 audio manifests OK");

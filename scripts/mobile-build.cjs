@@ -17,6 +17,7 @@ for (const file of [
   "assets/hiyori.svg",
   "assets/coast.jpg",
   "assets/study.jpg",
+  "assets/radio.svg",
   "assets/checklist.svg",
   "assets/saved-book.svg",
   ...(android ? [] : ["assets/n5-01-09.jpg", "assets/n5-10-18.jpg"]),
@@ -24,7 +25,7 @@ for (const file of [
 ])
   fs.cpSync(file, out + "/" + file, {
     recursive: true,
-    filter: name => !["data/advanced.js", "data/n4.js", "data/first-day.js", "data/stories.js", "data/lessons.js"].includes(name),
+    filter: name => !["data/advanced.js", "data/n4.js", "data/lessons.js"].includes(name),
   });
 esbuild.buildSync({
   entryPoints: ["mobile/main.js"],

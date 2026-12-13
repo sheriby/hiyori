@@ -774,11 +774,13 @@ body:is([data-page="quiz"], [data-page="train"]) #app.study {
   background-size: 300% 300%;
   background-repeat: no-repeat;
 }
-#app .album.first-half {
-  background-image: url("../assets/n5-01-09.jpg");
-}
-#app .album.second-half {
-  background-image: url("../assets/n5-10-18.jpg");
+#app .chat-avatar.guest-avatar {
+  background: var(--accent-soft, #eaf2ff);
+  color: var(--accent-text, #2258ab);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 0;
+  border-radius: 50%;
 }
 
 #app .section-next,

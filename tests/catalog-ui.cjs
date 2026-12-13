@@ -7,7 +7,7 @@ async function expand() {
   const row = () => document.querySelector("#results .listrow, #results .tile");
   const initial = row();
   let retained;
-  while (more() && times.length < 24) {
+  while (more() && times.length < 40) {
     more().scrollIntoView({ block: "center" });
     await new Promise(resolve => setTimeout(resolve, 90));
     const start = performance.now();
@@ -27,7 +27,7 @@ async function main() {
   try {
     for (const mobile of [false, true]) {
       const page = await browser.newPage({viewport: mobile ? {width:390,height:844} : {width:1440,height:900}});
-      const url = "http://127.0.0.1:" + (mobile ? 5299 : 5286) + "/";
+      const url = (mobile ? process.env.MOBILE_URL : process.env.HIYORI_URL) || "http://127.0.0.1:" + (mobile ? 5299 : 5286) + "/";
       const errors = [];
       page.on("pageerror", e => errors.push(e.message));
       await page.goto(url + "#words");
@@ -45,7 +45,7 @@ async function main() {
       if (process.env.BASELINE) continue;
       assert.ok(result.retained);
       assert.ok(result.rows < 150);
-      assert.equal(await page.locator(".listrow").last().locator(".word").textContent(), await page.evaluate(() => WORDS[673][0]));
+      assert.equal(await page.locator(".listrow").last().locator(".word").textContent(), await page.evaluate(() => WORDS[inStage("w",0).at(-1)][0]));
       await page.evaluate(() => { window.scrollTo(0,0); document.querySelector("#app").scrollTop = 0; });
       await page.waitForFunction(() => document.querySelector(".listrow .word")?.textContent === "会う");
       await page.evaluate(() => location.hash="grammar");
