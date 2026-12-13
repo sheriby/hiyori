@@ -50,7 +50,7 @@ rows=[ [encode(line[0]) for line in scene["lines"]] for scene in stories]
 course = json.loads(subprocess.check_output(["node", "-e", r"""
 const fs=require("fs"),vm=require("vm");
 const code=["words","grammar","first-day","stories","lessons","n4","advanced","context","passages","drills"]
-  .map(x=>fs.readFileSync("data/"+x+".js","utf8")).join("\n");
+  .map(x=>fs.readFileSync("data/"+x+".js","utf8")).join("\n")+"\n"+fs.readFileSync("scripts/n5-course.js","utf8");
 const rows=vm.runInNewContext(code+`
 ;(()=>{
  const out=[...STORIES.map(s=>s.title),...N5_SPOKEN.map(a=>a[2]),
@@ -63,6 +63,11 @@ const rows=vm.runInNewContext(code+`
    for(const g of grammar)out.push(g[0],g[3]);
    for(const l of lessons)out.push(l[1],...l[3].map(a=>a[0]));
    for(const c of cloze)out.push(c[0],...c[1]);
+ }
+ for(const unit of RADIO_COURSE) for(const section of unit.sections){
+   out.push(section.title);
+   for(const rule of section.rules)for(const [jp] of rule.examples || [])out.push(jp);
+   for(const [jp] of [...section.lines,...(section.listen?.lines || [])])out.push(jp);
  }
  return out.filter(t=>typeof t==="string");
 })()`);
