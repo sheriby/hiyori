@@ -33,6 +33,28 @@ const assert = require("node:assert/strict");
         await input.pressSequentially(keys);
         assert.equal(await input.inputValue(), answer);
       }
+      // Some IMEs commit without a final non-composing input event.
+      async function commit(text) {
+        await input.dispatchEvent("compositionstart", { bubbles: true });
+        await input.evaluate((el, text) => {
+          el.setRangeText(text, el.selectionStart, el.selectionEnd, "end");
+          el.dispatchEvent(new InputEvent("input", {
+            inputType: "insertCompositionText", isComposing: true, data: text,
+          }));
+        }, text);
+        assert.ok((await input.inputValue()).endsWith(text));
+        await input.dispatchEvent("compositionend", { data: text, bubbles: true });
+      }
+      await input.fill("");
+      await commit("tenki");
+      assert.equal(await input.inputValue(), "てんき");
+      await input.fill("");
+      await commit("n");
+      await commit("ya");
+      assert.equal(await input.inputValue(), "にゃ");
+      await input.fill("");
+      await commit("天気");
+      assert.equal(await input.inputValue(), "天気");
       await input.fill("てんき");
       assert.equal(await input.inputValue(), "てんき");
       await input.fill("天気");

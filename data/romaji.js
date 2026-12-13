@@ -127,17 +127,24 @@ const Romaji = (() => {
   function bind(input, katakana) {
     // Keep the source while typing continuously, so a visible ん can become
     // な or にゃ with the next keystroke. Edits start from the displayed text.
-    let previous;
+    let previous, composing = false;
+    input.autocapitalize = "none";
+    input.setAttribute("autocorrect", "off");
     input.addEventListener("compositionstart", () => {
-      previous = null;
+      composing = true;
+    });
+    input.addEventListener("compositionend", () => {
+      composing = false;
+      update();
     });
     input.addEventListener("input", (event) => {
+      if (composing || event.isComposing) return;
+      if (event.inputType?.startsWith("delete")) previous = null;
+      else update();
+    });
+    function update() {
       const cursor = input.selectionStart;
-      if (
-        event.isComposing ||
-        cursor !== input.selectionEnd ||
-        event.inputType?.startsWith("delete")
-      ) {
+      if (cursor !== input.selectionEnd) {
         previous = null;
         return;
       }
@@ -157,7 +164,7 @@ const Romaji = (() => {
         input.value = display + right;
         input.setSelectionRange(display.length, display.length);
       }
-    });
+    }
   }
   return { convert, bind };
 })();
