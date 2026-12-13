@@ -12,7 +12,7 @@ for(const broken of [review.replace("代读 09","代读 10"),review.replace("| 1
   review.replace(/^(\| 01 .*?\| )([ABC]) \|/m,"$1D |"),review.replace(/^> .*$/gm,"")]) {
   assert.throws(()=>papers("R1",broken),assert.AssertionError);
 }
-for(const id of ["02","03","04","05","06","07","08","09","10","11","12"]) {
+for(const id of ["02","03","04","05","06","07","08","09","10","11","12","13"]) {
   const sets = papers(id,read(id+"-quiz"));
   assert.deepEqual(sets.map(set=>set.questions.length),[8,8,8,8,20]);
   assert.equal(sets.flatMap(set=>set.questions).filter(q=>q.turns).length,8);
@@ -38,3 +38,9 @@ assert.throws(()=>papers("10",tenth.replace("今日は何にしますか。","�
 const [fourth] = papers("R4",read("R4"));
 assert.equal(fourth.questions.filter(q=>q.turns).length,2);
 assert(fourth.questions.slice(6,10).every(q=>!q.askZh));
+const thirteenth = read("13-quiz");
+const exam = papers("13",thirteenth)[4];
+assert.deepEqual(exam.questions.map(q=>q.options.length),[
+  4,4,4,4,4,4,4,4,4,4,4,4,3,3,3,3,3,3,3,4
+]);
+assert.throws(()=>papers("13",thirteenth.replace("十三番 | 三十番 | 三番 |","十三番 | 三十番 | 三番 | 一番 |")),assert.AssertionError);

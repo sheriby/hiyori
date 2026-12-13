@@ -38,7 +38,7 @@ for (const [unit,key,kana,example] of rows("topics").filter(r=>r.length===4 && k
   units.set(unit,key);
 }
 for (const [key,...row] of sections("lessons")) {
-  for(const [,unit] of row.join(" ").matchAll(/[0-9０-９一二三四五六七八九十]+(組|時|分|月|回|週間|か月|歳|票|杯|円|本)/g)) {
+  for(const [,unit] of row.join(" ").matchAll(/[0-9０-９一二三四五六七八九十]+(組|時|分|月|回|週間|か月|歳|票|杯|円|番|本)/g)) {
     assert(units.get(unit)<=key.slice(0,4),key+" 未教单位 "+unit);
   }
 }
@@ -239,6 +239,7 @@ for(const [file,min,max] of [["01",35,65],["sample",35,65],["20",145,210],["20-t
   assert(size>=min && size<=max,file+" 阅读字数 "+size);
 }
 const wrongReadings={
+  "13.1/04":["書って"], "13.1/05":["行いて"], "13.2/04":["撮いて"], "13.2/05":["取て"], "13.5/05":["来りて"],
   "12.3/04":["弱に"], "12.3/05":["く"],
   "10.4/06":["ろくひゃく","はちひゃく"], "10.5/20":["さんせん","はちひゃく"],
   "10.3/05":["さんはい","さんぱい"],
@@ -385,6 +386,8 @@ function checkDraft(key,label,text,local=[]) {
   if(key>="04.2") tokens.push("五","六","きます");
   if(key>="04.1" && label==="课文") tokens.push("放課後");
   if(key==="04.3" && label==="课文") tokens.push("予約");
+  if(key>="13.1" && ["课文","精讲"].includes(label)) tokens.push("カード");
+  if(key==="13.3" && label==="课文") tokens.push("ちは");
   if(key>="02.1") tokens.push("一階","二階","三階");
   if(key==="02.2" && label==="课文") tokens.push("練習用");
   if(key==="02.3" && label==="课文") tokens.push("本番");
@@ -402,7 +405,7 @@ function checkDraft(key,label,text,local=[]) {
   for(const [id,start] of required) if(start<=key) {
     const lemma=lexicon.get(id);
     const kana=id.startsWith("X") ? extras.find(row=>row[0]===id)[3] : words[+id.slice(1)][1];
-    if(kana?.length>=3 || ["晴れ","白","下手","声","人","午後","顔","今朝","夜","箱","部屋","下","窓","外","肉","川","飴","塩","空","風","夏","傘","雪","服"].includes(lemma)) tokens.push(kana);
+    if(kana?.length>=3 || ["晴れ","白","下手","声","人","午後","顔","今朝","夜","箱","部屋","下","窓","外","肉","川","飴","塩","空","風","夏","傘","雪","服","押す"].includes(lemma)) tokens.push(kana);
     tokens.push(lemma,...(aliases.get(lemma)?.split(" ") || []));
   }
   for(const [id,lemma] of lexicon) {
