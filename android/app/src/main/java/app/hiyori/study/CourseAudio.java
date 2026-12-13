@@ -17,15 +17,24 @@ public class CourseAudio extends Plugin {
 
     @PluginMethod public void list(PluginCall call) {
         JSObject result = new JSObject();
+        android.content.SharedPreferences prefs = getContext().getSharedPreferences("course-audio", 0);
+        boolean migrate = !prefs.getBoolean("trimmed-v1", false);
+        boolean complete = true;
         File[] actors = new File(root(), "assets/voices").listFiles();
         if (actors != null) for (File actor : actors) {
             File[] files = actor.listFiles();
             if (files == null) continue;
             for (File file : files) {
                 String path = "assets/voices/" + actor.getName() + "/" + file.getName();
-                if (valid(path)) result.put(path, file.getAbsolutePath());
+                if (!valid(path)) continue;
+                if (migrate) {
+                    try { LegacyAudio.trim(file); }
+                    catch (IOException e) { complete = false; } // Still playable. Retry on next scan.
+                }
+                result.put(path, file.getAbsolutePath());
             }
         }
+        if (migrate && complete) prefs.edit().putBoolean("trimmed-v1", true).apply();
         call.resolve(result);
     }
 
@@ -60,7 +69,9 @@ public class CourseAudio extends Plugin {
                     int len;
                     while ((len = in.read(buffer)) != -1) out.write(buffer, 0, len);
                 }
-                if (temp.length() != size || !temp.renameTo(file)) throw new IOException();
+                if (temp.length() != size) throw new IOException();
+                LegacyAudio.trim(temp); // Also accept older desktop servers.
+                if (!temp.renameTo(file)) throw new IOException();
                 call.resolve(new JSObject().put("file", file.getAbsolutePath()));
             } catch (IOException ex) {
                 call.reject("未能下载，请检查 Mac 共享、配对码及声线");

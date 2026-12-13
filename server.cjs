@@ -1,3 +1,4 @@
+const { speechBytes } = require("./scripts/audio-bytes.cjs");
 const prepareWord = require("./scripts/word-voice.cjs");
 const { styles, cacheClip } = require("./scripts/voice-data.cjs");
 const bundled = new Set(require("./assets/n5-audio.json"));
@@ -82,17 +83,22 @@ http
       const target = cacheClip(clip);
       const dir = path.join(__dirname, ".voicevox/cache", actor);
       const cached = path.join(dir, target + ".mp3");
-      if ((target !== clip && !bundled.has(name)) || !fs.existsSync(file)) {
+      // Distributed word files already have corrected levels. Only cached
+      // synthesis needs a new key, unlike revised sentence intonation.
+      if (!fs.existsSync(file) || (target.endsWith("_rise1") && !bundled.has(name))) {
         if (!fs.existsSync(cached)) await prepareWord(name);
         if (fs.existsSync(cached)) file = cached;
         else if (!fs.existsSync(file)) file = path.join(dir, clip + ".mp3");
       }
     }
-    fs.stat(file, (err, stat) => {
-      if (err || !stat.isFile()) {
+    // Range and HEAD responses describe the same trimmed bytes as a full GET.
+    function send(err, data) {
+      if (err || (!Buffer.isBuffer(data) && !data.isFile())) {
         res.writeHead(404).end();
         return;
       }
+      const audio = Buffer.isBuffer(data) ? speechBytes(data) : null;
+      const size = audio ? audio.length : data.size;
       const headers = {
         "Content-Type": types[path.extname(file)] || "application/octet-stream",
         "Accept-Ranges": "bytes",
@@ -101,20 +107,23 @@ http
       const start = range ? Number(range[1]) : 0,
         end =
           range && range[2]
-            ? Math.min(+range[2], stat.size - 1)
-            : stat.size - 1;
+            ? Math.min(+range[2], size - 1)
+            : size - 1;
       if (start > end) {
-        res.writeHead(416, { "Content-Range": "bytes */" + stat.size }).end();
+        res.writeHead(416, { "Content-Range": "bytes */" + size }).end();
         return;
       }
       if (range)
         headers["Content-Range"] =
-          "bytes " + start + "-" + end + "/" + stat.size;
+          "bytes " + start + "-" + end + "/" + size;
       headers["Content-Length"] = end - start + 1;
       res.writeHead(range ? 206 : 200, headers);
       if (req.method === "HEAD") res.end();
+      else if (audio) res.end(audio.subarray(start, end + 1));
       else fs.createReadStream(file, { start, end }).pipe(res);
-    });
+    }
+    if (name.startsWith("assets/voices/")) fs.readFile(file, send);
+    else fs.stat(file, send);
   })
   .listen(port, host, () => {
     if (!pin) return console.log("Hiyori http://" + host + ":" + port);

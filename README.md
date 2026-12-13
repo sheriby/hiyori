@@ -42,7 +42,7 @@ npm start
 Open [Hiyori](http://127.0.0.1:5286/) in your browser. The desktop app needs no build step. Use the Node server for dictionary queries and audio requests.
 
 1. Start with [kana](http://127.0.0.1:5286/#kana) or [the first N5 dialogue](http://127.0.0.1:5286/#lesson/0).
-2. Each N5 lesson has six [sections](http://127.0.0.1:5286/#flash/lesson/0). The first four cover vocabulary, dialogue, grammar, listening and quizzes. Break down sentences and check reading comprehension in section five. Study conversational Japanese, listen without the transcript and practise responding in section six. Finish with the lesson quiz. Hover over a Japanese word to highlight it and double-click to look it up.
+2. Each N5 lesson has six [sections](http://127.0.0.1:5286/#flash/lesson/0). The first four cover vocabulary, dialogue, grammar, listening and quizzes. Break down sentences and check reading comprehension in section five. Study conversational Japanese, listen without the transcript and practise responding in section six. Finish with the lesson quiz. Select 单词 next to a lesson to practise its vocabulary without moving your section bookmark. Hover over a Japanese word to highlight it and double-click to look it up.
 3. Try [listening without the transcript](http://127.0.0.1:5286/#listen/0). Reveal the current line or its translation when needed.
 4. Open [practice](http://127.0.0.1:5286/#practice) for dictation, recall and quizzes. The word input converts romaji to kana. Android opens a built-in romaji keyboard by default. Tap the keyboard icon at the bottom left to use your own keyboard instead. Review mistakes after each session.
 
@@ -56,7 +56,7 @@ Appearance follows the system by default. Use the half-shaded circle in the desk
 
 The Japanese–Chinese dictionary ships in `lexicon/ja-zh.sqlite.gz`. The first desktop lookup creates a local SQLite cache in that directory. Android extracts about 80 MiB to private app storage on the first lookup, then queries the file read-only with system SQLite.
 
-Existing MP3s in The bundle includes 1,784 clips covering kana, daily sentences, voice previews and all 18 N5 lessons with the default cast. Other voices, higher levels and extended dictionary entries may need [local synthesis](docs/voicevox.md). On an Apple Silicon Mac with uv and lame installed, run `npm run voicevox:setup` to install the optional engine.
+The bundle includes 1,784 clips covering kana, daily sentences, voice previews and all 18 N5 lessons with the default cast. Kana use [WEB JAPANESE BOOKS’ Minimum Japanese recordings](https://webjapanese.com/archives/6539) (CC BY-SA) regardless of the selected voice. Shikoku Metan (standard) reads and plays dialogue A. Amehare Hau (standard) plays B. Saved voices are preserved. Choose 恢复默认声线 and save to switch to the bundled cast. Other voices, higher levels and extended dictionary entries may need [local synthesis](docs/voicevox.md). On an Apple Silicon Mac with uv and lame installed, run `npm run voicevox:setup` to install the optional engine.
 
 ## Android
 

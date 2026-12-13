@@ -6,3 +6,9 @@ for (const name of ["coast-phone", ...Array.from({length:18}, (_, i) => "cover-"
   assert.ok(fs.statSync("dist/assets/" + name + ".jpg").size > 1000);
 }
 assert.ok(!fs.existsSync("dist/assets/n5-01-09.jpg"));
+
+const { speechBytes } = require("../scripts/audio-bytes.cjs");
+for (const path of require("../assets/n5-audio.json")) {
+  const original = fs.readFileSync(path);
+  assert.ok(fs.readFileSync("dist/" + path).equals(speechBytes(original)), path);
+}

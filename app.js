@@ -854,7 +854,7 @@ function flowHeader(i, step) {
 }
 const nextButton = (i, step) =>
   link(
-    "下一步 · " + flowLabels[step] + icon("arrow"),
+    flowLabels[step] + icon("arrow"),
     stepUrl(i, step),
     "btn primary",
   );
@@ -1084,17 +1084,12 @@ const kana = KANA_GROUPS.map(([name, chs, rom], i) =>
 );
 const cast = VOICE_STYLES;
 const voiceDefaults = {
-  reader: 0,
-  a: 10,
-  b: 8,
+  reader: 2,
+  a: 2,
+  b: 10,
   speed: 1,
-  lead: 1,
   volume: 100,
 };
-// Each 24 kHz MP3 has 44 silent MPEG-2 frames before the VOICEVOX speech.
-const preRoll = (44 * 576) / 24000;
-const leads = [0, 0.5, 1];
-let lastEnded = -Infinity;
 const speeds = [0.85, 0.9, 1, 1.1, 1.2];
 function preferences() {
   const prefs = { ...voiceDefaults };
@@ -1104,7 +1099,6 @@ function preferences() {
       prefs[role] = saved[role];
   }
   if (speeds.includes(saved?.speed)) prefs.speed = saved.speed;
-  if (leads.includes(saved?.lead)) prefs.lead = saved.lead;
   if (
     Number.isInteger(saved?.volume) &&
     saved.volume >= 0 &&
@@ -1165,6 +1159,8 @@ function voiceFor(clip, prefs = voices) {
   return prefs[speakerRole(lesson, line)];
 }
 function voiceSource(clip, actor) {
+  // The 104 textbook recordings share one bundled directory across readers.
+  if (clip.startsWith("k")) actor = 0;
   clip = clip
     .replace(/^p(\d+)-/, (prefix, k) =>
       MAIN_SCENES[k] ? "s" + (Math.floor(k / 4) * 6 + (k % 4)) + "-" : prefix,
@@ -1229,8 +1225,12 @@ function showVoices() {
   draftCast = { reader: voices.reader, a: voices.a, b: voices.b };
   let role = "reader";
   const picks = new Map();
-  for (const id of Object.values(draftCast).reverse())
-    picks.set(styleById.get(id).name, id);
+  function selectCast() {
+    picks.clear();
+    for (const id of Object.values(draftCast).reverse())
+      picks.set(styleById.get(id).name, id);
+  }
+  selectCast();
   voiceDialog.innerHTML = `<form id="voice-form">
     <div class="voice-title"><div><span>VOICEVOX</span><h2>声线试听</h2></div>
     <button type="button" class="voice-close" data-do="close-voices" aria-label="关闭">×</button></div>
@@ -1241,11 +1241,11 @@ function showVoices() {
       )
       .join("")}</div>
     <div class="voice-tools">
-      <span>3 个角色 · 8 种声音</span><button type="button" aria-expanded="false">播放设置</button>
+      <button type="button" class="reset-voices">恢复默认声线</button>
+      <button type="button" aria-expanded="false">播放设置</button>
     </div>
     <div class="voice-options" hidden>
       ${choices("speed", "常用语速", speeds, (value) => value + "×")}
-      ${choices("lead", "首音保护", leads, (value) => (value ? value + " 秒" : "关闭"))}
     </div>
     <div class="voice-grid"></div>
     <div class="volume-row">
@@ -1266,7 +1266,13 @@ function showVoices() {
     <div class="voice-tones">${variants.map((v) => `<button type="button" data-do="audition:${v.id}" title="${esc(name + " · " + v.tone)}" aria-label="试听 ${esc(name + " " + toneLabel(v))}"><i>${icon("play")}</i>${esc(toneLabel(v))}</button>`).join("")}</div></section>`,
     )
     .join("");
-  $(".voice-tools button").onclick = (e) => {
+  $(".reset-voices").onclick = () => {
+    stopSound();
+    for (const key of Object.keys(roles)) draftCast[key] = voiceDefaults[key];
+    selectCast();
+    refreshRoles();
+  };
+  $(".voice-tools [aria-expanded]").onclick = (e) => {
     const options = $(".voice-options");
     options.hidden = !options.hidden;
     e.currentTarget.setAttribute("aria-expanded", String(!options.hidden));
@@ -1355,7 +1361,6 @@ function draftVoices() {
     volume: $("#voice-volume").valueAsNumber,
     ...draftCast,
     speed: +$('#voice-form [name="speed"]:checked').value,
-    lead: +$('#voice-form [name="lead"]:checked').value,
   };
 }
 voiceDialog.addEventListener("submit", (e) => {
@@ -1486,7 +1491,7 @@ function updatePlayback() {
       "linked",
       !!active && box.children[+entry.dataset.line] === active,
     );
-  if (active) followLine(box, active);
+  if (active) followLine(box, active, activeAudio.includes(","));
   syncListening();
 }
 // One speculative request at a time so a tap never waits behind a whole chapter.
@@ -1558,7 +1563,10 @@ function toggleAudio(
 ) {
   const key = ids.join(",");
   platform.stop();
-  if (activeAudio === key && activeRate === rate && activePreview === preview) {
+  // A tap on a short pronunciation always replays it, including during
+  // automatic loading.
+  const replay = ids.length === 1 && /^[wkx]/.test(key);
+  if (!replay && activeAudio === key && activeRate === rate && activePreview === preview) {
     stopSound();
     return;
   }
@@ -1595,7 +1603,6 @@ function toggleAudio(
     }
     audio.onended = () => {
       if (token !== playToken) return;
-      lastEnded = performance.now();
       if (gap && index < ids.length) gapTimer = setTimeout(next, gap * 1000);
       else next();
     };
@@ -1629,15 +1636,10 @@ function toggleAudio(
       return;
     }
     audio.src = src;
-    // Keep the lead-in on a cold start. A continuous dialogue only needs it once.
-    const warm =
-      index > 1 || (!preview && performance.now() - lastEnded < 3000);
-    const seek =
-      warm || prefs.lead === 0 ? preRoll : prefs.lead === 1 ? 0 : preRoll / 2;
     const position =
       resumeClip?.id === id && resumeClip.actor === speaker
         ? resumeClip.at
-        : seek;
+        : 0;
     if (!preview) resumeClip = null;
     if (position > 0) audio.currentTime = position;
     audio.playbackRate = rate;
@@ -2001,7 +2003,7 @@ function catalog(tools) {
       filtered
         .map(
           (i) =>
-            '<a class="tile" href="#' +
+            '<div class="lesson-entry"><a class="tile" href="#' +
             (episodes(i).length ? "lesson/" + i : stepUrl(i, nextStep(i))) +
             '"><span class="chip">' +
             lessonCover(i) +
@@ -2010,7 +2012,8 @@ function catalog(tools) {
             LESSONS[i][0] + levelTag("l", i) +
             '</h3><small lang="ja">' +
             passageText(LESSONS[i][1]) +
-            "</small></a>",
+            '</small></a><a class="lesson-words" href="#flash/course/' + i +
+            '" aria-label="' + unitName(i) + '单词">单词</a></div>',
         )
         .join("") +
       "</div>";
@@ -2381,7 +2384,7 @@ function grammarNavigation(i, section) {
     : "";
   const next = n === labels.length - 1
     ? nextButton(i, 3)
-    : btn("下一项 · " + esc(labels[n + 1]) + icon("arrow"), "pattern:" + (n + 1), "primary");
+    : btn(esc(labels[n + 1]) + icon("arrow"), "pattern:" + (n + 1), "primary");
   return {
     tabs: `<div class="explain-nav" role="group" aria-label="精讲"><div class="explain-types">${types.join("")}</div>${topics}</div>`,
     actions: link("回到课文", "lesson/" + i + "/" + n) + next,
@@ -2567,7 +2570,7 @@ function storyReader(n, sectionAction = "") {
     (local ? link("上一篇", route + "/" + i + "/" + (local - 1)) : "") +
       (local < 5
         ? link(
-            "下一篇 · " + STORIES[n + 1].label + icon("arrow"),
+            esc(STORIES[n + 1].label) + icon("arrow"),
             route + "/" + i + "/" + (local + 1),
             "btn primary",
           )
@@ -2860,7 +2863,7 @@ function listeningPlayer(i, n, session) {
     ? `<div class="actions section-next">${btn("回看精讲", "section-grammar")}${btn((reply ? "接话练习" : "本节测验") + icon("arrow"), reply ? "section-reply" : "start-section", "primary")}</div>`
     : story && local < 5
       ? link(
-          "下一篇 · " + STORIES[n + 1].label + icon("arrow"),
+          esc(STORIES[n + 1].label) + icon("arrow"),
           "listen/" + i + "/" + (local + 1),
           "btn primary",
         )
@@ -2930,10 +2933,10 @@ function syncListening() {
     (showScript ? `<div lang="ja">${passageText(jp)}</div>` : "") +
     (showTrans ? `<div class="hint">${esc(zh)}</div>` : "");
 }
-function followLine(box, line) {
+function followLine(box, line, center = false) {
   const area = box.getBoundingClientRect(),
     row = line.getBoundingClientRect();
-  if (row.top < area.top || row.bottom > area.bottom)
+  if (center || row.top < area.top || row.bottom > area.bottom)
     box.scrollTop +=
       row.top - area.top - Math.max(0, (area.height - row.height) / 2);
 }
@@ -3228,6 +3231,11 @@ function point(i) {
 }
 
 function startFlash(mode) {
+  if (mode === "course" && /^\d+$/.test(part) && PLAN[+part]) {
+    const ids = [...new Set(courseWords(+part))];
+    flash = { ids, idx: 0, flip: false, again: [], mode, lesson: +part };
+    return;
+  }
   const s = filter === "all" ? stage : STAGES.indexOf(filter);
   const ids = [
     ...new Set([
@@ -3255,22 +3263,14 @@ function flashPage() {
   }
   let f = flash,
     i = f.ids[f.idx];
-  const returnUrl = lessonWords[f.lesson]
-    ? "lesson/" + f.lesson
-    : f.mode === "saved"
-      ? "saved"
-      : "words";
-  const returnLabel = lessonWords[f.lesson]
-    ? "返回课文"
-    : f.mode === "saved"
-      ? "收藏"
-      : "返回词库";
+  const course = f.mode === "course";
+  const returnUrl = course ? "lessons" : f.mode === "saved" ? "saved" : "words";
+  const returnLabel = course ? "课程" : f.mode === "saved" ? "收藏" : "返回词库";
+  const header = back(returnLabel, returnUrl) +
+    head(course ? unitName(f.lesson) + " · 单词" : "单词记忆", "FLASHCARDS");
   if (i === undefined)
     return (
-      '<div class="narrow">' +
-      (lessonWords[f.lesson]
-        ? ""
-        : back(returnLabel, returnUrl) + head("单词记忆", "FLASHCARDS")) +
+      '<div class="narrow">' + header +
       '<div class="panel studybox"><h2>' +
       (f.ids.length ? "本组复习完成" : "当前没有待学词卡") +
       '</h2><p class="hint">' +
@@ -3280,16 +3280,14 @@ function flashPage() {
       '</p><div class="actions center">' +
       (f.again.length ? btn("再练不熟的词", "retry-flash", "primary") : "") +
       (!f.mode && f.ids.length ? btn("下一组", "new-flash") : "") +
-      (lessonWords[f.lesson]
-        ? nextButton(f.lesson, 1)
+      (course
+        ? link("阅读课文", "lesson/" + f.lesson, "btn primary")
         : link(returnLabel, returnUrl)) +
       "</div></div></div>"
     );
   return (
     '<div class="narrow">' +
-    (lessonWords[f.lesson]
-      ? ""
-      : back(returnLabel, returnUrl) + head("单词记忆", "FLASHCARDS")) +
+    header +
     '<div class="section-tools" data-speak="' +
     cardClip(i) +
     '"><span>词卡</span>' +
@@ -3567,7 +3565,6 @@ function mkQ(type, i, r = Math.random, katakana = false, lesson = null) {
   if (type === "word") {
     let w = WORDS[i];
     stem = "「" + w[0] + "」是什么意思？";
-    reading = w[0] === w[1] ? "" : esc(w[1]);
     ans = w[2];
     const meanings = new Set([ans]);
     const addFrom = (ids) => {
@@ -3871,7 +3868,7 @@ function quizPage() {
         btn("慢速 0.75×", "slow:" + q.media) +
         "</div>"
       : "") +
-    (q.reading
+    (q.type !== "word" && q.reading
       ? '<div class="quiz-media" lang="ja">' + q.reading + "</div>"
       : "") +
     '<h2 class="quiz-stem">' +
@@ -3905,7 +3902,7 @@ function quizPage() {
       .join("") +
     "</div>" +
     (ans !== undefined
-      ? '<div class="feedback"><b>' +
+      ? '<div class="feedback" data-correct="' + (ans === q.ans) + '"><b>' +
         (ans === q.ans
           ? "回答正确"
           : "正确答案为「" + mixedText(q.ans) + "」") +
@@ -4072,7 +4069,7 @@ function sources() {
     LESSONS.length +
     " 篇双语课文涵盖日本国际交流基金《彩》" +
     "入门及初级主题与原创动画制作故事" +
-    '。N5、N4 附教材与原声链接。站内配音由 VOICEVOX 合成。</p><p lang="ja">' +
+    '。N5、N4 附教材与原声链接。五十音采用 <a href="https://webjapanese.com/archives/6539">WEB JAPANESE BOOKS《Minimum Japanese》</a> 教材录音（CC BY-SA，已裁剪、调平并转码）。其他站内配音由 VOICEVOX 合成。</p><p lang="ja">' +
     [...castGroups.keys()]
       .map((name) => "VOICEVOX:" + wordLabel(name))
       .join("<br>") +
@@ -4118,7 +4115,7 @@ function checkpoint() {
   const list = app.querySelector(".scene-lines");
   const clip = !activePreview && activeClip.startsWith("s") ? activeClip : null;
   if (clip)
-    resumeClip = { id: clip, at: audio.currentTime, actor: voiceFor(clip) };
+    resumeClip = { id: clip, at: audio.currentTime, actor: voiceFor(clip), version: 2 };
   if (drill?.qs[drill.idx] && app.querySelector(".drill-input"))
     drill.qs[drill.idx].input = app.querySelector(".drill-input").value;
   const pos = {
@@ -4297,7 +4294,8 @@ function render(reset = true) {
   }
   if (restore) {
     chosenLine = restore.line;
-    resumeClip = restore.audio;
+    // Older timestamps included one second of padding. Replay that sentence from its start.
+    resumeClip = restore.audio?.version === 2 ? restore.audio : null;
     patternIndex = restore.pattern || 0;
     lastSceneIndex = restore.lastSceneIndex || 0;
     drill = restore.drill;
@@ -4426,7 +4424,7 @@ function render(reset = true) {
         platform.setupRomajiPad(input);
       }
       input?.focus({ preventScroll: true });
-      if (q.mode === "hear" && !activeClip) toggleAudio(["w" + q.w]);
+      if (q.mode === "hear" && !activeClip) toggleAudio(["w" + q.w], voices.speed, "", true);
     }
   }
   prepareChapter();
@@ -4900,7 +4898,6 @@ document.addEventListener("visibilitychange", () => {
     wordExamples.clear();
     storyIndex = sectionIndex = null;
     releaseLevels(stage);
-    lastEnded = -Infinity;
     stopSound();
   }
 });

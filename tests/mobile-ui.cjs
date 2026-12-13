@@ -66,7 +66,8 @@ const { lookup } = require("../scripts/voice-data.cjs");
       paths => paths.filter(p => !mobileAudio.source(p)), n5,
     );
     assert.equal(missing.length, 0, "Missing offline audio " + missing.slice(0, 3));
-    assert.ok(await page.evaluate(() => bundledAudio.every(p => !p.includes("/x"))));
+    assert.deepEqual(await page.evaluate(() => [...bundledAudio].sort()), n5,
+      "Only the course manifest is packaged, even with a populated synthesis cache");
     await page.evaluate(() => location.hash = "dictionary");
     const search = page.locator("#app .lex input");
     await search.fill("天気");

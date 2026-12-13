@@ -24,8 +24,11 @@ function speechText(text) {
   );
 }
 function cacheClip(clip) {
-  if (!/^[sgpld]/.test(clip)) return clip;
+  if (/^x\d{7}$/.test(clip)) return clip + "_level1";
+  if (!/^[wsgpld]/.test(clip)) return clip;
   clips ??= courseClips();
+  if (clip.startsWith("w") && clips.get(clip)?.[1].length <= 4)
+    return clip + "_level1";
   return revised.has(clip) ? clip + "_rise1" : clip;
 }
 function courseClips() {

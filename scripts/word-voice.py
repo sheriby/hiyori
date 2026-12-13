@@ -13,8 +13,6 @@ from voicevox_core.blocking import Onnxruntime, OpenJtalk, Synthesizer, VoiceMod
 
 project = Path(__file__).resolve().parents[1]
 runtime = project / ".voicevox"
-voices = project / "assets" / "voices"
-intro = (voices / "2/sample.mp3").read_bytes()[: 44 * 240]
 lame = shutil.which("lame") or "/opt/homebrew/bin/lame"
 library = next(runtime.glob("voicevox_onnxruntime-*/lib/libvoicevox_onnxruntime.dylib"))
 ort = Onnxruntime.load_once(filename=str(library))
@@ -47,6 +45,10 @@ def synthesize(actor, number, word, kana, pack):
     ensure_model(pack)
     text = word if word == kana or reading(word) == reading(kana) else kana
     query = engine.create_audio_query(text, actor)
+    # Metan nearly whispers sentence-initial うん before a full stop.
+    # Use the standalone reading while keeping the original pause.
+    if actor == 2 and text.startswith("うん。"):
+        query.accent_phrases[0].moras = engine.create_audio_query("うん", actor).accent_phrases[0].moras
     if number.startswith(("w", "k")):
         query.speed_scale = 0.9
     elif number.startswith("s"):
@@ -64,7 +66,16 @@ def synthesize(actor, number, word, kana, pack):
     peak = np.max(np.abs(samples))
     if peak < 100:
         raise ValueError("silent clip")
-    pcm = (samples * min(4, 27200 / peak)).astype("<i2")
+    gain = min(4, 27200 / peak)
+    # A single transient can dominate a short word. Match its strongest
+    # 100 ms to normal speech and gently limit the remaining peaks.
+    if number.startswith(("w", "x", "s")) and len(kana) <= 4:
+        frames = samples[:samples.size // 240 * 240].reshape(-1, 240)
+        voice = np.sort(np.sqrt(np.mean(frames ** 2, axis=1)))[-10:].mean()
+        if voice * gain < 4800:
+            samples = 29000 * np.tanh(samples * (6800 / voice) / 29000)
+            gain = 1
+    pcm = (samples * gain).astype("<i2")
     mp3 = subprocess.run(
         [lame, "--silent", "-r", "-s", "24", "-m", "m", "-b", "80", "-", "-"],
         input=pcm.tobytes(), capture_output=True, check=True,
@@ -72,7 +83,7 @@ def synthesize(actor, number, word, kana, pack):
     if len(mp3) < 1800 or len(mp3) % 240:
         raise ValueError("bad encoding")
     temp = output.with_suffix(f".{os.getpid()}.part")
-    temp.write_bytes(intro + mp3)
+    temp.write_bytes(mp3)
     os.replace(temp, output)
 
 

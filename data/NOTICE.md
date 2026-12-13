@@ -6,6 +6,8 @@ N3 与 N2 词条根据 JMdict ID 匹配 [Tomoshi 开放词典](https://github.co
 
 N5 与 N4 的原创对话参考日本国际交流基金《彩》的生活主题，课文页附相应的 [入门](https://www.irodori.jpf.go.jp/starter/pdf.html)、[初级 1](https://www.irodori.jpf.go.jp/elementary01/pdf.html) 或 [初级 2](https://www.irodori.jpf.go.jp/elementary02/pdf.html) 教材和原声链接。
 
+五十音的 104 个片段（`assets/voices/0/k*-*.mp3`）来自 WEB JAPANESE BOOKS 的 [Minimum Japanese 第二版（2022）](https://webjapanese.com/archives/6539)，原作者标注 CC BY-SA。日和从该站 `/sound/50/` 获取录音，裁剪静音、调整音量、转为单声道 MP3 。改编录音按 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 共享。文件名使用课程罗马音，ぢ、づ 对应 di、du，じ 对应 ji。
+
 站内合成语音使用 [VOICEVOX](https://voicevox.hiroshiba.jp/)。
 
 [官方模型与各角色使用条款](https://github.com/VOICEVOX/voicevox_vvm)

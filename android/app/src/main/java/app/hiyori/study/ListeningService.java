@@ -45,10 +45,7 @@ public class ListeningService extends MediaSessionService {
             MediaMetadata metadata = new MediaMetadata.Builder()
                 .setTitle(intent.getStringExtra("title"))
                 .setArtist("hiyori · " + (i + 1) + " / " + clips.length).build();
-            // Keep the Bluetooth lead-in on first play only.
-            player.addMediaItem(new MediaItem.Builder().setUri(uri).setMediaMetadata(metadata)
-                .setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder()
-                    .setStartPositionMs(i == intent.getIntExtra("index", 0) ? 0 : 1056).build()).build());
+            player.addMediaItem(new MediaItem.Builder().setUri(uri).setMediaMetadata(metadata).build());
         }
         player.seekToDefaultPosition(intent.getIntExtra("index", 0));
         player.setPlaybackSpeed(intent.getFloatExtra("speed", 1f));
