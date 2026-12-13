@@ -3,6 +3,7 @@ const fs = require("node:fs");
 const esbuild = require("esbuild");
 require("./build-core.cjs");
 const out = "dist";
+const android = process.argv.includes("--android");
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out + "/assets", { recursive: true });
 for (const file of [
@@ -18,8 +19,7 @@ for (const file of [
   "assets/study.jpg",
   "assets/checklist.svg",
   "assets/saved-book.svg",
-  "assets/n5-01-09.jpg",
-  "assets/n5-10-18.jpg",
+  ...(android ? [] : ["assets/n5-01-09.jpg", "assets/n5-10-18.jpg"]),
   "assets/illustrations.md",
 ])
   fs.cpSync(file, out + "/" + file, {
@@ -28,6 +28,7 @@ for (const file of [
   });
 esbuild.buildSync({
   entryPoints: ["mobile/main.js"],
+  define: { ANDROID_ART: String(android) },
   outfile: out + "/mobile.js",
   bundle: true,
   platform: "browser",
@@ -109,3 +110,18 @@ fs.appendFileSync(
   fs.readFileSync("mobile/study.css"),
 );
 fs.appendFileSync(out + "/data/mobile.css", fs.readFileSync("mobile/practice.css"));
+if (android) {
+  require("node:child_process").execFileSync("java", [
+    "-Djava.awt.headless=true", "scripts/AndroidArt.java",
+  ]);
+  fs.appendFileSync(out + "/data/mobile.css", `
+@media (max-width: 432px) {
+  #app .dashboard .hero {
+    background-image: linear-gradient(20deg, #071930ed, #10254666 40%, transparent 66%), url("../assets/coast-phone.jpg");
+  }
+}
+#app .album.n5-cover { background-size: cover; }
+` + Array.from({ length: 18 }, (_, i) =>
+    `#app .album[data-cover="${i}"] { background-image: url("../assets/cover-${i}.jpg"); }`
+  ).join("\n"));
+}

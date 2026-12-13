@@ -144,7 +144,10 @@ export function layout() {
     cover.className = "album";
     const lesson = flowState().i;
     const art = lesson % 5;
-    if (owners.l[lesson] === 0) {
+    if (ANDROID_ART && owners.l[lesson] === 0) {
+      cover.classList.add("n5-cover");
+      cover.dataset.cover = lesson;
+    } else if (owners.l[lesson] === 0) {
       const cell = lesson % 9;
       cover.classList.add("n5-cover", lesson < 9 ? "first-half" : "second-half");
       cover.style.backgroundPosition = `${(cell % 3) * 50}% ${Math.floor(cell / 3) * 50}%`;
