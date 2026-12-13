@@ -3346,16 +3346,7 @@ function skillsDue() {
     .sort((a, b) => db.skills[a.mode][a.w].due - db.skills[b.mode][b.w].due);
 }
 function drillWord({ mode, w }) {
-  const [jp, kana, zh] = WORDS[w];
-  return {
-    mode,
-    w,
-    stem: mode === "hear" ? "听音写出单词" : zh,
-    hint: mode === "hear" ? "" : kana[0] + "…",
-    answer: jp,
-    also: [kana],
-    why: kana + " · " + zh,
-  };
+  return HiyoriCore.wordQuestion(mode, w, WORDS[w]);
 }
 function arrangeFrame(q) {
   if (q.mode === "order") {
@@ -3421,8 +3412,7 @@ function newDrill(mode) {
   }
   return { mode, qs, idx: 0, score: 0, used: [] };
 }
-const isWordInput = (q) => q.mode === "hear" || q.mode === "recall";
-const usesKatakana = (q) => /^[ァ-ヶー]+$/.test(WORDS[q.w][1]);
+const { isWordInput, usesKatakana } = HiyoriCore;
 function drillPage() {
   const local = arg === "lesson" && /^(?:[0-9]|1[0-7])$/.test(part);
   const mode = local
@@ -3461,21 +3451,22 @@ function drillPage() {
  ${controls}
  ${answered ? `<div class="drill-result"><b>${q.ok ? "正确" : "参考答案"}　${passageText(q.answer)}</b>${q.w != null ? aud("w" + q.w) : ""}<p>${mixedText(q.why)}</p>${q.w != null ? storyExample(q.w) : ""}</div><div class="actions center">${btn("继续", "drill-next", "primary")}</div>` : `<div class="actions center">${q.mode === "recall" ? btn("提示", "drill-hint") : ""}${btn("不会", "drill-skip")}${btn("检查", "drill-check", "primary")}</div>`}</section></div>`;
 }
+function moveDrillTile(button, index, place) {
+  if (!HiyoriCore.moveTile(drill, index, place)) return;
+  const target = app.querySelector(place ? ".tiles.placed" : ".tiles:not(.placed)");
+  const next = place ? null : Array.from(target.children).find(
+    item => Number(item.dataset.do.split(":")[1]) > index,
+  );
+  button.dataset.do = (place ? "tile-out:" : "tile-in:") + index;
+  target.insertBefore(button, next || null);
+}
 function checkDrill(skip) {
-  const d = drill,
-    q = d.qs[d.idx];
-  if (!q || q.ok != null) return;
-  q.input =
-    q.mode === "order"
-      ? d.used.map((k) => q.tiles[k]).join("")
-      : app.querySelector(".drill-input").value;
-  if (isWordInput(q)) q.input = Romaji.convert(q.input, usesKatakana(q));
-  if (!skip && !q.input.trim()) {
-    toast("先输入答案");
-    return;
-  }
-  q.ok = !skip && Drills.accepts(q, q.input);
-  if (q.ok) d.score++;
+  const result = HiyoriCore.gradeDrill(
+    drill, app.querySelector(".drill-input")?.value ?? "", skip, Romaji.convert, Drills.accepts,
+  );
+  if (result === "empty") toast("先输入答案");
+  if (result !== "graded") return;
+  const q = drill.qs[drill.idx];
   if (q.w != null) {
     trackWord(q.w, q.ok);
     schedule(db.skills[q.mode], q.w, q.ok);
@@ -4480,13 +4471,9 @@ document.addEventListener("click", (e) => {
     n = Number(id);
   switch (action) {
     case "tile-in":
-    case "tile-out": {
-      const d = drill;
-      if (action === "tile-in") d.used.push(n);
-      else d.used = d.used.filter((k) => k !== n);
-      render(false);
+    case "tile-out":
+      moveDrillTile(el, n, action === "tile-in");
       break;
-    }
     case "drill-skip":
     case "drill-check":
       checkDrill(action === "drill-skip");
@@ -4505,15 +4492,7 @@ document.addEventListener("click", (e) => {
       render(false);
       break;
     case "drill-retry":
-      drill = {
-        ...drill,
-        score: 0,
-        used: [],
-        idx: 0,
-        qs: drill.qs
-          .filter((q) => !q.ok)
-          .map((q) => ({ ...q, ok: null, input: "" })),
-      };
+      drill = HiyoriCore.retryDrill(drill);
       render(false);
       break;
     case "voices":
