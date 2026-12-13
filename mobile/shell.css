@@ -419,7 +419,7 @@ body dialog::backdrop {
   color: var(--text-dark, #171719);
 }
 .sheet-content section button + button {
-  border-top: 1px solid #eee;
+  border-top: 1px solid var(--line-dark, #eee);
 }
 .sheet-content button .icon {
   color: var(--accent-text, #007aff);

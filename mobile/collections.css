@@ -208,7 +208,7 @@
   color: var(--text-dark, #17171a);
 }
 #app .daily-drill + .panel .actions a + a {
-  border-top: 1px solid #eee;
+  border-top: 1px solid var(--line-dark, #eee);
 }
 #app .daily-drill + .panel .icon:first-child,
 #app .drill-grid .icon:first-child {

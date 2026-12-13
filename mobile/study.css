@@ -194,7 +194,7 @@
   margin: 0;
   white-space: normal;
   line-height: 1.6;
-  border-bottom: 1px solid #eee;
+  border-bottom: 1px solid var(--line-dark, #eee);
   border-radius: 0;
 }
 #app .story-panel .scene-lines {
@@ -338,7 +338,7 @@
 }
 #app .reading-desk .glossary,
 #app .reading-desk .detail-pane {
-  border: 1px solid #eee;
+  border: 1px solid var(--line-dark, #eee);
 }
 #app .listening .player-space {
   display: block;

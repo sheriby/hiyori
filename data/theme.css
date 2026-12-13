@@ -73,3 +73,13 @@
 }
 #theme-dialog > button:hover { background: var(--surface-raised, #f5f7fb); }
 #theme-dialog > button[aria-pressed=true] { background: var(--soft); color: var(--blue); }
+
+/* The stationery sprite is printed on near-white paper. Remove the paper
+   before blending the coloured strokes into dark surfaces. */
+:root[data-theme="dark"] .desktop .daily-drill::before,
+:root[data-theme="dark"] #app .daily-drill::after,
+:root[data-theme="dark"] #app .saved-tools + .empty::before,
+:root[data-theme="dark"] .stationery {
+  filter: brightness(1.035) invert(1) hue-rotate(180deg) brightness(1.9) saturate(1.25);
+  mix-blend-mode: screen;
+}

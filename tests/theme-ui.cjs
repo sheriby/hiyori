@@ -16,6 +16,12 @@ const { chromium } = require("playwright");
     const scheme = () => page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
     await page.goto(process.env.HIYORI_URL || (mobile ? "http://127.0.0.1:5299/" : "http://127.0.0.1:5286/"));
     assert.equal(await scheme(), "dark");
+    await page.evaluate(() => location.hash = "practice");
+    const art = page.locator(".daily-drill");
+    await art.waitFor();
+    const blend = () => art.evaluate((el, pseudo) =>
+      getComputedStyle(el, pseudo).mixBlendMode, mobile ? "::after" : "::before");
+    assert.equal(await blend(), "screen");
     async function choose(label) {
       if (mobile) await page.click(".profile-menu");
       await page.getByRole("button", { name: /外观/ }).click();
@@ -24,6 +30,7 @@ const { chromium } = require("playwright");
     await choose("浅色");
     await page.reload();
     assert.equal(await scheme(), "light");
+    assert.equal(await blend(), "normal");
     await choose("深色");
     await page.emulateMedia({ colorScheme: "light" });
     assert.equal(await scheme(), "dark");
