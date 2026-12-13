@@ -92,6 +92,37 @@ const { chromium } = require("playwright");
       assert.equal(await book.getAttribute("src"), "assets/saved-book.svg");
       if (mobile) assert.ok(await empty.locator('a[href="#lessons"]').isVisible());
     }
+    if (mobile) {
+      const nav = page.locator("#nav");
+      for (const reducedMotion of ["no-preference", "reduce"]) {
+        await page.emulateMedia({reducedMotion, colorScheme: reducedMotion === "reduce" ? "light" : "dark"});
+        const result = await nav.evaluate(async el => {
+          const next = el.querySelector('a[href="#home"]');
+          const before = next.getBoundingClientRect().x;
+          getComputedStyle(el, "::before").transform;
+          await new Promise(resolve => {
+            window.addEventListener("hashchange", resolve, {once:true});
+            next.click();
+          });
+          const slides = el.getAnimations({subtree:true}).filter(a => a.transitionProperty === "transform");
+          await Promise.all(slides.map(a => a.finished));
+          return [slides.length, next.getBoundingClientRect().x - before];
+        });
+        assert.deepEqual(result, [reducedMotion === "reduce" ? 0 : 1, 0]);
+        for (const target of ["practice", "lessons", "saved"])
+          await nav.locator('a[href="#' + target + '"]').tap();
+        await nav.locator('a.active[href="#saved"]').waitFor();
+        const delta = await nav.evaluate(async el => {
+          await Promise.allSettled(el.getAnimations({subtree:true}).map(a => a.finished));
+          const pill = getComputedStyle(el, "::before");
+          const x = parseFloat(pill.left) + new DOMMatrix(pill.transform).m41;
+          const active = el.querySelector(".active").getBoundingClientRect();
+          return Math.abs(x + el.getBoundingClientRect().left - active.left) +
+            Math.abs(parseFloat(pill.width) - active.width);
+        });
+        assert.ok(delta < 1, "Pill lands under the last tapped item");
+      }
+    }
     await page.evaluate(() => location.hash = "train/recall");
     assert.ok(await navItem.evaluate(el => el.isConnected), "Keep the navigation mounted");
     const field = page.locator(".drill-input");

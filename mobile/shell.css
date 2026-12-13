@@ -84,7 +84,10 @@ body:not(:has(main.study)) #nav {
   width: min(calc(100% - 32px), 460px);
   height: 68px;
   display: flex;
-  padding: 5px;
+  --nav-inset: 5px;
+  --nav-gap: 6px;
+  padding: var(--nav-inset);
+  gap: var(--nav-gap);
   border-radius: 38px;
   box-shadow:
     0 6px 30px #1b223421,
@@ -95,7 +98,23 @@ body:not(:has(main.study)) #nav {
   border: none;
   z-index: 30;
 }
+/* The four equal links stay in place while one shared background moves. */
+body #nav:has(.active)::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset: var(--nav-inset) auto var(--nav-inset) var(--nav-inset);
+  width: calc((100% - 2 * var(--nav-inset) - 3 * var(--nav-gap)) / 4);
+  border-radius: 32px;
+  background: var(--nav-highlight, #ebf3ff);
+  transform: translateX(calc(var(--nav-index, 0) * (100% + var(--nav-gap))));
+}
+body #nav:has(.active:nth-child(2)) { --nav-index: 1; }
+body #nav:has(.active:nth-child(3)) { --nav-index: 2; }
+body #nav:has(.active:nth-child(4)) { --nav-index: 3; }
 body #nav .navlink {
+  position: relative;
+  background: transparent;
   display: flex;
   flex: 1;
   height: 100%;
@@ -109,7 +128,6 @@ body #nav .navlink {
   padding: 0;
 }
 body #nav .active {
-  background: var(--accent-soft, #ebf3ff);
   color: var(--accent-text, #007aff);
 }
 body #nav .icon {
@@ -467,8 +485,13 @@ body #app:not(.study):has(.lex input:focus) {
   #app :is(.session-summary, .feedback, .drill-result, .word-card .meaning) {
     animation: arrive 170ms ease-out;
   }
-  #app :is(.linkbtn, .round, .transport button, .btn, .option),
+  #nav::before {
+    transition: transform 260ms cubic-bezier(.22, .8, .25, 1);
+  }
   #nav .navlink {
+    transition: scale 120ms ease-out, color 160ms ease-out;
+  }
+  #app :is(.linkbtn, .round, .transport button, .btn, .option) {
     transition: scale 120ms ease-out, background-color 140ms;
   }
   #app :is(.linkbtn, .round, .transport button, .btn, .option):active,
