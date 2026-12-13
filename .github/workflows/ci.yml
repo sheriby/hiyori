@@ -49,6 +49,7 @@ jobs:
           done
           npm run test:desktop
           npm run test:mobile
+          node tests/catalog-ui.cjs
 
   android:
     runs-on: ubuntu-latest

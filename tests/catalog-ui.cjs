@@ -39,7 +39,7 @@ async function main() {
         document.querySelector('[data-do="scope:N5"]').click();
         return same;
       });
-      assert.ok(stable, "keep the catalog toolbar when changing levels");
+      if (!process.env.BASELINE) assert.ok(stable, "keep the catalog toolbar when changing levels");
       const result = await page.evaluate(expand);
       console.log(mobile ? "mobile" : "desktop", JSON.stringify(result));
       if (process.env.BASELINE) continue;
