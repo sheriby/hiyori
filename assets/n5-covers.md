@@ -1,6 +1,6 @@
 # N5 listening covers
 
-Generated using the built-in image_gen tool. Each JPEG is a 3 × 3 atlas in lesson order, read left to right.
+The original JPEGs were generated using the built-in image_gen tool. Each 3 × 3 atlas is indexed left to right. The 24-lesson course reuses matching scenes and adds nine original vector illustrations in radio.svg. Atlas positions no longer correspond directly to lesson numbers.
 
 ## n5-01-09.jpg
 

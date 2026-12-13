@@ -10,7 +10,7 @@
 
 [简体中文](README_CN.md) · [Android guide](ANDROID.md) · [Data credits](data/NOTICE.md)
 
-Hiyori is a local-first Japanese learning app for Chinese speakers. Start with kana, then follow a course from N5 through N2. Each level has 18 lessons. N5 has the most detailed material, with 108 scenes and 840 lines of Japanese.
+Hiyori is a local-first Japanese learning app for Chinese speakers. Start with kana, then follow a course from N5 through N2. There are 78 lessons. [N5](docs/n5/v2/README.md) has 24 lessons in eight units, with 144 sections. N4, N3 and N2 have 18 lessons each.
 
 **N5 works out of the box.** The default voices and offline dictionary are included. No account is required.
 
@@ -42,7 +42,7 @@ npm start
 Open [Hiyori](http://127.0.0.1:5286/) in your browser. The desktop app needs no build step. Use the Node server for dictionary queries and audio requests.
 
 1. Start with [kana](http://127.0.0.1:5286/#kana) or [the first N5 dialogue](http://127.0.0.1:5286/#lesson/0).
-2. Each N5 lesson has six [sections](http://127.0.0.1:5286/#flash/lesson/0). The first four cover vocabulary, dialogue, grammar, listening and quizzes. Break down sentences and check reading comprehension in section five. Study conversational Japanese, listen without the transcript and practise responding in section six. Finish with the lesson quiz. Open [Courses](http://127.0.0.1:5286/#lessons) to see progress and reviews by unit. Choose a lesson to open its sections, vocabulary (整课单词), text (课文) or quiz (整课测验). Practising the full vocabulary list preserves your section bookmark. Hover over a Japanese word to highlight it and double-click to look it up.
+2. Each N5 lesson has six [sections](http://127.0.0.1:5286/#flash/lesson/0). The first four cover vocabulary, dialogue, grammar, listening and eight-question quizzes. In section five, read the text, answer questions and study the explanations. Practise three spoken replies in section six. Each lesson ends with a 20-question quiz. Each three-lesson unit has a 12-question review. Open [Courses](http://127.0.0.1:5286/#lessons) to see progress and reviews by unit. Choose a lesson to open its sections, vocabulary (整课单词), text (课文) or quiz (整课测验). Practising the full vocabulary list preserves your section bookmark. Hover over a Japanese word to highlight it and double-click to look it up.
 3. Try [listening without the transcript](http://127.0.0.1:5286/#listen/0). Reveal the current line or its translation when needed.
 4. Open [practice](http://127.0.0.1:5286/#practice) for dictation, recall and quizzes. The word input converts romaji to kana. Android opens a built-in romaji keyboard by default. Tap the keyboard icon at the bottom left to use your own keyboard instead. Review mistakes after each session.
 
@@ -56,7 +56,7 @@ Appearance follows the system by default. Use the half-shaded circle in the desk
 
 The Japanese–Chinese dictionary ships in `lexicon/ja-zh.sqlite.gz`. The first desktop lookup creates a local SQLite cache in that directory. Android extracts about 80 MiB to private app storage on the first lookup, then queries the file read-only with system SQLite.
 
-The bundle includes 1,784 clips covering kana, daily sentences, voice previews and all 18 N5 lessons with the default cast. Kana use [WEB JAPANESE BOOKS’ Minimum Japanese recordings](https://webjapanese.com/archives/6539) (CC BY-SA) regardless of the selected voice. Shikoku Metan (standard) reads and plays dialogue A. Amehare Hau (standard) plays B. Saved voices are preserved. Choose 恢复默认声线 and save to switch to the bundled cast. Other voices, higher levels and extended dictionary entries may need [local synthesis](docs/voicevox.md). On an Apple Silicon Mac with uv and lame installed, run `npm run voicevox:setup` to install the optional engine.
+The bundle includes 2,769 clips covering kana, daily sentences, voice previews and all 24 N5 lessons with the default cast. Kana use [WEB JAPANESE BOOKS’ Minimum Japanese recordings](https://webjapanese.com/archives/6539) (CC BY-SA) regardless of the selected voice. Shikoku Metan (standard) reads and plays dialogue A. Amehare Hau (standard) plays B. Saved voices are preserved. Choose 恢复默认声线 and save to switch to the bundled cast. Other voices, higher levels and extended dictionary entries may need [local synthesis](docs/voicevox.md). On an Apple Silicon Mac with uv and lame installed, run `npm run voicevox:setup` to install the optional engine.
 
 ## Android
 
