@@ -64,6 +64,7 @@ HIYORI_URL=http://127.0.0.1:5299/ npm run test:mobile
 
 ## 项目工作流
 
+- 编写、改写或审校课程时使用 [日和备课](.agents/skills/hiyori-lesson-prep/SKILL.md)，按课节核对教学顺序、题目依据与接话信息。
 - 变更行为前参考 [测试驱动开发](.agents/skills/hiyori-tdd/SKILL.md)，先确认目标断言失败，再实现与回归。
 - 每次提交前参考 [提交信息](.agents/skills/hiyori-commit-message/SKILL.md)，按功能划分提交并写明验证边界。
 - 准备版本时参考 [发布流程](.agents/skills/hiyori-release/SKILL.md)。代码推送与公开发版分别处理。
