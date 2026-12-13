@@ -220,16 +220,30 @@ const groupCount = (s) =>
 
 const courseWords = (i) => PLAN[i].flatMap((row) => row[0]);
 const courseGrammar = (i) => [...new Set(PLAN[i].flatMap((row) => row[1]))];
+// Browsing a section or previewing its text must not move the study bookmark.
+let browsingSection = null, previewReading = false;
 function nextGroup(i) {
+  if (browsingSection?.i === i) return browsingSection.n;
   const b = db.groups[i];
-  return b?.active ?? PLAN[i].findIndex((_, j) => !passed(i).includes(j));
+  const pending = j => !passed(i).includes(j);
+  const started = j => pending(j) && b?.sessions[j]?.pos > 0;
+  if (b?.active != null && started(b.active)) return b.active;
+  const resume = PLAN[i].findIndex((_, j) => started(j));
+  return resume >= 0 ? resume : PLAN[i].findIndex((_, j) => pending(j));
 }
 function groupSession(i) {
   const b = (db.groups[i] ??= { passed: [], sessions: {} });
   const n = nextGroup(i);
   if (n < 0) return null;
-  b.active = n;
   return (b.sessions[n] ??= { pos: 0, flip: false });
+}
+function rememberSection(i) {
+  const n = nextGroup(i);
+  if (n < 0 || passed(i).includes(n)) return;
+  db.groups[i].active = n;
+  const s = owners.l[i];
+  db.history[s] = { i, step: 0 };
+  if (stage !== s) selectStage(s);
 }
 function groupHead(i, n, tools = "") {
   return (
@@ -275,7 +289,7 @@ function passageExample(k, id) {
   );
 }
 function passageToolbar(i, n, b) {
-  if (b.preview || b.pos >= PLAN[i][n][0].length)
+  if (previewReading || b.pos >= PLAN[i][n][0].length)
     return "";
   return (
     '<div class="narrow section-tools"><span>第 ' +
@@ -372,7 +386,7 @@ function passagePage(i, n, b) {
     lines = PASSAGES[k],
     dialog = isDialogue(k);
   const ids = ws.filter((id) => lines.some((row) => row[2][id]));
-  const action = b.preview
+  const action = previewReading
     ? btn("返回学习", "close-reading", "primary")
     : btn("语法精讲" + icon("arrow"), "section-grammar", "primary");
   if (episodes(i).length) return storyReader(i * 6 + n, action);
@@ -495,7 +509,7 @@ function groupPage(i) {
     const next =
       finished(i) && LESSONS[i + 1]
         ? link("下一课", stepUrl(i + 1, nextStep(i + 1)), "btn primary")
-        : nextButton(i, 1);
+        : nextButton(i, nextStep(i));
     return (
       groupHead(i, n) +
       '<div class="panel narrow studybox"><h2>本课所有小节已完成</h2><p class="hint">' +
@@ -511,7 +525,7 @@ function groupPage(i) {
   const header = groupHead(i, n, b.quiz ? "" : passageToolbar(i, n, b));
   quiz = b.quiz || null;
   if (quiz) return header + quizPage();
-  if (b.preview) return header + passagePage(i, n, b);
+  if (previewReading) return header + passagePage(i, n, b);
   // Older sessions counted grammar cards after the last word.
   if (b.pos >= total) {
     if (b.phase === "grammar")
@@ -628,6 +642,7 @@ function learnNext(i, ok) {
     b = groupSession(i);
   const [ids] = PLAN[i][n];
   if (b.pos >= ids.length) return;
+  rememberSection(i);
   trackWord(ids[b.pos], ok);
   scheduleWord(ids[b.pos], ok);
   b.pos++;
@@ -639,19 +654,22 @@ function learnNext(i, ok) {
 }
 function afterGroupAnswer(i) {
   const b = db.groups[i],
-    n = b.active,
+    n = nextGroup(i),
     q = quiz.qs[quiz.idx];
+  rememberSection(i);
   if (quiz.answers[quiz.idx] !== q.ans) {
     quiz.qs.push({ ...q, opts: shuffled(q.opts) });
   }
   quiz.idx++;
   lastSpeak = "";
   if (quiz.idx === quiz.qs.length) {
-    if (!b.passed.includes(n)) b.passed.push(n);
+    const review = b.passed.includes(n);
+    if (!review) b.passed.push(n);
     delete b.sessions[n];
-    delete b.active;
-    if (studied(i)) {
-      db.history[stage] = { i, step: 1 };
+    browsingSection = null;
+    if (b.active === n) delete b.active;
+    if (!review && studied(i)) {
+      db.history[owners.l[i]] = { i, step: 4 };
       if (finished(i)) advanceCourse(i);
     }
     toast("第 " + (n + 1) + " 节已完成");
@@ -664,20 +682,24 @@ function advanceCourse(i) {
   if (db.history[owners.l[i]]?.i === i) delete db.history[owners.l[i]];
   if (LESSONS[i + 1] && !finished(i + 1)) {
     const s = owners.l[i + 1];
-    if (!db.history[s] || db.history[s].i !== i + 1)
-      db.history[s] = { i: i + 1, step: 0 };
+    if (!db.history[s]) db.history[s] = { i: i + 1, step: 0 };
     selectStage(s);
   }
 }
 
 function nextUnit(s = stage) {
   const saved = db.history[s];
-  if (saved && !finished(saved.i)) return saved.i;
-  return inStage("l", s).find((i) => !finished(i)) ?? offsets[s].l;
+  // Legacy history also stored the last resource opened. Prefer real section work.
+  const pending = inStage("l", s).filter(i => !finished(i));
+  const hasWork = i => passed(i).length ||
+    Object.values(db.groups[i]?.sessions || {}).some(b => b.pos || b.quiz);
+  const current = saved && pending.includes(saved.i) ? saved.i : null;
+  if (current != null && hasWork(current)) return current;
+  return pending.find(hasWork) ?? (saved?.step === 0 ? current : null) ?? pending[0] ?? offsets[s].l;
 }
 function nextStep(i) {
-  if (!studied(i)) return 0;
-  return db.history[owners.l[i]]?.i === i ? db.history[owners.l[i]].step : 1;
+  if (finished(i)) return 1;
+  return studied(i) ? 4 : 0;
 }
 const flowLabels = ["分节学", "课文", "精讲", "盲听", "测验"];
 function stepUrl(i, step = 0) {
@@ -706,7 +728,7 @@ function flowState() {
 function visited(i, step) {
   if (step === 4) return db.done.includes(i);
   if (step === 0) return studied(i);
-  return Boolean(db.visited?.[i] & (1 << step));
+  return false;
 }
 function flowHeader(i, step) {
   return (
@@ -1668,6 +1690,15 @@ function homeWeak() {
     })
     .join("")}</section>`;
 }
+function sectionLabel(i) {
+  const n = nextGroup(i);
+  const session = db.groups[i]?.sessions[n];
+  const phase = session?.quiz ? "测验"
+    : session?.phase === "listen" ? "盲听"
+    : session?.phase === "grammar" ? "精讲"
+    : session?.pos >= PLAN[i][n][0].length ? "课文" : "单词";
+  return "继续第 " + (n + 1) + " 节 · " + phase;
+}
 function home() {
   const i = nextUnit(),
     step = nextStep(i),
@@ -1678,8 +1709,8 @@ function home() {
   const label = done
     ? "重新学习"
     : step === 0
-      ? db.history[stage]?.i === i || n
-        ? "继续第 " + (nextGroup(i) + 1) + " 节"
+      ? db.history[stage]?.i === i || n || db.groups[i]?.active != null
+        ? sectionLabel(i)
         : "开始学习"
       : "继续" + flowLabels[step];
   const di = indexDay() % (offsets[stage].g + catalogues[stage][1].length),
@@ -2715,6 +2746,7 @@ function selectSentence(index) {
   listening.index = index;
   if (listening.session) {
     listening.session.sentence = index;
+    rememberSection(+part);
     save();
   }
   if (!activeClip) prepareChapter();
@@ -3810,6 +3842,7 @@ function recordAnswer(j) {
   if (!q || quiz.answers[quiz.idx] !== undefined || q.opts[j] === undefined)
     return;
   const a = q.opts[j];
+  if (quiz.type === "group") rememberSection(+part);
   quiz.answers.push(a);
   const topic = topicOf(q);
   if (topic) Insights.track(db.weak, topic, a === q.ans);
@@ -4123,6 +4156,8 @@ function render(reset = true) {
   if (old !== route + "/" + arg + "/" + part) {
     stopSound();
     resumeClip = null;
+    browsingSection = null;
+    previewReading = false;
     query = "";
     limit = 30;
     quiz = null;
@@ -4148,21 +4183,6 @@ function render(reset = true) {
     quiz = restore.quiz;
   }
   const flow = flowState();
-  if (flow && reset) {
-    const s = owners.l[flow.i];
-    if (stage !== s) {
-      stage = s;
-      filter = STAGES[stage];
-      rememberLevel();
-      const u = new URL(location.href);
-      u.searchParams.set("stage", STAGES[s]);
-      history.replaceState(null, "", u.href);
-    }
-    db.visited ??= {};
-    if (flow.step > 0) db.visited[flow.i] |= 1 << flow.step;
-    if (!finished(flow.i)) db.history[s] = flow;
-    save();
-  }
   scene = nextUnit();
   const navs = [
       ["home", "grid", "首页"],
@@ -4626,12 +4646,8 @@ document.addEventListener("click", (e) => {
       break;
     case "open-reading":
     case "close-reading": {
-      const b = groupSession(+part);
-      b.preview = action === "open-reading";
-      showTrans = false;
-      showRuby = true;
+      previewReading = action === "open-reading";
       stopSound();
-      save();
       render(false);
       break;
     }
@@ -4643,6 +4659,7 @@ document.addEventListener("click", (e) => {
       stopSound();
       if (listening) window.mobileAudio?.stop();
       listening = null;
+      rememberSection(i);
       if (action === "start-section") b.quiz = groupTest(i, section);
       else b.phase = action.slice("section-".length);
       if (action === "section-listen") {
@@ -4671,11 +4688,10 @@ document.addEventListener("click", (e) => {
       stopSound();
       if (listening) window.mobileAudio?.stop();
       listening = null;
-      db.groups[part].active = n;
+      browsingSection = { i: +part, n };
+      previewReading = false;
       showTrans = false;
       showRuby = true;
-      db.history[stage] = { i: +part, step: 0 };
-      save();
       render(false);
       app.scrollTop = 0;
       break;
@@ -4724,11 +4740,12 @@ document.addEventListener("click", (e) => {
         if (arg === "read" && part !== "" && LESSONS[part]) {
           const i = +part;
           if (quiz.idx === quiz.qs.length) {
+            const completesMain = studied(i) && !finished(i) &&
+              stage === owners.l[i] && nextUnit() === i;
             if (!db.done.includes(i)) db.done.push(i);
             delete db.sessions["q" + part];
             delete db.sessions["f" + part];
-            if (studied(i)) advanceCourse(i);
-            else db.history[owners.l[i]] = { i, step: 0 };
+            if (completesMain) advanceCourse(i);
           } else db.sessions["q" + part] = quiz;
           save();
         }

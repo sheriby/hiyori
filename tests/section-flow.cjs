@@ -43,6 +43,26 @@ module.exports = async function sectionFlow(browser, mobile) {
   await page.evaluate(() => document.querySelector('[data-do="group:0"]').click());
   await page.waitForSelector(".ear");
   assert.equal(await page.evaluate(() => listening.index), 1);
+  // Browsing a different section, lesson or level must not move the home bookmark.
+  await page.evaluate(() => document.querySelector('[data-do="group:2"]').click());
+  await page.waitForSelector(".word-card");
+  for (const [hash, selector] of [
+    ["lesson/2/4", ".scene-lines"],
+    ["listen/3/1", ".ear"],
+    ["flash/lesson/4", ".word-card"],
+    ["lesson/18", ".dialogline"],
+    ["home", ".hero .primary"],
+  ]) {
+    await page.goto(url + "#" + hash);
+    await page.waitForSelector(selector);
+  }
+  await page.reload();
+  const resume = page.locator(".hero .primary");
+  assert.equal(await resume.getAttribute("href"), "#flash/lesson/0");
+  assert.match(mobile ? await resume.getAttribute("aria-label") : await resume.innerText(), /继续第 1 节.*盲听/);
+  await resume.click();
+  await page.waitForSelector(".ear");
+  assert.equal(await page.evaluate(() => listening.index), 1);
   await click("start-section");
   await page.waitForSelector(".options");
   await page.reload();
@@ -72,6 +92,32 @@ module.exports = async function sectionFlow(browser, mobile) {
     assert.ok(await page.evaluate(i => JSON.stringify(listening.ids) ===
       JSON.stringify(episodes(i).length ? storyClips(6 * i) : passageClips(passageId(i, 0))), i));
   }
+  // Old builds could save a browse-only lesson and even an empty section over a real session.
+  await page.evaluate(() => {
+    db.groups = { 3: { passed: [], active: 2, sessions: {
+      1: { pos: 3 }, 2: { pos: 0 },
+    } } };
+    db.history[0] = { i: 5, step: 1 };
+    selectStage(0);
+    save();
+    location.hash = "home";
+  });
+  await page.waitForSelector(".hero");
+  assert.equal(await resume.getAttribute("href"), "#flash/lesson/3");
+  await resume.click();
+  await page.waitForSelector(".word-card");
+  assert.equal(await page.evaluate(() => nextGroup(3)), 1);
+  await page.goto(url + "#flash/lesson/5");
+  await page.waitForSelector(".word-card");
+  await click("learn:1");
+  await page.goto(url + "#home");
+  assert.equal(await resume.getAttribute("href"), "#flash/lesson/5");
+  await page.evaluate(() => {
+    db.groups[5].passed = PLAN[5].map((_, j) => j);
+    save();
+  });
+  await page.reload();
+  assert.equal(await resume.getAttribute("href"), "#quiz/read/5");
   assert.deepEqual(errors, []);
   await page.close();
 };
