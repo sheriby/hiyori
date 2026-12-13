@@ -529,7 +529,7 @@ function applicationPage(i, n, session, scene) {
     ? btn("阅读理解", "start-section", "primary")
     : btn("本节盲听", "section-listen", "primary");
   const focus = scene.reading
-    ? `<p class="chunked" lang="ja">${scene.split[1].split("/").map(t => passageText(t)).join(" ／ ")}</p>`
+    ? `<p class="chunked" lang="ja">${scene.split[1].split("/").map(t => "<span>" + passageText(t) + "</span>").join("")}</p>`
     : `<p>${esc(scene.cue)}</p>`;
   return `<div class="narrow wide-study grammar-desk application">
     <div class="rule-column"><section class="panel rule"><h2>${title}</h2>
@@ -2268,7 +2268,7 @@ studyDialog.onclick = (e) => {
 function replyPractice(n) {
   const prompt = STORIES[n].reply;
   if (!prompt) return "";
-  const display = (jp) => passageText(jp, [], showRuby);
+  const display = (jp) => "<span>" + passageText(jp, [], showRuby) + "</span>";
   const [j, task] = prompt,
     lines = STORIES[n].lines;
   const role = STORIES[n].roles?.[j + 1] || storyNames[(j + 1) % 2];

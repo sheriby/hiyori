@@ -126,6 +126,9 @@ module.exports = async function sectionFlow(browser, mobile) {
   await click("section-grammar");
   await page.reload();
   await page.waitForSelector(".chunked");
+  if (mobile) assert.match(await page.innerText(".lesson-picker"), /长句拆解/);
+  else assert.ok(await page.locator(".application .examples").evaluate(el =>
+    el.offsetHeight - el.lastElementChild.offsetHeight < 120), "Compact example panel");
   await click("start-section");
   const answer = async () => {
     const index = await page.evaluate(() => {
@@ -148,6 +151,7 @@ module.exports = async function sectionFlow(browser, mobile) {
   await page.waitForSelector(".ear");
   assert.equal(await page.evaluate(() => listening.index), 1);
   await click("section-reply");
+  if (mobile) assert.match(await page.innerText(".lesson-picker"), /接话/);
   await page.locator(".scene-reply summary").click();
   await click("start-section");
   await answer();

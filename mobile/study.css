@@ -750,7 +750,8 @@ body:is([data-page="quiz"], [data-page="train"]) #app.study {
 }
 
 #app .section-next,
-#app .grammar-desk .story-next:has([data-do="section-listen"]) {
+#app .grammar-desk .story-next:has([data-do="section-listen"]),
+#app .application .story-next {
   position: sticky;
   bottom: 0;
   z-index: 2;
@@ -766,4 +767,18 @@ body:is([data-page="quiz"], [data-page="train"]) #app.study {
 #app .section-next [data-do="start-section"] {
   min-height: 44px;
   font-size: 15px;
+}
+
+#app :is(.application, .role-play) h2 {
+  display: none;
+}
+#app .application .rule > p {
+  margin-top: 0;
+}
+#app .role-play {
+  padding-inline: 4px;
+}
+#app .role-play .actions .btn {
+  flex: 1;
+  min-height: 46px;
 }

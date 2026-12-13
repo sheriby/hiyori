@@ -3890,3 +3890,59 @@ main:has(.dashboard) + footer {
 .daily-drill .count {
   font: 13px var(--sans);
 }
+
+/* Reading and role-play sections have a single focused example. */
+.application .examples {
+  align-self: start;
+  max-height: 100%;
+  overflow: auto;
+}
+.application .example-deck article:last-child {
+  border: none;
+}
+.application .rule > p,
+.application .example-deck {
+  margin-top: 14px;
+}
+.chunked {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chunked > span {
+  background: #edf4ff;
+  color: #265794;
+  border-radius: 8px;
+  padding: 1px 8px;
+}
+.study .role-play {
+  max-width: 640px;
+  padding: clamp(18px, 4vh, 36px);
+}
+.role-play .scene-reply > p {
+  margin-top: 14px;
+  color: var(--muted);
+}
+.role-play .scene-reply p[lang="ja"] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-block: 18px;
+  font-size: 20px;
+  line-height: 1.9;
+  color: var(--ink);
+}
+.role-play summary {
+  cursor: pointer;
+  color: #265794;
+}
+.role-play .actions {
+  justify-content: center;
+}
+@media (min-width: 761px) and (max-width: 1150px) {
+  .study .lesson-tools .groupbar:has(button:nth-child(6)) button {
+    padding-inline: 6px;
+    flex-basis: auto;
+  }
+}
