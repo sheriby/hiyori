@@ -387,6 +387,16 @@ const { lookup } = require("../scripts/voice-data.cjs");
       }, mode);
       assert.equal(await field.getAttribute("inputmode"), "none");
       const pad = page.locator(".romaji-pad");
+      const keys = await pad.boundingBox();
+      const actions = await page.locator(".practice-actions").boundingBox();
+      const gap = keys.y - actions.y - actions.height;
+      assert.ok(gap >= 8 && gap <= 16, "Dock keyboard below actions");
+      assert.equal(keys.width, page.viewportSize().width);
+      assert.ok(Math.abs(page.viewportSize().height - keys.y - keys.height) <= 1);
+      await pad.getByText("收起").tap();
+      assert.ok(await pad.isHidden());
+      await field.tap();
+      assert.ok(await pad.isVisible());
       for (const key of "tenka⌫ki") {
         await pad.getByText(key, { exact: true }).tap();
       }

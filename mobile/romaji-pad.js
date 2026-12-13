@@ -6,15 +6,17 @@ window.setupRomajiPad = (input) => {
   toggle.className = "romaji-switch";
   const pad = document.createElement("div");
   pad.className = "romaji-pad";
-  input.after(toggle, pad);
+  input.after(pad);
 
   function select(system) {
     input.inputMode = system ? "text" : "none";
     input.placeholder = system ? "输入罗马音或日语" : "输入罗马音";
     toggle.textContent = system ? "内置键盘" : "系统键盘";
+    if (system) input.after(toggle);
+    else pad.lastElementChild.prepend(toggle);
     pad.hidden = system;
   }
-  select(localStorage.getItem(preference) === "true");
+
   toggle.onclick = () => {
     input.blur();
     select(!pad.hidden);
@@ -22,7 +24,7 @@ window.setupRomajiPad = (input) => {
     input.focus({ preventScroll: true });
   };
 
-  for (const keys of ["qwertyuiop", "asdfghjkl", "-zxcvbnm'⌫"]) {
+  for (const keys of ["qwertyuiop", "asdfghjkl", "'zxcvbnm⌫", ["-", "空格", "收起"]]) {
     const row = document.createElement("div");
     for (const letter of keys) {
       const key = document.createElement("button");
@@ -34,10 +36,20 @@ window.setupRomajiPad = (input) => {
     pad.append(row);
   }
 
+  select(localStorage.getItem(preference) === "true");
+  input.addEventListener("focus", () => {
+    if (input.inputMode === "none") pad.hidden = false;
+  });
   pad.onpointerdown = (event) => event.preventDefault();
   pad.onclick = (event) => {
-    if (event.target.tagName !== "BUTTON") return;
-    const letter = event.target.textContent;
+    if (event.target.tagName !== "BUTTON" || event.target === toggle) return;
+    const label = event.target.textContent;
+    if (label === "收起") {
+      input.blur();
+      pad.hidden = true;
+      return;
+    }
+    const letter = label === "空格" ? " " : label;
     const erase = letter === "⌫";
     const end = input.selectionEnd;
     let start = input.selectionStart;

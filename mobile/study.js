@@ -68,6 +68,8 @@ function practiceLayout() {
   if (footer) {
     footer.classList.add("practice-actions");
     page.append(footer);
+    const pad = page.querySelector(".romaji-pad");
+    if (pad) page.append(pad);
     const feedback = page.querySelector(".feedback, .drill-result");
     if (feedback) {
       const correct = route === "train" ? drill.qs[drill.idx].ok :
