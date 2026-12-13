@@ -66,9 +66,6 @@
   transform: rotate(90deg);
   width: 16px;
 }
-.library-tools .section-link {
-  margin-left: auto;
-}
 #app #results .catalog:has(a.tile),
 #app .drill-grid {
   display: block;
@@ -565,18 +562,28 @@ body:has(#app > .lex input:focus) #nav {
   display: block;
 }
 
-body[data-page="words"] #results .library-tools {
+#app #results .library-tools {
   gap: 9px;
-  margin: 0 2px 16px;
+  margin: 0 0 16px;
 }
-body[data-page="words"] #results .scope-picker {
+#app #results .library-tools .count {
+  flex: 1;
+  min-width: 0;
+  text-wrap: balance;
+  line-height: 1.35;
+}
+#app #results .library-tools :is(.scope-picker, .primary) {
+  height: 40px;
+  white-space: nowrap;
+}
+#app #results .scope-picker {
   background: #e9edf5;
   color: #303954;
   border-radius: 20px;
   padding: 8px 13px;
   font-size: 14px;
 }
-body[data-page="words"] #results .library-tools .primary {
+#app #results .library-tools .primary {
   margin-left: auto;
   background: linear-gradient(120deg, #2c406c, #40568c);
   box-shadow: 0 4px 10px #31457422;
@@ -675,10 +682,10 @@ body[data-page="words"] #results .panel {
   margin: 0;
 }
 @media (max-width: 374px) {
-  body[data-page="words"] #results .library-tools .primary svg {
+  #app #results .library-tools .primary svg {
     display: none;
   }
-  body[data-page="words"] #results .library-tools :is(.primary, .scope-picker) {
+  #app #results .library-tools :is(.primary, .scope-picker) {
     padding-inline: 10px;
   }
   #results .listrow {

@@ -67,7 +67,27 @@ const { lookup } = require("../scripts/voice-data.cjs");
     await page.locator("#app [data-lex=results]").tap();
     assert.equal(await search.inputValue(), "天気");
     await result.waitFor();
-    await page.evaluate(() => location.hash = "grammar");
+    // Switching catalog tabs should not move the picker, action or first row.
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      let baseline;
+      for (const [route, href] of [["words", "#flash"], ["lessons", "#roadmap"], ["grammar", "#quiz/grammar"]]) {
+        await page.evaluate(route => location.hash = route, route);
+        const toolbar = page.locator("#results .library-tools");
+        await toolbar.locator(`a[href="${href}"]`).waitFor();
+        assert.equal(await toolbar.locator("a").count(), 1);
+        const layout = await toolbar.evaluate(bar => {
+          const picker = bar.querySelector(".scope-picker");
+          const action = bar.querySelector("a");
+          const box = el => el.getBoundingClientRect();
+          return [box(picker).x, box(picker).y, box(picker).height,
+            box(action).right, box(action).y, box(action).height,
+            getComputedStyle(action).backgroundImage, box(bar.nextElementSibling).top];
+        });
+        baseline ??= layout;
+        assert.deepEqual(layout, baseline, route + " toolbar at " + width);
+      }
+    }
     assert.equal(await page.locator(".lesson-number").first().innerText(), "01");
     const touch = await page.context().newCDPSession(page);
     async function swipe(x, y, dx, dy = 0) {
@@ -175,8 +195,10 @@ const { lookup } = require("../scripts/voice-data.cjs");
     await page.locator(".album").waitFor();
     await swipeAcross(".album", 1);
     await page.waitForURL("**/#listen/0/1");
+    await page.locator('.chapter-bar a.chosen[href="#listen/0/1"]').waitFor({state: "attached"});
     await swipeAcross(".album", -1);
     await page.waitForURL("**/#listen/0/0");
+    await page.locator('.chapter-bar a.chosen[href="#listen/0/0"]').waitFor({state: "attached"});
     await swipeAcross(".segments", 1);
     assert.equal(await page.evaluate(() => listening.index), 1);
     await swipeAcross(".segments", -1);
