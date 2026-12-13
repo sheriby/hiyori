@@ -772,3 +772,7 @@ body[data-page="words"] #results .panel {
   background: transparent;
   color: var(--accent-text, var(--primary-fill));
 }
+
+#results .catalog-page + .catalog-page {
+  border-top: 1px solid var(--line-dark, #ececf1);
+}

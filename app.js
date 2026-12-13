@@ -1653,7 +1653,7 @@ let route = "",
   arg = "",
   part = "",
   query = "",
-  limit = 30,
+  pages,
   kType = 0,
   kGroup = 0,
   showTrans = false,
@@ -1909,6 +1909,9 @@ function lessonCover(i) {
   const cell = localId("l", i) % 9;
   return `<i aria-hidden="true" class="lesson-cover" style="background-image:url(assets/n5-${i < 9 ? "01-09" : "10-18"}.jpg);background-position:${cell % 3 * 50}% ${Math.floor(cell / 3) * 50}%"></i>`;
 }
+function mountPages() {
+  if (pages) pages.append($("#results [data-pages]"));
+}
 function catalog() {
   const levelTag = (kind, i) => filter === "all"
     ? `<span class="level-tag" data-level="${levelOf(kind, i)}">${levelOf(kind, i)}</span>`
@@ -1923,25 +1926,19 @@ function catalog() {
     filtered = range(WORDS.length).filter(
       (i) => scoped("w", i) && WORDS[i].join("").includes(query),
     );
-    rows =
-      '<div class="panel word-list">' +
-      filtered
-        .slice(0, limit)
-        .map(
-          (i) =>
-            '<div class="listrow"><div><div class="word" lang="ja">' +
-            wordLabel(WORDS[i][0], WORDS[i][0], WORDS[i][1]) +
-            '</div><span class="reading">' +
-            wordLabel(WORDS[i][1], WORDS[i][0], WORDS[i][1]) +
-            '</span>' + levelTag("w", i) + '</div><span class="gloss">' +
-            esc(WORDS[i][2]) +
-            '</span><span class="push"></span>' +
-            aud("w" + i) +
-            star("w" + i) +
-            "</div>",
-        )
-        .join("") +
-      "</div>";
+    rows = '<div class="panel word-list" data-pages></div>';
+    if (filtered.length) pages = HiyoriCore.catalogPages(filtered, (i) =>
+      '<div class="listrow"><div><div class="word" lang="ja">' +
+      wordLabel(WORDS[i][0], WORDS[i][0], WORDS[i][1]) +
+      '</div><span class="reading">' +
+      wordLabel(WORDS[i][1], WORDS[i][0], WORDS[i][1]) +
+      '</span>' + levelTag("w", i) + '</div><span class="gloss">' +
+      esc(WORDS[i][2]) +
+      '</span><span class="push"></span>' +
+      aud("w" + i) +
+      star("w" + i) +
+      "</div>",
+    );
   }
   if (route === "lessons") {
     filtered = range(LESSONS.length).filter((i) => {
@@ -1986,24 +1983,18 @@ function catalog() {
     filtered = range(GRAMMAR.length).filter(
       (i) => scoped("g", i) && GRAMMAR[i].join("").includes(query),
     );
-    rows =
-      '<div class="catalog">' +
-      filtered
-        .slice(0, limit)
-        .map(
-          (i) =>
-            '<a class="tile" href="#point/' +
-            i +
-            '"><span class="chip">' +
-            lessonBadge(levelOf("g", i) + " 语法", pad(localId("g", i) + 1)) +
-            '</span><h3 lang="ja">' +
-            passageText(GRAMMAR[i][0]) + levelTag("g", i) +
-            "</h3><small>" +
-            esc(GRAMMAR[i][1]) +
-            "</small></a>",
-        )
-        .join("") +
-      "</div>";
+    rows = '<div class="catalog" data-pages></div>';
+    if (filtered.length) pages = HiyoriCore.catalogPages(filtered, (i) =>
+      '<a class="tile" href="#point/' +
+      i +
+      '"><span class="chip">' +
+      lessonBadge(levelOf("g", i) + " 语法", pad(localId("g", i) + 1)) +
+      '</span><h3 lang="ja">' +
+      passageText(GRAMMAR[i][0]) + levelTag("g", i) +
+      "</h3><small>" +
+      esc(GRAMMAR[i][1]) +
+      "</small></a>",
+    );
   }
   return (
     '<div class="library-tools">' +
@@ -2017,7 +2008,7 @@ function catalog() {
     action +
     "</div>" +
     (filtered.length ? rows : '<div class="empty">没有找到匹配的内容</div>') +
-    (filtered.length > limit && route !== "lessons"
+    (pages
       ? '<div class="actions center above">' +
         btn("加载更多", "more") +
         "</div>"
@@ -4219,6 +4210,8 @@ function readerKeys(e) {
 document.addEventListener("keydown", readerKeys);
 
 function render(reset = true) {
+  pages?.disconnect();
+  pages = null;
   syncTime();
   const old = route + "/" + arg + "/" + part;
   const previousLines = app.querySelector(".scene-lines");
@@ -4245,7 +4238,6 @@ function render(reset = true) {
     browsingSection = null;
     previewReading = false;
     query = "";
-    limit = 30;
     quiz = null;
     flash = null;
     drill = null;
@@ -4301,6 +4293,7 @@ function render(reset = true) {
       ? flowHeader(flow.i, flow.step)
       : "") + view;
   app.classList.toggle("desktop", !platform.mobile);
+  mountPages();
   savedFilters(app);
   if (route === "quiz" || route === "train") {
     const progress = app.querySelector(".progresslabel span");
@@ -4410,7 +4403,8 @@ function render(reset = true) {
 document.addEventListener("input", (e) => {
   if (e.target.id !== "query") return;
   query = e.target.value;
-  limit = 30;
+  pages?.disconnect();
+  pages = null;
   const old = $("#results"),
     tmp = document.createElement("div");
   tmp.innerHTML = catalog();
@@ -4420,6 +4414,7 @@ document.addEventListener("input", (e) => {
   while (panel.nextElementSibling) panel.nextElementSibling.remove();
   tmp.querySelector(".library-tools").remove();
   old.append(...tmp.childNodes);
+  mountPages();
 });
 document.addEventListener("click", (e) => {
   const el = e.target.closest("[data-do]");
@@ -4482,13 +4477,11 @@ document.addEventListener("click", (e) => {
         go("home");
       else {
         query = "";
-        limit = 30;
         render();
       }
       break;
     case "scope":
       filter = id;
-      limit = 30;
       render(false);
       break;
     case "try-focus":
@@ -4526,8 +4519,7 @@ document.addEventListener("click", (e) => {
       break;
     }
     case "more":
-      limit += 30;
-      render(false);
+      pages?.append($("#results [data-pages]"));
       break;
     case "kt":
       kType = n;

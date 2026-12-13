@@ -3986,3 +3986,10 @@ main:has(.dashboard) + footer {
 .desktop .saved-tools + .empty img {
   margin-bottom: var(--gap-md);
 }
+
+.catalog-page {
+  grid-column: 1 / -1;
+  display: inherit;
+  grid-template-columns: inherit;
+  gap: inherit;
+}
