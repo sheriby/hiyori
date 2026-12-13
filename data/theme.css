@@ -86,12 +86,10 @@
   --line-dark: #505054;
 }
 :root[data-theme="dark"] #app .daily-drill { background: var(--surface); }
-:root[data-theme="dark"] .desktop .daily-drill::before,
-:root[data-theme="dark"] #app:not(.desktop) .daily-drill::after {
-  background: url("../assets/checklist-dark.svg") center / 92% no-repeat;
-}
-:root[data-theme="dark"] #app:not(.desktop) .daily-drill {
-  --art-size: clamp(74px, 21vw, 86px);
-}
 :root[data-theme="dark"] #app .saved-tools + .empty::before,
 :root[data-theme="dark"] .stationery { display: none; }
+
+.desktop .daily-drill::before,
+#app:not(.desktop) .daily-drill::after {
+  background: url("../assets/checklist.svg") center / 92% no-repeat;
+}

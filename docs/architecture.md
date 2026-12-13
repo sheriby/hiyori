@@ -7,7 +7,7 @@
 - 桌面服务启动、安卓打包时通过 esbuild 将 `core/index.ts` 及其依赖生成为同一份 `data/core.js`。普通脚本调用 `HiyoriCore`，无额外运行时框架。开发期间修改 TypeScript 后运行 `npm run build:core`。CI 的 `npm test` 包含严格类型检查。
 - `core/progress.ts` 统一读取和保存。未带版本的进度补齐基本字段，保存时写入版本 1。无法解析、主要容器结构错误或未知版本时保留原文，当前会话暂停写入。尚未实现损坏记录修复、稳定课程 ID 和多窗口合并。
 - `core/drill.ts` 管理拼写题构造、判分、错题重练和排序状态。排序不重建整页。主渲染完成后调用 `mobileUI.mount()`，局部变更不再触发整套移动布局。日语标注仍单独观察新增节点。
-- `core/theme.ts` 在首屏渲染前解析外观。系统偏好变化只更新根节点和原生状态栏。桌面和安卓共享 `data/theme.css`，深色插画独立打包。两端主题与练习测试分别见 `tests/theme-ui.cjs` 和 `tests/drill-ui.cjs`。
+- `core/theme.ts` 在首屏渲染前解析外观。系统偏好变化只更新根节点和原生状态栏。桌面和安卓共享 `data/theme.css`，每日巩固在两种外观下共用 `assets/checklist.svg`。两端主题与练习测试分别见 `tests/theme-ui.cjs` 和 `tests/drill-ui.cjs`。
 - 发布前仍需真机验证离线词典内存、长时间学习、跨版本升级和音频中断恢复。
 
 ## 技术选择

@@ -126,7 +126,7 @@
   margin-left: auto;
 }
 #app .daily-drill {
-  --art-size: clamp(80px, 25vw, 94px);
+  --art-size: clamp(74px, 21vw, 86px);
   --label-inset: 10px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) var(--art-size);
@@ -160,7 +160,6 @@
   grid-row: 1/3;
   width: var(--art-size);
   height: var(--art-size);
-  background: url("../assets/study.jpg") right bottom/200% 200%;
 }
 #app .daily-drill .actions {
   grid-column: 1/-1;

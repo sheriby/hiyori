@@ -102,7 +102,6 @@
     content: "";
     width: 86px;
     aspect-ratio: 1;
-    background: url(../assets/study.jpg) right top/200% 200%;
     border-radius: 20px;
   }
   .desktop .daily-drill h2 { font-size: 24px }

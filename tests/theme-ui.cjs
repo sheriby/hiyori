@@ -21,7 +21,7 @@ const { chromium } = require("playwright");
     await art.waitFor();
     const illustration = () => art.evaluate((el, pseudo) =>
       getComputedStyle(el, pseudo).backgroundImage, mobile ? "::after" : "::before");
-    assert.match(await illustration(), /checklist-dark.svg/);
+    const darkArt = await illustration();
     if (mobile) {
       const count = art.locator(".count");
       const label = await count.textContent();
@@ -46,7 +46,13 @@ const { chromium } = require("playwright");
     await choose("浅色");
     await page.reload();
     assert.equal(await scheme(), "light");
-    assert.match(await illustration(), /study.jpg/);
+    assert.equal(await illustration(), darkArt, "Use the same artwork in both themes");
+    assert.match(darkArt, /checklist\.svg/);
+    await page.evaluate(async () => {
+      const image = new Image();
+      image.src = "assets/checklist.svg";
+      await image.decode();
+    });
     await choose("深色");
     await page.emulateMedia({ colorScheme: "light" });
     assert.equal(await scheme(), "dark");
