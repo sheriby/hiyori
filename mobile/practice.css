@@ -141,7 +141,7 @@
   font-size: 15px;
 }
 #app .romaji-pad > div:last-child .romaji-switch {
-  flex: 2.5;
+  flex: 2;
   background: #c4cad4;
 }
 #app .romaji-pad > div:last-child button:nth-child(3) {
@@ -151,6 +151,12 @@
   flex: 2;
   color: white;
   background: #1677ed;
+}
+#app .romaji-pad .icon {
+  display: block;
+  margin: auto;
+  width: 23px;
+  height: 23px;
 }
 #app .romaji-pad button:active {
   background: #cee3ff;

@@ -11,6 +11,9 @@ const paths = {
   stop: '<rect x="4" y="4" width="16" height="16" rx="2.5" fill="currentColor" stroke="none"/>',
   play: '<path fill="currentColor" stroke="none" d="M6 3.9a1 1 0 0 1 1.5-.9L21 11.1a1 1 0 0 1 0 1.8L7.5 21a1 1 0 0 1-1.5-.9z"/>',
   arrow: '<path d="M4 12h15m-6-6 6 6-6 6"/>',
+  keyboard: '<rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M6 9h.1M10 9h.1M14 9h.1M18 9h.1M6 12h.1M10 12h.1M14 12h.1M18 12h.1M9 15h6"/>',
+  spacebar: '<path d="M3 10v5h18v-5"/>',
+  collapseKeyboard: '<path d="m5 9 7 7 7-7"/>',
   chev: '<path d="m9 5 7 7-7 7"/>',
   cards:
     '<rect x="7" y="7" width="14" height="14" rx="2.5"/><path d="M4 16H3V4a1 1 0 0 1 1-1h12v1m-6 9h8m-8 4h5"/>',

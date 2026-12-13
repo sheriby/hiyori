@@ -393,7 +393,11 @@ const { lookup } = require("../scripts/voice-data.cjs");
       assert.ok(gap >= 8 && gap <= 16, "Dock keyboard below actions");
       assert.equal(keys.width, page.viewportSize().width);
       assert.ok(Math.abs(page.viewportSize().height - keys.y - keys.height) <= 1);
-      await pad.getByText("收起").tap();
+      const keyFor = (name) => pad.getByRole("button", { name, exact: true });
+      for (const name of ["系统键盘", "空格", "收起"]) {
+        assert.equal(await keyFor(name).locator("svg").count(), 1);
+      }
+      await keyFor("收起").tap();
       assert.ok(await pad.isHidden());
       await field.tap();
       assert.ok(await pad.isVisible());
@@ -401,7 +405,10 @@ const { lookup } = require("../scripts/voice-data.cjs");
         await pad.getByText(key, { exact: true }).tap();
       }
       assert.equal(await field.inputValue(), "てんき");
-      await page.getByText("系统键盘", { exact: true }).tap();
+      await keyFor("空格").tap();
+      assert.equal(await field.inputValue(), "てんき ");
+      await keyFor("退格").tap();
+      await keyFor("系统键盘").tap();
       assert.equal(await field.getAttribute("inputmode"), "text");
       await page.getByText("内置键盘", { exact: true }).tap();
       assert.equal(await field.inputValue(), "てんき");

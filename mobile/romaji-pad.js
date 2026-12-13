@@ -11,7 +11,8 @@ window.setupRomajiPad = (input) => {
   function select(system) {
     input.inputMode = system ? "text" : "none";
     input.placeholder = system ? "输入罗马音或日语" : "输入罗马音";
-    toggle.textContent = system ? "内置键盘" : "系统键盘";
+    toggle.setAttribute("aria-label", system ? "内置键盘" : "系统键盘");
+    toggle.innerHTML = system ? "内置键盘" : icon("keyboard");
     if (system) input.after(toggle);
     else pad.lastElementChild.prepend(toggle);
     pad.hidden = system;
@@ -29,7 +30,11 @@ window.setupRomajiPad = (input) => {
     for (const letter of keys) {
       const key = document.createElement("button");
       key.type = "button";
-      key.textContent = letter;
+      key.value = letter;
+      if (letter === "空格" || letter === "收起") {
+        key.setAttribute("aria-label", letter);
+        key.innerHTML = icon(letter === "空格" ? "spacebar" : "collapseKeyboard");
+      } else key.textContent = letter;
       if (letter === "⌫") key.setAttribute("aria-label", "退格");
       row.append(key);
     }
@@ -42,8 +47,9 @@ window.setupRomajiPad = (input) => {
   });
   pad.onpointerdown = (event) => event.preventDefault();
   pad.onclick = (event) => {
-    if (event.target.tagName !== "BUTTON" || event.target === toggle) return;
-    const label = event.target.textContent;
+    const key = event.target.closest("button");
+    if (!key || key === toggle) return;
+    const label = key.value;
     if (label === "收起") {
       input.blur();
       pad.hidden = true;
