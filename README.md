@@ -42,7 +42,7 @@ npm start
 Open [Hiyori](http://127.0.0.1:5286/) in your browser. The desktop app needs no build step. Use the Node server for dictionary queries and audio requests.
 
 1. Start with [kana](http://127.0.0.1:5286/#kana) or [the first N5 dialogue](http://127.0.0.1:5286/#lesson/0).
-2. In [section study](http://127.0.0.1:5286/#flash/lesson/0), learn the words, read the passage, study its grammar, listen without the text and take a quiz. Hover over a Japanese word to highlight it and double-click to look it up.
+2. Each N5 lesson has six [sections](http://127.0.0.1:5286/#flash/lesson/0). The first four cover vocabulary, dialogue, grammar, listening and quizzes. Break down sentences and check reading comprehension in section five. Study conversational Japanese, listen without the transcript and practise responding in section six. Finish with the lesson quiz. Hover over a Japanese word to highlight it and double-click to look it up.
 3. Try [listening without the transcript](http://127.0.0.1:5286/#listen/0). Reveal the current line or its translation when needed.
 4. Open [practice](http://127.0.0.1:5286/#practice) for dictation, recall and quizzes. The word input converts romaji to kana. Review mistakes after each session.
 

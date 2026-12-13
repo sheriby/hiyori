@@ -113,11 +113,58 @@ module.exports = async function sectionFlow(browser, mobile) {
   await page.goto(url + "#home");
   assert.equal(await resume.getAttribute("href"), "#flash/lesson/5");
   await page.evaluate(() => {
-    db.groups[5].passed = PLAN[5].map((_, j) => j);
+    db.groups[5].passed = [0, 1, 2, 3];
+    delete db.groups[5].sessions[0];
     save();
   });
   await page.reload();
+  assert.equal(await resume.getAttribute("href"), "#flash/lesson/5");
+  assert.match(await page.innerText(".lesson-completion"), /4 \/ 6/);
+  await resume.click();
+  await page.waitForSelector('.scene-lines[data-scene="34"]');
+  assert.equal(await page.locator(".groupbar button").count(), 6);
+  await click("section-grammar");
+  await page.reload();
+  await page.waitForSelector(".chunked");
+  await click("start-section");
+  const answer = async () => {
+    const index = await page.evaluate(() => {
+      const q = quiz.qs[quiz.idx];
+      return q.opts.indexOf(q.ans);
+    });
+    await click("answer:" + index);
+    await click("next");
+  };
+  await answer();
+  await page.reload();
+  await page.waitForSelector(".options");
+  assert.equal(await page.evaluate(() => quiz.idx), 1);
+  await answer();
+  await page.waitForSelector('.scene-lines[data-scene="35"]');
+  await click("section-grammar");
+  await click("section-listen");
+  await click("seek-next");
+  await page.reload();
+  await page.waitForSelector(".ear");
+  assert.equal(await page.evaluate(() => listening.index), 1);
+  await click("section-reply");
+  await page.locator(".scene-reply summary").click();
+  await click("start-section");
+  await answer();
+  assert.deepEqual(await page.evaluate(() => passed(5)), [0, 1, 2, 3, 4, 5]);
+  await page.goto(url + "#home");
   assert.equal(await resume.getAttribute("href"), "#quiz/read/5");
+  await page.evaluate(() => {
+    for (let i = 0; i < 18; i++) {
+      for (const n of [4, 5]) {
+        for (const q of groupTest(i, n).qs) {
+          if (q.source[0] !== i * 6 + n || new Set(q.opts).size !== 3 || !q.opts.includes(q.ans))
+            throw Error("Invalid section question " + q.id);
+        }
+      }
+    }
+    startQuiz("daily", "");
+  });
   assert.deepEqual(errors, []);
   await page.close();
 };

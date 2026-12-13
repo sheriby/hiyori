@@ -207,13 +207,22 @@ const dueCards = () => {
   return [...dueWords(), ...Lexicon.due()].sort((a, b) => when(a) - when(b));
 };
 const cardClip = (id) => (typeof id === "string" ? id : "w" + id);
-// The old completion flag still records the dialogue test. Groups have independent checkpoints.
+// PLAN indexes word lists and recorded passages. Application sections use scene audio.
+const sections = PLAN.map((groups, i) => {
+  const scenes = episodes(i);
+  const rows = groups.map(([words, grammar], j) => ({
+    label: scenes[j]?.label ?? j + 1, words, grammar,
+  }));
+  for (const scene of scenes.slice(groups.length))
+    rows.push({ label: scene.label, words: [], grammar: [], scene });
+  return rows;
+});
 db.groups ??= {};
 db.grammarReview ??= {};
 db.points ??= [];
 const dueGrammar = () => Review.due(db.grammarReview);
 const passed = (i) => db.groups[i]?.passed || [];
-const studied = (i) => passed(i).length === PLAN[i].length;
+const studied = (i) => passed(i).length === sections[i].length;
 const finished = (i) => studied(i) && db.done.includes(i);
 const groupCount = (s) =>
   inStage("l", s).reduce((a, i) => a + passed(i).length, 0);
@@ -222,14 +231,15 @@ const courseWords = (i) => PLAN[i].flatMap((row) => row[0]);
 const courseGrammar = (i) => [...new Set(PLAN[i].flatMap((row) => row[1]))];
 // Browsing a section or previewing its text must not move the study bookmark.
 let browsingSection = null, previewReading = false;
+const hasSectionWork = b => !!(b?.pos || b?.phase || b?.quiz);
 function nextGroup(i) {
   if (browsingSection?.i === i) return browsingSection.n;
   const b = db.groups[i];
   const pending = j => !passed(i).includes(j);
-  const started = j => pending(j) && b?.sessions[j]?.pos > 0;
+  const started = j => pending(j) && hasSectionWork(b?.sessions[j]);
   if (b?.active != null && started(b.active)) return b.active;
-  const resume = PLAN[i].findIndex((_, j) => started(j));
-  return resume >= 0 ? resume : PLAN[i].findIndex((_, j) => pending(j));
+  const resume = sections[i].findIndex((_, j) => started(j));
+  return resume >= 0 ? resume : sections[i].findIndex((_, j) => pending(j));
 }
 function groupSession(i) {
   const b = (db.groups[i] ??= { passed: [], sessions: {} });
@@ -248,7 +258,7 @@ function rememberSection(i) {
 function groupHead(i, n, tools = "") {
   return (
     '<div class="narrow lesson-tools"><div class="groupbar">' +
-    PLAN[i]
+    sections[i]
       .map(
         (row, j) =>
           '<button data-do="group:' +
@@ -261,7 +271,7 @@ function groupHead(i, n, tools = "") {
           (j === n) +
           '">' +
           (passed(i).includes(j) ? "✓ " : "") +
-          (episodes(i).length ? episodes(i)[j].label : j + 1) +
+          row.label +
           "</button>",
       )
       .join("") +
@@ -501,6 +511,63 @@ function passageQuestions(i, n) {
   ];
 }
 
+function applicationPage(i, n, session, scene) {
+  const s = i * 6 + n;
+  if (session.phase === "listen") return listeningPlayer(i, n, session);
+  if (session.phase === "reply") {
+    return `<div class="narrow panel studybox role-play"><h2>接话练习</h2>
+      ${replyPractice(s)}
+      <div class="actions">${btn("回到盲听", "section-listen")}${btn("接话挑战", "start-section", "primary")}</div></div>`;
+  }
+  const title = scene.reading ? "长句拆解" : "口语精讲";
+  if (session.phase !== "grammar")
+    return storyReader(s, btn(title + icon("arrow"), "section-grammar", "primary"));
+
+  const j = scene.reading ? scene.split[0] : scene.reply[0];
+  const indices = scene.reading ? [j] : [j, j + 1];
+  const action = scene.reading
+    ? btn("阅读理解", "start-section", "primary")
+    : btn("本节盲听", "section-listen", "primary");
+  const focus = scene.reading
+    ? `<p class="chunked" lang="ja">${scene.split[1].split("/").map(t => passageText(t)).join(" ／ ")}</p>`
+    : `<p>${esc(scene.cue)}</p>`;
+  return `<div class="narrow wide-study grammar-desk application">
+    <div class="rule-column"><section class="panel rule"><h2>${title}</h2>
+      ${focus}<div class="contrast">${mixedText(scene.explanation || scene.speech)}</div></section>
+      <div class="actions story-next">${btn("回到课文", "section-reading")}${action}</div></div>
+    <section class="panel examples"><h3>${scene.reading ? "原句" : "对话原声"}</h3>
+      <div class="example-deck">${indices.map(k => {
+        const [jp, zh] = scene.lines[k];
+        return `<article><div><div class="jp" lang="ja"><span>${passageText(jp)}</span>${aud("s" + s + "-" + k, "朗读")}</div><p>${esc(zh)}</p></div></article>`;
+      }).join("")}</div></section></div>`;
+}
+
+function applicationQuestions(i, n, scene) {
+  const s = i * 6 + n, lines = scene.lines;
+  function question(j, stem, choices, reading, why) {
+    return {
+      id: "application-" + s + "-" + j, type: "story", i,
+      source: [s, j], kind: scene.reading ? "阅读" : "口语",
+      stem, reading, why, media: null, opts: shuffled([...choices]), ans: choices[0],
+    };
+  }
+  const alternatives = (j, col) => {
+    const values = lines.map(row => col ? row[col] : plain(row[col]));
+    const other = [...new Set(values)].filter(t => t !== values[j]);
+    return [values[j], ...shuffled(other).slice(0, 2)];
+  };
+  if (scene.reading) {
+    const [j, stem, ...choices] = scene.comprehension;
+    const [k] = scene.split;
+    return [
+      question(j, stem, choices, "", "原文第 " + (j + 1) + " 句"),
+      question(k, "这句话是什么意思？", alternatives(k, 1), ruby(lines[k][0]), scene.explanation),
+    ];
+  }
+  const [j] = scene.reply;
+  return [question(j + 1, scene.cue, alternatives(j + 1, 0), ruby(lines[j][0]), scene.speech)];
+}
+
 function groupPage(i) {
   const n = nextGroup(i),
     b = groupSession(i);
@@ -521,12 +588,12 @@ function groupPage(i) {
       "</div>"
     );
   }
-  const [ids, gs] = PLAN[i][n], total = ids.length;
-  const header = groupHead(i, n, b.quiz ? "" : passageToolbar(i, n, b));
+  const { words: ids, grammar: gs, scene } = sections[i][n], total = ids.length;
+  const header = groupHead(i, n, b.quiz || scene ? "" : passageToolbar(i, n, b));
   quiz = b.quiz || null;
   if (quiz) return header + quizPage();
+  if (scene) return header + applicationPage(i, n, b, scene);
   if (previewReading) return header + passagePage(i, n, b);
-  // Older sessions counted grammar cards after the last word.
   if (b.pos >= total) {
     if (b.phase === "grammar")
       return header + (i === 0 ? firstGrammar(n) : episodeGrammar(i, n));
@@ -556,20 +623,20 @@ function groupIndex(i) {
     '<div class="voice-title"><h2>本课目录 · ' +
     passed(i).length +
     " / " +
-    PLAN[i].length +
+    sections[i].length +
     ' 节</h2><button type="button" class="voice-close" data-do="close-index" aria-label="关闭">×</button></div><div class="index-list">' +
-    PLAN[i]
+    sections[i]
       .map(
-        ([ws, gs], j) =>
+        ({ words: ws, grammar: gs, scene }, j) =>
           '<div class="related"><strong>第 ' +
           (j + 1) +
           " 节 " +
           (episodes(i).length ? episodes(i)[j].label + " " : "") +
           (passed(i).includes(j) ? "✓" : "") +
           '</strong><p lang="ja">' +
-          ws
+          (scene ? passageText(scene.title) : ws
             .map((w) => wordLabel(WORDS[w][0], WORDS[w][0], WORDS[w][1]))
-            .join("　") +
+            .join("　")) +
           "</p>" +
           gs
             .map(
@@ -610,6 +677,9 @@ function exampleFor(id, gs) {
   );
 }
 function groupTest(i, n) {
+  const { scene } = sections[i][n];
+  if (scene)
+    return { type: "group", qs: applicationQuestions(i, n, scene), idx: 0, answers: [] };
   const [ids, gs] = PLAN[i][n];
   const qs = ids.map((w) => {
     const q = mkQ("word", w, Math.random, false, i);
@@ -640,7 +710,7 @@ function groupTest(i, n) {
 function learnNext(i, ok) {
   const n = nextGroup(i),
     b = groupSession(i);
-  const [ids] = PLAN[i][n];
+  const ids = sections[i][n].words;
   if (b.pos >= ids.length) return;
   rememberSection(i);
   trackWord(ids[b.pos], ok);
@@ -692,7 +762,7 @@ function nextUnit(s = stage) {
   // Legacy history also stored the last resource opened. Prefer real section work.
   const pending = inStage("l", s).filter(i => !finished(i));
   const hasWork = i => passed(i).length ||
-    Object.values(db.groups[i]?.sessions || {}).some(b => b.pos || b.quiz);
+    Object.values(db.groups[i]?.sessions || {}).some(hasSectionWork);
   const current = saved && pending.includes(saved.i) ? saved.i : null;
   if (current != null && hasWork(current)) return current;
   return pending.find(hasWork) ?? (saved?.step === 0 ? current : null) ?? pending[0] ?? offsets[s].l;
@@ -812,7 +882,7 @@ function routeList(s) {
                 '</strong><small lang="ja">' +
                 passed(i).length +
                 "/" +
-                PLAN[i].length +
+                sections[i].length +
                 " 节 · " +
                 courseWords(i).length +
                 " 词 · " +
@@ -1693,10 +1763,13 @@ function homeWeak() {
 function sectionLabel(i) {
   const n = nextGroup(i);
   const session = db.groups[i]?.sessions[n];
+  const { words, scene } = sections[i][n];
   const phase = session?.quiz ? "测验"
+    : session?.phase === "reply" ? "接话"
+    : scene && session?.phase === "grammar" ? (scene.reading ? "长句拆解" : "口语精讲")
     : session?.phase === "listen" ? "盲听"
     : session?.phase === "grammar" ? "精讲"
-    : session?.pos >= PLAN[i][n][0].length ? "课文" : "单词";
+    : (scene || session?.pos >= words.length) ? "课文" : "单词";
   return "继续第 " + (n + 1) + " 节 · " + phase;
 }
 function home() {
@@ -1705,7 +1778,7 @@ function home() {
     unit = LESSONS[i],
     done = finished(i);
   const n = passed(i).length,
-    total = PLAN[i].length;
+    total = sections[i].length;
   const label = done
     ? "重新学习"
     : step === 0
@@ -1740,7 +1813,7 @@ function roadmap() {
       '<span class="minor">' +
         STAGES.reduce((a, _, s) => a + groupCount(s), 0) +
         " / " +
-        PLAN.flat().length +
+        sections.flat().length +
         " 节</span>",
     ) +
     stageBar() +
@@ -2198,8 +2271,9 @@ function replyPractice(n) {
   const display = (jp) => passageText(jp, [], showRuby);
   const [j, task] = prompt,
     lines = STORIES[n].lines;
+  const role = STORIES[n].roles?.[j + 1] || storyNames[(j + 1) % 2];
   return `<div class="scene-reply">
-    <p>${esc(task)}</p><p lang="ja">${display(lines[j][0])}${aud("s" + n + "-" + j, "听对方说")}</p>
+    <p>${esc(STORIES[n].cue ? "你是" + role + "，" + STORIES[n].cue : task)}</p><p lang="ja">${display(lines[j][0])}${aud("s" + n + "-" + j, "听对方说")}</p>
     <details><summary>参考回答</summary><p lang="ja">${display(lines[j + 1][0])}${aud("s" + n + "-" + (j + 1), "听参考回答")}</p><small>${esc(lines[j + 1][1])}</small></details></div>`;
 }
 const storyWords = new Map();
@@ -2714,8 +2788,9 @@ function listeningPlayer(i, n, session) {
     index: lines[start] ? start : 0,
     slow: false,
   };
+  const reply = session && sections[i][local].scene?.reply;
   const next = session
-    ? `<div class="actions section-next">${btn("回看精讲", "section-grammar")}${btn("本节测验" + icon("arrow"), "start-section", "primary")}</div>`
+    ? `<div class="actions section-next">${btn("回看精讲", "section-grammar")}${btn((reply ? "接话练习" : "本节测验") + icon("arrow"), reply ? "section-reply" : "start-section", "primary")}</div>`
     : story && local < 5
       ? link(
           "下一篇 · " + STORIES[n + 1].label + icon("arrow"),
@@ -3569,8 +3644,8 @@ function startQuiz(type, specific) {
       const older = pool.filter((i) => i !== cur);
       const past = older.length ? pick(older) : cur;
       const due = dueWords();
-      const familiar = passed(past).flatMap((n) => PLAN[past][n][0]);
-      const patterns = passed(past).flatMap((n) => PLAN[past][n][1]);
+      const familiar = passed(past).flatMap((n) => sections[past][n].words);
+      const patterns = passed(past).flatMap((n) => sections[past][n].grammar);
       const words = due.length
         ? due
         : familiar.length
@@ -3693,7 +3768,7 @@ function quizPage() {
             "继续本课词句 · " +
               passed(+part).length +
               "/" +
-              PLAN[part].length +
+              sections[part].length +
               " 节",
             stepUrl(+part),
             "btn primary",
@@ -4107,8 +4182,9 @@ function readerKeys(e) {
       act("next") ||
       act("learn:1") ||
       act("grade:1") ||
-      act("section-listen") ||
       act("start-section") ||
+      act("section-listen") ||
+      act("section-reply") ||
       act("section-grammar") ||
       act("hear") ||
       find(".story-next .primary");
@@ -4651,6 +4727,7 @@ document.addEventListener("click", (e) => {
       render(false);
       break;
     }
+    case "section-reply":
     case "section-reading":
     case "section-grammar":
     case "section-listen":
@@ -4663,7 +4740,7 @@ document.addEventListener("click", (e) => {
       if (action === "start-section") b.quiz = groupTest(i, section);
       else b.phase = action.slice("section-".length);
       if (action === "section-listen") {
-        for (const g of PLAN[i][section][1])
+        for (const g of sections[i][section].grammar)
           if (!db.points.includes(g)) db.points.push(g);
       }
       activity();
@@ -4742,7 +4819,7 @@ document.addEventListener("click", (e) => {
           if (quiz.idx === quiz.qs.length) {
             const completesMain = studied(i) && !finished(i) &&
               stage === owners.l[i] && nextUnit() === i;
-            if (!db.done.includes(i)) db.done.push(i);
+            if ((!episodes(i).length || studied(i)) && !db.done.includes(i)) db.done.push(i);
             delete db.sessions["q" + part];
             delete db.sessions["f" + part];
             if (completesMain) advanceCourse(i);
