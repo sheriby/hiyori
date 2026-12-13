@@ -11,8 +11,8 @@
     "android:share": "node server.cjs --audio-only --host 0.0.0.0 --port 5287",
     "check:commits": "node scripts/conventions.cjs commits",
     "check:release": "node scripts/conventions.cjs release",
-    "test:desktop": "node tests/home-ui.cjs && node tests/desktop-ui.cjs && node tests/lookup-ui.cjs && node tests/romaji-ui.cjs && node tests/progress-ui.cjs",
-    "test:mobile": "node tests/mobile-ui.cjs",
+    "test:desktop": "node tests/home-ui.cjs && node tests/desktop-ui.cjs && node tests/lookup-ui.cjs && node tests/romaji-ui.cjs && node tests/progress-ui.cjs && node tests/theme-ui.cjs",
+    "test:mobile": "node tests/mobile-ui.cjs && node tests/theme-ui.cjs --mobile",
     "voicevox:setup": "bash scripts/setup-voicevox.sh",
     "build:core": "node scripts/build-core.cjs",
     "typecheck": "tsc --noEmit"

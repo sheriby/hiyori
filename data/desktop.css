@@ -4,13 +4,13 @@
   margin-left: 8px;
   padding: 3px 7px;
   border-radius: 6px;
-  background: #edf2fc;
-  color: #48659a;
+  background: var(--surface-raised, #edf2fc);
+  color: var(--subtle-text, #48659a);
   font: 600 12px/1.2 var(--sans);
 }
-.desktop .level-tag[data-level=N4] { color: #24796c; background: #e8f6f2 }
-.desktop .level-tag[data-level=N3] { color: #8051b5; background: #f3edfc }
-.desktop .level-tag[data-level=N2] { color: #9d601e; background: #fff2df }
+.desktop .level-tag[data-level=N4] { color: var(--positive, #24796c); background: var(--positive-soft, #e8f6f2) }
+.desktop .level-tag[data-level=N3] { color: var(--purple, #8051b5); background: var(--purple-soft, #f3edfc) }
+.desktop .level-tag[data-level=N2] { color: var(--warm, #9d601e); background: var(--warm-soft, #fff2df) }
 .desktop .saved-filters {
   display: flex;
   flex-wrap: wrap;
@@ -24,7 +24,7 @@
   font-weight: 600;
 }
 .desktop .saved-filters button:hover,
-.desktop .saved-filters [aria-pressed=true] { background: #eaf2ff; color: #2662d6 }
+.desktop .saved-filters [aria-pressed=true] { background: var(--accent-soft, #eaf2ff); color: var(--accent-text, #2662d6) }
 .desktop .listrow[hidden] { display: none }
 .desktop .listrow .tiny { display: block; margin-bottom: 3px }
 .desktop .listrow .reading { font-size: 14px }
@@ -37,8 +37,8 @@
   padding: 0;
   border-radius: 50%;
 }
-.desktop .listrow > [data-do^="audio:"] { background: #f3f6fc }
-.desktop .listrow > .linkbtn:hover { background: #e4eeff }
+.desktop .listrow > [data-do^="audio:"] { background: var(--surface-raised, #f3f6fc) }
+.desktop .listrow > .linkbtn:hover { background: var(--accent-soft, #e4eeff) }
 .desktop .listrow > .on .icon { fill: currentColor }
 .desktop .lesson-cover {
   display: block;
@@ -50,7 +50,7 @@
 .desktop #results .tile:has(.lesson-cover) { padding-left: 114px; position: relative }
 .desktop .chip .lesson-cover { position: absolute; left: 16px; top: calc(50% - 41px) }
 .desktop .lesson-number { display: inline-flex; align-items: center; gap: 6px; font-size: 13px }
-.desktop .lesson-number .icon { color: #178777 }
+.desktop .lesson-number .icon { color: var(--positive, #178777) }
 @media (min-width: 900px) {
   .desktop .panel:has(.saved-tools) { max-width: 900px; margin-inline: auto }
   .desktop .word-list {
@@ -69,9 +69,9 @@
     padding: 16px 20px;
     border: 1px solid var(--line);
     border-radius: 16px;
-    background: white;
+    background: var(--surface, white);
   }
-  .desktop .word-list .listrow:hover { border-color: #bfd5fa }
+  .desktop .word-list .listrow:hover { border-color: var(--line-dark, #bfd5fa) }
   .desktop .word-list .listrow > div {
     display: flex;
     align-items: center;
@@ -96,7 +96,7 @@
   .desktop .daily-drill {
     grid-column: 1 / -1;
     padding: 24px 30px;
-    background: linear-gradient(110deg, #f0f6ff, white 68%);
+    background: linear-gradient(110deg, var(--surface-raised, #f0f6ff), var(--surface, white) 68%);
   }
   .desktop .daily-drill::before {
     content: "";
@@ -110,7 +110,7 @@
   .desktop .daily-drill ~ .block {
     border: 1px solid var(--line);
     border-radius: 18px;
-    background: white;
+    background: var(--surface, white);
   }
   .desktop .daily-drill + section .actions { display: grid; gap: 0 }
   .desktop .daily-drill + section .actions .btn {
@@ -122,11 +122,11 @@
     font-size: 16px;
   }
   .desktop .daily-drill + section .btn .icon:first-child { color: var(--blue) }
-  .desktop .daily-drill + section .btn .icon:last-child { margin-left: auto; color: #8496ad }
-  .desktop .daily-drill + section .btn:hover { background: #f4f8ff }
+  .desktop .daily-drill + section .btn .icon:last-child { margin-left: auto; color: var(--muted-dark, #8496ad) }
+  .desktop .daily-drill + section .btn:hover { background: var(--surface-raised, #f4f8ff) }
   .desktop .drill-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) }
-  .desktop .drill-grid .tile { min-height: 82px; background: #f8fbff; border-color: #e7eef8 }
-  .desktop .drill-grid .tile:hover { background: #edf4ff; border-color: #bed5f7 }
+  .desktop .drill-grid .tile { min-height: 82px; background: var(--surface-raised, #f8fbff); border-color: var(--line-dark, #e7eef8) }
+  .desktop .drill-grid .tile:hover { background: var(--accent-soft, #edf4ff); border-color: var(--line-dark, #bed5f7) }
   .desktop .drill-grid .icon:first-child { width: 24px; height: 24px }
   .desktop.study .narrow:has(> .drill) { max-width: 680px }
   .desktop.study .narrow > .drill { margin-top: 16px; padding-block: clamp(22px,5vh,48px) }
@@ -176,7 +176,7 @@
   }
   .desktop .speaker img { width: 100%; border-radius: inherit }
   .desktop .current .speaker img { outline: 2px solid var(--blue); outline-offset: 2px }
-  .desktop .scene-lines .dialogline:hover { background-color: #f6f9ff }
+  .desktop .scene-lines .dialogline:hover { background-color: var(--surface-raised, #f6f9ff) }
   .desktop .ear-heading .lesson-cover {
     width: 72px;
     flex: none;
@@ -190,9 +190,9 @@
   .desktop .word-copy .sub .linkbtn {
     width: 36px;
     height: 36px;
-    background: #eff5ff;
+    background: var(--accent-soft, #eff5ff);
     border-radius: 50%;
     vertical-align: middle;
   }
-  .desktop .word-copy .sub .linkbtn:hover { background: #dfeaff }
+  .desktop .word-copy .sub .linkbtn:hover { background: var(--accent-soft, #dfeaff) }
 }

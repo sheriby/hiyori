@@ -22,10 +22,10 @@
 #downloads input[type="time"] {
   min-width: 0;
   border-radius: 10px;
-  border: 1px solid #dae4f1;
+  border: 1px solid var(--line-dark, #dae4f1);
   padding: 10px;
-  background: #f6f9fe;
-  color: #21416d;
+  background: var(--surface-raised, #f6f9fe);
+  color: var(--subtle-text, #21416d);
 }
 #downloads .pair input:first-child {
   width: 60%;
@@ -35,17 +35,17 @@
 }
 #downloads p {
   font-size: 13px;
-  color: #a1463c;
+  color: var(--negative, #a1463c);
 }
 .packages > div {
   font-size: 14px;
-  border-top: 1px solid #edf1f6;
+  border-top: 1px solid var(--line-dark, #edf1f6);
 }
 .packages .btn {
   padding: 7px 9px;
   white-space: nowrap;
   font-size: 13px;
-  color: #2c60c6;
+  color: var(--accent-text, #2c60c6);
 }
 .account button[aria-label="离线课程与提醒"] {
   padding: 0;
@@ -63,8 +63,8 @@
 .study .screen-listen {
   margin: 12px auto 0;
   display: flex;
-  color: #285dbe;
-  background: #eef5ff;
+  color: var(--accent-text, #285dbe);
+  background: var(--accent-soft, #eef5ff);
   border: none;
 }
 /* Separate WebView layers prevent the revealed example painting over the actions. */
@@ -72,5 +72,5 @@
 .word-card .word-body {
   transform: translateZ(0);
   isolation: isolate;
-  background: white;
+  background: var(--surface, white);
 }

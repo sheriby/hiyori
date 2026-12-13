@@ -48,6 +48,8 @@ Open [Hiyori](http://127.0.0.1:5286/) in your browser. The desktop app needs no 
 
 Progress, favorites and voice settings live in browser storage. Use the same browser profile, hostname and port to resume. Clearing site data removes local records. Android keeps a separate history.
 
+Appearance follows the system by default. Use the half-shaded circle in the desktop toolbar or **… → 外观** on Android to select light, dark, or system mode.
+
 ## Dictionary and audio
 
 The Japanese–Chinese dictionary ships in `lexicon/ja-zh.sqlite.gz`. The first desktop lookup creates a local SQLite cache in that directory.

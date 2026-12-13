@@ -11,6 +11,7 @@ const paths = {
   stop: '<rect x="4" y="4" width="16" height="16" rx="2.5" fill="currentColor" stroke="none"/>',
   play: '<path fill="currentColor" stroke="none" d="M6 3.9a1 1 0 0 1 1.5-.9L21 11.1a1 1 0 0 1 0 1.8L7.5 21a1 1 0 0 1-1.5-.9z"/>',
   arrow: '<path d="M4 12h15m-6-6 6 6-6 6"/>',
+  appearance: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18Z" fill="currentColor"/>',
   keyboard: '<rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M6 9h.1M10 9h.1M14 9h.1M18 9h.1M6 12h.1M10 12h.1M14 12h.1M18 12h.1M9 15h6"/>',
   spacebar: '<path d="M3 10v5h18v-5"/>',
   collapseKeyboard: '<path d="m5 9 7 7 7-7"/>',
@@ -1082,6 +1083,25 @@ window.addEventListener("storage", (event) => {
 });
 const voiceDialog = $("#voice-dialog");
 const voiceButton = $("#voice-button");
+const themeButton = $("#theme-button");
+themeButton.innerHTML = icon("appearance");
+themeButton.onclick = () => {
+  const dialog = $("#theme-dialog");
+  dialog.innerHTML = '<div class="voice-title"><h2>外观</h2><button class="voice-close" aria-label="关闭">×</button></div>';
+  dialog.querySelector("button").onclick = () => dialog.close();
+  for (const choice of HiyoriCore.theme.choices()) {
+    const button = document.createElement("button");
+    button.setAttribute("aria-pressed", String(choice.selected));
+    button.textContent = choice.name;
+    if (choice.selected) button.insertAdjacentHTML("beforeend", icon("check"));
+    button.onclick = () => {
+      choice.choose();
+      dialog.close();
+    };
+    dialog.append(button);
+  }
+  dialog.showModal();
+};
 voiceButton.innerHTML = icon("headphones");
 function speakerRole(lesson, line) {
   // These replies span two consecutive lines spoken by the same person.

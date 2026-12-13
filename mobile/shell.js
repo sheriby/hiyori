@@ -63,6 +63,9 @@ export function settings() {
       "cards",
     ],
     ["声线与音量", document.querySelector("#voice-button"), "headphones"],
+    ["外观 · " + HiyoriCore.theme.label, () => showSheet("外观", [
+      ["", HiyoriCore.theme.choices().map(c => [c.name, c.choose, null, c.selected])],
+    ]), "appearance"],
     ["资料来源", document.querySelector("footer a"), "book"],
   ];
 }

@@ -1,0 +1,75 @@
+/* Light mode preserves platform-specific colours. Shared roles override them in dark mode. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #101218;
+  --surface: #1b1e27;
+  --surface-raised: #272c38;
+  --line-dark: #343b49;
+  --text-dark: #f0f3fb;
+  --muted-dark: #acb6c9;
+  --subtle-text: #c5d4ed;
+  --accent-text: #91bcff;
+  --accent-soft: #223958;
+  --positive: #6adabd;
+  --positive-soft: #173c36;
+  --negative: #ffaca9;
+  --negative-soft: #48262f;
+  --warm: #ffc678;
+  --warm-soft: #413121;
+  --purple: #c3a8ff;
+  --purple-soft: #362d50;
+  --bar-glass: #101218f2;
+  --floating: #20242ff5;
+  --cover-start: #101c32f5;
+  --cover-mid: #101c32ce;
+  --key-face: #414957;
+  --key-bed: #171a21;
+  --key-modifier: #323846;
+  --bg: var(--canvas);
+  --panel: var(--surface);
+  --line: var(--line-dark);
+  --ink: var(--text-dark);
+  --muted: var(--muted-dark);
+  --dim: var(--muted-dark);
+  --blue: var(--accent-text);
+  --primary-fill: #316bdb;
+  --soft: var(--accent-soft);
+}
+:root[data-theme="dark"] .wordmark {
+  filter: brightness(0) invert(94%);
+}
+:root[data-theme="dark"] body:has(main.study) {
+  background: #14161d;
+}
+:root[data-theme="dark"] input::placeholder { color: var(--muted); }
+:root[data-theme="dark"] #app .romaji-pad button:active {
+  background: #526b90;
+}
+#theme-button {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  color: var(--subtle-text, #446083);
+  background: var(--surface-raised, #f0f4fa);
+}
+#theme-button:hover { color: var(--blue); }
+#theme-dialog {
+  width: min(320px, 92vw);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 16px;
+  background: var(--panel);
+  color: var(--ink);
+}
+#theme-dialog::backdrop { background: #07132566; }
+#theme-dialog .voice-title { padding: 0 6px 10px; }
+#theme-dialog > button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px;
+  width: 100%;
+  border-radius: 12px;
+}
+#theme-dialog > button:hover { background: var(--surface-raised, #f5f7fb); }
+#theme-dialog > button[aria-pressed=true] { background: var(--soft); color: var(--blue); }

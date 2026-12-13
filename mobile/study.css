@@ -28,8 +28,8 @@
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: #f3f3f7;
-  color: #16161a;
+  background: var(--surface-raised, #f3f3f7);
+  color: var(--text-dark, #16161a);
 }
 .study-bar button:first-child .icon {
   transform: rotate(180deg);
@@ -56,23 +56,23 @@
   width: 17px;
   height: 17px;
   padding: 2px;
-  background: #ececf0;
+  background: var(--surface-raised, #ececf0);
   border-radius: 50%;
   transform: rotate(90deg);
   stroke-width: 3;
-  color: #696972;
+  color: var(--muted-dark, #696972);
 }
 #app .progressbar {
   height: 5px;
   border-radius: 8px;
-  background: #ededf2;
+  background: var(--surface-raised, #ededf2);
 }
 #app .progressbar i {
   background: #007aff;
 }
 #app .progresslabel {
   font-size: 13px;
-  color: #787881;
+  color: var(--muted-dark, #787881);
   margin: 0 0 8px;
 }
 #app .panel:has(> .word-card) {
@@ -89,18 +89,18 @@
 }
 #app .panel:has(.word-card) .round {
   border: 0;
-  color: #007aff;
+  color: var(--accent-text, #007aff);
 }
 #app .word-card .big {
   font-size: clamp(35px, 11vw, 55px);
   font-weight: 650;
   line-height: 1.4;
-  color: #121214;
+  color: var(--text-dark, #121214);
   overflow-wrap: anywhere;
 }
 #app .word-card .sub {
   font-size: 20px;
-  color: #007aff;
+  color: var(--accent-text, #007aff);
   margin-top: 4px;
 }
 #app .word-card .meaning {
@@ -110,20 +110,20 @@
 }
 #app .word-card .usage {
   margin-top: 22px;
-  background: #f5f5f8;
+  background: var(--surface-raised, #f5f5f8);
   border-radius: 19px;
   padding: 17px 14px;
-  color: #1c1c21;
+  color: var(--text-dark, #1c1c21);
 }
 #app .word-card .usage > div {
   font-size: 17px;
 }
 #app .word-card .usage small {
   font-size: 14px;
-  color: #797981;
+  color: var(--muted-dark, #797981);
 }
 #app .word-card .skill-time {
-  color: #888891;
+  color: var(--muted-dark, #888891);
   font-size: 12px;
   margin-top: 16px;
 }
@@ -139,11 +139,11 @@
   font-size: 16px;
 }
 #app .word-card .actions button:not(.primary) {
-  color: #007aff;
-  background: #f2f2f7;
+  color: var(--accent-text, #007aff);
+  background: var(--surface-raised, #f2f2f7);
 }
 #app .studybox .linkbtn {
-  color: #007aff;
+  color: var(--accent-text, #007aff);
 }
 #app .reading-desk .story-panel {
   padding: 0;
@@ -165,8 +165,8 @@
   gap: 8px;
 }
 #app .story-head .btn {
-  background: #eaf4ff;
-  color: #007aff;
+  background: var(--accent-soft, #eaf4ff);
+  color: var(--accent-text, #007aff);
   padding: 8px 13px;
   font-size: 14px;
 }
@@ -177,19 +177,19 @@
 }
 #app .read-switches button {
   font-size: 13px;
-  color: #707079;
-  background: #f3f3f6;
+  color: var(--muted-dark, #707079);
+  background: var(--surface-raised, #f3f3f6);
   border-radius: 20px;
   padding: 7px 11px;
 }
 #app .read-switches button[aria-pressed="true"] {
-  color: #007aff;
-  background: #eaf4ff;
+  color: var(--accent-text, #007aff);
+  background: var(--accent-soft, #eaf4ff);
 }
 #app .scene-intro {
   background: none;
   padding: 0 0 10px;
-  color: #74747b;
+  color: var(--muted-dark, #74747b);
   font-size: 14px;
   margin: 0;
   white-space: normal;
@@ -222,10 +222,10 @@
   min-width: 0;
   padding: 8px 13px;
   border-radius: 14px;
-  background: #f2f2f7;
+  background: var(--surface-raised, #f2f2f7);
 }
 #app .scene-lines .dialogline.turn-1 > div {
-  background: #e7f2ff;
+  background: var(--accent-soft, #e7f2ff);
 }
 /* Keep the tail level with the avatar even when translations expand. */
 #app .scene-lines .dialogline:is(.turn-0, .turn-1) > div::before,
@@ -275,12 +275,12 @@
   pointer-events: none;
 }
 #app .chat-avatar.playing img {
-  box-shadow: inset 0 0 0 2px white;
+  box-shadow: inset 0 0 0 2px var(--surface, white);
   outline: 2px solid #007aff;
   outline-offset: -2px;
 }
 #app .dialogline .speaker {
-  color: #6b6b73;
+  color: var(--muted-dark, #6b6b73);
   font-size: 13px;
   padding: 0;
   background: none;
@@ -290,20 +290,20 @@
 #app .scene-lines .dialogline.turn-read .linkbtn {
   width: 26px;
   height: 26px;
-  color: #007aff;
+  color: var(--accent-text, #007aff);
 }
 #app .scene-lines .dialogline .jp {
-  color: #171719;
+  color: var(--text-dark, #171719);
   font-size: 18px;
   line-height: 1.75;
 }
 #app .story-foot {
   padding: 9px 0 0;
-  border-top: 1px solid #ececf1;
+  border-top: 1px solid var(--line-dark, #ececf1);
 }
 #app .reader-tools button {
   background: none;
-  color: #007aff;
+  color: var(--accent-text, #007aff);
   font-size: 14px;
   padding: 6px;
 }
@@ -312,8 +312,8 @@
 }
 #app .story-foot .phone-next {
   margin-left: auto;
-  color: #007aff;
-  background: #eff6ff;
+  color: var(--accent-text, #007aff);
+  background: var(--accent-soft, #eff6ff);
 }
 #app .phone-next .icon {
   stroke-width: 2.6;
@@ -385,7 +385,7 @@
   width: 32px;
 }
 #app .ear-heading .linkbtn {
-  color: #007aff;
+  color: var(--accent-text, #007aff);
 }
 #app .segments {
   margin: 0;
@@ -396,7 +396,7 @@
 }
 #app .transport button {
   background: none;
-  color: #121214;
+  color: var(--text-dark, #121214);
   box-shadow: none;
 }
 #app .transport button .icon {
@@ -419,13 +419,13 @@
   margin: 0;
   font-size: 15px;
   padding: 9px 14px;
-  background: #f3f3f7;
-  color: #36363d;
+  background: var(--surface-raised, #f3f3f7);
+  color: var(--text-dark, #36363d);
   border-radius: 22px;
 }
 #app .ear-controls button[aria-pressed="true"] {
-  color: #007aff;
-  background: #eaf4ff;
+  color: var(--accent-text, #007aff);
+  background: var(--accent-soft, #eaf4ff);
 }
 #app:has(.study-bar) .ear-controls button:nth-child(n + 5) {
   display: none;
@@ -440,7 +440,7 @@
 }
 #app .ear-line .hint {
   font-weight: 400;
-  color: #535e71;
+  color: var(--text-dark, #535e71);
   margin-top: 8px;
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -476,7 +476,7 @@
   flex: none;
   overflow: auto;
   padding: 18px;
-  background: linear-gradient(155deg, var(--lyric-bg), #fafafd);
+  background: linear-gradient(155deg, var(--surface, var(--lyric-bg)), var(--surface-raised, #fafafd));
   text-align: center;
   font-weight: 600;
   justify-content: safe center;
@@ -518,7 +518,7 @@
   padding: 11px 4px;
 }
 #app .study-bar .lesson-picker {
-  color: #161619;
+  color: var(--text-dark, #161619);
 }
 #app .story-head .read-switches {
   flex-wrap: nowrap;
@@ -538,7 +538,7 @@
   padding-top: 14px;
 }
 #app.study .narrow > .back {
-  color: #007aff;
+  color: var(--accent-text, #007aff);
   margin-bottom: 10px;
   padding: 6px 0;
 }
@@ -556,7 +556,7 @@
   font-size: 17px;
 }
 #app.study .options button:not(:disabled) {
-  background: #f4f4f8;
+  background: var(--surface-raised, #f4f4f8);
 }
 #app.study .options button span:first-child {
   border-radius: 50%;
@@ -567,7 +567,7 @@
 }
 #app.study .quiz-media {
   border-radius: 16px;
-  background: #f5f5f9;
+  background: var(--canvas, #f5f5f9);
 }
 @media (max-width: 360px) {
   #app .story-head h2 {
@@ -592,7 +592,7 @@ body:is([data-page="quiz"], [data-page="train"]) #app.study {
 #app .practice-bar .back {
   display: grid;
   place-items: center;
-  background: #f3f3f7;
+  background: var(--surface-raised, #f3f3f7);
   color: var(--ink);
   border-radius: 50%;
   width: 40px;
@@ -620,8 +620,8 @@ body:is([data-page="quiz"], [data-page="train"]) #app.study {
 #app.study .practice-actions button {
   flex: 1;
   padding: 8px;
-  background: #eef4ff;
-  color: #076cd6;
+  background: var(--accent-soft, #eef4ff);
+  color: var(--accent-text, #076cd6);
 }
 #app.study .practice-actions button.primary {
   flex: 2;
@@ -635,7 +635,7 @@ body:is([data-page="quiz"], [data-page="train"]) #app.study {
   font-size: 21px;
 }
 #app.study .drill-input {
-  background: #f4f4f8;
+  background: var(--surface-raised, #f4f4f8);
   border: 0;
   padding: 14px;
   font-size: 20px;
@@ -673,11 +673,11 @@ body:is([data-page="quiz"], [data-page="train"]) #app.study {
 #app .word-card .sub :is(.round, .linkbtn) {
   width: 38px;
   height: 38px;
-  background: #eff6ff;
+  background: var(--accent-soft, #eff6ff);
   border-radius: 50%;
 }
 #app .word-card .sub .round.on {
-  background: #dcecff;
+  background: var(--accent-soft, #dcecff);
 }
 #app .word-card .usage [lang=ja] {
   line-break: strict;
@@ -688,13 +688,13 @@ body:is([data-page="quiz"], [data-page="train"]) #app.study {
   gap: 6px;
   justify-content: center;
   flex-wrap: wrap;
-  color: #555967;
+  color: var(--text-dark, #555967);
   font-size: 13px;
 }
 #app .word-card .skill-time span {
   padding: 3px 8px;
   border-radius: 8px;
-  background: #f3f4f8;
+  background: var(--surface-raised, #f3f4f8);
 }
 @media (prefers-reduced-motion: no-preference) {
   #app .word-card:not(.dragging) {
@@ -706,10 +706,10 @@ body:is([data-page="quiz"], [data-page="train"]) #app.study {
   position: sticky;
   top: 0;
   z-index: 1;
-  background: white;
+  background: var(--surface, white);
 }
 #app .explain-nav .pattern-tabs {
-  background: #f0f1f6;
+  background: var(--surface-raised, #f0f1f6);
   border-radius: 13px;
 }
 #app .explain-nav .pattern-tabs .btn {
@@ -734,7 +734,7 @@ body:is([data-page="quiz"], [data-page="train"]) #app.study {
 #app .grammar-desk .contrast {
   border-radius: 14px;
   padding: 14px;
-  color: #146454;
+  color: var(--positive, #146454);
 }
 #app .grammar-desk .example-deck article {
   padding: 17px 0;
@@ -769,8 +769,8 @@ body:is([data-page="quiz"], [data-page="train"]) #app.study {
   gap: 12px;
   padding: 12px 0;
   margin: 0;
-  background: white;
-  border-top: 1px solid #ececf1;
+  background: var(--surface, white);
+  border-top: 1px solid var(--line-dark, #ececf1);
 }
 #app :is(.section-next, .grammar-desk .story-next) [data-do^="section-"],
 #app .section-next [data-do="start-section"] {

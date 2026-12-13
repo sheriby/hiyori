@@ -15,9 +15,9 @@
   width: clamp(178px, 16vw, 244px);
   padding: 0 10px 0 13px;
   margin-right: 8px;
-  background: #f6f8fc;
-  color: #627692;
-  border: 1px solid #e4eaf3;
+  background: var(--surface-raised, #f6f8fc);
+  color: var(--muted-dark, #627692);
+  border: 1px solid var(--line-dark, #e4eaf3);
   border-radius: 12px;
   font-size: 13px;
   white-space: nowrap;
@@ -28,13 +28,13 @@
 .dict-link kbd {
   margin-left: auto;
   font: 500 11px var(--sans);
-  border: 1px solid #dfe6ef;
-  background: white;
+  border: 1px solid var(--line-dark, #dfe6ef);
+  background: var(--surface, white);
   border-radius: 5px;
   padding: 2px 5px;
 }
 .dict-link:hover {
-  background: white;
+  background: var(--surface, white);
   border-color: #abc8ff;
 }
 .dict-link:hover,
@@ -69,7 +69,7 @@
   border: 0;
   border-radius: 20px 0 0 20px;
   padding: 0;
-  background: white;
+  background: var(--surface, white);
   color: var(--ink);
   box-shadow: -8px 0 34px #1f38551c;
 }
@@ -77,7 +77,7 @@
   background: #1e375323;
 }
 .lex {
-  background: white;
+  background: var(--surface, white);
   border: 1px solid var(--line);
   border-radius: 20px;
   overflow: hidden;
@@ -99,10 +99,10 @@
   padding: 16px 22px;
   gap: 16px;
   border-bottom: 1px solid var(--line);
-  color: #4d6990;
+  color: var(--subtle-text, #4d6990);
 }
 .lex-top label {
-  background: #f2f6fb;
+  background: var(--surface-raised, #f2f6fb);
   padding: 10px 16px;
   border-radius: 13px;
   flex: 1;
@@ -134,7 +134,7 @@
 .lex-list,
 .lex-detail {
   scrollbar-width: thin;
-  scrollbar-color: #ccdaeb transparent;
+  scrollbar-color: var(--line-dark, #ccdaeb) transparent;
   overflow: auto;
   overscroll-behavior: contain;
   min-width: 0;
@@ -174,13 +174,13 @@
   white-space: nowrap;
   text-overflow: ellipsis;
   font-size: 14px;
-  color: #536e8a;
+  color: var(--subtle-text, #536e8a);
 }
 .lex-row.selected,
 .lex-row:hover,
 .lex-picks button {
   background: var(--soft);
-  color: #285fba;
+  color: var(--accent-text, #285fba);
 }
 .lex-detail {
   padding: 26px clamp(24px, 4vw, 60px);
@@ -200,14 +200,14 @@
   margin: 0;
 }
 .lex-title > span {
-  background: #e5f6f2;
-  color: #13796a;
+  background: var(--positive-soft, #e5f6f2);
+  color: var(--positive, #13796a);
   font-size: 13px;
   padding: 2px 9px;
   border-radius: 9px;
 }
 .lex-reading {
-  color: #3666ad;
+  color: var(--accent-text, #3666ad);
   font-size: 18px;
 }
 .lex-detail ol {
@@ -217,22 +217,22 @@
   padding: 5px 0 5px 4px;
 }
 .lex-detail li::marker {
-  color: #7391b9;
+  color: var(--muted-dark, #7391b9);
 }
 .lex-detail li small {
-  color: #547092;
+  color: var(--subtle-text, #547092);
   display: block;
 }
 .lex-note {
   padding: 12px 16px;
-  background: #eef6ff;
+  background: var(--accent-soft, #eef6ff);
   border-radius: 12px;
-  color: #2a568c;
+  color: var(--subtle-text, #2a568c);
 }
 .lex-detail section {
   border-top: 1px solid var(--line);
   padding: 17px 0;
-  color: #3f5876;
+  color: var(--subtle-text, #3f5876);
 }
 .lex-detail h3 {
   margin: 0 0 8px;
@@ -243,7 +243,7 @@
   margin: 10px 0 0;
 }
 .lex-detail summary {
-  color: #3167ac;
+  color: var(--accent-text, #3167ac);
   cursor: pointer;
 }
 .lex-kanji b {
@@ -292,7 +292,7 @@
 }
 .lex-course {
   padding: 10px 0;
-  color: #304e70;
+  color: var(--subtle-text, #304e70);
 }
 .lex-course small,
 .lex-example small {
@@ -302,11 +302,11 @@
 .lex-course a,
 .lex-example a {
   font-size: 13px;
-  color: #2665bb;
+  color: var(--accent-text, #2665bb);
 }
 .lex-example {
   padding: 9px 14px;
-  background: #f5f8fc;
+  background: var(--surface-raised, #f5f8fc);
   border-radius: 12px;
   margin-top: 10px;
 }
@@ -329,15 +329,15 @@
   gap: 8px;
   align-items: center;
   font-size: 13px;
-  color: #3365b2;
+  color: var(--accent-text, #3365b2);
 }
 .lex-controls [data-lex],
 .lex-controls a {
   padding: 6px 10px;
-  background: #eef5ff;
+  background: var(--accent-soft, #eef5ff);
   border-radius: 10px;
 }
 .lex-controls a {
-  background: #e5f6f2;
-  color: #13796a;
+  background: var(--positive-soft, #e5f6f2);
+  color: var(--positive, #13796a);
 }

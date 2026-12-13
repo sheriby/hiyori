@@ -1,0 +1,46 @@
+const assert = require("node:assert/strict");
+const { chromium } = require("playwright");
+
+(async () => {
+  const browser = await chromium.launch({ channel: "chrome" });
+  try {
+    const mobile = process.argv.includes("--mobile");
+    const page = await browser.newPage({
+      colorScheme: "dark",
+      viewport: mobile ? { width: 390, height: 844 } : { width: 1280, height: 800 },
+      isMobile: mobile, hasTouch: mobile,
+    });
+    const errors = [];
+    page.on("pageerror", e => errors.push(e.message));
+    page.setDefaultTimeout(3500);
+    const scheme = () => page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
+    await page.goto(process.env.HIYORI_URL || (mobile ? "http://127.0.0.1:5299/" : "http://127.0.0.1:5286/"));
+    assert.equal(await scheme(), "dark");
+    async function choose(label) {
+      if (mobile) await page.click(".profile-menu");
+      await page.getByRole("button", { name: /外观/ }).click();
+      await page.getByRole("button", { name: label, exact: true }).click();
+    }
+    await choose("浅色");
+    await page.reload();
+    assert.equal(await scheme(), "light");
+    await choose("深色");
+    await page.emulateMedia({ colorScheme: "light" });
+    assert.equal(await scheme(), "dark");
+    await choose("跟随系统");
+    assert.equal(await scheme(), "light");
+    await page.evaluate(() => location.hash = "train/recall");
+    const field = page.locator(".drill-input");
+    await field.fill("あき");
+    const original = await field.elementHandle();
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.waitForFunction(() => getComputedStyle(document.documentElement).colorScheme === "dark");
+    assert.ok(await original.evaluate(el => el === document.activeElement));
+    assert.equal(await field.inputValue(), "あき");
+    assert.ok(await field.evaluate(el => parseInt(getComputedStyle(el).backgroundColor.match(/\d+/)[0]) < 80));
+    assert.deepEqual(errors, []);
+    console.log("System theme, manual overrides and live input OK");
+  } finally {
+    await browser.close();
+  }
+})();

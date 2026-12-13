@@ -35,6 +35,7 @@
     <script defer src="app.js"></script>
     <link rel="stylesheet" href="data/mobile.css" />
     <script defer src="data/touch.js"></script>
+    <link rel="stylesheet" href="data/theme.css" />
   </head>
   <body>
     <header>
@@ -53,6 +54,7 @@
             aria-label="学习阶段"
             aria-haspopup="dialog"
           ></button
+          ><button id="theme-button" type="button" aria-label="外观" title="外观" aria-haspopup="dialog"></button
           ><button
             id="voice-button"
             type="button"
@@ -71,6 +73,7 @@
     <dialog id="study-dialog" aria-labelledby="tool-name"></dialog>
     <dialog id="index-dialog" aria-label="本课目录"></dialog>
     <dialog id="stage-dialog" aria-label="学习阶段"></dialog>
+    <dialog id="theme-dialog" aria-label="外观"></dialog>
     <dialog id="voice-dialog" aria-label="声线设置与音量"></dialog>
     <dialog id="lex-dialog" aria-label="查词"></dialog>
     <div id="toast" role="status"></div>
