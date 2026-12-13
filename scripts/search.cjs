@@ -1,4 +1,4 @@
-const { detailPlan, priority, adapt } = require("./lexicon.cjs");
+const { detailPlan, priority, adapt, courseEntries } = require("./lexicon.cjs");
 const { run } = require("./lookup.cjs");
 const syllables = {
   shi: "し",
@@ -205,6 +205,8 @@ function* searchPlan(raw) {
         });
       }
   };
+  const matchesCourse = row => [row.word,row.kana,row.zh].map(normalize);
+  insert(courseEntries.filter(row=>matchesCourse(row).includes(q)));
   const requests = [["contrast", raw]];
   if (priority.has(q)) requests.push(["word", priority.get(q)]);
   const matches = [];
@@ -232,6 +234,7 @@ function* searchPlan(raw) {
   }
   insert(results.shift());
   if (items.size < 12) {
+    insert(courseEntries.filter(row=>matchesCourse(row).some(term=>term.startsWith(q))));
     const [rows] = yield [["prefix", q, q + "\u{10ffff}"]];
     insert(rows);
   }

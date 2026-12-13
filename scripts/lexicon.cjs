@@ -68,13 +68,29 @@ function adapt(row) {
   if (row.id === 1013050) row.variants.push("ゆっくりと");
   return row;
 }
+// Phrases without a complete spelling + reading pair in the SQLite edition.
+// 9xxxxxx reserves a separate range for local textbook entries keyed by X ID.
+const courseEntries = [
+  [13, "練習用", "れんしゅうよう", "练习用"],
+  [21, "放送部", "ほうそうぶ", "广播部"],
+  [64, "貸出カード", "かしだしカード", "借用卡"],
+  [67, "確認する", "かくにんする", "确认"],
+  [88, "提出する", "ていしゅつする", "提交"],
+  [133, "緊張する", "きんちょうする", "紧张"],
+  [139, "紹介する", "しょうかいする", "介绍"],
+].map(([n,word,kana,zh])=>({
+  id:9000000+n,word,kana,level:"N5",
+  senses:JSON.stringify([[zh,word.endsWith("する")?"サ变动词":"名词"]]),
+  variants:JSON.stringify([word,kana]),zh
+}));
 const { run } = require("./lookup.cjs");
 function detail(id) {
   return run(detailPlan(id));
 }
 function* detailPlan(id) {
   if (!Number.isSafeInteger(id)) return null;
-  const [[row], [note]] = yield [["word", id], ["notes", id]];
+  const local = courseEntries.find(x=>x.id===id);
+  const [[row], [note]] = local ? [[{...local}],[]] : yield [["word", id], ["notes", id]];
   if (!row) return null;
   for (const k of ["senses", "variants"]) row[k] = JSON.parse(row[k]);
   adapt(row);
@@ -88,8 +104,10 @@ function* detailPlan(id) {
   return row;
 }
 function voice(id) {
+  const local=courseEntries.find(x=>x.id===id);
+  if(local)return [local.word,local.kana];
   const row = open().prepare("select word,kana from words where id=?").get(id);
   if (teaching[id]) return [teaching[id][1], teaching[id][1]];
   return row && [row.word, row.kana];
 }
-module.exports = { open, detail, detailPlan, voice, priority, adapt };
+module.exports = { open, detail, detailPlan, voice, priority, adapt, courseEntries };

@@ -39,6 +39,7 @@ for (const [q, read] of [
 const words = require("node:vm").runInNewContext(
   require("node:fs").readFileSync("data/words.js", "utf8") + "\nN5_WORDS",
 );
+for(const {jp,kana} of require("../scripts/n5-manuscripts.cjs").compile().extra) words.push([jp,kana]);
 for (const [word, reading] of words) {
   assert.ok(
     search(word).items.some(({ id }) => {
@@ -67,7 +68,7 @@ async function checkPlan() {
       open().prepare(statements[key]).all(...args.map(String)),
     ));
   for (const params of [
-    "q=看", "q=勉強しました", "q=は", "q=tenki", "id=1358280", "id=0", "q=",
+    "q=看", "q=勉強しました", "q=は", "q=tenki", "id=1358280", "q=放送部", "id=9000021", "id=0", "q=",
   ]) {
     const url = new URL("https://localhost/?" + params);
     assert.deepEqual(json(await runAsync(plan(url), read)), json(query(url)));
