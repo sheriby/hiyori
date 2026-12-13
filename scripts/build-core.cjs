@@ -7,3 +7,7 @@ require("esbuild").buildSync({
   globalName: "HiyoriCore",
   target: "chrome105",
 });
+require("node:fs").writeFileSync(
+  path.resolve(__dirname, "../data/levels.js"),
+  require("./level-data.cjs")(),
+);

@@ -66,55 +66,68 @@ const range = (n) => Array.from({ length: n }, (_, i) => i),
   };
 // Stable, cumulative indexes keep earlier bookmarks and lesson numbers intact.
 const STAGES = ["N5", "N4", "N3", "N2"];
-const catalogues = [
-  [N5_WORDS, N5_GRAMMAR, N5_LESSONS, N5_CLOZE, 0],
-  [N4_WORDS, N4_GRAMMAR, N4_LESSONS, N4_CLOZE, 1000],
-  [N3_WORDS, N3_GRAMMAR, N3_LESSONS, N3_CLOZE, 2000],
-  [N2_WORDS, N2_GRAMMAR, N2_LESSONS, N2_CLOZE, 5000],
-];
-const WORDS = [],
-  GRAMMAR = [],
-  LESSONS = [],
-  CLOZE = [],
-  offsets = [],
-  owners = { w: [], g: [], l: [], c: [] };
-for (const [
-  s,
-  [words, grammar, lessons, gaps, voice],
-] of catalogues.entries()) {
-  const off = {
-    w: WORDS.length,
-    g: GRAMMAR.length,
-    l: LESSONS.length,
-    c: CLOZE.length,
-    voice,
-  };
+const loadedLevels = new Set([0]);
+const spellings = N5_WORDS.map(row => row[0]);
+const lessonLengths = N5_LESSONS.map(row => row[3].length);
+const offsets = [{ w: 0, g: 0, l: 0, c: 0, voice: 0 }];
+const tables = {
+  w: [...N5_WORDS], g: [...N5_GRAMMAR], l: [...N5_LESSONS],
+  c: [...N5_CLOZE], cues: [...N5_CUES], listen: [...N5_LISTEN],
+};
+const owners = {};
+for (const key of ["w", "g", "l", "c"])
+  owners[key] = Array(tables[key].length).fill(0);
+for (const [index, level] of levelData.entries()) {
+  const s = index + 1;
+  const off = { voice: [1000, 2000, 5000][index] };
   offsets.push(off);
-  for (const [k, rows] of Object.entries({
-    w: words,
-    g: grammar,
-    l: lessons,
-    c: gaps,
-  }))
-    owners[k].push(...rows.map(() => s));
-  WORDS.push(...words);
-  GRAMMAR.push(...grammar);
-  LESSONS.push(
-    ...lessons.map(([zh, jp, gi, ...rest], i) => [zh, jp, off.g + gi, ...rest]),
-  );
-  CLOZE.push(...gaps.map(([stem, opts, gi]) => [stem, opts, gi + off.g]));
+  spellings.push(...level.spellings);
+  lessonLengths.push(...level.lines);
+  const sizes = { w: level.spellings.length, g: level.grammar, l: level.lines.length, c: level.gaps };
+  for (const [key, size] of Object.entries(sizes)) {
+    off[key] = tables[key].length;
+    owners[key].push(...Array(size).fill(s));
+    tables[key].push(...Array(size).fill(null));
+  }
+  for (const key of ["cues", "listen"]) tables[key].push(...Array(sizes.l).fill(null));
 }
+function loadLevel(s) {
+  const level = levelData[s - 1];
+  const [words, grammar, lessons, gaps, cues, listen] = level.read();
+  const off = offsets[s];
+  const fill = (key, start, rows) => {
+    for (let i = 0; i < rows.length; i++) tables[key][start + i] = rows[i];
+  };
+  fill("w", off.w, words.map((row, i) => [level.spellings[i], ...row]));
+  fill("g", off.g, grammar);
+  fill("l", off.l, lessons.map(([zh, jp, gi, ...rest]) => [zh, jp, off.g + gi, ...rest]));
+  fill("c", off.c, gaps.map(([stem, opts, gi]) => [stem, opts, gi + off.g]));
+  fill("cues", off.l, cues);
+  fill("listen", off.l, listen);
+  loadedLevels.add(s);
+}
+// A saved card or direct link may address any level, regardless of the selected tab.
+function courseTable(key, owner = key) {
+  return new Proxy(tables[key], {
+    get(rows, id) {
+      if (rows[id] === null) loadLevel(owners[owner][id]);
+      return rows[id];
+    },
+  });
+}
+const WORDS = courseTable("w"), GRAMMAR = courseTable("g"),
+  LESSONS = courseTable("l"), CLOZE = courseTable("c"),
+  CUES = courseTable("cues", "l"), LISTEN = courseTable("listen", "l");
 const extraVoices = new Map();
 const extraIds = ADDITIONS.map(([s, w, r, zh], i) => {
   if (s < 0) return null;
   const id = WORDS.length;
+  spellings.push(w);
   WORDS.push([w, r, zh]);
   owners.w.push(s);
   extraVoices.set(id, 8000 + i);
   return id;
 });
-const CUES = [...N5_CUES, ...N4_CUES, ...N3_CUES, ...N2_CUES];
-const LISTEN = [...N5_LISTEN, ...N4_LISTEN, ...N3_LISTEN, ...N2_LISTEN];
 const stages = ["日常入门", "生活会话", "校园短片", "动画工作室"];
 const chapters = [
   [
@@ -172,7 +185,7 @@ const progress = HiyoriCore.openProgress(() => window.studyStorage ?? localStora
   lines: {
     s: STORIES.map(scene => scene.lines.length),
     p: PASSAGES.map(rows => rows.length),
-    l: LESSONS.map(row => row[3].length),
+    l: lessonLengths,
   },
 });
 const db = progress.state;
@@ -1649,7 +1662,7 @@ const lessonWords = [
   [247, 475, 49, 529],
   [187, 438, 86, 604, 132],
   [546, 629, 636, 604],
-  ...N4_META.map(([, ids]) => ids.map((id) => id + offsets[1].w)),
+  ...n4LessonMeta.map(([, ids]) => ids.map((id) => id + offsets[1].w)),
   ...LINKED.map((ids) => ids.map((i) => (i >= 4741 ? extraIds[i - 4741] : i))),
 ];
 const firstWords = [...new Set(lessonWords.flat())];
@@ -1808,7 +1821,7 @@ function home() {
         ? sectionLabel(i)
         : "开始学习"
       : "继续" + flowLabels[step];
-  const di = indexDay() % (offsets[stage].g + catalogues[stage][1].length),
+  const di = indexDay() % (offsets[stage].g + inStage("g", stage).length),
     g = GRAMMAR[di];
   return `<div class="dashboard">
     <div class="home-main">
@@ -2381,7 +2394,7 @@ function episodeGrammar(i, section) {
 
 const vocabMap = new Map(),
   wordSection = new Map();
-WORDS.forEach(([word], w) => {
+spellings.forEach((word, w) => {
   if (!vocabMap.has(word)) vocabMap.set(word, w);
 });
 PLAN.forEach((groups, i) =>
@@ -2902,7 +2915,7 @@ function reader(i, blind) {
   if (episodes(i).length) return storyReader(6 * i + n);
   const [cn, jp, gi, lines] = LESSONS[i],
     num = pad(localId("l", i) + 1),
-    ref = owners.l[i] === 1 ? N4_META[localId("l", i)][0] : i + 1,
+    ref = owners.l[i] === 1 ? n4LessonMeta[localId("l", i)][0] : i + 1,
     unit = pad(ref % 100),
     volume = Math.floor(ref / 100),
     series = ["starter", "elementary01", "elementary02"][volume],

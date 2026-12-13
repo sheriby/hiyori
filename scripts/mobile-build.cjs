@@ -22,7 +22,10 @@ for (const file of [
   "assets/n5-10-18.jpg",
   "assets/illustrations.md",
 ])
-  fs.cpSync(file, out + "/" + file, { recursive: true });
+  fs.cpSync(file, out + "/" + file, {
+    recursive: true,
+    filter: name => !["data/advanced.js", "data/n4.js"].includes(name),
+  });
 esbuild.buildSync({
   entryPoints: ["mobile/main.js"],
   outfile: out + "/mobile.js",

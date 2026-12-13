@@ -34,9 +34,9 @@ dialog.onclose = () => {
 let cancel = false;
 function show() {
   rows.replaceChildren();
-  const groups = catalogues[stage][2].map(([name], j) => [
-    STAGES[stage] + " · " + pad(j + 1) + " " + name,
-    lessonFiles(offsets[stage].l + j),
+  const groups = inStage("l", stage).map((id, j) => [
+    STAGES[stage] + " · " + pad(j + 1) + " " + LESSONS[id][0],
+    lessonFiles(id),
   ]);
   if (!stage)
     groups.unshift([

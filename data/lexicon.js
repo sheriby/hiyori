@@ -128,9 +128,9 @@ const Lexicon = (() => {
     const reads = x.variants
       .filter((s) => /^[ぁ-ヿー]+$/.test(s))
       .map(Hiyori.clean);
-    return WORDS.findIndex(
-      ([word, reading]) =>
-        x.variants.includes(word) && reads.includes(Hiyori.clean(reading)),
+    return spellings.findIndex(
+      (word, id) =>
+        x.variants.includes(word) && reads.includes(Hiyori.clean(WORDS[id][1])),
     );
   }
   function examples(x, w) {

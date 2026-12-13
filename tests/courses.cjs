@@ -192,6 +192,7 @@ const inventory = vm.runInNewContext(
   code +
     "\n" +
     planSource +
+    require("../scripts/level-data.cjs")() +
     "\n" +
     source.slice(
       source.indexOf("const STAGES"),

@@ -5,7 +5,7 @@
 ## 从哪里开始
 
 - [README_CN.md](README_CN.md) 和 [README.md](README.md) 面向使用者。启动方式、依赖或功能范围变化时同步更新两个版本。安卓安装和音频下载细节见 [ANDROID.md](ANDROID.md)。
-- `core/` 放共享 TypeScript 模块。启动桌面服务和构建安卓时由 esbuild 生成 `data/core.js`。开发中修改后运行 `npm run build:core` 再刷新。类型检查用 `npm run typecheck`，不要提交生成文件。
+- `core/` 放共享 TypeScript 模块。启动桌面服务和构建安卓时由 esbuild 生成 `data/core.js`，并从 n4.js、advanced.js 生成按等级解析的 `data/levels.js`。开发中修改后运行 `npm run build:core` 再刷新。类型检查用 `npm run typecheck`，不要提交生成文件。
 - 桌面端由 `server.cjs` 提供本地服务。`index.html` 按顺序加载普通脚本，`app.js` 负责哈希路由、渲染、进度和播放。新增脚本时检查加载顺序和服务端静态文件白名单。
 - `style.css` 是基础样式，`data/desktop.css` 放桌面专用规则。`data/mobile.css` 和 `data/touch.js` 也会加载到浏览器中。区分窄屏网页和 Capacitor 环境。
 - `mobile/` 保存安卓交互和样式，`android/` 是原生工程。`scripts/mobile-build.cjs` 每次会重建 `dist/`，应修改源文件并重新构建。新增图片或其他资源时检查打包清单。
