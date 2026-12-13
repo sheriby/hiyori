@@ -226,6 +226,12 @@ for(const [i,[id,stem,...choices]] of questions.entries()) {
   }
 }
 // The manuscripts are separate from the outline and the app's released lessons.
+const limits=rows("README").filter(row=>row.length===7).slice(1).map(row=>
+  row.slice(4).map(range=>range.split("–").map(Number)));
+function checkSize(lesson,kind,size,label) {
+  const [min,max]=limits[Math.floor((+lesson-1)/3)][kind];
+  assert(size>=min && size<=max,lesson+" "+label+" "+size+" 应为 "+min+"–"+max);
+}
 const passage = file => get(file).split("\n").filter(line=>line.startsWith(">"))
   .map(line=>line.slice(1).replace(/\\$/,"").replace(/\*\*.*?\*\*/g,"")).join("").replace(/\s/g,"");
 for(const [file,min,max] of [["01",35,65],["sample",35,65],["20",145,210],["20-test",145,210]]) {
@@ -233,6 +239,10 @@ for(const [file,min,max] of [["01",35,65],["sample",35,65],["20",145,210],["20-t
   assert(size>=min && size<=max,file+" 阅读字数 "+size);
 }
 const wrongReadings={
+  "04.1/01":["じゅうぎょう","じゅきょう"], "04.1/04":["終わます"],
+  "04.2/01":["くます","こます"], "04.2/06":["行りません"],
+  "04.3/03":["ばじょ","はしょ"], "04.4/01":["しつも","しっもん"],
+  "04.4/05":["見りる"], "04.5/02":["こうご"],
   "03.1/01":["なめ","なまい"], "03.2/02":["さいこ"], "03.3/01":["じょうす"],
   "03.4/01":["ばんくみ","ばんぐむ"], "03.5/02":["ほうそぶ","ほうそうぷ"],
   "02.1/02":["かいたん","かだん"], "02.2/01":["けんこう","げんこ"],
@@ -259,6 +269,14 @@ for(const lesson of manuscripts) {
     for(const [,line] of pages.join("\n").matchAll(/^- (.+?)／/gm)) checkDraft(key,"精讲",line);
   }
   if(lesson==="01") assert(/学生/.test(blocks[1].split("场记")[1]),"01.2 缺学生的使用语境");
+  if(+lesson>=4 && +lesson<=6) {
+    const questions=blocks[4].split("### 阅读理解")[1].split("### 阅读精讲")[0];
+    for(const line of questions.trim().split(/\n+/)) {
+      const options=line.split(/　[ABC] /).slice(1);
+      assert.equal(options.length,3,lesson+" 阅读选项");
+      for(const opt of options) checkDraft(lesson+".4","阅读选项",opt);
+    }
+  }
   if(lesson==="20") checkDraft("20.4","阅读理解",blocks[4].split("### 阅读理解")[1].split("### 阅读精讲")[0]);
   for(const [,prompt] of blocks[5].matchAll(/^\| [^|]+ \| [^|]+ \| (.+) \|$/gm))
     if(prompt!=="对方原话") checkDraft(lesson+".4","接话",prompt);
@@ -272,16 +290,21 @@ for(const lesson of manuscripts) {
     const sets=papers(lesson,get(file));
     const last=lesson+".4";
     for(const text of [passage(lesson),sets[4].reading.join(" ")]) {
-      assert(text.length>=35 && text.length<=65,lesson+" 阅读字数 "+text.length);
+      checkSize(lesson,0,text.replace(/\s/g,"").length,"阅读字数");
       checkDraft(last,"阅读",text);
     }
     for(const [i,set] of sets.entries()) {
       const key=i===4?last:lesson+"."+(i+1);
       for(const [j,q] of set.questions.entries()) {
         const label=file+" "+(i+1)+"/"+pad(j+1);
+        if(+lesson>=4 && q.turns && (i<4 || j===15)) {
+          const sentences=q.turns.flatMap(({jp})=>jp.split(/[。！？]/).filter(s=>s.trim()));
+          checkSize(lesson,i===4?2:1,sentences.length,label+" 代读句数");
+        }
         for(const {jp} of q.turns || []) checkDraft(key,label+" 代读",jp);
         for(const [,jp] of q.ask.matchAll(/「([^」]+)」/g)) checkDraft(key,label,jp);
-        for(const option of q.options) if(/[ぁ-ヿ]/.test(option)) checkDraft(key,label,option,wrongReadings[lesson+"."+(i+1)+"/"+pad(j+1)]);
+        const targetChoices=+lesson>=4 && (q.turns || (i===4 && j>=9 && j<=11));
+        for(const option of q.options) if(targetChoices || /[ぁ-ヿ]/.test(option)) checkDraft(key,label,option,wrongReadings[lesson+"."+(i+1)+"/"+pad(j+1)]);
       }
     }
     continue;
@@ -330,6 +353,9 @@ assert(turns.length>=8 && turns.length<=12);
 // it would let unrelated words pass as sequences of one-mora fragments.
 function checkDraft(key,label,text,local=[]) {
   const tokens=["１","２",...local];
+  if(key>="04.2") tokens.push("五","六","きます");
+  if(key>="04.1" && label==="课文") tokens.push("放課後");
+  if(key==="04.3" && label==="课文") tokens.push("予約","どうですか");
   if(key>="02.1") tokens.push("一階","二階","三階");
   if(key==="02.2" && label==="课文") tokens.push("練習用");
   if(key==="02.3" && label==="课文") tokens.push("本番");
@@ -347,7 +373,7 @@ function checkDraft(key,label,text,local=[]) {
   for(const [id,start] of required) if(start<=key) {
     const lemma=lexicon.get(id);
     const kana=id.startsWith("X") ? extras.find(row=>row[0]===id)[3] : words[+id.slice(1)][1];
-    if(kana?.length>=3 || ["晴れ","白","下手","声","人"].includes(lemma)) tokens.push(kana);
+    if(kana?.length>=3 || ["晴れ","白","下手","声","人","午後"].includes(lemma)) tokens.push(kana);
     tokens.push(lemma,...(aliases.get(lemma)?.split(" ") || []));
   }
   for(const [id,lemma] of lexicon) {
