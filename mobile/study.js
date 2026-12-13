@@ -79,7 +79,7 @@ function practiceLayout() {
     if (feedback) feedback.scrollIntoView({ block: "nearest" });
   }
 }
-function layout() {
+export function layout() {
   practiceLayout();
   const card = find(".word-card");
   if (card) {
@@ -158,4 +158,3 @@ function layout() {
     caption.before(cover);
   }
 }
-new MutationObserver(layout).observe(main, { childList: true });

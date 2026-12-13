@@ -23,6 +23,14 @@ const { chromium } = require("playwright");
       getComputedStyle(el, pseudo).backgroundImage, mobile ? "::after" : "::before");
     assert.match(await illustration(), /checklist-dark.svg/);
     if (mobile) {
+      const count = art.locator(".count");
+      const label = await count.textContent();
+      await page.evaluate(() => {
+        const marker = document.createComment("partial update");
+        document.querySelector("main").append(marker);
+        marker.remove();
+      });
+      assert.equal(await count.textContent(), label, "Do not remount the toolbar on partial updates");
       const nav = await page.locator("#nav").evaluate(el => {
         const style = getComputedStyle(el);
         return [style.borderWidth, style.boxShadow];

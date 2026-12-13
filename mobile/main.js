@@ -40,7 +40,16 @@ window.offlineLookup = (params) =>
   });
 import "./offline";
 import "./reminder";
-import "./shell";
-import "./study";
-import "./feedback";
-import "./romaji-pad";
+import { refresh } from "./shell";
+import { layout } from "./study";
+import { syncBackground } from "./feedback";
+import { setupRomajiPad } from "./romaji-pad";
+
+window.mobileUI = {
+  setupRomajiPad,
+  mount() {
+    refresh();
+    layout();
+    syncBackground();
+  },
+};

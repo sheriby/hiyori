@@ -4430,7 +4430,7 @@ function render(reset = true) {
       const input = app.querySelector(".drill-input");
       if (input && isWordInput(q)) {
         Romaji.bind(input, usesKatakana(q));
-        window.setupRomajiPad?.(input);
+        window.mobileUI?.setupRomajiPad(input);
       }
       input?.focus({ preventScroll: true });
       if (q.mode === "hear" && !activeClip) toggleAudio(["w" + q.w]);
@@ -4443,6 +4443,7 @@ function render(reset = true) {
       : app.querySelector("h1")?.textContent ||
         $("#nav .active")?.textContent ||
         "学习总览") + " · hiyori";
+  window.mobileUI?.mount();
   if (openGallery && reset) showVoices();
   if (reset) {
     window.scrollTo(0, 0);

@@ -76,7 +76,7 @@ const symbols = [
   "M4 15 16 3q2-2 4 0t0 4L8 19l-6 2Z",
   "M5 4Q5 2 7 2h10q2 0 2 2v18l-7-5-7 5Z",
 ];
-function refresh() {
+export function refresh() {
   document.body.dataset.page = route;
   document.querySelectorAll("#nav a").forEach((el, i) => {
     if (el.classList.contains("active"))
@@ -205,4 +205,3 @@ function refresh() {
     preview.innerHTML = icon("headphones");
   }
 }
-new MutationObserver(refresh).observe(main, { childList: true });

@@ -1,5 +1,5 @@
 // Set inputMode before focus so Android doesn't open the IME over the pad.
-window.setupRomajiPad = (input) => {
+export function setupRomajiPad(input) {
   const preference = "hiyori.systemKeyboard";
   const toggle = document.createElement("button");
   toggle.type = "button";
@@ -71,4 +71,4 @@ window.setupRomajiPad = (input) => {
     }));
     input.focus({ preventScroll: true });
   };
-};
+}
