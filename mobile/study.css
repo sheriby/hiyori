@@ -228,7 +228,8 @@
   background: #e7f2ff;
 }
 /* Keep the tail level with the avatar even when translations expand. */
-#app .scene-lines .dialogline:is(.turn-0, .turn-1) > div::before {
+#app .scene-lines .dialogline:is(.turn-0, .turn-1) > div::before,
+#app .scene-lines .dialogline.current:is(.turn-0, .turn-1) > div::after {
   content: "";
   position: absolute;
   top: 14px;
@@ -239,13 +240,25 @@
   clip-path: path("M8 0 Q7 4 1 7 Q-1 8 1 9 Q7 12 8 16 Z");
   pointer-events: none;
 }
-#app .scene-lines .dialogline.turn-1 > div::before {
+#app .scene-lines .dialogline.turn-1 > div::before,
+#app .scene-lines .dialogline.turn-1.current > div::after {
   left: auto;
   right: -7px;
   transform: scaleX(-1);
 }
 #app .scene-lines .dialogline.selected > div {
   box-shadow: inset 0 0 0 1px #007aff;
+}
+#app .scene-lines .dialogline.current:is(.turn-0, .turn-1) > div {
+  box-shadow: inset 0 0 0 2px #007aff;
+}
+/* Continue the outline around the tail without a seam at its base. */
+#app .scene-lines .dialogline.current:is(.turn-0, .turn-1) > div::before {
+  background: #007aff;
+}
+#app .scene-lines .dialogline.current:is(.turn-0, .turn-1) > div::after {
+  width: 10px;
+  clip-path: path("M10 0 H9 Q8 5 3 8 Q8 11 9 16 H10 Z");
 }
 #app .scene-lines .dialogline .chat-avatar {
   flex: none;

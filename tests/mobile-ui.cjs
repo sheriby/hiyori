@@ -161,9 +161,21 @@ const { lookup } = require("../scripts/voice-data.cjs");
         assert.match(await rin.getAttribute("aria-label"), /凛/);
         assert.match(await mio.getAttribute("aria-label"), /美绪/);
         assert.ok((await rin.boundingBox()).x < (await mio.boundingBox()).x);
-        await rin.tap();
-        await page.locator(".turn-0.current .chat-avatar.playing").first().waitFor();
-        await rin.tap();
+        const bubbles = page.locator(".scene-lines .dialogline > div");
+        const bounds = () => bubbles.evaluateAll((list) =>
+          list.slice(0, 2).map((el) => [el.offsetWidth, el.offsetHeight]),
+        );
+        const before = await bounds();
+        for (const [index, avatar] of [rin, mio].entries()) {
+          await avatar.tap();
+          await page.locator(`.turn-${index}.current .chat-avatar.playing`).first().waitFor();
+          const highlighted = await bubbles.evaluateAll((list) =>
+            list.map((el) => getComputedStyle(el).boxShadow.includes("rgb(0, 122, 255)")),
+          );
+          assert.deepEqual(highlighted, highlighted.map((_, i) => i === index));
+          assert.deepEqual(await bounds(), before);
+        }
+        await mio.tap();
         const translate = page.locator(".read-switches [data-do=trans]");
         await translate.tap();
         await page.locator(".scene-lines .hint").first().waitFor();
