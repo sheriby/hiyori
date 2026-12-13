@@ -99,28 +99,24 @@ const { lookup } = require("../scripts/voice-data.cjs");
       }
     }
     assert.equal(await page.locator(".lesson-number").first().innerText(), "01");
-    await page.evaluate(() => {
-      window.gestures = [];
-      for (const type of ["touchstart", "touchend", "touchcancel", "click", "hashchange"]) {
-        window.addEventListener(type, e => {
-          const target = e.target.closest?.("a,button") || e.target;
-          window.gestures.push([type, location.hash, target.className, target.getAttribute?.("href")]);
-          if (window.gestures.length > 15) window.gestures.shift();
-        }, true);
-      }
-    });
+    // Linux Chrome can omit the click from a Playwright tap after a CDP
+    // swipe. Exercise the touch handlers here and native swipes separately.
     async function swipe(x, y, dx, dy = 0) {
-      const touch = await page.context().newCDPSession(page);
-      const send = (type, touchPoints) =>
-        touch.send("Input.dispatchTouchEvent", { type, touchPoints });
-      try {
-        await send("touchStart", [{ x, y }]);
-        for (let j = 1; j <= 5; j++)
-          await send("touchMove", [{ x: x + dx * j / 5, y: y + dy * j / 5 }]);
-        await send("touchEnd", []);
-      } finally {
-        await touch.detach();
-      }
+      await page.evaluate(({ x, y, dx, dy }) => {
+        const target = document.elementFromPoint(x, y);
+        function send(type, progress) {
+          const point = new Touch({
+            identifier: 1, target, clientX: x + dx * progress, clientY: y + dy * progress,
+          });
+          const touches = type === "touchend" ? [] : [point];
+          target.dispatchEvent(new TouchEvent(type, {
+            bubbles: true, cancelable: true, touches, targetTouches: touches, changedTouches: [point],
+          }));
+        }
+        send("touchstart", 0);
+        for (let j = 1; j <= 5; j++) send("touchmove", j / 5);
+        send("touchend", 1);
+      }, { x, y, dx, dy });
     }
     async function swipeAcross(selector, direction) {
       const box = await page.locator(selector).first().boundingBox();
@@ -145,10 +141,7 @@ const { lookup } = require("../scripts/voice-data.cjs");
     await swipeAcross(".tabbar", 1);
     await waitForTab("grammar");
     await page.locator(".tab[href='#words']").tap();
-    await waitForTab("words").catch(async error => {
-      console.error(await page.evaluate(() => window.gestures));
-      throw error;
-    });
+    await waitForTab("words");
     await page.locator(".listrow").first().waitFor();
     assert.equal(await page.locator(".listrow .level-tag").count(), 0);
     await page.locator(".scope-picker").tap();
@@ -471,6 +464,25 @@ const { lookup } = require("../scripts/voice-data.cjs");
       }));
     }
     assert.equal(covers.size, 18);
+    await page.evaluate(() => location.hash = "lessons");
+    await waitForTab("lessons");
+    const touch = await page.context().newCDPSession(page);
+    try {
+      for (const [selector, direction, route] of [[".tabbar", 1, "grammar"], ["#results", -1, "lessons"]]) {
+        const box = await page.locator(selector).boundingBox();
+        const y = box.y + Math.min(box.height / 2, 240);
+        for (let i = 0; i <= 5; i++) {
+          const x = box.x + box.width / 2 + direction * (80 - 32 * i);
+          await touch.send("Input.dispatchTouchEvent", {
+            type: i ? "touchMove" : "touchStart", touchPoints: [{ x, y }],
+          });
+        }
+        await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+        await waitForTab(route);
+      }
+    } finally {
+      await touch.detach();
+    }
     await require("./section-flow.cjs")(browser, true);
     assert.deepEqual(errors, []);
     console.log("Mobile layout, lookup and 72 audio manifests OK");
