@@ -4,7 +4,7 @@
   let gesture;
   const canAnimate = matchMedia("(prefers-reduced-motion: no-preference)");
   function reset() {
-    if (gesture && window.mobileAudio) {
+    if (gesture?.card && window.mobileAudio) {
       gesture.card.classList.remove("dragging");
       gesture.card.style.removeProperty("translate");
       gesture.card.style.removeProperty("rotate");
@@ -13,15 +13,16 @@
   }
   main.addEventListener("touchstart", (e) => {
     reset();
+    if (e.touches.length !== 1) return;
+    if (e.target.closest("button,a") && !e.target.closest(".pattern-tabs")) return;
     const card = e.target.closest(".panel")?.querySelector(".word-card");
-    gesture =
-      e.touches.length === 1 && card && !e.target.closest("button,a")
-        ? { card, x: e.touches[0].clientX, y: e.touches[0].clientY }
-        : null;
+    const pattern = e.target.closest(".grammar-desk")?.querySelector(".pattern-tabs .chosen");
+    if (card || pattern)
+      gesture = { card, pattern, x: e.touches[0].clientX, y: e.touches[0].clientY };
   });
   main.addEventListener("touchcancel", reset);
   main.addEventListener("touchmove", (e) => {
-    if (!gesture || !window.mobileAudio || !canAnimate.matches) return;
+    if (!gesture?.card || !window.mobileAudio || !canAnimate.matches) return;
     const { card, x, y } = gesture;
     const dx = e.touches[0].clientX - x;
     if (Math.abs(dx) < 2 * Math.abs(e.touches[0].clientY - y)) return;
@@ -32,13 +33,18 @@
   }, { passive: true });
   main.addEventListener("touchend", (e) => {
     if (!gesture) return;
-    const { card, x, y } = gesture;
+    const { card, pattern, x, y } = gesture;
     reset();
     const touch = e.changedTouches[0];
     const dx = touch.clientX - x;
     if (Math.abs(dx) < 65 || Math.abs(dx) < 2 * Math.abs(touch.clientY - y))
       return;
     if (e.cancelable) e.preventDefault();
+    if (pattern) {
+      const next = dx < 0 ? pattern.nextElementSibling : pattern.previousElementSibling;
+      if (next?.isConnected) next.click();
+      return;
+    }
     const actions =
       dx > 0
         ? ["learn:1", "grade:1"]

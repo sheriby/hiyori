@@ -96,6 +96,10 @@
     flex: none;
     min-width: auto;
   }
+  .study .grammar-desk:has(.pattern-tabs),
+  .study .pattern-tabs {
+    touch-action: pan-y pinch-zoom;
+  }
   .study .word-card {
     touch-action: pan-y;
   }

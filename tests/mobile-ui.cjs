@@ -117,6 +117,33 @@ const { lookup } = require("../scripts/voice-data.cjs");
       assert.equal(await page.locator(".scene-lines").getAttribute("data-scene"), String(n));
     }
     assert.match(await page.locator(".story-foot .phone-next").getAttribute("href"), /#point\//);
+    await page.locator(".story-foot .phone-next").tap();
+    const tabs = page.locator(".pattern-tabs");
+    await tabs.waitFor();
+    const touch = await page.context().newCDPSession(page);
+    async function swipe(x, y, dx, dy = 0) {
+      const send = (type, touchPoints) =>
+        touch.send("Input.dispatchTouchEvent", { type, touchPoints });
+      await send("touchStart", [{ x, y }]);
+      for (let j = 1; j <= 5; j++)
+        await send("touchMove", [{ x: x + dx * j / 5, y: y + dy * j / 5 }]);
+      await send("touchEnd", []);
+    }
+    const activePattern = () => tabs.locator(".chosen").getAttribute("data-do");
+    const bar = await tabs.boundingBox();
+    await swipe(290, bar.y + bar.height / 2, -180);
+    assert.equal(await activePattern(), "pattern:1");
+    await swipe(90, 240, 180);
+    assert.equal(await activePattern(), "pattern:0");
+    await swipe(90, 240, 180);
+    assert.equal(await activePattern(), "pattern:0");
+    await tabs.locator("button").last().tap();
+    await tabs.locator('[data-do="pattern:3"].chosen').waitFor();
+    await swipe(280, 240, -160);
+    assert.equal(await activePattern(), "pattern:3");
+    await swipe(200, 470, -20, -150);
+    assert.equal(await activePattern(), "pattern:3");
+    await touch.detach();
     await page.locator(".lesson-picker").tap();
     await menuItem("盲听").tap();
     await page.locator(".album").waitFor();
