@@ -12,7 +12,8 @@ public class StudyFeedback extends Plugin {
     @PluginMethod public void setStatusBarBackground(PluginCall call) {
         MainActivity activity = (MainActivity) getActivity();
         activity.runOnUiThread(() -> {
-            activity.setStatusBarBackground(call.getBoolean("study", false));
+            activity.setStatusBarBackground(
+                0xff000000 | call.getInt("rgb", 0), call.getBoolean("dark", false));
             call.resolve();
         });
     }

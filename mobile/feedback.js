@@ -20,16 +20,19 @@ document.addEventListener("click", (event) => {
   }
 });
 
-// Match the status bar to the same main.study state as shell.css.
+// Reuse the actual surface colour so Android and CSS cannot drift apart.
 if (Capacitor.isNativePlatform()) {
   const main = document.querySelector("main");
   let previous;
   const syncBackground = () => {
-    const study = main.classList.contains("study");
-    if (previous === study) return;
-    previous = study;
-    feedback.setStatusBarBackground({ study });
+    const dark = document.documentElement.dataset.theme === "dark";
+    const color = getComputedStyle(document.body).backgroundColor;
+    if (previous === color) return;
+    const [red, green, blue] = color.match(/\d+/g).map(Number);
+    previous = color;
+    feedback.setStatusBarBackground({ rgb: red << 16 | green << 8 | blue, dark });
   };
   new MutationObserver(syncBackground).observe(main, { attributeFilter: ["class"] });
+  window.addEventListener("hiyori-theme", syncBackground);
   syncBackground();
 }
