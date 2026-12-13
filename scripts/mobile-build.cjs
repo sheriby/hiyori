@@ -17,6 +17,7 @@ for (const file of [
   "assets/coast.jpg",
   "assets/study.jpg",
   "assets/checklist.svg",
+  "assets/saved-book.svg",
   "assets/n5-01-09.jpg",
   "assets/n5-10-18.jpg",
   "assets/illustrations.md",

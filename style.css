@@ -3977,3 +3977,12 @@ main:has(.dashboard) + footer {
     flex-basis: auto;
   }
 }
+
+.saved-tools + .empty img {
+  display: block;
+  margin-inline: auto;
+  object-fit: contain;
+}
+.desktop .saved-tools + .empty img {
+  margin-bottom: var(--gap-md);
+}

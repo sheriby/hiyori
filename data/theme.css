@@ -103,7 +103,6 @@
   --line-dark: #505054;
 }
 :root[data-theme="dark"] #app .daily-drill { background: var(--surface); }
-:root[data-theme="dark"] #app .saved-tools + .empty::before,
 :root[data-theme="dark"] .stationery { display: none; }
 
 .desktop .daily-drill::before,

@@ -4014,7 +4014,7 @@ function savedPage() {
       ? link("错题本 · " + Object.keys(db.mistakes).length, "quiz/wrong", "btn")
       : "") +
     "</div></div>" +
-    (rows || '<div class="empty">暂无收藏</div>') +
+    (rows || '<div class="empty"><img src="assets/saved-book.svg" width="96" height="88" alt="">暂无收藏</div>') +
     "</div>"
   );
 }

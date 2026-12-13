@@ -80,6 +80,18 @@ const { chromium } = require("playwright");
         else assert.deepEqual(appearance.slice(2), ["rgb(49, 107, 219)", "rgb(255, 255, 255)"], route);
       }
     }
+    await page.evaluate(() => location.hash = "saved");
+    const empty = page.locator(".saved-tools + .empty");
+    await empty.waitFor();
+    for (const mode of ["dark", "light"]) {
+      await page.emulateMedia({colorScheme: mode});
+      await page.waitForFunction(mode => document.documentElement.dataset.theme === mode, mode);
+      const book = empty.locator("img");
+      assert.ok(await book.isVisible(), mode + " empty favorites illustration");
+      await book.evaluate(img => img.decode());
+      assert.equal(await book.getAttribute("src"), "assets/saved-book.svg");
+      if (mobile) assert.ok(await empty.locator('a[href="#lessons"]').isVisible());
+    }
     await page.evaluate(() => location.hash = "train/recall");
     assert.ok(await navItem.evaluate(el => el.isConnected), "Keep the navigation mounted");
     const field = page.locator(".drill-input");

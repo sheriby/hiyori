@@ -236,14 +236,6 @@
 #app .panel:has(.saved-tools + .empty) {
   background: none;
 }
-#app .saved-tools + .empty:before {
-  content: "";
-  width: 105px;
-  height: 100px;
-  background: url("../assets/study.jpg") -105px 0 /210px 210px;
-  border-radius: 20px;
-  mix-blend-mode: multiply;
-}
 #app .empty a {
   font-size: var(--font-size-body);
   font-weight: 500;
