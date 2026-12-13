@@ -1,6 +1,7 @@
 // Explicit allow list: never bundle the Mac synthesis engine or personal caches.
 const fs = require("node:fs");
 const esbuild = require("esbuild");
+require("./build-core.cjs");
 const out = "dist";
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out + "/assets", { recursive: true });

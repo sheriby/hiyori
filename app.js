@@ -163,22 +163,8 @@ const kindOf = {
   line: "l",
   focus: "l",
 };
-function loadProgress() {
-  return readJSON(progressKey) || {
-    stars: [],
-    review: {},
-    mistakes: {},
-    days: {},
-    done: [],
-    points: [],
-    daily: {},
-    heard: [],
-    sessions: {},
-    history: {},
-  };
-}
-
-let db = loadProgress();
+const progress = HiyoriCore.openProgress(() => localStorage, progressKey);
+const db = progress.state;
 const requestedStage = new URL(location.href).searchParams.get("stage");
 let stage = Math.max(
   0,
@@ -220,9 +206,6 @@ const sections = PLAN.map((groups, i) => {
     rows.push({ label: scene.label, words: [], grammar: [], scene });
   return rows;
 });
-db.groups ??= {};
-db.grammarReview ??= {};
-db.points ??= [];
 const dueGrammar = () => Review.due(db.grammarReview);
 const passed = (i) => db.groups[i]?.passed || [];
 const studied = (i) => passed(i).length === sections[i].length;
@@ -918,11 +901,7 @@ function routeList(s) {
 rememberLevel();
 
 function save() {
-  try {
-    localStorage.setItem(progressKey, JSON.stringify(db));
-  } catch {
-    toast("此浏览器无法保存学习进度");
-  }
+  if (!progress.save()) toast(progress.readOnly ? "原进度无法读取，已暂停保存" : "此浏览器无法保存学习进度");
 }
 const timeKey = "hiyori-study-time";
 let studyTimes = readJSON(timeKey) || {};
@@ -3340,7 +3319,6 @@ const quizNames = {
   point: "句意理解",
   wrong: "错题重练",
 };
-db.skills ??= { hear: {}, recall: {} };
 let drill;
 function skillsDue() {
   return ["hear", "recall"]
@@ -4963,3 +4941,4 @@ window.addEventListener("hashchange", () => {
   render();
 });
 render();
+if (progress.readOnly) toast("原进度无法读取，已暂停保存");

@@ -24,3 +24,6 @@ dist/
 *.p12
 *.pem
 key.properties
+
+# Shared TypeScript bundle
+/data/core.js

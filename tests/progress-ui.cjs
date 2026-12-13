@@ -1,0 +1,35 @@
+const { chromium } = require("playwright");
+const assert = require("node:assert/strict");
+
+(async () => {
+  const browser = await chromium.launch({ channel: "chrome" });
+  try {
+    const page = await browser.newPage();
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto(process.env.HIYORI_URL || "http://127.0.0.1:5286/");
+    for (const raw of ["{", '{"groups":{"0":{"passed":"bad"}}}', '{"version":99}']) {
+      await page.evaluate(text => localStorage.setItem("hiyori-progress", text), raw);
+      await page.reload();
+      const after = await page.evaluate(() => {
+        save();
+        return localStorage.getItem("hiyori-progress");
+      });
+      assert.equal(after, raw, "Never overwrite unreadable or newer progress");
+    }
+    await page.evaluate(() => localStorage.setItem("hiyori-progress", JSON.stringify({
+      stars: ["w0"], done: [0], groups: { 0: { passed: [0], sessions: {} } },
+    })));
+    await page.reload();
+    await page.evaluate(() => save());
+    await page.reload();
+    const snapshot = await page.evaluate(() => db);
+    assert.deepEqual(snapshot.groups[0].passed, [0]);
+    assert.deepEqual(snapshot.stars, ["w0"]);
+    assert.equal(snapshot.version, 1);
+    assert.deepEqual(snapshot.skills.hear, {});
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+})();

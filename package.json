@@ -5,15 +5,17 @@
   "scripts": {
     "dev": "node server.cjs",
     "start": "node server.cjs",
-    "test": "node tests/courses.cjs && node tests/study.cjs && node tests/lexicon.cjs && node tests/insights.cjs && node tests/conventions.cjs && node tests/audio.cjs",
+    "test": "npm run typecheck && node tests/courses.cjs && node tests/study.cjs && node tests/lexicon.cjs && node tests/insights.cjs && node tests/conventions.cjs && node tests/audio.cjs",
     "android:sync": "node scripts/mobile-build.cjs && cap sync android",
     "android:apk": "npm run android:sync && cd android && ./gradlew :app:assembleDebug",
     "android:share": "node server.cjs --audio-only --host 0.0.0.0 --port 5287",
     "check:commits": "node scripts/conventions.cjs commits",
     "check:release": "node scripts/conventions.cjs release",
-    "test:desktop": "node tests/home-ui.cjs && node tests/desktop-ui.cjs && node tests/lookup-ui.cjs && node tests/romaji-ui.cjs",
+    "test:desktop": "node tests/home-ui.cjs && node tests/desktop-ui.cjs && node tests/lookup-ui.cjs && node tests/romaji-ui.cjs && node tests/progress-ui.cjs",
     "test:mobile": "node tests/mobile-ui.cjs",
-    "voicevox:setup": "bash scripts/setup-voicevox.sh"
+    "voicevox:setup": "bash scripts/setup-voicevox.sh",
+    "build:core": "node scripts/build-core.cjs",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@capacitor/android": "^8.7.1",
@@ -25,7 +27,8 @@
   "devDependencies": {
     "@capacitor/cli": "^8.7.1",
     "esbuild": "^0.28.2",
-    "playwright": "1.66.0"
+    "playwright": "1.66.0",
+    "typescript": "5.9.3"
   },
   "browser": {
     "./scripts/sqlite.cjs": "./mobile/sqlite.js"

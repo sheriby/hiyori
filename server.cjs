@@ -16,6 +16,7 @@ const host = option("--host", "127.0.0.1");
 const pin = args.includes("--audio-only")
   ? String(require("node:crypto").randomInt(10000000, 100000000))
   : "";
+if (!pin) require("./scripts/build-core.cjs");
 const types = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
