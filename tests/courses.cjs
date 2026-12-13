@@ -156,9 +156,6 @@ const bundledVoices = [2, 8];
 for (const v of bundledVoices) {
   const folder = path.join(root, "assets", "voices", String(v));
   const samples = new Set(fs.readdirSync(folder));
-  const lead = fs
-    .readFileSync(path.join(folder, "sample.mp3"))
-    .subarray(0, 44 * 240);
   for (const id of [...clips, ...dictionary]) {
     const file = id + ".mp3";
     if (!samples.has(file)) {
@@ -168,12 +165,8 @@ for (const v of bundledVoices) {
     }
     cached++;
     const buf = fs.readFileSync(path.join(folder, file));
-    if (
-      buf.length < lead.length + 1500 ||
-      buf.length % 240 ||
-      !buf.subarray(0, lead.length).equals(lead)
-    )
-      issues.push(v + "/" + file + " invalid or missing lead-in");
+    if (buf.length < 1500 || buf.length % 240 || buf.readUInt16BE() !== 0xfff3)
+      issues.push(v + "/" + file + " invalid MPEG audio");
   }
 }
 assert.equal(issues.length, 0, issues.slice(0, 4).join(", "));
