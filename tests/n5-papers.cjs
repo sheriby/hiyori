@@ -12,7 +12,7 @@ for(const broken of [review.replace("代读 09","代读 10"),review.replace("| 1
   review.replace(/^(\| 01 .*?\| )([ABC]) \|/m,"$1D |"),review.replace(/^> .*$/gm,"")]) {
   assert.throws(()=>papers("R1",broken),assert.AssertionError);
 }
-for(const id of ["02","03","04","05","06","07","08","09","10","11","12","13","14","15"]) {
+for(const id of ["02","03","04","05","06","07","08","09","10","11","12","13","14","15","16"]) {
   const sets = papers(id,read(id+"-quiz"));
   assert.deepEqual(sets.map(set=>set.questions.length),[8,8,8,8,20]);
   assert.equal(sets.flatMap(set=>set.questions).filter(q=>q.turns).length,8);

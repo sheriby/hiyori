@@ -52,7 +52,7 @@ const fragments = {
   "05.1":"ごろ", "05.2":"ました", "06.3":"ぐらい", "06.4":"だけ", "08.4":"や",
   "09.2":"な", "09.3":"ない", "11.1":"田中 山田", "11.2":"へ という こむぎ", "12.1":"でしょう",
   "13.1":"て", "14.2":"いけません", "14.3":"ています", "15.1":"とき", "15.2":"た 読んだ 飲んだ",
-  "15.4":"ながら", "16.1":"なかった", "16.3":"なくても", "16.4":"なければなりません",
+  "15.4":"ながら", "16.1":"なかった こない", "16.3":"なくても なくて", "16.4":"なければ なければなりません なくてはいけません",
   "17.1":"たい こと", "17.4":"つもり", "19.1":"かった", "19.3":"たり だり",
   "20.1":"だ 山崎", "20.3":"ので", "20.4":"けど", "21.1":"より", "21.3":"ほう",
   "22.3":"すぎ", "23.3":"ていません"
@@ -239,6 +239,7 @@ for(const [file,min,max] of [["01",35,65],["sample",35,65],["20",145,210],["20-t
   assert(size>=min && size<=max,file+" 阅读字数 "+size);
 }
 const wrongReadings={
+  "16.1/06":["きない","くない"], "16.5/20":["きない","すない"],
   "15.2/05":["行いた"], "15.5/20":["起きった"],
   "14.3/04":["切て"],
   "13.1/04":["書って"], "13.1/05":["行いて"], "13.2/04":["撮いて"], "13.2/05":["取て"], "13.5/05":["来りて"],
@@ -273,7 +274,7 @@ for(const lesson of manuscripts) {
   assert.equal(blocks.length,6,lesson);
   for(const [index,block] of blocks.slice(0,4).entries()) {
     const key=lesson+"."+(index+1);
-    const lines=block.split("\n").filter(r=>/^\| (凛|美绪|老师|学姐|店员|店长|姐姐|播音员)/.test(r)).map(r=>r.split("|")[2].trim());
+    const lines=block.split("\n").filter(r=>/^\| (凛|美绪|老师|学姐|店员|店长|姐姐|医生|播音员)/.test(r)).map(r=>r.split("|")[2].trim());
     assert(lines.length>=6 && lines.length<=8,key);
     const pages=block.split("\n### ").slice(1);
     assert(pages.length,key);
@@ -410,7 +411,7 @@ function checkDraft(key,label,text,local=[]) {
   for(const [id,start] of required) if(start<=key) {
     const lemma=lexicon.get(id);
     const kana=id.startsWith("X") ? extras.find(row=>row[0]===id)[3] : words[+id.slice(1)][1];
-    if(kana?.length>=3 || ["晴れ","白","下手","声","人","午後","顔","今朝","夜","箱","部屋","下","窓","外","肉","川","飴","塩","空","風","夏","傘","雪","服","押す","切る","音"].includes(lemma)) tokens.push(kana);
+    if(kana?.length>=3 || ["晴れ","白","下手","声","人","午後","顔","今朝","夜","箱","部屋","下","窓","外","肉","川","飴","塩","空","風","夏","傘","雪","服","押す","切る","音","喉"].includes(lemma)) tokens.push(kana);
     tokens.push(lemma,...(aliases.get(lemma)?.split(" ") || []));
   }
   for(const [id,lemma] of lexicon) {
