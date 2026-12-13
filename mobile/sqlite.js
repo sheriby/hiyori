@@ -5,9 +5,21 @@ export async function init() {
   const response = await fetch("dictionary.bin");
   if (!response.ok) throw Error("Missing dictionary");
   const stream = response.body.pipeThrough(new DecompressionStream("gzip"));
-  db = new SQL.Database(
-    new Uint8Array(await new Response(stream).arrayBuffer()),
-  );
+  const reader = stream.getReader();
+  const bytes = new Uint8Array(DICTIONARY_BYTES);
+  let offset = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (offset + value.length > bytes.length) {
+      await reader.cancel();
+      throw Error("词库大小异常");
+    }
+    bytes.set(value, offset);
+    offset += value.length;
+  }
+  if (offset !== bytes.length) throw Error("词库大小异常");
+  db = new SQL.Database(bytes);
 }
 export function open() {
   return {

@@ -30,6 +30,10 @@ const { lookup } = require("../scripts/voice-data.cjs");
       page.evaluate(() => offlineLookup("q=天気")),
       /Failed to fetch/,
     );
+    await page.route("**/dictionary.bin", route => route.fulfill({
+      body: require("node:zlib").gzipSync(Buffer.from("short")),
+    }), { times: 1 });
+    await assert.rejects(page.evaluate(() => offlineLookup("q=朝")), /词库大小异常/);
     const hit = await page.evaluate(
       async () => (await offlineLookup("q=天気")).items[0],
     );

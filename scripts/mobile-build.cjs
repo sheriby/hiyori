@@ -36,13 +36,17 @@ const html = fs
     '<script defer src="app.js">',
     '<script defer src="mobile.js">',
   );
+// The packaged dictionary is one gzip member, smaller than 4 GiB.
+// Read ISIZE once at build time to allocate a single output buffer on device.
+const dictionary = fs.readFileSync("lexicon/ja-zh.sqlite.gz");
 esbuild.buildSync({
   entryPoints: ["mobile/lookup-worker.js"],
+  define: { DICTIONARY_BYTES: String(dictionary.readUInt32LE(dictionary.length - 4)) },
   outfile: out + "/lookup-worker.js",
   bundle: true,
   platform: "browser",
 });
-fs.copyFileSync("lexicon/ja-zh.sqlite.gz", out + "/dictionary.bin");
+fs.writeFileSync(out + "/dictionary.bin", dictionary);
 for (const ext of ["js", "wasm"]) {
   const file = "sql-wasm-browser." + ext;
   fs.copyFileSync("node_modules/sql.js/dist/" + file, out + "/" + file);
