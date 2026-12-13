@@ -1,19 +1,12 @@
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { lessonFiles } from "./lesson";
 const plugin = registerPlugin("CourseAudio");
-const bundled = new Set(window.bundledAudio);
-const files = {};
-const available = (path) => bundled.has(path) || !!files[path];
-const ready = Capacitor.isNativePlatform()
-  ? plugin.list().then((result) => Object.assign(files, result))
-  : Promise.resolve();
-function source(path) {
-  return bundled.has(path)
-    ? path
-    : files[path]
-      ? Capacitor.convertFileSrc(files[path])
-      : null;
-}
+import { audioIndex } from "./audio-index";
+const { source, available, ready, files, clear } = audioIndex(
+  window.bundledAudio,
+  () => Capacitor.isNativePlatform() ? plugin.list() : Promise.resolve({}),
+  path => Capacitor.convertFileSrc(path),
+);
 window.mobileAudio = { source };
 let busy = false;
 const dialog = document.createElement("dialog");
@@ -115,13 +108,19 @@ button.setAttribute("aria-label", "离线课程与提醒");
 button.innerHTML =
   '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>';
 button.onclick = async () => {
-  await ready;
+  try { await ready(); } catch { return toast("无法读取下载列表，请重试"); }
   show();
   dialog.showModal();
   dialog.querySelector("button").focus();
 };
 document.querySelector(".account").append(button);
 
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && !busy && !dialog.open) {
+    clear();
+    rows.replaceChildren();
+  }
+});
 let poll;
 function resetPlayer() {
   clearInterval(poll);
@@ -139,10 +138,16 @@ async function refreshPlayer() {
 }
 document.addEventListener("click", async (e) => {
   if (!e.target.closest(".screen-listen")) return;
+  const session = listening;
   if ((await plugin.status()).active) return window.mobileAudio.stop();
+  if (!session || listening !== session) return;
   const clips = listening.ids.map(
     (id) => voiceSource(id, voiceFor(id)).split("?")[0],
   );
+  if (!clips.every(available)) {
+    try { await ready(); } catch { return toast("无法读取下载列表，请重试"); }
+  }
+  if (listening !== session) return;
   if (!clips.every(available)) return toast("请先下载当前声线的课程音频");
   stopSound();
   try {

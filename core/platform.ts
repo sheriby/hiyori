@@ -1,5 +1,5 @@
 interface Host {
-  mobileAudio?: { source(path: string): string; stop(): void };
+  mobileAudio?: { source(path: string): string | null | Promise<string | null>; stop(): void };
   mobileUI?: { mount(): void; setupRomajiPad(input: HTMLInputElement): void };
 }
 

@@ -1569,7 +1569,7 @@ function toggleAudio(
   activeRate = rate;
   activeAudio = key;
   let index = 0;
-  function next() {
+  async function next() {
     if (token !== playToken) return;
     if (index >= ids.length) {
       stopSound();
@@ -1618,7 +1618,11 @@ function toggleAudio(
       }
     };
     const url = voiceSource(id, speaker);
-    const src = platform.source(url);
+    let src = platform.source(url);
+    if (src instanceof Promise) {
+      try { src = await src; } catch (error) { return fail(error); }
+      if (token !== playToken) return;
+    }
     if (!src) {
       stopSound();
       if (!automatic) toast(id.startsWith("x") ? "词典扩展发音需在电脑播放" : "请先下载当前声线的课程音频");
