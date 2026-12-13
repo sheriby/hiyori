@@ -34,12 +34,14 @@ fetch "$base/voicevox_core/releases/download/0.17.1/$wheel" 1c3a1c01aa41e560f704
 fetch "$base/onnxruntime-builder/releases/download/voicevox_onnxruntime-1.17.3/$runtime" 96d7ea1928a0a15485492d37621387df50f40a792e2a6817d4df73ecd18571f2
 fetch "https://downloads.sourceforge.net/project/open-jtalk/Dictionary/open_jtalk_dic-1.11/$dictionary" 33e9cd251bc41aa2bd7ca36f57abbf61eae3543ca25ca892ae345e394cb10549
 fetch "$base/voicevox_vvm/releases/download/0.17.1/0.vvm" ecd35374d4182cd883cba5040376f7f888cc6ba248b1c2f4cea07cdb34bb1318
+fetch "$base/voicevox_vvm/releases/download/0.17.1/1.vvm" e16ffb6fc3e13e1be4ebc3831cc39df019cbac96b28bbed7653a4bb51c4d7d5d
+fetch "$base/voicevox_vvm/releases/download/0.17.1/4.vvm" 716d2900f6b93ba22119af0e236c32fdbf6fea81c519b5d4830afcb2db349522
 fetch "$base/voicevox_vvm/releases/download/0.17.1/5.vvm" 67451cdbc3e473dba4d09c878903a656be9e7030cb5901155e5a51634ed8b318
 
 uv venv --python 3.12 .voicevox
 uv pip install --python .voicevox/bin/python numpy==2.5.5 "$temp/$wheel"
 tar -xzf "$temp/$runtime" -C .voicevox
 tar -xzf "$temp/$dictionary" -C .voicevox
-cp "$temp/0.vvm" "$temp/5.vvm" .voicevox/
+cp "$temp/0.vvm" "$temp/1.vvm" "$temp/4.vvm" "$temp/5.vvm" .voicevox/
 .voicevox/bin/python scripts/word-voice.py </dev/null
 echo "VOICEVOX is ready."

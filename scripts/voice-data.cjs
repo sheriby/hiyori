@@ -13,6 +13,8 @@ function load(files, expression) {
 const styles = new Map(
   load(["voices"], "VOICE_STYLES").map((v) => [String(v.id), v.pack]),
 );
+styles.set("14",1);
+styles.set("11",4);
 let clips;
 const revised = new Set();
 // Japanese textbook questions often use 。. Only mark direct questions
@@ -128,6 +130,13 @@ function courseClips() {
       sentence("s" + i + "-" + j, spoken);
     }),
   );
+  const records = require("./n5-recordings.cjs").recordings();
+  for (const [key, jp] of records.clips) {
+    sentence(key, jp.replace(/\{([^|{}]+)\|([^{}]+)\}/g,
+      (_, word, kana) => /[０-９0-9一二三四五六七八九十百千日月時分人]|明日|今朝|昨日|山崎|辛|弾|人気|大勢|上手|下手|行っ|行き/.test(word) ? kana : word));
+  }
+  require("./n5-manuscripts.cjs").compile().extra.forEach(({jp,kana},i)=>
+    result.set("w"+(8000+course.ADDITIONS.length+i),[jp,kana]));
   // Reserve 90–99 for register comparisons. Offset preserves speaker parity.
   course.N5_SPOKEN.forEach(([s, j, jp]) =>
     sentence(
