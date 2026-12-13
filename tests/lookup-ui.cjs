@@ -112,7 +112,6 @@ const origin = process.env.HIYORI_URL || "http://127.0.0.1:5286/";
       saved: [".listrow strong [data-word]"],
       sources: [".resources [data-word]"],
       lessons: [],
-      roadmap: [],
       practice: [],
       "lesson/18": [],
       "lesson/36": [],

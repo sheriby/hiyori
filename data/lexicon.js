@@ -198,6 +198,18 @@ const Lexicon = (() => {
     frag.querySelectorAll("rt,button").forEach((n) => n.remove());
     return frag.textContent.trim().slice(0, 64);
   }
+  const fromTouch = e => e.pointerType === "touch" || e.sourceCapabilities?.firesTouchEvents;
+  const touchControl = "a,button,summary,label,input,textarea,select,[contenteditable=true]," +
+    "[role=button],[role=link],[role=tab],[role=option],[data-do],[data-lookup],[data-lex]";
+  const touchText = [
+    ".dialogline .jp",
+    "[data-reading-source] [lang=ja]",
+    ".rule-example > [lang=ja]",
+    ".example-deck .jp",
+    ".usage > [lang=ja]",
+    ".grammar-links .phonetics > p[lang=ja]",
+    ".lex-example > [lang=ja]",
+  ].join(",");
   // A double click must not run the link/button's first click. Keyboard
   // activation and clicks outside a word still run immediately.
   let pending;
@@ -215,12 +227,9 @@ const Lexicon = (() => {
       if (!e.detail || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
       let control = e.target.closest("a,button,summary");
       const word = e.target.closest("[data-word]");
-      if (
-        word &&
-        !control &&
-        e.pointerType === "touch" &&
-        !word.closest("#lex-dialog,.lex")
-      ) {
+      if (fromTouch(e)) {
+        // Only running text is tappable. Controls never wait for a second tap.
+        if (!word?.closest(touchText) || e.target.closest(touchControl)) return;
         e.preventDefault();
         e.stopImmediatePropagation();
         const { entry, reading } = word.dataset;
@@ -258,6 +267,7 @@ const Lexicon = (() => {
     true,
   );
   document.addEventListener("dblclick", (e) => {
+    if (fromTouch(e)) return;
     const token = e.target.closest("[data-word]");
     if (!token) return;
     e.preventDefault();
