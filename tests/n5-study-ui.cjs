@@ -8,7 +8,7 @@ const assert=require("node:assert/strict");
     const errors=[];
     page.on("pageerror",e=>{errors.push(e.message);console.error(e.stack.slice(0,350));});
     page.setDefaultTimeout(2200);
-    const base=process.env.HIYORI_URL||"http://127.0.0.1:5317/";
+    const base=process.env.HIYORI_URL||(mobile?"http://127.0.0.1:5299/":"http://127.0.0.1:5286/");
     await page.route("**/*.mp3*",r=>r.fulfill({status:204}));
     const go=async(hash,sel)=>{
       await page.goto(base+'#'+hash);
