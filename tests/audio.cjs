@@ -7,8 +7,8 @@ assert.equal(cacheClip("w85"), "w85_level1");
 assert.equal(cacheClip("x1234567"), "x1234567_level1");
 assert.equal(clips.filter(path => /\/k[012]-/.test(path)).length, 104);
 assert.deepEqual([...new Set(clips.filter(f => /\/[wglds]\d/.test(f))
-  .map(f => f.split("/")[2]))].sort(), ["10", "2"]);
-assert.equal(clips.filter(f => /\/2\/w\d/.test(f)).length, 674);
+  .map(f => f.split("/")[2]))].sort(), ["10", "11", "14", "2", "8"]);
+assert.equal(clips.filter(f => /\/2\/w\d/.test(f)).length, 816);
 assert.equal(new Set(clips).size, clips.length);
 const { speechBytes } = require("../scripts/audio-bytes.cjs");
 for (const file of clips) {

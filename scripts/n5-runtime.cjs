@@ -101,7 +101,7 @@ function buildRuntime() {
     N5_UNITS:units,N5_LESSONS:catalog,STORIES:stories,N5_SPOKEN:[],FIRST_GLOSS:stories.map(()=>[]),STORY_GLOSS:[],
     N5_PAPERS:lessons.map(l=>l.exam),N5_REVIEWS:reviews,N5_WARMUP:lessons[0].warmup
   };
-  const common=data("lessons").slice(data("lessons").indexOf("const N5_CLOZE"));
+  const common=data("lessons");
   return [common,...Object.entries(assignments).map(([key,value])=>"const "+key+"="+JSON.stringify(value)+";"),
     "N5_GRAMMAR.push(..."+JSON.stringify(supplements)+");",
     "for (const groups of PLAN.slice(18)) for (const row of groups) row[1]=row[1].map(g=>g+"+supplements.length+");",
