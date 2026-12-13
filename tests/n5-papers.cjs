@@ -48,3 +48,5 @@ const [fifth] = papers("R5",read("R5"));
 assert.deepEqual(fifth.questions.map(q=>q.options.length),[4,4,4,4,4,4,4,4,3,3,3,4]);
 const [sixth] = papers("R6",read("R6"));
 assert.deepEqual(sixth.questions.map(q=>q.options.length),fifth.questions.map(q=>q.options.length));
+const [seventhUnit] = papers("R7",read("R7"));
+assert.deepEqual(seventhUnit.questions.map(q=>q.options.length),fifth.questions.map(q=>q.options.length));
