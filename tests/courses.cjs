@@ -419,3 +419,23 @@ assert.equal(
 assert.equal(cacheClip("s0-2"), "s0-2_rise1");
 assert.ok(lookup("s0-2")[0].endsWith("ですか？"));
 assert.equal(cacheClip("s0-1"), "s0-1");
+
+// Persisted IDs are immutable numeric slots within each catalogue namespace.
+// Extending a table is safe only when its original prefix still identifies the
+// same content. Reordering requires a new catalogue version and migration.
+const { createHash } = require("node:crypto");
+const passages = vm.runInNewContext(code + "\n" + fs.readFileSync(path.join(root,"data/passages.js"),"utf8") + "\nPASSAGES");
+const namespaces = {
+  w: inventory.WORDS.map(row => row.slice(0,2)),
+  g: inventory.GRAMMAR.map(row => row.slice(0,2)),
+  l: inventory.LESSONS.map(([zh,jp,,lines]) => [zh,jp,lines.map(row => row[0])]),
+  s: stories.map(scene => scene.lines.map(row => row[0])),
+  p: passages.map(rows => rows.map(row => row[0])),
+  sections: inventory.PLAN,
+};
+const registry = require("./catalogue-v1.json");
+for (const [kind, rows] of Object.entries(namespaces)) {
+  const [count, expected] = registry[kind] || [rows.length];
+  const fingerprint = createHash("sha256").update(JSON.stringify(rows.slice(0,count))).digest("hex");
+  assert.equal(fingerprint, expected, "Catalogue migration required for " + kind);
+}
