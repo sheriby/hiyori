@@ -4436,7 +4436,10 @@ function render(reset = true) {
     const q = drill.qs[drill.idx];
     if (q && q.ok == null) {
       const input = app.querySelector(".drill-input");
-      if (input && isWordInput(q)) Romaji.bind(input, usesKatakana(q));
+      if (input && isWordInput(q)) {
+        Romaji.bind(input, usesKatakana(q));
+        window.setupRomajiPad?.(input);
+      }
       input?.focus({ preventScroll: true });
       if (q.mode === "hear" && !activeClip) toggleAudio(["w" + q.w]);
     }

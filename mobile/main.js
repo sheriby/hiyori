@@ -43,3 +43,4 @@ import "./reminder";
 import "./shell";
 import "./study";
 import "./feedback";
+import "./romaji-pad";

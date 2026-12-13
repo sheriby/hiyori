@@ -93,3 +93,45 @@
   background: #f2f5fb;
 }
 #app .session-result .actions .primary { order: -1; }
+
+#app.study .drill-input:has(+ .romaji-switch) {
+  margin-bottom: 4px;
+}
+#app .romaji-switch {
+  display: block;
+  margin: 0 auto;
+  padding: 10px 16px;
+  font-size: 14px;
+  color: #076cd6;
+  background: transparent;
+}
+#app .romaji-pad:not([hidden]) {
+  margin: clamp(6px, 3dvh, 28px) -4px 0;
+  background: #eef0f6;
+  border-radius: 16px;
+  padding: 10px 4px;
+  display: grid;
+  gap: 7px;
+  touch-action: manipulation;
+}
+#app .romaji-pad > div {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+}
+#app .romaji-pad button {
+  flex: 0 0 calc(10% - 3.6px);
+  min-width: 0;
+  min-height: clamp(38px, 6dvh, 50px);
+  padding: 0;
+  border: none;
+  border-radius: 7px;
+  background: white;
+  color: var(--ink);
+  box-shadow: 0 1px 1px #14264b30;
+  font-size: 19px;
+  font-weight: 500;
+}
+#app .romaji-pad button:active {
+  background: #cee3ff;
+}

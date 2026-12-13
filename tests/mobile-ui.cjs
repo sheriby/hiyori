@@ -377,6 +377,28 @@ const { lookup } = require("../scripts/voice-data.cjs");
     await page.locator(".score-ring").waitFor();
     assert.equal(await page.locator(".score-ring").innerText(), "4 / 5");
     assert.equal(await page.locator(".session-result article").count(), 1);
+    for (const mode of ["hear", "recall"]) {
+      await page.evaluate((mode) => location.hash = "train/" + mode, mode);
+      const field = page.locator(".drill-input");
+      await field.waitFor();
+      await page.evaluate((mode) => {
+        drill.qs[0] = drillWord({ mode, w: WORDS.findIndex((w) => w[0] === "天気") });
+        render(false);
+      }, mode);
+      assert.equal(await field.getAttribute("inputmode"), "none");
+      const pad = page.locator(".romaji-pad");
+      for (const key of "tenka⌫ki") {
+        await pad.getByText(key, { exact: true }).tap();
+      }
+      assert.equal(await field.inputValue(), "てんき");
+      await page.getByText("系统键盘", { exact: true }).tap();
+      assert.equal(await field.getAttribute("inputmode"), "text");
+      await page.getByText("内置键盘", { exact: true }).tap();
+      assert.equal(await field.inputValue(), "てんき");
+      await page.locator("[data-do=drill-check]").tap();
+      await page.locator('.drill-result[data-correct="true"]').waitFor();
+      assert.equal(await pad.count(), 0);
+    }
     await page.evaluate(() => location.hash = "train/order");
     await page.locator(".tiles button").first().tap();
     await page.locator(".placed button").first().tap();
