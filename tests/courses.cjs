@@ -355,6 +355,14 @@ const stories = vm.runInNewContext(code + "\nSTORIES");
 assert.equal(stories.length, 108);
 for (let i = 0; i < 18; i++) {
   const scenes = stories.slice(i * 6, i * 6 + 6);
+  const { split, explanation, comprehension } = scenes[4];
+  assert.ok(split && explanation && comprehension, "Missing reading guide " + (i + 1));
+  const [line, chunks] = split;
+  assert.equal(chunks.replaceAll("/", ""), scenes[4].lines[line][0].replace(/\{([^|]+)\|[^}]*\}/g, "$1"));
+  const [evidence, question, ...choices] = comprehension;
+  assert.ok(scenes[4].lines[evidence] && question && choices.length === 3);
+  assert.equal(new Set(choices).size, 3);
+  assert.ok(scenes[5].reply && scenes[5].speech && scenes[5].cue);
   const words = new Set(inventory.PLAN[i].flatMap(([ws]) => ws));
   const covered = new Set();
   scenes.forEach((scene, n) => {
