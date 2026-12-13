@@ -17,8 +17,8 @@ const { chromium } = require("playwright");
       await page.waitForSelector(selector);
     };
     await visit("lessons", ".lessonmap");
-    assert.equal(await page.locator(".unitgroup").count(), 6);
-    assert.equal(await page.locator(".unit-review").count(), 6);
+    assert.equal(await page.locator(".unitgroup").count(), 8);
+    assert.equal(await page.locator(".unit-review").count(), 8);
     for (const width of [1440, 1024, 1280]) {
       await page.setViewportSize({width, height: 800});
       const units = await page.locator(".unitgroup").evaluateAll(nodes =>

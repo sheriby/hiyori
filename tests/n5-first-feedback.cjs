@@ -1,4 +1,4 @@
-// Run with both editorial previews open. Check transitions before they settle.
+// Run with both app builds open. Check transitions before they settle.
 const assert = require("node:assert/strict");
 const { chromium } = require("playwright");
 
@@ -18,8 +18,8 @@ const { chromium } = require("playwright");
       page.setDefaultTimeout(4000);
       page.on("pageerror",e=>failures.push(e.message));
       await page.addInitScript(()=>localStorage.setItem("hiyori-auto","off"));
-      const base = "http://127.0.0.1:"+port+"/#";
-      await page.goto(base+"point/26/0/1/0");
+      const base = (port===5399 ? process.env.MOBILE_URL||"http://127.0.0.1:5299/" : process.env.HIYORI_URL||"http://127.0.0.1:5286/")+"#";
+      await page.goto(base+"point/26/0/0/0");
       await page.waitForSelector(".rule-slider");
       const overflow = await page.evaluate(async ()=>{
         const issues = new Set();
@@ -45,16 +45,16 @@ const { chromium } = require("playwright");
         for (const correct of [true,false]) {
           const index = await page.evaluate(correct=>{
             const test=groupSession(0).quiz=groupTest(0,0);
-            test.idx=test.qs.findIndex(q=>q.type==="word" && q.i===256);
+            test.idx=test.qs.findIndex(q=>q.kind==="听力");
             test.answers=test.qs.slice(0,test.idx).map(q=>q.ans);
             render(false);
             const q=test.qs[test.idx];
             return q.opts.findIndex(o=>(o===q.ans)===correct);
           },correct);
           await page.locator('[data-do="answer:'+index+'"]').click();
-          const note=page.locator('.feedback[data-correct="'+correct+'"] .extension-example p');
+          const note=page.locator('.feedback[data-correct="'+correct+'"] .usage').first();
           await note.waitFor();
-          if (!await note.evaluate(el=>[el,el.parentElement].every(node=>
+          if (!await note.evaluate(el=>[el,...el.querySelectorAll("p")].every(node=>
             getComputedStyle(node).backgroundColor==="rgba(0, 0, 0, 0)")))
             failures.push([width,theme,correct,"nested background"]);
           if (process.env.REVIEW_DIR)

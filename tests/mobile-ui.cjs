@@ -48,7 +48,7 @@ const { lookup } = require("../scripts/voice-data.cjs");
     const files = await page.evaluate(() =>
       LESSONS.map((_, i) => manifest.lessonFiles(i)),
     );
-    assert.equal(files.length, 72);
+    assert.equal(files.length, 78);
     for (const clips of files)
       for (const file of clips)
         assert.ok(lookup(file.split("/").pop().slice(0, -4)), file);
@@ -60,7 +60,7 @@ const { lookup } = require("../scripts/voice-data.cjs");
         ...VOICE_STYLES.map(({id}) => voiceSource("demo", id).split("?")[0]),
       ];
       return [...new Set(paths)].sort();
-    }, files.slice(0, 18));
+    }, files.slice(0, 24));
     assert.deepEqual(n5, require("../assets/n5-audio.json"));
     const missing = await page.evaluate(
       paths => paths.filter(p => !mobileAudio.source(p)), n5,
@@ -189,39 +189,25 @@ const { lookup } = require("../scripts/voice-data.cjs");
     assert.equal(await quickLookup.count(), 1);
     await swipeAcross(".scene-lines", -1);
     await page.locator('.scene-lines[data-scene="0"]').waitFor();
-    for (let n = 1; n < 6; n++) {
+    for (let n = 1; n < 4; n++) {
       await page.locator(".story-foot .phone-next").tap();
       await page.waitForFunction(previous => document.querySelector(".scene-lines")?.dataset.scene !== previous, String(n - 1));
       assert.equal(await page.locator(".scene-lines").getAttribute("data-scene"), String(n));
     }
     await swipeAcross(".scene-lines", 1);
-    assert.equal(await page.locator(".scene-lines").getAttribute("data-scene"), "5");
-    assert.match(await page.locator(".story-foot .phone-next").getAttribute("href"), /#point\//);
-    await page.locator(".story-foot .phone-next").tap();
-    const tabs = page.locator(".pattern-tabs");
+    await page.waitForSelector("[data-reading-source]");
+    await swipe(280, 240, -180);
+    await page.waitForSelector(".turn-prompt");
+    await swipe(90, 240, 180);
+    await page.waitForSelector("[data-reading-source]");
+    await page.evaluate(()=>location.hash=N5Study.pointUrl(0,0));
+    const tabs=page.locator(".rule-slider");
     await tabs.waitFor();
-    const activePattern = () => page.locator(".pattern-tabs .chosen, .application .explain-types .chosen").getAttribute("data-do");
-    const bar = await tabs.boundingBox();
-    await swipe(290, bar.y + bar.height / 2, -180);
-    assert.equal(await activePattern(), "pattern:1");
-    await swipe(90, 240, 180);
-    assert.equal(await activePattern(), "pattern:0");
-    await swipe(90, 240, 180);
-    assert.equal(await activePattern(), "pattern:0");
-    await tabs.locator("button").nth(3).tap();
-    await tabs.locator('[data-do="pattern:3"].chosen').waitFor();
-    await swipe(280, 240, -160);
-    assert.equal(await activePattern(), "pattern:4");
-    await swipe(280, 240, -160);
-    assert.equal(await activePattern(), "pattern:5");
-    await swipe(280, 240, -160);
-    assert.equal(await activePattern(), "pattern:5");
-    await swipe(200, 470, -20, -150);
-    assert.equal(await activePattern(), "pattern:5");
-    await swipeAcross(".explain-types", -1);
-    assert.equal(await activePattern(), "pattern:4");
-    await swipe(90, 240, 180);
-    assert.equal(await activePattern(), "pattern:3");
+    const activePattern=()=>tabs.locator('[aria-pressed=true]').getAttribute("data-do");
+    await swipe(280,240,-180);
+    assert.equal(await activePattern(),"rule-page:1");
+    await swipe(90,240,180);
+    assert.equal(await activePattern(),"rule-page:0");
     await page.locator(".lesson-picker").tap();
     await menuItem("盲听").tap();
     await page.locator(".album").waitFor();
@@ -324,7 +310,7 @@ const { lookup } = require("../scripts/voice-data.cjs");
         const translate = page.locator(".read-switches [data-do=trans]");
         await translate.tap();
         await page.locator(".scene-lines .hint").first().waitFor();
-        assert.equal(await avatars.count(), 10);
+        assert.equal(await avatars.count(), await page.evaluate(()=>STORIES[0].lines.length));
         await translate.tap();
         await page.locator(".scene-lines [data-word]").first().tap();
         await page.locator("#lex-dialog[open] .lex-title").waitFor();
@@ -472,7 +458,7 @@ const { lookup } = require("../scripts/voice-data.cjs");
     assert.equal(covers.size, 18);
     await require("./section-flow.cjs")(browser, true);
     assert.deepEqual(errors, []);
-    console.log("Mobile layout, lookup and 72 audio manifests OK");
+    console.log("Mobile layout, lookup and 78 audio manifests OK");
   } finally {
     await browser.close();
   }

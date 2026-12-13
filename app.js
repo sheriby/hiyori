@@ -143,14 +143,7 @@ const extraIds = ADDITIONS.map(([s, w, r, zh], i) => {
 });
 const stages = ["日常入门", "生活会话", "校园短片", "动画工作室"];
 const chapters = [
-  [
-    "初次见面",
-    "吃饭与生活",
-    "校园的一天",
-    "朋友与爱好",
-    "出门逛街",
-    "计划与回忆",
-  ],
+  N5_UNITS,
   [
     "身边的变化",
     "与朋友相约",
@@ -166,7 +159,7 @@ const localId = (k, i) => i - offsets[owners[k][i]][k];
 const levelOf = (k, i) => STAGES[owners[k][i]];
 const unitName = (i) =>
   levelOf("l", i) + " · 第 " + pad(localId("l", i) + 1) + " 课";
-const progressKey = "hiyori-progress";
+const progressKey = "hiyori-progress-2";
 const platform = HiyoriCore.createPlatform(window);
 const updateNavigation = HiyoriCore.navigation($("#nav"), icon);
 function stored(key) {
@@ -226,7 +219,7 @@ const stageIds = new Map();
 function inStage(k, s) {
   const key = k + s;
   if (!stageIds.has(key))
-    stageIds.set(key, range(owners[k].length).filter(i => owners[k][i] === s));
+    stageIds.set(key, range(owners[k].length).filter(i => owners[k][i] === s && (k!=="w" || !N5_CONTEXTUAL.includes(i))));
   return stageIds.get(key);
 }
 const dueWords = () => Review.due(db.review);
@@ -629,12 +622,12 @@ function groupPage(i) {
   const { words: ids, grammar: gs, scene } = sections[i][n], total = ids.length;
   const header = groupHead(i, n, b.quiz || scene ? "" : passageToolbar(i, n, b));
   quiz = b.quiz || null;
-  if (i===0 && typeof FirstLesson !== "undefined") {
+  if (episodes(i).length) {
     if (scene) {
       quiz = null;
-      return header + FirstLesson.exercise(n,b);
+      return header + N5Study.exercise(i,n,b);
     }
-    if (!quiz && b.phase==="grammar") return header + FirstLesson.grammar(n,b);
+    if (!quiz && b.phase==="grammar") return header + N5Study.grammar(i,n,b);
   }
   if (quiz) return header + quizPage();
   if (scene) return header + applicationPage(i, n, b, scene);
@@ -722,30 +715,33 @@ function exampleFor(id, gs) {
     "</small></div>"
   );
 }
-function authoredQuestions(i, n) {
-  const s = 6 * i + n, story = STORIES[s];
-  const tasks = story.listen ? [...story.tasks, story.listen] : story.tasks;
-  return tasks.map((task, index) => {
-    const listening = task === story.listen;
-    const evidence = [task.evidence ?? 0].flat();
-    return {
-      id: "scene-" + s + "-" + index, type: "story", i, source: [s, evidence[0]],
-      kind: listening ? "听力" : story.reading ? "阅读" : story.reply || story.prompts ? "口语" : "语法",
-      media: null, clip: listening ? "draft" + s : null,
-      stem: task.ask, opts: shuffled(task.options), ans: task.options[task.answer],
-      why: task.why[task.answer], reasons: Object.fromEntries(task.options.map((v,k)=>[v,task.why[k]])),
-      transcript: listening ? task.lines : evidence.map(j => story.lines[j]),
-      reading: listening ? "" : s===4 && typeof FirstLesson !== "undefined" ? FirstLesson.materials(RADIO_COURSE[0].sections[4]) : story.reading ? story.lines.map(([jp])=>ruby(jp)).join("<br>") :
-        story.prompts ? (task.schedule ? FirstLesson.schedule(story.schedule) : "") + ruby(story.lines[story.prompts[index]][0]) :
-        story.reply ? ruby(story.lines[story.reply[0]][0]) : "",
-    };
+function n5Questions(i,n) {
+  const unit=n===5, exam=n===4, id=unit?Math.floor(i/3):i;
+  const paper=unit?N5_REVIEWS[id]:exam?N5_PAPERS[id]:null;
+  const tasks=paper?paper.questions:episodes(i)[n].tasks;
+  const from=unit?6:9;
+  return tasks.map((q,k)=>{
+    const code=(id*6+n)*20+k;
+    const reading=paper && k>=from && k<from+(unit?2:3);
+    const oral=unit?k===10:exam?k>=16&&k<=18:k===7;
+    const kind=q.turns?"听力":reading?"阅读理解":oral?"口语接话":paper&&k===tasks.length-1?"专题":k<(exam?4:3)?"词汇":"语法";
+    return {id:"n5-"+code,type:"story",i,kind,media:null,clip:q.turns?.map((_,j)=>"t"+code+"-"+j).join(",")||null,
+      stem:q.ask,askZh:q.askZh,opts:shuffled(q.options),original:q.options,ans:q.options[q.answer],why:q.why,
+      blocks:reading?paper.blocks:null,oral,transcript:q.turns?.map(({jp})=>[jp,""])||[]};
   });
 }
+function answerExplanation(q) {
+  const why=q.why || "";
+  return q.original ? why.replace(/[A-D]/g,c=>{
+    const j=q.opts.indexOf(q.original[c.charCodeAt(0)-65]);
+    return j===-1?c:"ABCD"[j];
+  }) : why;
+}
 function groupTest(i, n) {
-  const authored = STORIES[6*i+n]?.tasks ? authoredQuestions(i,n) : null;
+  if (episodes(i).length) return {type:"group",qs:n5Questions(i,n),idx:0,answers:[]};
   const { scene } = sections[i][n];
   if (scene)
-    return { type: "group", qs: authored || applicationQuestions(i, n, scene), idx: 0, answers: [] };
+    return { type: "group", qs: applicationQuestions(i, n, scene), idx: 0, answers: [] };
   const [ids, gs] = PLAN[i][n];
   const qs = ids.map((w) => {
     const q = mkQ("word", w, Math.random, false, i);
@@ -775,7 +771,7 @@ function groupTest(i, n) {
   }
   return {
     type: "group",
-    qs: [...(authored || passageQuestions(i, n)), ...shuffled(qs)],
+    qs: [...passageQuestions(i, n), ...shuffled(qs)],
     idx: 0,
     answers: [],
   };
@@ -875,11 +871,11 @@ function visited(i, step) {
   return false;
 }
 function flowHeader(i, step) {
-  const lessonPage = i===0 && typeof FirstLesson !== "undefined";
-  const local = lessonPage && (step===1 || step===2 || step===3) ? FirstLesson.section() : 0;
+  const lessonPage = episodes(i).length;
+  const local = lessonPage && (step===1 || step===2 || step===3) ? N5Study.section() : 0;
   const destination = j => {
     if (!lessonPage || !local) return stepUrl(i,j);
-    if (j===2) return local<4 ? FirstLesson.pointUrl(local) : "lesson/0/"+local;
+    if (j===2) return local<4 ? N5Study.pointUrl(i,local) : "lesson/"+i+"/"+local;
     if (j===1 || j===3) return stepUrl(i,j)+"/"+local;
     return stepUrl(i,j);
   };
@@ -928,8 +924,8 @@ function stageBar() {
         stages[s] +
         "</span><small>" +
         num +
-        '/18</small><i style="width:' +
-        (100 * num) / 18 +
+        '/' + inStage("l", s).length + '</small><i style="width:' +
+        (100 * num) / inStage("l",s).length +
         '%"></i></button>'
       );
     }).join("") +
@@ -1179,13 +1175,18 @@ function speakerRole(lesson, line) {
     return "b";
   return line % 2 === 0 ? "a" : "b";
 }
-function voiceFor(clip, prefs = voices) {
-  if (clip.startsWith("s")) {
-    const [chapter, line] = clip.slice(1).split("-").map(Number);
-    return STORIES[chapter].reading
-      ? prefs.reader
-      : prefs[line % 2 ? "b" : "a"];
+function n5Recording(clip) {
+  const match = /^([pl])(\d+)-(\d+)$/.exec(clip);
+  if (match) {
+    const [,type,k,j]=match;
+    if (type==="p" && MAIN_SCENES[k]) clip="s"+(Math.floor(k/4)*6+(k%4))+"-"+j;
+    if (type==="l" && N5_LESSONS[k]) clip="s"+(k*6)+"-"+j;
   }
+  return N5_AUDIO[clip];
+}
+function voiceFor(clip, prefs = voices) {
+  const recording = n5Recording(clip);
+  if(recording) return prefs[recording[1]] ?? recording[1];
   if (clip.startsWith("p")) {
     const [k, j] = clip.slice(1).split("-").map(Number);
     return isDialogue(k) ? prefs[j % 2 ? "b" : "a"] : prefs.reader;
@@ -1197,11 +1198,9 @@ function voiceFor(clip, prefs = voices) {
 function voiceSource(clip, actor) {
   // The 104 textbook recordings share one bundled directory across readers.
   if (clip.startsWith("k")) actor = 0;
-  clip = clip
-    .replace(/^p(\d+)-/, (prefix, k) =>
-      MAIN_SCENES[k] ? "s" + (Math.floor(k / 4) * 6 + (k % 4)) + "-" : prefix,
-    )
-    .replace(/^l0-/, "s0-");
+  const recording = n5Recording(clip);
+  // Higher-level bundled passages start at p72.
+  clip = recording ? recording[0] : clip.replace(/^p(\d+)-/, (_,k)=>"p"+(+k-MAIN_SCENES.length+72)+"-");
   clip = clip.replace(/^([glw])(\d+)/, (_, k, i) => {
     if (k === "w" && extraVoices.has(+i)) return "w" + extraVoices.get(+i);
     const off = offsets[owners[k][i]];
@@ -1486,7 +1485,7 @@ function updatePlayback() {
         activeAudio === sceneIds(+id).join(",") &&
         activeRate === (action === "slow" ? 0.75 : voices.speed);
     else if (action === "audio" || action === "kana")
-      playing = !activePreview && activeClip === id;
+      playing = !activePreview && (activeClip === id || activeAudio === id);
     else return;
     button.classList.toggle("playing", playing);
     button.setAttribute("aria-pressed", String(playing));
@@ -1701,24 +1700,7 @@ const previewClips = (i) =>
   episodes(i).length ? storyClips(i * 6) : sceneIds(i);
 const sceneIds = (i) => LESSONS[i][3].map((_, j) => "l" + i + "-" + j);
 const lessonWords = [
-  courseWords(0),
-  [319, 615, 123, 90],
-  [493, 150, 349, 558],
-  [426, 320, 45, 173],
-  [367, 309, 171, 389],
-  [233, 525, 203, 46],
-  [555, 388, 52, 473],
-  [334, 429, 65, 47],
-  [296, 532, 626, 627],
-  [557, 153, 2, 38],
-  [626, 45, 645, 309],
-  [439, 61, 86, 235, 90],
-  [411, 47, 386, 214, 319],
-  [304, 362, 530, 227, 279],
-  [19, 162, 564, 217, 373],
-  [247, 475, 49, 529],
-  [187, 438, 86, 604, 132],
-  [546, 629, 636, 604],
+  ...N5_LESSONS.map((_,i)=>courseWords(i)),
   ...n4LessonMeta.map(([, ids]) => ids.map((id) => id + offsets[1].w)),
   ...LINKED.map((ids) => ids.map((i) => (i >= 4741 ? extraIds[i - 4741] : i))),
 ];
@@ -1967,6 +1949,7 @@ function filters() {
   );
 }
 function scoped(k, i) {
+  if(k==="w" && N5_CONTEXTUAL.includes(i)) return false;
   return filter === "all" || levelOf(k, i) === filter;
 }
 // Render during catalog creation so search results use the same numbering.
@@ -2361,13 +2344,13 @@ function storyGloss(n) {
   const ids = new Set(
     lines.flatMap(([, , hits]) => Object.keys(hits || {}).map(Number)),
   );
-  if (n >= 6)
+  if (!STORIES[n].tasks && n >= 6)
     for (const w of courseWords(Math.floor(n / 6))) {
       const word = WORDS[w][0];
       if (word.length >= 2 && lines.some(([jp]) => plain(jp).includes(word)))
         ids.add(w);
     }
-  if (n >= 6 && ids.size < 6) {
+  if (!STORIES[n].tasks && n >= 6 && ids.size < 6) {
     for (const [w] of storyWords()) {
       const word = WORDS[w][0];
       if (word.length >= 2 && lines.some(([jp]) => plain(jp).includes(word)))
@@ -2613,7 +2596,7 @@ function storyReader(n, sectionAction = "") {
     `<button data-do="${action}" title="${on ? "隐藏" : "显示"}${label}" aria-pressed="${on}">${label}</button>`;
   const tools = `<div class="reader-tools">
 
-    <button data-do="spoken:${i}">口语对照</button>
+
     ${story.reply ? `<button data-do="reply:${n}">接话练习</button>` : ""}
     ${story.tip ? `<button data-do="tips:${n}">提示</button>` : ""}</div>`;
   return `<div class="narrow reader wide-study">
@@ -2967,7 +2950,7 @@ function followLine(box, line, center = false) {
 }
 function reader(i, blind) {
   const n = /^[0-5]$/.test(part) ? +part : 0;
-  if (!blind && i===0 && n>=4 && typeof FirstLesson !== "undefined") return FirstLesson.exercise(n);
+  if (!blind && episodes(i).length && n>=4) return N5Study.exercise(i,n);
   if (blind) return listeningPlayer(i, n);
   if (episodes(i).length) return storyReader(6 * i + n);
   const [cn, jp, gi, lines] = LESSONS[i],
@@ -3074,7 +3057,8 @@ function wordScene(id, preferred) {
 function recall(i) {
   if (!RECALL[i]) return "";
   const [previous, note, line = FOCUS[previous][0]] = RECALL[i];
-  const [jp, zh] = LESSONS[previous][3][line];
+  const g=RECALL[i][3];
+  const [jp, zh] = g==null?LESSONS[previous][3][line]:[GRAMMAR[g][3],GRAMMAR[g][2]];
   return (
     '<details class="phonetics recall"><summary>回听 ' +
     unitName(previous) +
@@ -3082,7 +3066,7 @@ function recall(i) {
     LESSONS[previous][0] +
     '</summary><div class="usage"><div lang="ja">' +
     passageText(jp) +
-    aud("l" + previous + "-" + line, "回听旧课") +
+    aud(g==null?"l" + previous + "-" + line:"g"+g, "回听旧课") +
     "</div><small>" +
     esc(zh) +
     "</small></div><p>" +
@@ -3129,6 +3113,7 @@ function bridge(i) {
   );
 }
 function unitQuiz(i) {
+  if(episodes(i).length)return n5Questions(i,5);
   const group = Math.floor(i / 3) * 3;
   const units = [group, group + 1, group + 2];
   const qs = units.flatMap((j) => [
@@ -3153,9 +3138,9 @@ function explainFocus(i) {
   return GRAMMAR[LESSONS[i][2]][1];
 }
 function lessonGrammar(i) {
-  if (i===0 && typeof FirstLesson !== "undefined") {
-    const n=FirstLesson.section();
-    return FirstLesson.grammar([0,1,2,3].includes(n)?n:0);
+  if (episodes(i).length) {
+    const n=N5Study.section();
+    return N5Study.grammar(i,[0,1,2,3].includes(n)?n:0);
   }
   const scene = sections[i][patternIndex]?.scene;
   if (scene) return applicationExplanation(i * 6 + patternIndex, scene, grammarNavigation(i));
@@ -3432,7 +3417,7 @@ function arrangeFrame(q) {
 }
 function newDrill(mode) {
   const i = mode === "lesson" ? +part : nextUnit(0),
-    deck = PLAN.slice(0, 18).flatMap((groups) => groups.flatMap(([ws]) => ws));
+    deck = PLAN.slice(0, N5_LESSONS.length).flatMap((groups) => groups.flatMap(([ws]) => ws));
   const known = deck.filter((w) => db.review[w]),
     pool = [...new Set([...known, ...courseWords(i)])];
   let qs = [];
@@ -3567,6 +3552,10 @@ function practice() {
     </div></section>`;
 }
 function mkQ(type, i, r = Math.random, katakana = false, lesson = null) {
+  if (["read","focus","listen"].includes(type) && episodes(i).length) {
+    const pool=n5Questions(i,4).filter(q=>q.kind===({read:"阅读理解",focus:"语法",listen:"听力"})[type]);
+    return pool[Math.floor(r()*pool.length)];
+  }
   let stem,
     ans,
     opts,
@@ -3687,9 +3676,7 @@ function startQuiz(type, specific) {
   };
   let qs = [];
   if (type === "read" && specific !== "" && episodes(+specific).length) {
-    qs = episodes(+specific)[0].tasks
-      ? episodes(+specific).flatMap((_, n) => authoredQuestions(+specific, n))
-      : +specific === 0 ? firstQuiz() : episodeQuiz(+specific);
+    qs = n5Questions(+specific,4);
   } else if (type === "revisit") {
     qs = dueGrammar()
       .slice(0, 10)
@@ -3904,12 +3891,13 @@ function quizPage() {
         btn("慢速 0.75×", "slow:" + q.media) +
         "</div>"
       : "") +
+    (q.blocks ? '<div class="lesson-sheet quiz-sources">'+N5Study.materials(q.blocks)+'</div>' : "") +
     (q.type !== "word" && q.reading
       ? '<div class="quiz-media" lang="ja">' + q.reading + "</div>"
       : "") +
     '<h2 class="quiz-stem">' +
     mixedText(q.stem) +
-    '</h2><div class="options">' +
+    '</h2>' + N5Study.translation(q) + (q.oral && ans===undefined ? '<details class="oral-options"><summary>先用日语回答，再查看选项</summary>' : '') + '<div class="options">' +
     q.opts
       .map(
         (o, j) =>
@@ -3936,14 +3924,14 @@ function quizPage() {
           "</span></button>",
       )
       .join("") +
-    "</div>" +
+    "</div>" + (q.oral && ans===undefined ? "</details>" : "") +
     (ans !== undefined
       ? '<div class="feedback" data-correct="' + (ans === q.ans) + '"><b>' +
         (ans === q.ans
           ? "回答正确"
           : "正确答案为「" + mixedText(q.ans) + "」") +
         "</b><p>" +
-        mixedText(q.reasons?.[ans] || q.why) +
+        mixedText(q.reasons?.[ans] || answerExplanation(q)) +
         (q.type === "focus"
           ? aud("l" + q.i + "-" + FOCUS[q.i][0], "重听原句")
           : "") +
@@ -4311,7 +4299,7 @@ function render(reset = true) {
   const openGallery = route === "voices";
   if (openGallery) route = "home";
   if (old !== route + "/" + arg + "/" + part) {
-    if (typeof FirstLesson !== "undefined") FirstLesson.leave();
+    N5Study.leave();
     stopSound();
     resumeClip = null;
     browsingSection = null;
@@ -4519,7 +4507,7 @@ document.addEventListener("click", (e) => {
     n = Number(id);
   switch (action) {
     case "rule-page":
-      FirstLesson.turnRule(n);
+      N5Study.turnRule(n);
       break;
     case "sheet-ruby":
     case "sheet-reset":
@@ -4528,7 +4516,7 @@ document.addEventListener("click", (e) => {
     case "sheet-next":
     case "sheet-back":
     case "sheet-done":
-      FirstLesson.act(action,n);
+      N5Study.act(action,n);
       break;
     case "tile-in":
     case "tile-out":
@@ -4605,7 +4593,7 @@ document.addEventListener("click", (e) => {
       go("listen/" + scene);
       break;
     case "audio":
-      toggleAudio([id]);
+      toggleAudio(id.split(","));
       break;
     case "scene-audio":
       toggleAudio(previewClips(scene));

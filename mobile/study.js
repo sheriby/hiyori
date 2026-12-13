@@ -39,6 +39,12 @@ function showChat() {
     const play = line.querySelector("button[data-do^='audio:']");
     if (!speaker || !play) continue;
     const name = speaker.textContent;
+    if(!portraits[name]){
+      play.classList.add("chat-avatar","guest-avatar");
+      play.textContent=name;
+      speaker.remove();
+      continue;
+    }
     const image = document.createElement("img");
     image.alt = "";
     image.src = "assets/avatar-" + portraits[name] + ".svg";

@@ -24,7 +24,7 @@ for (const file of [
 ])
   fs.cpSync(file, out + "/" + file, {
     recursive: true,
-    filter: name => !["data/advanced.js", "data/n4.js"].includes(name),
+    filter: name => !["data/advanced.js", "data/n4.js", "data/first-day.js", "data/stories.js", "data/lessons.js"].includes(name),
   });
 esbuild.buildSync({
   entryPoints: ["mobile/main.js"],
@@ -41,12 +41,6 @@ let html = fs
     '<script defer src="app.js">',
     '<script defer src="mobile.js">',
   );
-if (!android && process.argv.includes("--n5-draft")) {
-  const draft = require("./n5-draft.cjs");
-  for (const file of draft.assets)
-    fs.copyFileSync("scripts/" + file, out + "/data/" + file);
-  html = draft.inject(html);
-}
 // The packaged dictionary is one gzip member, smaller than 4 GiB.
 // Read ISIZE once at build time to allocate a single output buffer on device.
 const dictionary = fs.readFileSync("lexicon/ja-zh.sqlite.gz");

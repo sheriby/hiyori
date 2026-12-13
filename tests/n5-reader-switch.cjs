@@ -8,7 +8,7 @@ const assert=require("node:assert/strict");
     for (const width of [412,390,360,320]) {
       const page=await browser.newPage({viewport:{width,height:820},isMobile:true,hasTouch:true});
       page.setDefaultTimeout(3500);
-      const base=process.env.HIYORI_URL || "http://127.0.0.1:5399/";
+      const base=process.env.HIYORI_URL || "http://127.0.0.1:5299/";
       await page.goto(base+"#lesson/0/0");
       const bar=await page.waitForSelector(".study-bar");
       const touch=await page.context().newCDPSession(page);

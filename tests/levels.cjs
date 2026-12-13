@@ -5,7 +5,7 @@ const read = name => fs.readFileSync("data/" + name + ".js", "utf8");
 const source = fs.readFileSync("app.js", "utf8");
 const init = source.slice(source.indexOf("const STAGES"), source.indexOf("const progressKey"));
 const inventory = vm.runInNewContext(
-  ["words", "grammar", "first-day", "stories", "lessons", "context"].map(read).join("\n") +
+  ["words", "grammar", "context", "plan", "n5"].map(read).join("\n") +
   "\n" + require("../scripts/level-data.cjs")() + init + "\n({ WORDS, GRAMMAR, LESSONS, CLOZE, CUES, LISTEN, offsets, loadedLevels, spellings, releaseLevels })",
 );
 const json = value => JSON.parse(JSON.stringify(value));

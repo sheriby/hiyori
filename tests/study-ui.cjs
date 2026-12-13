@@ -57,8 +57,8 @@ const { chromium } = require("playwright");
       voiceSource(k.id, 2) === voiceSource(k.id, 0))), "same textbook recordings for all readers");
     await visit("lessons", ".tabbar");
     assert.deepEqual(await page.locator(".tabbar a").allTextContents(), ["课程","五十音","词汇","语法"]);
-    assert.equal(await page.locator(".unitgroup").count(),6);
-    assert.equal(await page.locator(".route-item").count(),18);
+    assert.equal(await page.locator(".unitgroup").count(), 8);
+    assert.equal(await page.locator(".route-item").count(), 24);
     assert.equal(await page.locator("main .stages, .library-bar .section-link").count(),0);
     await page.locator(".route-item").first().click();
     await page.waitForSelector("#index-dialog[open] .section-entry");
@@ -94,22 +94,14 @@ const { chromium } = require("playwright");
       return Math.abs(mid(row) - mid(box)) < 3;
     }), "center visible sentence");
     if (mobile) {
-      await visit(await page.evaluate(() => stepUrl(0, 2)), ".explain-nav");
+      await visit(await page.evaluate(() => stepUrl(0, 2)), ".rule-slider");
       for (const index of [0, 1, 2]) {
-        await page.locator(".explain-types button").nth(index).click();
-        check(await page.locator(".explain-types .chosen").evaluate(el => {
-          const style = getComputedStyle(el);
-          const range = document.createRange();
-          range.selectNodeContents(el);
-          return style.backgroundColor === "rgba(0, 0, 0, 0)" &&
-            Math.abs(parseFloat(getComputedStyle(el, "::after").width) - range.getBoundingClientRect().width) < 2;
-        }), "plain tab with text-width underline " + index);
-        check((await page.locator(".story-next .primary").innerText()).trim() ===
-          ["初次相识", "口语精讲", "盲听"][index], "destination-only action " + index);
-        check(await page.locator(".story-next").evaluate(el =>
-          Math.abs(el.getBoundingClientRect().bottom -
-            el.closest(".grammar-desk").getBoundingClientRect().bottom) < 2),
-          "consistent explanation footer " + index);
+        await page.locator(".rule-slider button").nth(index).click();
+        check(await page.locator('.rule-slider button[aria-pressed=true]').count()===1, "single grammar point");
+        check((await page.locator(".sheet-footer .primary").innerText()).trim() ===
+          ["は", "か", "本节盲听"][index], "destination-only action " + index);
+        check(await page.locator(".sheet-footer").evaluate(el =>
+          el.getBoundingClientRect().bottom <= innerHeight+1), "visible grammar footer");
       }
     }
     await visit("quiz/word", ".options");
@@ -143,9 +135,9 @@ const { chromium } = require("playwright");
         getComputedStyle(el).backgroundColor === "rgba(0, 0, 0, 0)"), "flat example " + correct);
     }
     for (const [route, step] of [["lesson", 2], ["listen", 4]]) {
-      for (const index of [0, 5]) {
+      for (const index of route==="lesson"?[0,3]:[0,5]) {
         const [label, target] = await page.evaluate(([route, index, step]) =>
-          index === 0 ? [STORIES[1].label, route + "/0/1"] : [flowLabels[step], stepUrl(0, step)],
+          index < 5 ? [STORIES[index+1].label, route + "/0/"+(index+1)] : [flowLabels[step], stepUrl(0, step)],
           [route, index, step]);
         const action = mobile ? ".phone-next" : ".chapter-bar .story-next .primary";
         await visit(route + "/0/" + index, action + '[href$="#' + target + '"]');

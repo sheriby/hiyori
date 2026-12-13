@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const { nativeProgress } = require("../mobile/progress.ts");
 (async () => {
   const writes = [];
-  const key = "hiyori-progress";
+  const key = "hiyori-progress-2";
   const legacy = {getItem: () => "old"};
   const store = await nativeProgress({
     load: async () => ({[key]:"new"}),

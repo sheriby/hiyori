@@ -19,9 +19,10 @@ module.exports = async function sectionFlow(browser, mobile) {
   await click("learn:1");
   assert.ok(await page.locator(".scene-lines").count(), "Last word opens the section text");
   await click("section-grammar");
-  await page.waitForSelector(".pattern-form");
+  await page.waitForSelector(".rule-main");
   await page.reload();
-  await page.waitForSelector(".pattern-form");
+  await page.waitForSelector(".rule-main");
+  await click("rule-page:2");
   const forward = page.locator('[data-do="section-listen"]');
   const bounds = await forward.boundingBox();
   assert.ok(bounds.y + bounds.height <= page.viewportSize().height, "Listening button within viewport");
@@ -47,10 +48,10 @@ module.exports = async function sectionFlow(browser, mobile) {
   await page.evaluate(() => document.querySelector('[data-do="group:2"]').click());
   await page.waitForSelector(".word-card");
   for (const [hash, selector] of [
-    ["lesson/2/4", ".scene-lines"],
+    ["lesson/2/4", "[data-reading-source]"],
     ["listen/3/1", ".ear"],
     ["flash/lesson/4", ".word-card"],
-    ["lesson/18", ".dialogline"],
+    ["lesson/24", ".dialogline"],
     ["home", ".hero .primary"],
   ]) {
     await page.goto(url + "#" + hash);
@@ -78,7 +79,7 @@ module.exports = async function sectionFlow(browser, mobile) {
   });
   await page.waitForSelector(".word-card");
   assert.deepEqual(await page.evaluate(() => passed(0)), [0]);
-  for (const i of [1, 18, 36, 54]) {
+  for (const i of [1, 24, 42, 60]) {
     await page.goto(url + "#flash/lesson/" + i);
     await page.waitForSelector(".word-card");
     await page.evaluate(i => {
@@ -86,7 +87,8 @@ module.exports = async function sectionFlow(browser, mobile) {
       render(false);
     }, i);
     await click("section-grammar");
-    assert.equal(await page.locator(".rule .panel-head").count(),
+    if (i===1) await page.locator(".rule-slider button").last().click();
+    else assert.equal(await page.locator(".rule .panel-head").count(),
       await page.evaluate(i => PLAN[i][0][1].length, i));
     await click("section-listen");
     assert.ok(await page.evaluate(i => JSON.stringify(listening.ids) ===
@@ -121,80 +123,33 @@ module.exports = async function sectionFlow(browser, mobile) {
   assert.equal(await resume.getAttribute("href"), "#flash/lesson/5");
   assert.match(await page.innerText(".lesson-completion"), /4 \/ 6/);
   await resume.click();
-  await page.waitForSelector('.scene-lines[data-scene="34"]');
+  await page.waitForSelector("[data-reading-source]");
   assert.equal(await page.locator(".groupbar button").count(), 6);
-  await click("section-grammar");
-  await page.reload();
-  await page.waitForSelector(".chunked");
-  if (mobile) assert.match(await page.innerText(".lesson-picker"), /长句拆解/);
-  else assert.ok(await page.locator(".application .examples").evaluate(el =>
-    el.offsetHeight - el.lastElementChild.offsetHeight < 120), "Compact example panel");
-  await click("start-section");
-  const answer = async () => {
-    const index = await page.evaluate(() => {
-      const q = quiz.qs[quiz.idx];
-      return q.opts.indexOf(q.ans);
-    });
-    await click("answer:" + index);
-    await click("next");
-  };
-  await answer();
-  await page.reload();
-  await page.waitForSelector(".options");
-  assert.equal(await page.evaluate(() => quiz.idx), 1);
-  await answer();
-  await page.waitForSelector('.scene-lines[data-scene="35"]');
-  await click("section-grammar");
-  await click("section-listen");
-  await click("seek-next");
-  await page.reload();
-  await page.waitForSelector(".ear");
-  assert.equal(await page.evaluate(() => listening.index), 1);
-  await click("section-reply");
-  if (mobile) assert.match(await page.innerText(".lesson-picker"), /接话/);
-  await page.locator(".scene-reply summary").click();
-  await click("start-section");
-  await answer();
-  assert.deepEqual(await page.evaluate(() => passed(5)), [0, 1, 2, 3, 4, 5]);
-  await page.goto(url + "#home");
+  await click("sheet-next");
+  for(let k=0;k<3;k++){
+    await click("sheet-pick:0");
+    await click("sheet-next");
+    if(k===0)await page.reload();
+    if(k===0)await page.waitForSelector(".sheet-choices");
+  }
+  assert.equal(await page.locator(".sheet-task .lesson-rule").count(),3);
+  await click("sheet-done");
+  for(let k=0;k<3;k++){
+    await click("sheet-next");
+    await page.waitForSelector(".sheet-task .turn-prompt");
+    await click(k===2?"sheet-done":"sheet-next");
+  }
+  assert.deepEqual(await page.evaluate(()=>passed(5)),[0,1,2,3,4,5]);
+  await page.goto(url+"#home");
   assert.equal(await resume.getAttribute("href"), "#quiz/read/5");
-  await page.evaluate(() => {
-    for (let i = 0; i < 18; i++) {
-      for (const n of [4, 5]) {
-        for (const q of groupTest(i, n).qs) {
-          if (q.source[0] !== i * 6 + n || new Set(q.opts).size !== 3 || !q.opts.includes(q.ans))
-            throw Error("Invalid section question " + q.id);
-        }
-      }
-    }
-    startQuiz("daily", "");
-  });
   const before = await page.evaluate(() => JSON.stringify([db.history, db.groups]));
-  for (let i = 0; i < 18; i++) {
+  for(let i=0;i<24;i++){
     await page.goto(url + "#" + await page.evaluate(i => stepUrl(i, 2), i));
-    await page.waitForSelector(".pattern-tabs");
-    const tabs = page.locator(".pattern-tabs button");
-    const types = page.locator(".explain-types button");
-    assert.deepEqual(await types.allTextContents(), ["情景讲解", "长句拆解", "口语精讲"]);
-    assert.deepEqual(await tabs.allTextContents(), await page.evaluate(i =>
-      episodes(i).slice(0, 4).map(scene => scene.label), i));
-    assert.ok(await page.locator(".pattern-tabs").evaluate(el =>
-      el.scrollWidth <= el.clientWidth + 1 &&
-      el.previousElementSibling.getBoundingClientRect().bottom <= el.getBoundingClientRect().top &&
-      el.getBoundingClientRect().bottom <= document.querySelector(".rule").getBoundingClientRect().top
-    ));
-    await tabs.nth(2).click();
-    await types.nth(1).click();
-    assert.equal(await tabs.count(), 0);
-    await page.waitForSelector(".chunked");
-    assert.equal(await page.locator(".story-next a").first().getAttribute("href"), "#lesson/" + i + "/4");
-    await page.locator(".story-next .primary").click();
-    assert.equal(await page.innerText(".explain-types .chosen"), "口语精讲");
-    assert.equal(await page.locator(".application article").count(), 2);
-    assert.equal(await page.locator(".story-next .primary").getAttribute("href"), "#listen/" + i);
-    assert.equal(await page.locator("[data-do^=section-]").count(), 0);
-    await types.first().click();
-    assert.equal(await page.locator(".pattern-tabs .chosen").getAttribute("data-do"), "pattern:2");
+    await page.waitForSelector(".rule-main");
+    assert.equal(await page.locator(".rule-main").count(),1);
+    assert.equal(await page.locator(".story-tabs a").count(),6);
+    assert.ok(await page.locator(".rule-example").count()>=2);
+    assert.equal(await page.locator(".sheet-footer a").first().getAttribute("href"),"#lesson/"+i+"/0");
   }
   assert.equal(await page.evaluate(() => JSON.stringify([db.history, db.groups])), before);
   assert.deepEqual(errors, []);

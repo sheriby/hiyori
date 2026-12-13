@@ -11,8 +11,8 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 @CapacitorPlugin(name = "StudyProgress")
 public class StudyProgress extends Plugin {
     private static final String[] KEYS = {
-        "hiyori-progress", "hiyori-progress-previous",
-        "hiyori-progress-manual", "hiyori-progress-damaged"
+        "hiyori-progress-2", "hiyori-progress-2-previous",
+        "hiyori-progress-2-manual", "hiyori-progress-2-damaged"
     };
 
     private SharedPreferences storage() {

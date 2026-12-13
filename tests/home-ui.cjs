@@ -135,7 +135,7 @@ const assert = require("node:assert/strict");
     assert.equal(await page.innerText(".library-tools .count"), "0 课");
     await page.fill("#query", "");
     await page.click('[data-do="scope:N5"]');
-    assert.equal(await page.locator(".lessonmap .route-item").count(), 18);
+    assert.equal(await page.locator(".lessonmap .route-item").count(), 24);
     await page.click('#nav a[href="#practice"]');
     await page.waitForSelector(".daily-drill");
     assert.equal(await page.locator(".drill-grid a").count(), 6);

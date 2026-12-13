@@ -17,7 +17,6 @@ const host = option("--host", "127.0.0.1");
 const pin = args.includes("--audio-only")
   ? String(require("node:crypto").randomInt(10000000, 100000000))
   : "";
-const draft = !pin && args.includes("--n5-draft") && require("./scripts/n5-draft.cjs");
 if (!pin) require("./scripts/build-core.cjs");
 const types = {
   ".html": "text/html; charset=utf-8",
@@ -78,13 +77,6 @@ http
       return;
     }
     let file = path.join(__dirname, name);
-    if (draft && name === "index.html") {
-      const html = draft.inject(fs.readFileSync(file, "utf8"), true);
-      res.writeHead(200, { "Content-Type": types[".html"], "Cache-Control": "no-store" }).end(html);
-      return;
-    }
-    if (draft && (name === "data/n5-desktop.css" || draft.assets.some(asset => name === "data/" + asset)))
-      file = path.join(__dirname, "scripts", path.basename(name));
     if (name.startsWith("assets/voices/")) {
       const actor = name.split("/")[2],
         clip = path.basename(name, ".mp3");

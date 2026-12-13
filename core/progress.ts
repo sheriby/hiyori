@@ -63,7 +63,7 @@ function encode(state: ReturnType<typeof emptyProgress>) {
     grammarReview: pack(state.grammarReview),
     skills: {...state.skills, hear: pack(state.skills.hear), recall: pack(state.skills.recall)},
   });
-  return JSON.stringify({ version: 2, catalogue: 1, checksum: checksum(payload), payload });
+  return JSON.stringify({ version: 2, catalogue: 2, checksum: checksum(payload), payload });
 }
 
 interface Catalogue {
@@ -90,7 +90,7 @@ function decode(raw: string, limits?: Catalogue) {
   let input = envelope;
   if (envelope.version === 2) {
     const payload = envelope.payload;
-    if (envelope.catalogue !== 1 || typeof payload !== "string" || checksum(payload) !== envelope.checksum) return null;
+    if (envelope.catalogue !== 2 || typeof payload !== "string" || checksum(payload) !== envelope.checksum) return null;
     const parsed: unknown = JSON.parse(payload);
     if (!record(parsed) || parsed.version !== 2) return null;
     unpack(parsed.review);
@@ -160,7 +160,7 @@ export function openProgress(storage: () => Store, key: string, limits?: Catalog
       const header = JSON.parse(raw);
       protectedVersion = record(header) && (
         ("version" in header && ![1, 2].includes(Number(header.version))) ||
-        (header.version === 2 && header.catalogue !== 1)
+        (header.version === 2 && header.catalogue !== 2)
       );
       return decode(raw, limits);
     } catch {

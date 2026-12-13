@@ -28,3 +28,4 @@ key.properties
 # Shared TypeScript bundle
 /data/core.js
 /data/levels.js
+/data/n5.js

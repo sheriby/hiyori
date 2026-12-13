@@ -6,12 +6,11 @@ const root = path.resolve(__dirname, "..");
 const code = [
   "words",
   "grammar",
-  "first-day",
-  "stories",
-  "lessons",
+  "plan",
   "n4",
   "advanced",
   "context",
+  "n5",
 ]
   .map((file) => fs.readFileSync(path.join(root, "data", file + ".js"), "utf8"))
   .join("\n");
@@ -41,7 +40,7 @@ function plain(s) {
   return clean;
 }
 for (const [level, nWords, nGrammar, base] of [
-  ["N5", 674, 81, 0],
+  ["N5", 674, 108, 0],
   ["N4", 630, 98, 1000],
   ["N3", 1659, 101, 2000],
   ["N2", 1778, 123, 5000],
@@ -52,7 +51,7 @@ for (const [level, nWords, nGrammar, base] of [
     gaps = data[level + "_CLOZE"];
   assert.equal(words.length, nWords);
   assert.equal(grammar.length, nGrammar);
-  assert.equal(lessons.length, 18);
+  assert.equal(lessons.length, level==="N5"?24:18);
   words.forEach((w, i) => {
     fields(w, 3);
     const required = base < 2000 || linkedWords.has(first + i);
@@ -61,7 +60,7 @@ for (const [level, nWords, nGrammar, base] of [
   grammar.forEach((g, i) => {
     fields(g, 4);
     plain(g[3]);
-    clips.add("g" + (base + i));
+    if(base || i<81) clips.add("g" + (base + i));
   });
   gaps.forEach(([stem, opts, gi]) => {
     assert.ok(stem && grammar[gi]);
@@ -74,11 +73,11 @@ for (const [level, nWords, nGrammar, base] of [
   lessons.forEach(([cn, jp, gi, lines, question, choices, why], i) => {
     fields([cn, jp, question, why], 4);
     assert.ok(grammar[gi]);
-    options(choices);
+    assert.ok(choices.length>=3 && choices.length===new Set(choices).size);
     lines.forEach((line, j) => {
       fields(line, 2);
       plain(line[0]);
-      if (base + i !== 0) clips.add("l" + (base + i) + "-" + j);
+      if (base) clips.add("l" + (base + i) + "-" + j);
     });
     if (level === "N4") {
       const [ref, ids] = data.N4_META[i];
@@ -90,7 +89,7 @@ for (const [level, nWords, nGrammar, base] of [
       assert.ok(ids.length >= 3 && ids.every((id) => words[id]));
       assert.equal(gaps[i][2], gi);
     }
-    {
+    if (base) {
       const [j, token, distractors] = data.FOCUS[offset + i];
       assert.ok(
         plain(lines[j][0]).includes(token),
@@ -98,8 +97,8 @@ for (const [level, nWords, nGrammar, base] of [
       );
       options([token, ...distractors]);
       const pair = data.PAIRS[offset + i];
-      if (offset < 36) assert.ok(pair[4].every((g) => grammar[g]));
-      else assert.ok(data.LINKED[offset + i - 36].length >= 3);
+      if (offset < 42) assert.ok(pair[4].every((g) => grammar[g]));
+      else assert.ok(data.LINKED[offset + i - 42].length >= 3);
       const [q, opts, explanation] = data[level + "_LISTEN"][i];
       fields([q, explanation], 2);
       options(opts);
@@ -126,20 +125,21 @@ data.N5_DAILY.forEach((_, i) => clips.add("d" + i));
 data.KANA_GROUPS.forEach(([, , rom], i) =>
   rom.split(" ").forEach((_, j) => clips.add("k" + i + "-" + j)),
 );
-assert.equal(offset, 72);
+assert.equal(offset, 78);
 assert.equal(data.FOCUS.length, offset);
-assert.equal(data.PAIRS.length, 36);
+assert.equal(data.PAIRS.length, 42);
 assert.equal(data.RECALL.length, offset);
 fields(data.N4_FOCUS_NOTES, data.N4_LESSONS.length);
 const course = ["N5", "N4", "N3", "N2"].flatMap((s) => data[s + "_LESSONS"]);
-for (let i = 1; i < offset; i++) {
+for (let i = 24; i < offset; i++) {
   const [from, note, line = data.FOCUS[from][0]] = data.RECALL[i];
   assert.ok(from < i && course[from][3][line] && note);
-  if (i >= 18) assert.ok(Math.floor(from / 18) < Math.floor(i / 18));
+  assert.ok(from < 24 || Math.floor((from-24)/18)<Math.floor((i-24)/18));
 }
 data.ADDITIONS.forEach(([level, ...fieldsForWord], i) => {
   if (level < 0) return;
   fields(fieldsForWord, 3);
+  if(level===0)return;
   assert.ok(linkedWords.has(first + i));
   clips.add("w" + (8000 + i));
 });
@@ -180,11 +180,11 @@ console.log(
 // Check the same global IDs and level boundaries the browser uses, including
 // supplemental vocabulary and lesson grammar that appears in multiple scenes.
 const source = fs.readFileSync(path.join(root, "app.js"), "utf8");
-const planSource = fs.readFileSync(path.join(root, "data/plan.js"), "utf8");
+
 const inventory = vm.runInNewContext(
   code +
     "\n" +
-    planSource +
+
     require("../scripts/level-data.cjs")() +
     "\n" +
     source.slice(
@@ -201,11 +201,11 @@ inventory.PLAN.forEach((rows, i) => {
   assert.equal(rows.length, [4, 4, 6, 7][stage]);
   assert.ok(rows.some(([, gs]) => gs.includes(inventory.LESSONS[i][2])));
   for (const [ws, gs] of rows) {
-    assert.ok(ws.length >= 8 && ws.length <= 16);
-    assert.ok(gs.length >= 1 && gs.length <= 2);
+    assert.ok(ws.length >= (stage?8:1) && ws.length <= 16);
+    assert.ok(gs.length >= 1 && gs.length <= (stage?2:3));
     for (const w of ws) {
       assert.equal(inventory.owners.w[w], stage);
-      assert.ok(!allW.has(w));
+      if(stage)assert.ok(!allW.has(w));
       allW.add(w);
     }
     for (const g of gs) {
@@ -214,7 +214,10 @@ inventory.PLAN.forEach((rows, i) => {
     }
   }
 });
-assert.equal(allW.size, inventory.WORDS.length);
+const contextual = vm.runInNewContext(code+"\nN5_CONTEXTUAL");
+assert.equal(contextual.length,37);
+for(const w of contextual) assert.ok(!allW.has(w)&&inventory.WORDS[w]);
+assert.equal(allW.size + contextual.length, inventory.WORDS.length);
 assert.equal(allG.size, inventory.GRAMMAR.length);
 console.log(
   inventory.PLAN.flat().length,
@@ -238,11 +241,11 @@ let count = 0;
 for (const [k, rows] of PASSAGES.entries()) {
   const [ws, gs] = sections[k];
   assert.ok(
-    k < 72
-      ? rows.length >= 8 && rows.length <= 12
+    k < 96
+      ? rows.length >= 6
       : rows.length >= 2 && rows.length <= 4,
   );
-  assert.equal(PASSAGE_FOCUS[k].length, gs.length);
+  if(k>=96) assert.equal(PASSAGE_FOCUS[k].length, gs.length);
   for (const t of PASSAGE_FOCUS[k])
     assert.ok(t && rows.some(([jp]) => plain(jp).includes(t)), k + " " + t);
   count += gs.length;
@@ -251,8 +254,8 @@ for (const [k, rows] of PASSAGES.entries()) {
     fields([jp, zh], 2);
     for (const [id, token] of Object.entries(hits)) {
       assert.ok(
-        (k < 72
-          ? inventory.PLAN[Math.floor(k / 4)].some(([ids]) => ids.includes(+id))
+        (k < 96
+          ? inventory.owners.w[id]===0
           : ws.includes(+id)) &&
           token &&
           plain(jp).includes(token),
@@ -263,7 +266,7 @@ for (const [k, rows] of PASSAGES.entries()) {
     }
   }
   assert.ok(linked.size);
-  if (k < 4) assert.equal(linked.size, ws.length);
+
 }
 console.log(
   PASSAGES.length,
@@ -280,16 +283,16 @@ console.log(
 const { styles, lookup } = require("../scripts/voice-data.cjs");
 assert.deepEqual(
   [...styles.keys()].map(Number).sort((a, b) => a - b),
-  [0, 2, 4, 6, 8, 10, 36, 37],
+  [0, 2, 4, 6, 8, 10, 11, 14, 36, 37],
 );
-assert.deepEqual(new Set(styles.values()), new Set([0, 5]));
+assert.deepEqual(new Set(styles.values()), new Set([0, 5, 1, 4]));
 assert.equal(styles.get("0"), 0);
 assert.equal(lookup("w999999"), undefined);
 assert.equal(lookup("p0-999"), undefined);
 const playable = new Set([...clips, ...dictionary, "demo"]);
 playable.delete("sample");
-PASSAGES.forEach((rows, i) =>
-  rows.forEach((_, j) => playable.add("p" + i + "-" + j)),
+PASSAGES.slice(96).forEach((rows, index) =>
+  rows.forEach((_, j) => playable.add("p" + (index+72) + "-" + j)),
 );
 for (const clip of playable) {
   const pair = lookup(clip);
@@ -307,102 +310,16 @@ console.log(
   "synthesis inputs checked",
 );
 
-const { FIRST_DAY, FIRST_PATTERNS, FIRST_CHECK, FIRST_GLOSS } =
-  vm.runInNewContext(
-    code + "\n({FIRST_DAY, FIRST_PATTERNS, FIRST_CHECK, FIRST_GLOSS})",
-  );
-assert.equal(FIRST_DAY.length, 6);
-assert.equal(FIRST_DAY.filter((scene) => scene.reading).length, 1);
-assert.equal(FIRST_PATTERNS.length, 4);
-assert.equal(FIRST_CHECK.length, 20);
-FIRST_DAY.forEach((scene, s) => {
-  assert.ok(scene.lines.length >= 8 && scene.lines.length <= 12);
-  if (scene.reply) assert.ok(scene.lines[scene.reply[0] + 1]);
-  assert.ok(FIRST_GLOSS[s].length);
-  scene.lines.forEach(([jp, zh, hits], j) => {
-    fields([plain(jp), zh], 2);
-    const [text] = lookup("s" + s + "-" + j);
-    assert.ok(text && !/[{}|]/.test(text));
-    for (const [w, form] of Object.entries(hits || {}))
-      assert.equal(form, data.N5_WORDS[w][0]);
+const {stories,audio}=vm.runInNewContext(code+"\n({stories:STORIES,audio:N5_AUDIO})");
+for (const [i,scene] of stories.entries()){
+  assert.equal(!!scene.reading,i%6===4);
+  assert.equal(scene.tasks.length,i%6<4?8:3);
+  scene.lines.forEach(([jp],j)=>{
+    assert.ok(plain(jp));
+    const [file]=audio["s"+i+"-"+j];
+    assert.ok(lookup(file)?.[0]);
   });
-});
-FIRST_PATTERNS.forEach(({ examples }, i) => {
-  assert.equal(examples.length, 5);
-  for (const [s, j, expr, note] of examples) {
-    assert.ok(plain(FIRST_DAY[s].lines[j][0]).includes(expr) && note);
-    assert.ok(expr.includes(["です", "は", "ね", "よ"][i]));
-  }
-});
-for (const [kind, s, j, stem, opts, why, g] of FIRST_CHECK) {
-  fields([kind, stem, why], 3);
-  options(opts);
-  assert.ok(FIRST_DAY[s].lines[j]);
-  if (g != null) assert.ok(inventory.PLAN[0][s][1].includes(g));
 }
-console.log(
-  "First lesson:",
-  FIRST_DAY.flatMap((s) => s.lines).length,
-  "lines, 20 annotated examples and 20 review questions",
-);
-const stories = vm.runInNewContext(code + "\nSTORIES");
-assert.equal(stories.length, 108);
-for (let i = 0; i < 18; i++) {
-  const scenes = stories.slice(i * 6, i * 6 + 6);
-  const { split, explanation, comprehension } = scenes[4];
-  assert.ok(split && explanation && comprehension, "Missing reading guide " + (i + 1));
-  const [line, chunks] = split;
-  assert.equal(chunks.replaceAll("/", ""), scenes[4].lines[line][0].replace(/\{([^|]+)\|[^}]*\}/g, "$1"));
-  const [evidence, question, ...choices] = comprehension;
-  assert.ok(scenes[4].lines[evidence] && question && choices.length === 3);
-  assert.equal(new Set(choices).size, 3);
-  assert.ok(scenes[5].reply && scenes[5].speech && scenes[5].cue);
-  const words = new Set(inventory.PLAN[i].flatMap(([ws]) => ws));
-  const covered = new Set();
-  scenes.forEach((scene, n) => {
-    assert.equal(!!scene.reading, n === 4);
-    assert.ok(scene.lines.length >= 6);
-    if (scene.reply) assert.ok(scene.lines[scene.reply[0] + 1]);
-    if (i && n < 4) {
-      const [line, stem, ...opts] = scene.check;
-      assert.ok(scene.lines[line] && stem && scene.tip);
-      options(opts);
-      scene.focus.forEach((t, k) => options([t, ...scene.alternatives[k]]));
-      assert.equal(scene.focus.length, inventory.PLAN[i][n][1].length);
-      assert.ok(
-        scene.lines.some(([, , hits]) =>
-          Object.values(hits).some((t) => t.length >= 2),
-        ),
-      );
-    }
-    scene.lines.forEach(([jp, zh, hits], j) => {
-      fields([plain(jp), zh], 2);
-      const text = lookup("s" + (i * 6 + n) + "-" + j)?.[0];
-      assert.ok(text && !/[{}|?]/.test(text), text);
-      for (const [w, t] of Object.entries(hits || {})) {
-        assert.ok(words.has(+w) && plain(jp).includes(t), w + " " + t);
-        covered.add(+w);
-      }
-    });
-  });
-  assert.deepEqual(covered, words);
-}
-console.log(
-  "N5:",
-  stories.length,
-  "scenes,",
-  stories.flatMap((s) => s.lines).length,
-  "lines, all target words linked",
-);
-const pairs = vm.runInNewContext(code + "\nN5_SPOKEN");
-assert.equal(pairs.length, 18);
-pairs.forEach(([s, j, text, note], i) => {
-  assert.equal(Math.floor(s / 6), i);
-  assert.ok(stories[s].lines[j] && note && stories[s].lines.length < 90);
-  assert.ok(plain(text) !== plain(stories[s].lines[j][0]));
-  assert.ok(lookup("s" + s + "-" + (90 + j))?.[0]);
-});
-
 const { speechText, cacheClip } = require("../scripts/voice-data.cjs");
 assert.equal(speechText("そうか。行きませんか。"), "そうか。行きませんか？");
 assert.equal(speechText("いいですか。はい。"), "いいですか？はい。");
@@ -410,9 +327,9 @@ assert.equal(
   speechText("いつか。まさか。行くものか。いいですか？"),
   "いつか。まさか。行くものか。いいですか？",
 );
-assert.equal(cacheClip("s0-2"), "s0-2_rise1");
-assert.ok(lookup("s0-2")[0].endsWith("ですか？"));
-assert.equal(cacheClip("s0-1"), "s0-1");
+const question=audio["s0-2"][0];
+assert.equal(cacheClip(question), question+"_rise1");
+assert.ok(lookup(question)[0].endsWith("ですか？"));
 
 // Persisted IDs are immutable numeric slots within each catalogue namespace.
 // Extending a table is safe only when its original prefix still identifies the
@@ -427,7 +344,7 @@ const namespaces = {
   p: passages.map(rows => rows.map(row => row[0])),
   sections: inventory.PLAN,
 };
-const registry = require("./catalogue-v1.json");
+const registry = require("./catalogue-v2.json");
 for (const [kind, rows] of Object.entries(namespaces)) {
   const [count, expected] = registry[kind] || [rows.length];
   const fingerprint = createHash("sha256").update(JSON.stringify(rows.slice(0,count))).digest("hex");

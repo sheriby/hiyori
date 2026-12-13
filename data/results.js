@@ -20,7 +20,7 @@ function showResult(panel, session, training) {
     errors.push(`<article>
       <div><span>${pad(i + 1)}</span><strong>${mixedText(prompt)}</strong>${clip ? aud(clip, "重听") : ""}</div>
       <p>${input ? `<del>${esc(input)}</del> → ` : ""}<b>${mixedText(answer)}</b></p>
-      ${q.why ? `<small>${mixedText(q.why)}</small>` : ""}
+      ${q.why ? `<small>${mixedText(answerExplanation(q))}</small>` : ""}
     </article>`);
   });
   const correct = total - errors.length;
