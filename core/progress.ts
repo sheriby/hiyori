@@ -21,8 +21,48 @@ function checksum(text: string) {
   return (hash >>> 0).toString(16);
 }
 
+// FSRS cards account for most of a mature learner's data. Store their fixed
+// fields once per schema, keeping incomplete or extended records verbatim.
+const fields = ["stability", "difficulty", "elapsed_days", "scheduled_days",
+  "reps", "lapses", "learning_steps", "state"] as const;
+
+function pack(table: Fields) {
+  const rows: Fields = {};
+  for (const key of Object.keys(table)) {
+    const row = table[key];
+    rows[key] = row;
+    if (!record(row) || Object.keys(row).length !== 3 || !record(row.card)) continue;
+    const {level, due, card} = row;
+    if (Object.keys(card).length !== fields.length + 2 || !Number.isFinite(level) ||
+        !Number.isFinite(due) || !fields.every(k => Number.isFinite(card[k]))) continue;
+    const reviewed = card.last_review instanceof Date ? card.last_review.getTime() : Date.parse(String(card.last_review));
+    const cardDue = card.due instanceof Date ? card.due.getTime() : Date.parse(String(card.due));
+    if (Number.isFinite(reviewed) && cardDue === due)
+      rows[key] = [level, due, reviewed, ...fields.map(k => card[k])];
+  }
+  return rows;
+}
+
+function unpack(table: unknown) {
+  if (!record(table)) return;
+  for (const key of Object.keys(table)) {
+    const row = table[key];
+    if (!Array.isArray(row)) continue;
+    if (row.length !== fields.length + 3 || !row.every(Number.isFinite)) throw Error("Invalid card");
+    const [level, due, reviewed] = row;
+    const card: Fields = {due: new Date(due).toISOString(), last_review: new Date(reviewed).toISOString()};
+    fields.forEach((name, i) => card[name] = row[i+3]);
+    table[key] = {level, due, card};
+  }
+}
+
 function encode(state: ReturnType<typeof emptyProgress>) {
-  const payload = JSON.stringify(state);
+  const payload = JSON.stringify({
+    ...state,
+    review: pack(state.review),
+    grammarReview: pack(state.grammarReview),
+    skills: {...state.skills, hear: pack(state.skills.hear), recall: pack(state.skills.recall)},
+  });
   return JSON.stringify({ version: 2, catalogue: 1, checksum: checksum(payload), payload });
 }
 
@@ -53,6 +93,12 @@ function decode(raw: string, limits?: Catalogue) {
     if (envelope.catalogue !== 1 || typeof payload !== "string" || checksum(payload) !== envelope.checksum) return null;
     const parsed: unknown = JSON.parse(payload);
     if (!record(parsed) || parsed.version !== 2) return null;
+    unpack(parsed.review);
+    unpack(parsed.grammarReview);
+    if (record(parsed.skills)) {
+      unpack(parsed.skills.hear);
+      unpack(parsed.skills.recall);
+    }
     input = parsed;
   } else if ("version" in envelope && envelope.version !== 1) return null;
   const defaults = emptyProgress();

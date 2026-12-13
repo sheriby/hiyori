@@ -43,6 +43,19 @@ const assert = require("node:assert/strict");
     await Promise.all([page.waitForEvent("load"), page.getByRole("button", {name:/恢复手动备份/}).click()]);
     assert.deepEqual(await page.evaluate(() => db.stars), ["w0"]);
     assert.equal(await page.evaluate(() => localStorage.getItem("hiyori-progress-damaged")), "{");
+    // Populate all three review tracks. Keep room for both snapshot slots.
+    const result = await page.evaluate(() => {
+      const entry = Review.grade(null, true);
+      for (const table of [db.review, db.skills.recall, db.skills.hear])
+        for (let i = 0; i < WORDS.length; i++) table[i] = entry;
+      const first = progress.save();
+      db.review[1] = Review.grade(entry, false);
+      return { saved: [first, progress.save(), progress.backup()], row: JSON.stringify(db.review[1]) };
+    });
+    assert.deepEqual(result.saved, [true, true, true]);
+    await page.reload();
+    assert.deepEqual(await page.evaluate(() => JSON.parse(JSON.stringify(db.review[1]))), JSON.parse(result.row));
+    assert.equal(await page.evaluate(() => Object.keys(db.skills.hear).length), 4783);
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
