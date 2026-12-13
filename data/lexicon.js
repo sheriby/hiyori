@@ -432,7 +432,7 @@ const Lexicon = (() => {
       quickLookup(selection());
     }
   });
-  document.addEventListener("DOMContentLoaded", () => {
+  function setupSearch() {
     const link = el(document, ".dict-link");
     const shortcut = /Mac/.test(navigator.platform) ? "⌘ K" : "Ctrl K";
     link.innerHTML =
@@ -443,6 +443,6 @@ const Lexicon = (() => {
       e.preventDefault();
       quickLookup();
     };
-  });
-  return { page, open, mount, due, card, extraQueue, savedRow };
+  }
+  return { setupSearch, page, open, mount, due, card, extraQueue, savedRow };
 })();

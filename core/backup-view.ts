@@ -15,7 +15,7 @@ export function showBackups(dialog: HTMLDialogElement, store: ReturnType<typeof 
   if (!store.readOnly) action("备份到本机", () => {
     if (store.backupTime("manual") && !confirm("替换本机的手动备份？")) return true;
     if (!store.backup()) return false;
-    notify("进度已备份到本机");
+    store.flush().then(() => notify("进度已备份到本机"), () => notify("备份写入失败"));
     return true;
   });
   for (const slot of ["manual", "previous"] as const) {
@@ -25,7 +25,7 @@ export function showBackups(dialog: HTMLDialogElement, store: ReturnType<typeof 
     action("恢复" + name + " · " + new Date(time).toLocaleString(), () => {
       if (!confirm("用" + name + "替换当前进度？")) return true;
       if (!store.restore(slot)) return false;
-      location.reload();
+      store.flush().then(() => location.reload(), () => notify("恢复失败，请重新打开应用"));
       return true;
     });
   }

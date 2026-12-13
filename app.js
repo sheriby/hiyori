@@ -166,7 +166,7 @@ const kindOf = {
   line: "l",
   focus: "l",
 };
-const progress = HiyoriCore.openProgress(() => localStorage, progressKey, {
+const progress = HiyoriCore.openProgress(() => window.studyStorage ?? localStorage, progressKey, {
   w: WORDS.length, g: GRAMMAR.length, l: LESSONS.length,
   sections: PLAN.map((rows, i) => Math.max(rows.length, episodes(i).length)),
   lines: {
@@ -906,7 +906,11 @@ function routeList(s) {
 rememberLevel();
 
 function save() {
-  if (!progress.save()) toast(progress.conflict ? "进度已变更，请刷新后继续" : progress.readOnly ? "原进度无法读取，已暂停保存" : "此浏览器无法保存学习进度");
+  if (progress.save()) {
+    progress.flush().catch(() => toast("进度写入失败，请检查存储空间"));
+    return;
+  }
+  toast(progress.conflict ? "进度已变更，请刷新后继续" : progress.readOnly ? "原进度无法读取，已暂停保存" : "此浏览器无法保存学习进度");
 }
 const timeKey = "hiyori-study-time";
 let studyTimes = readJSON(timeKey) || {};
@@ -4913,5 +4917,6 @@ window.addEventListener("hashchange", () => {
   if (voiceDialog.open) voiceDialog.close();
   render();
 });
+Lexicon.setupSearch();
 render();
 if (progress.readOnly) toast("原进度无法读取，已暂停保存");

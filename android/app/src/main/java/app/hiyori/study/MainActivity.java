@@ -17,6 +17,7 @@ public class MainActivity extends BridgeActivity {
     @Override public void onCreate(Bundle state) {
         registerPlugin(CourseAudio.class);
         registerPlugin(StudyFeedback.class);
+        registerPlugin(StudyProgress.class);
         super.onCreate(state);
         View decor = getWindow().getDecorView();
         if (Build.VERSION.SDK_INT >= 35) {

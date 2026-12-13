@@ -102,7 +102,7 @@ function decode(raw: string, limits?: Catalogue) {
 }
 
 type Slot = "manual" | "previous";
-type Store = Pick<Storage, "getItem" | "setItem">;
+type Store = Pick<Storage, "getItem" | "setItem"> & { flush?(): Promise<void> };
 export function openProgress(storage: () => Store, key: string, limits?: Catalogue) {
   let raw: string | null = null;
   let protectedVersion = false;
@@ -154,6 +154,7 @@ export function openProgress(storage: () => Store, key: string, limits?: Catalog
   return {
     state,
     readOnly: !loaded,
+    flush: () => storage().flush?.() ?? Promise.resolve(),
     get conflict() { return conflict; },
     save() {
       try { return !!loaded && commit(encode(state)); }

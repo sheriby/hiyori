@@ -7,5 +7,5 @@
     "moduleResolution": "Bundler",
     "types": []
   },
-  "include": ["core/**/*.ts"]
+  "include": ["core/**/*.ts", "mobile/progress.ts"]
 }

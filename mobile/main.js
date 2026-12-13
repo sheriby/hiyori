@@ -53,3 +53,24 @@ window.mobileUI = {
     syncBackground();
   },
 };
+
+import { Capacitor, registerPlugin } from "@capacitor/core";
+import { nativeProgress } from "./progress";
+
+async function start() {
+  if (Capacitor.isNativePlatform()) {
+    try {
+      window.studyStorage = await nativeProgress(registerPlugin("StudyProgress"), localStorage);
+    } catch {
+      // Never fall back to a stale WebView copy if the native read failed.
+      window.studyStorage = { getItem() { throw Error("进度读取失败"); } };
+    }
+  }
+  for (const src of ["app.js", "data/touch.js"]) {
+    const script = document.createElement("script");
+    script.async = false;
+    script.src = src;
+    document.head.append(script);
+  }
+}
+start();

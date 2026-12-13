@@ -31,9 +31,10 @@ esbuild.buildSync({
 });
 const html = fs
   .readFileSync("index.html", "utf8")
+  .replace('<script defer src="data/touch.js"></script>', "")
   .replace(
     '<script defer src="app.js">',
-    '<script defer src="mobile.js"></script>\n    <script defer src="app.js">',
+    '<script defer src="mobile.js">',
   );
 esbuild.buildSync({
   entryPoints: ["mobile/lookup-worker.js"],
