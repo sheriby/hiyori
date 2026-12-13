@@ -419,7 +419,8 @@ for(const file of reviews) {
   for(const [i,q] of paper.questions.entries()) {
     const label=id+" "+pad(i+1);
     const readings=id==="R1" && i===11 ? ["いちねん","にくみ","いちくみ","くじ","しちじ","はん"]
-      : id==="R2" && i===11 ? ["じゅうよんぷん","よんぷん","じゅうよんにち","じゅうよんふん"] : [];
+      : id==="R2" && i===11 ? ["じゅうよんぷん","よんぷん","じゅうよんにち","じゅうよんふん"]
+      : id==="R3" && i===11 ? ["じゅうはっさい","はちさい","はっさい","じゅっさい"] : [];
     if(+lesson>=7 && i>=6 && i<=9) checkDraft(key,label+" 题干",q.ask);
     for(const {jp} of q.turns || []) checkDraft(key,label+" 代读",jp);
     for(const [,jp] of q.ask.matchAll(/「([^」]+)」/g)) checkDraft(key,label,jp);

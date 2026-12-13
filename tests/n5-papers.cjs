@@ -27,3 +27,8 @@ assert.equal(parts[0].questions[6].ask,"右の人はだれですか。");
 assert.equal(parts[0].questions[6].askZh,"右边的人是谁？");
 assert.equal(parts[4].questions.filter(q=>q.askZh).length,7);
 assert.throws(()=>papers("07",seventh.replace("／右边的人是谁？","")),assert.AssertionError);
+const [third] = papers("R3",read("R3"));
+assert.deepEqual(third.questions.filter(q=>q.askZh).map(q=>q.ask),[
+  "作文の「わたし」はだれと映画を見ますか。","妹は何が好きですか。",
+  "写真はどこにありますか。","来週、いつ、どこで録音しますか。"
+]);
