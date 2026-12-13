@@ -35,3 +35,6 @@ assert.deepEqual(third.questions.filter(q=>q.askZh).map(q=>q.ask),[
 const tenth = read("10-quiz");
 assert.equal(papers("10",tenth)[4].questions.filter(q=>q.askZh).length,0);
 assert.throws(()=>papers("10",tenth.replace("今日は何にしますか。","今日は何にしますか。／今天选什么？")),assert.AssertionError);
+const [fourth] = papers("R4",read("R4"));
+assert.equal(fourth.questions.filter(q=>q.turns).length,2);
+assert(fourth.questions.slice(6,10).every(q=>!q.askZh));
