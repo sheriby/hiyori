@@ -39,6 +39,18 @@ const assert = require("node:assert/strict");
     assert.equal(await page.evaluate(() => drill.score), 1);
     await page.locator(".placed button").first().evaluate(el => el.click());
     assert.equal(await page.locator(".placed button").count(), original.length);
+    await page.goto(url+"#train/lesson/23");
+    await page.waitForFunction(()=>drill?.mode==="lesson",{},{timeout:1000});
+    assert.equal(await page.evaluate(()=>drill.qs.at(-1).i),23);
+    await page.goto(url+"#train/verb");
+    await page.waitForSelector('[href="#flash/lesson/3"]');
+    for(const [i,expected] of [[3,["ます形"]],[12,["ます形","て形"]],[14,["ます形","て形","た形"]],[15,["ます形","て形","た形","ない形"]]]){
+      const forms=await page.evaluate(i=>{
+        db.history[0]={i,step:0};
+        return [...new Set(newDrill("verb").qs.map(q=>q.stem.split(" → ")[1]))];
+      },i);
+      assert.deepEqual(forms.sort(),expected.sort());
+    }
     console.log("Drill tile order, stable prompt and grading OK");
   } finally {
     await browser.close();

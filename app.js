@@ -3446,10 +3446,12 @@ function newDrill(mode) {
       ),
     );
     const verbs = shuffled(Drills.verbs.filter(([v]) => learned.has(v)));
-    const start = Math.floor(Math.random() * 4);
-    qs = range(Math.min(10, verbs.length * 4)).map((j) => {
+    const through = Math.max(i,...db.done.filter(id=>N5_LESSONS[id]));
+    const available = [4,16,13,15].flatMap((lesson,k)=>lesson<=through+1?[k]:[]);
+    const start = Math.floor(Math.random() * available.length);
+    qs = range(Math.min(10, verbs.length * available.length)).map((j) => {
       const [v, ...xs] = verbs[j % verbs.length],
-        k = (start + (j % verbs.length) + Math.floor(j / verbs.length)) % 4,
+        k = available[(start + (j % verbs.length) + Math.floor(j / verbs.length)) % available.length],
         w = vocabMap.get(v),
         kana = WORDS[w]?.[1];
       const prefix = v.slice(0, -1);
@@ -3464,7 +3466,7 @@ function newDrill(mode) {
         stem: v + " → " + forms[k],
         answer: xs[k],
         also: [read],
-        why: xs.join("　"),
+        why: available.map(index=>xs[index]).join("　"),
       };
     });
   } else {
@@ -3474,7 +3476,7 @@ function newDrill(mode) {
 }
 const { isWordInput, usesKatakana } = HiyoriCore;
 function drillPage() {
-  const local = arg === "lesson" && /^(?:[0-9]|1[0-7])$/.test(part);
+  const local = arg === "lesson" && /^\d+$/.test(part) && +part < N5_LESSONS.length;
   const mode = local
     ? "lesson"
     : Object.hasOwn(Drills.modes, arg)
@@ -3486,6 +3488,9 @@ function drillPage() {
     label = local ? "回看课文" : "练习",
     header =
       back(label, destination) + head(title, local ? unitName(+part) : "N5");
+  if(mode==="verb" && !drill.qs.length)
+    return `<div class="narrow">${header}<div class="studybox"><h2>第 4 课开始学习动词变形</h2>
+      <div class="actions center">${link("学习ます形","flash/lesson/3","btn primary")}</div></div></div>`;
   return HiyoriCore.renderDrill(drill, {
     header, label, destination, modes: Drills.modes,
     btn, link, aud, esc, passageText, mixedText, storyExample,
