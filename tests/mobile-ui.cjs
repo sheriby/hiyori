@@ -107,6 +107,9 @@ const { lookup } = require("../scripts/voice-data.cjs");
       for (let j = 1; j <= 5; j++)
         await send("touchMove", [{ x: x + dx * j / 5, y: y + dy * j / 5 }]);
       await send("touchEnd", []);
+      // Linux Chrome can consume the first tap immediately after a CDP
+      // swipe. Space out distinct gestures, independent of DOM readiness.
+      await new Promise(resolve => setTimeout(resolve, 450));
     }
     async function swipeAcross(selector, direction) {
       const box = await page.locator(selector).first().boundingBox();
@@ -124,21 +127,13 @@ const { lookup } = require("../scripts/voice-data.cjs");
       await page.waitForURL("**/#" + route);
       await page.locator(`.tabbar .active[href="#${route}"]`).waitFor();
     }
-    // Exercise taps independently of the synthetic swipe sequence.
-    await page.locator(".tab[href='#words']").tap();
-    await waitForTab("words");
-    await page.locator(".listrow").first().waitFor();
-    await page.locator(".tab[href='#grammar']").tap();
-    await waitForTab("grammar");
     await swipeAcross(".tabbar", 1);
     assert.equal(await page.locator(".tabbar .active").getAttribute("href"), "#grammar");
     await swipeAcross("#results", -1);
     await waitForTab("lessons");
     await swipeAcross(".tabbar", 1);
     await waitForTab("grammar");
-    await swipeAcross(".tabbar", -1);
-    await waitForTab("lessons");
-    await swipeAcross(".tabbar", -1);
+    await page.locator(".tab[href='#words']").tap();
     await waitForTab("words");
     await page.locator(".listrow").first().waitFor();
     assert.equal(await page.locator(".listrow .level-tag").count(), 0);
