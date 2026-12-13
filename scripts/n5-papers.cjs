@@ -1,6 +1,14 @@
 // Read authored papers. Do not infer questions, answers or distractors from vocabulary.
 const assert = require("node:assert/strict");
 
+function promptFor(lesson, prompt) {
+  const [ask, askZh, ...extra] = prompt.split("／").map(t=>t.trim());
+  assert(ask && !extra.length, lesson+" 题干分隔");
+  if(+lesson>=7 && +lesson<=9) assert(askZh, lesson+" 缺按需译文");
+  else assert.equal(askZh, undefined, lesson+" 题干不应带译文");
+  return {ask, askZh};
+}
+
 function papers(lesson, source) {
   const review = /^R[1-8]$/.test(lesson);
   const blocks = review ? [source] : source.split(/^## /m).slice(1);
@@ -31,11 +39,13 @@ function papers(lesson, source) {
       assert.equal(no, String(j+1).padStart(2,"0"), label);
       assert(fields.every(Boolean) && rest.length === arity && new Set(rest).size === arity, label+" "+no);
       assert(letter.length === 1 && answer >= 0 && answer < rest.length, label+" 正解 "+no);
-      return {ask, options:rest, answer, why, turns:audio.get(no)};
+      const readingOrAudio = review ? +no>=7 && +no<=10 : final ? +no>=10 && +no<=16 : no==="07";
+      const prompt = readingOrAudio ? promptFor(review?3*Number(lesson[1]):lesson,ask) : {ask};
+      return {...prompt, options:rest, answer, why, turns:audio.get(no)};
     });
     assert(review ? questions.length === 12 : final ? questions.length === 20 : questions.length >= 8 && questions.length <= 12, label);
     assert.deepEqual([...audio.keys()], review ? ["09","10"] : final ? ["13","14","15","16"] : ["07"], label);
     return {reading, questions};
   });
 }
-module.exports = {papers};
+module.exports = {papers,promptFor};

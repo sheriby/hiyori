@@ -239,6 +239,7 @@ for(const [file,min,max] of [["01",35,65],["sample",35,65],["20",145,210],["20-t
   assert(size>=min && size<=max,file+" 阅读字数 "+size);
 }
 const wrongReadings={
+  "07.5/03":["撮つ","撮りる"], "07.5/07":["持りました"],
   "05.1/05":["洗ます"], "05.2/01":["ぎゅにゅう","ぎゅうにゅ"],
   "05.2/04":["飲りました"], "05.5/02":["め","て"], "05.5/06":["洗ました"],
   "04.1/01":["じゅうぎょう","じゅきょう"], "04.1/04":["終わます"],
@@ -254,7 +255,7 @@ const wrongReadings={
   "20.3/01":["かいしょう","かいじょ"], "20.4/01":["そだん","そうたん"]
 };
 const chineseChoices=new Set("老师 美绪 听者 她自己 明天 今天 昨天 今天晴，明天雨 今天雨，明天晴 今天雨，明天阴 提前 不变或相同 推迟 练习 播出 问早 八点 八点半 九点".split(" "));
-const {papers}=require("./n5-papers.cjs");
+const {papers,promptFor}=require("./n5-papers.cjs");
 const manuscripts=lessons.filter(id=>fs.existsSync(path.join(dir,id+".md")));
 assert.deepEqual(manuscripts,rows("README").filter(([title])=>/^\d{2}　/.test(title)).map(([title])=>title.slice(0,2)));
 for(const lesson of manuscripts) {
@@ -271,11 +272,12 @@ for(const lesson of manuscripts) {
     for(const [,line] of pages.join("\n").matchAll(/^- (.+?)／/gm)) checkDraft(key,"精讲",line);
   }
   if(lesson==="01") assert(/学生/.test(blocks[1].split("场记")[1]),"01.2 缺学生的使用语境");
-  if(+lesson>=4 && +lesson<=6) {
+  if(+lesson>=4 && lesson!=="20") {
     const questions=blocks[4].split("### 阅读理解")[1].split("### 阅读精讲")[0];
     for(const line of questions.trim().split(/\n+/)) {
-      const options=line.split(/　[ABC] /).slice(1);
-      assert.equal(options.length,3,lesson+" 阅读选项");
+      const [prompt,...options]=line.split(/　[ABCD] /);
+      if(+lesson>=7) checkDraft(lesson+".4","阅读题干",promptFor(lesson,prompt.slice(3)).ask);
+      assert.equal(options.length,+lesson>=13?4:3,lesson+" 阅读选项");
       for(const opt of options) checkDraft(lesson+".4","阅读选项",opt);
     }
   }
@@ -306,6 +308,7 @@ for(const lesson of manuscripts) {
         for(const {jp} of q.turns || []) checkDraft(key,label+" 代读",jp);
         for(const [,jp] of q.ask.matchAll(/「([^」]+)」/g)) checkDraft(key,label,jp);
         const targetChoices=+lesson>=4 && (q.turns || (i===4 && j>=9 && j<=11));
+        if(+lesson>=7 && targetChoices) checkDraft(key,label+" 题干",q.ask);
         for(const option of q.options) if(targetChoices || /[ぁ-ヿ]/.test(option)) checkDraft(key,label,option,wrongReadings[lesson+"."+(i+1)+"/"+pad(j+1)]);
       }
     }
@@ -355,6 +358,8 @@ assert(turns.length>=8 && turns.length<=12);
 // it would let unrelated words pass as sequences of one-mora fragments.
 function checkDraft(key,label,text,local=[]) {
   const tokens=["１","２",...local];
+  if(key>="07.2") tokens.push("にじゅういっさい");
+  if(label.startsWith("07-quiz 5/")) tokens.push("ユキ");
   if(key>="06.1") tokens.push("ごがつ","しちがつ","くがつ");
   if(key>="06.2") tokens.push("週");
   if(key>="06.3") tokens.push("分間","じゅうよっか","にじゅうよっか");
@@ -410,6 +415,7 @@ for(const file of reviews) {
     const label=id+" "+pad(i+1);
     const readings=id==="R1" && i===11 ? ["いちねん","にくみ","いちくみ","くじ","しちじ","はん"]
       : id==="R2" && i===11 ? ["じゅうよんぷん","よんぷん","じゅうよんにち","じゅうよんふん"] : [];
+    if(+lesson>=7 && i>=6 && i<=9) checkDraft(key,label+" 题干",q.ask);
     for(const {jp} of q.turns || []) checkDraft(key,label+" 代读",jp);
     for(const [,jp] of q.ask.matchAll(/「([^」]+)」/g)) checkDraft(key,label,jp);
     for(const option of q.options) if((id!=="R1" && i>=6 && i<=9) || /[ぁ-ヿ]/.test(option))
