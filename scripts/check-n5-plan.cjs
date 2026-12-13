@@ -359,6 +359,7 @@ assert(turns.length>=8 && turns.length<=12);
 function checkDraft(key,label,text,local=[]) {
   const tokens=["１","２",...local];
   if(key>="07.2") tokens.push("にじゅういっさい");
+  if(label.startsWith("08-quiz 5/")) tokens.push("ケン");
   if(label.startsWith("07-quiz 5/")) tokens.push("ユキ");
   if(key>="06.1") tokens.push("ごがつ","しちがつ","くがつ");
   if(key>="06.2") tokens.push("週");
@@ -384,7 +385,7 @@ function checkDraft(key,label,text,local=[]) {
   for(const [id,start] of required) if(start<=key) {
     const lemma=lexicon.get(id);
     const kana=id.startsWith("X") ? extras.find(row=>row[0]===id)[3] : words[+id.slice(1)][1];
-    if(kana?.length>=3 || ["晴れ","白","下手","声","人","午後","顔","今朝","夜"].includes(lemma)) tokens.push(kana);
+    if(kana?.length>=3 || ["晴れ","白","下手","声","人","午後","顔","今朝","夜","箱","部屋","下","窓","外"].includes(lemma)) tokens.push(kana);
     tokens.push(lemma,...(aliases.get(lemma)?.split(" ") || []));
   }
   for(const [id,lemma] of lexicon) {
