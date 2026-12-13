@@ -233,12 +233,16 @@ for(const [file,min,max] of [["01",35,65],["sample",35,65],["20",145,210],["20-t
   assert(size>=min && size<=max,file+" 阅读字数 "+size);
 }
 const wrongReadings={
+  "02.1/02":["かいたん","かだん"], "02.2/01":["けんこう","げんこ"],
+  "02.4/01":["ろくいん","ろっおん"], "02.5/01":["おんかくしつ","おんがくしゅつ"],
   "01.2/03":["ほうそ","ほそお"], "01.3/03":["はる","はり"], "01.4/03":["ほうそうしゅつ","ほそうしつ"],
   "20.1/01":["ぶんがさい","ぶんかざい"], "20.2/01":["おもい","おもる"],
   "20.3/01":["かいしょう","かいじょ"], "20.4/01":["そだん","そうたん"]
 };
 const chineseChoices=new Set("老师 美绪 听者 她自己 明天 今天 昨天 今天晴，明天雨 今天雨，明天晴 今天雨，明天阴 提前 不变或相同 推迟 练习 播出 问早 八点 八点半 九点".split(" "));
-for(const lesson of ["01","20"]) {
+const {papers}=require("./n5-papers.cjs");
+const manuscripts=["01","02","20"];
+for(const lesson of manuscripts) {
   const blocks=get(lesson).split(new RegExp("^## "+lesson+"\\.\\d","gm")).slice(1);
   assert.equal(blocks.length,6,lesson);
   for(const [index,block] of blocks.slice(0,4).entries()) {
@@ -261,6 +265,24 @@ for(const lesson of ["01","20"]) {
   assert.equal(blocks[5].match(/^\d\. /gm)?.length,3);
   assert.equal(blocks[5].match(/^\| [^|]+ \| .+ \| .+ \|$/gm)?.length,4);
   const file=lesson+"-quiz";
+  if(!["01","20"].includes(lesson)) {
+    const sets=papers(lesson,get(file));
+    const last=lesson+".4";
+    for(const text of [passage(lesson),sets[4].reading.join(" ")]) {
+      assert(text.length>=35 && text.length<=65,lesson+" 阅读字数 "+text.length);
+      checkDraft(last,"阅读",text);
+    }
+    for(const [i,set] of sets.entries()) {
+      const key=i===4?last:lesson+"."+(i+1);
+      for(const [j,q] of set.questions.entries()) {
+        const label=file+" "+(i+1)+"/"+pad(j+1);
+        for(const {jp} of q.turns || []) checkDraft(key,label+" 代读",jp);
+        for(const [,jp] of q.ask.matchAll(/「([^」]+)」/g)) checkDraft(key,label,jp);
+        for(const option of q.options) if(/[ぁ-ヿ]/.test(option)) checkDraft(key,label,option,wrongReadings[lesson+"."+(i+1)+"/"+pad(j+1)]);
+      }
+    }
+    continue;
+  }
   const [student,teacher]=get(file).split("## 教师页");
   const sets=student.split(/^## \d\d\.\d/gm).slice(1);
   assert.equal(sets.length,lesson==="01"?3:4);
@@ -305,7 +327,11 @@ assert(turns.length>=8 && turns.length<=12);
 // it would let unrelated words pass as sequences of one-mora fragments.
 function checkDraft(key,label,text,local=[]) {
   const tokens=["１","２",...local];
-  if(label==="课文" && key==="01.2") tokens.push("どうぞ");
+  if(key>="02.1") tokens.push("一階","二階","三階");
+  if(key==="02.2" && label==="课文") tokens.push("練習用");
+  if(key==="02.3" && label==="课文") tokens.push("本番");
+  if(key==="02.4") tokens.push("ではありません");
+  if(label==="课文" && key>="01.2") tokens.push("どうぞ");
   if(label==="课文" && key==="01.3") tokens.push("どうですか");
   if(label==="阅读" && key==="01.4") tokens.push("じゃありません");
   if(key>="20.1") tokens.push("あ","うん","ううん","だった","そうだね");
@@ -316,7 +342,7 @@ function checkDraft(key,label,text,local=[]) {
   for(const [id,start] of required) if(start<=key) {
     const lemma=lexicon.get(id);
     const kana=id.startsWith("X") ? extras.find(row=>row[0]===id)[3] : words[+id.slice(1)][1];
-    if(kana?.length>=3 || lemma==="晴れ") tokens.push(kana);
+    if(kana?.length>=3 || ["晴れ","白"].includes(lemma)) tokens.push(kana);
     tokens.push(lemma,...(aliases.get(lemma)?.split(" ") || []));
   }
   for(const [id,lemma] of lexicon) {
@@ -342,4 +368,4 @@ for(const f of fs.readdirSync(dir).filter(f=>f.endsWith(".md"))){
     if(id) assert(text.includes('id="'+id+'"'),dest);
   }
 }
-console.log("24 lessons, 96 scenes, 8 reviews, 81+27 grammar items, 104 quiz questions across lessons 01 and 20. Vocabulary (core / companion / recognition / grouped / extra / gloss):",totals);
+console.log("24 lessons, 96 scenes, 8 reviews, 81+27 grammar items,",manuscripts.length,"manuscripts. Vocabulary (core / companion / recognition / grouped / extra / gloss):",totals);
