@@ -44,3 +44,5 @@ assert.deepEqual(exam.questions.map(q=>q.options.length),[
   4,4,4,4,4,4,4,4,4,4,4,4,3,3,3,3,3,3,3,4
 ]);
 assert.throws(()=>papers("13",thirteenth.replace("十三番 | 三十番 | 三番 |","十三番 | 三十番 | 三番 | 一番 |")),assert.AssertionError);
+const [fifth] = papers("R5",read("R5"));
+assert.deepEqual(fifth.questions.map(q=>q.options.length),[4,4,4,4,4,4,4,4,3,3,3,4]);
