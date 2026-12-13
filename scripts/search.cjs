@@ -1,4 +1,5 @@
-const { open, detail, priority, adapt } = require("./lexicon.cjs");
+const { detailPlan, priority, adapt } = require("./lexicon.cjs");
+const { run } = require("./lookup.cjs");
 const syllables = {
   shi: "し",
   chi: "ち",
@@ -173,8 +174,10 @@ function termIsVerb(hint) {
   return !hint.startsWith("副词") && !hint.startsWith("する");
 }
 function search(raw) {
-  const db = open(),
-    q = normalize(raw.replace(/[！!？?。]+$/, ""));
+  return run(searchPlan(raw));
+}
+function* searchPlan(raw) {
+  const q = normalize(raw.replace(/[！!？?。]+$/, ""));
   if (!q) return { items: [] };
   const items = new Map();
   const insert = (rows, hint = "") => {
@@ -202,56 +205,52 @@ function search(raw) {
         });
       }
   };
-  const exact = db.prepare(
-    "select words.* from terms join words using(id) where term=? and kind=? order by level desc,word=? desc,rank limit 24",
-  );
-  const contrast = db
-    .prepare("select summary,ids from contrast where cn=?")
-    .get(raw);
-  const byId = db.prepare("select * from words where id=?");
-  if (priority.has(q)) insert([byId.get(priority.get(q))]);
+  const requests = [["contrast", raw]];
+  if (priority.has(q)) requests.push(["word", priority.get(q)]);
+  const matches = [];
   for (const [term, hint] of candidates(q)) {
-    const rows = exact.all(term, 0, term);
-    if (!hint && contrast) insert(rows.filter((r) => r.word === raw));
-    else insert(slang[q] && hint ? rows.slice(0, 1) : rows, hint);
+    requests.push(["exact", term, 0, term]);
+    matches.push({ hint });
     if (term.length > 2 && term.endsWith("する")) {
       const root = term.slice(0, -2);
-      insert(exact.all(root, 0, root), "する 动词 · " + (hint || "名词接する"));
+      requests.push(["exact", root, 0, root]);
+      matches.push({ hint: "する 动词 · " + (hint || "名词接する"), root: true });
     }
   }
-  if (contrast)
-    insert(
-      JSON.parse(contrast.ids)
-        .map((id) => byId.get(id))
-        .filter(Boolean),
-    );
-  if (contrast) insert(exact.all(q, 0, q));
-  insert(exact.all(raw, 1, raw));
-  if (items.size < 12)
-    insert(
-      db
-        .prepare(
-          "select words.* from terms join words using(id) where term>=? and term<? order by length(term),level desc,rank limit 32",
-        )
-        .all(q, q + "\u{10ffff}"),
-    );
-  if (!items.size && /\p{Script=Han}/u.test(q))
-    insert(
-      db
-        .prepare(
-          "select * from words where instr(senses,?) order by rank limit 12",
-        )
-        .all(raw),
-    );
+  requests.push(["exact", raw, 1, raw]);
+  const [[contrast], ...results] = yield requests;
+  if (priority.has(q)) insert(results.shift());
+  for (const { hint, root } of matches) {
+    const rows = results.shift();
+    if (!hint && contrast) insert(rows.filter((r) => r.word === raw));
+    else insert(!root && slang[q] && hint ? rows.slice(0, 1) : rows, hint);
+  }
+  if (contrast) {
+    const ids = JSON.parse(contrast.ids);
+    const related = yield [...ids.map((id) => ["word", id]), ["exact", q, 0, q]];
+    insert(related.flat());
+  }
+  insert(results.shift());
+  if (items.size < 12) {
+    const [rows] = yield [["prefix", q, q + "\u{10ffff}"]];
+    insert(rows);
+  }
+  if (!items.size && /\p{Script=Han}/u.test(q)) {
+    const [rows] = yield [["senses", raw]];
+    insert(rows);
+  }
   return {
     items: [...items.values()].slice(0, 24),
     contrast: contrast?.summary,
   };
 }
-function query(url) {
+function plan(url) {
   const id = url.searchParams.get("id");
-  if (id) return detail(Number(id));
+  if (id) return detailPlan(Number(id));
   const q = (url.searchParams.get("q") || "").trim().slice(0, 64);
-  return search(q);
+  return searchPlan(q);
 }
-module.exports = { query, search, normalize };
+function query(url) {
+  return run(plan(url));
+}
+module.exports = { plan, query, search, normalize };

@@ -56,3 +56,21 @@ console.log(
   words.length +
     " N5 entries have matching spelling, reading and Chinese senses",
 );
+
+// Exercise the JSON boundary used by the Android reader.
+async function checkPlan() {
+  const { plan, query } = require("../scripts/search.cjs");
+  const { statements, runAsync } = require("../scripts/lookup.cjs");
+  const json = (value) => JSON.parse(JSON.stringify(value));
+  const read = async (batch) =>
+    json(batch.map(([key, ...args]) =>
+      open().prepare(statements[key]).all(...args.map(String)),
+    ));
+  for (const params of [
+    "q=看", "q=勉強しました", "q=は", "q=tenki", "id=1358280", "id=0", "q=",
+  ]) {
+    const url = new URL("https://localhost/?" + params);
+    assert.deepEqual(json(await runAsync(plan(url), read)), json(query(url)));
+  }
+}
+checkPlan();

@@ -68,18 +68,21 @@ function adapt(row) {
   if (row.id === 1013050) row.variants.push("ゆっくりと");
   return row;
 }
+const { run } = require("./lookup.cjs");
 function detail(id) {
-  const row = open().prepare("select * from words where id=?").get(id);
+  return run(detailPlan(id));
+}
+function* detailPlan(id) {
+  if (!Number.isSafeInteger(id)) return null;
+  const [[row], [note]] = yield [["word", id], ["notes", id]];
   if (!row) return null;
   for (const k of ["senses", "variants"]) row[k] = JSON.parse(row[k]);
   adapt(row);
-  row.notes = JSON.parse(
-    open().prepare("select info from notes where id=?").get(id)?.info || "null",
-  );
-  row.kanji = [...new Set(row.word)].flatMap((c) => {
-    const info = open()
-      .prepare("select info from kanji where literal=?")
-      .get(c)?.info;
+  row.notes = JSON.parse(note?.info || "null");
+  const chars = [...new Set(row.word)];
+  const entries = yield chars.map((c) => ["kanji", c]);
+  row.kanji = chars.flatMap((c, i) => {
+    const info = entries[i][0]?.info;
     return info ? [[c, ...JSON.parse(info)]] : [];
   });
   return row;
@@ -89,4 +92,4 @@ function voice(id) {
   if (teaching[id]) return [teaching[id][1], teaching[id][1]];
   return row && [row.word, row.kana];
 }
-module.exports = { open, detail, voice, priority, adapt };
+module.exports = { open, detail, detailPlan, voice, priority, adapt };
