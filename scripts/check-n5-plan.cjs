@@ -355,6 +355,10 @@ assert(turns.length>=8 && turns.length<=12);
 // it would let unrelated words pass as sequences of one-mora fragments.
 function checkDraft(key,label,text,local=[]) {
   const tokens=["１","２",...local];
+  if(key>="06.1") tokens.push("ごがつ","しちがつ","くがつ");
+  if(key>="06.2") tokens.push("週");
+  if(key>="06.3") tokens.push("分間","じゅうよっか","にじゅうよっか");
+  if(key==="06.4" && label==="课文") tokens.push("お知らせ","変更");
   if(key>="04.2") tokens.push("五","六","きます");
   if(key>="04.1" && label==="课文") tokens.push("放課後");
   if(key==="04.3" && label==="课文") tokens.push("予約");
