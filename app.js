@@ -8,6 +8,7 @@ const paths = {
     '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/>',
   headphones:
     '<path d="M3 15v-3a9 9 0 0 1 18 0v3"/><rect x="3" y="12" width="4" height="8" rx="2"/><rect x="17" y="12" width="4" height="8" rx="2"/>',
+  stop: '<rect x="4" y="4" width="16" height="16" rx="2.5" fill="currentColor" stroke="none"/>',
   play: '<path fill="currentColor" stroke="none" d="M6 3.9a1 1 0 0 1 1.5-.9L21 11.1a1 1 0 0 1 0 1.8L7.5 21a1 1 0 0 1-1.5-.9z"/>',
   arrow: '<path d="M4 12h15m-6-6 6 6-6 6"/>',
   chev: '<path d="m9 5 7 7-7 7"/>',
@@ -1378,6 +1379,10 @@ function updatePlayback() {
         "story-slow",
       ].includes(action)
     ) {
+      if (window.mobileAudio && action === "story") {
+        button.innerHTML = playing ? icon("stop") + "停止连播" : icon("play") + "连播";
+        return;
+      }
       button.dataset.idle ||= button.innerHTML;
       button.innerHTML = playing
         ? action.startsWith("story")
@@ -3960,10 +3965,12 @@ function sources() {
   );
 }
 const rubyModes = ["全部假名", "生词假名", "悬停假名", "隐藏假名"];
+const rubyCycle = window.mobileAudio ? [0, 1, 3] : [0, 1, 2, 3];
 const readerSettings = readJSON("hiyori-reading") || {
   mode: 0,
   translation: false,
 };
+if (!rubyCycle.includes(readerSettings.mode)) readerSettings.mode = 0;
 function rememberReading() {
   try {
     localStorage.setItem("hiyori-reading", JSON.stringify(readerSettings));
@@ -4591,7 +4598,8 @@ document.addEventListener("click", (e) => {
       break;
     case "ruby":
       if (app.querySelector("[data-scene]")) {
-        readerSettings.mode = (readerSettings.mode + 1) % rubyModes.length;
+        const next = rubyCycle.indexOf(readerSettings.mode) + 1;
+        readerSettings.mode = rubyCycle[next % rubyCycle.length];
         rememberReading();
         showRuby = readerSettings.mode !== 3;
       } else showRuby = !showRuby;

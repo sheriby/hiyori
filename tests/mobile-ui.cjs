@@ -154,6 +154,21 @@ const { lookup } = require("../scripts/voice-data.cjs");
         hash,
       );
       if (hash === "lesson/0/0") {
+        const storyPlay = page.locator('.story-head [data-do^="story:"]');
+        await storyPlay.tap();
+        await page.locator('.story-head .playing[data-do^="story:"]').waitFor();
+        const stopVisible = await storyPlay.locator("svg rect").isVisible();
+        await storyPlay.tap();
+        assert.ok(await storyPlay.locator("svg path").isVisible());
+        const ruby = page.locator(".read-switches [data-do=ruby]");
+        const modes = [];
+        for (let i = 0; i < 3; i++) {
+          await ruby.tap();
+          modes.push(await ruby.textContent());
+        }
+        assert.deepEqual({ stopVisible, modes }, {
+          stopVisible: true, modes: ["生词假名", "隐藏假名", "全部假名"],
+        });
         const avatars = page.locator(".scene-lines .chat-avatar");
         assert.equal(await page.locator(".scene-lines .speaker").count(), 0);
         const rin = avatars.first();
