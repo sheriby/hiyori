@@ -392,6 +392,7 @@ function checkDraft(key,label,text,local=[]) {
   if(key>="04.1" && label==="课文") tokens.push("放課後");
   if(key==="04.3" && label==="课文") tokens.push("予約");
   if(key>="13.1" && ["课文","精讲"].includes(label)) tokens.push("カード");
+  if(key==="17.4" && label==="阅读") tokens.push("工事中");
   if(key>="14.4") tokens.push("ありがとうございました");
   if(key==="13.3" && label==="课文") tokens.push("ちは");
   if(key>="02.1") tokens.push("一階","二階","三階");
@@ -411,7 +412,7 @@ function checkDraft(key,label,text,local=[]) {
   for(const [id,start] of required) if(start<=key) {
     const lemma=lexicon.get(id);
     const kana=id.startsWith("X") ? extras.find(row=>row[0]===id)[3] : words[+id.slice(1)][1];
-    if(kana?.length>=3 || ["晴れ","白","下手","声","人","午後","顔","今朝","夜","箱","部屋","下","窓","外","肉","川","飴","塩","空","風","夏","傘","雪","服","押す","切る","音","喉"].includes(lemma)) tokens.push(kana);
+    if(kana?.length>=3 || ["晴れ","白","下手","声","人","午後","顔","今朝","夜","箱","部屋","下","窓","外","肉","川","飴","塩","空","風","夏","傘","雪","服","押す","切る","音","喉","駅"].includes(lemma)) tokens.push(kana);
     tokens.push(lemma,...(aliases.get(lemma)?.split(" ") || []));
   }
   for(const [id,lemma] of lexicon) {
