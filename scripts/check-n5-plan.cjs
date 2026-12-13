@@ -51,7 +51,7 @@ const fragments = {
   "04.1":"ます ません", "04.2":"に", "04.3":"で まで", "04.4":"を ましょう",
   "05.1":"ごろ", "05.2":"ました", "06.3":"ぐらい", "06.4":"だけ", "08.4":"や",
   "09.2":"な", "09.3":"ない", "11.1":"田中 山田", "11.2":"へ という こむぎ", "12.1":"でしょう",
-  "13.1":"て", "14.2":"いけません", "14.3":"ています", "15.1":"とき", "15.2":"た",
+  "13.1":"て", "14.2":"いけません", "14.3":"ています", "15.1":"とき", "15.2":"た 読んだ 飲んだ",
   "15.4":"ながら", "16.1":"なかった", "16.3":"なくても", "16.4":"なければなりません",
   "17.1":"たい こと", "17.4":"つもり", "19.1":"かった", "19.3":"たり だり",
   "20.1":"だ 山崎", "20.3":"ので", "20.4":"けど", "21.1":"より", "21.3":"ほう",
@@ -239,6 +239,7 @@ for(const [file,min,max] of [["01",35,65],["sample",35,65],["20",145,210],["20-t
   assert(size>=min && size<=max,file+" 阅读字数 "+size);
 }
 const wrongReadings={
+  "15.2/05":["行いた"], "15.5/20":["起きった"],
   "14.3/04":["切て"],
   "13.1/04":["書って"], "13.1/05":["行いて"], "13.2/04":["撮いて"], "13.2/05":["取て"], "13.5/05":["来りて"],
   "12.3/04":["弱に"], "12.3/05":["く"],
@@ -263,6 +264,8 @@ const wrongReadings={
 };
 const chineseChoices=new Set("老师 美绪 听者 她自己 明天 今天 昨天 今天晴，明天雨 今天雨，明天晴 今天雨，明天阴 提前 不变或相同 推迟 练习 播出 问早 八点 八点半 九点".split(" "));
 const {papers,promptFor}=require("./n5-papers.cjs");
+// A kana-to-spelling item can have entirely kanji options, including distractors.
+const japaneseOption = (ask, option) => /[ぁ-ヿ]/.test(option) || /はどれですか。$/.test(ask);
 const manuscripts=lessons.filter(id=>fs.existsSync(path.join(dir,id+".md")));
 assert.deepEqual(manuscripts,rows("README").filter(([title])=>/^\d{2}　/.test(title)).map(([title])=>title.slice(0,2)));
 for(const lesson of manuscripts) {
@@ -316,7 +319,7 @@ for(const lesson of manuscripts) {
         for(const [,jp] of q.ask.matchAll(/「([^」]+)」/g)) checkDraft(key,label,jp);
         const targetChoices=+lesson>=4 && (q.turns || (i===4 && j>=9 && j<=11));
         if(+lesson>=7 && targetChoices) checkDraft(key,label+" 题干",q.ask);
-        for(const option of q.options) if(targetChoices || /[ぁ-ヿ]/.test(option)) checkDraft(key,label,option,wrongReadings[lesson+"."+(i+1)+"/"+pad(j+1)]);
+        for(const option of q.options) if(targetChoices || japaneseOption(q.ask,option)) checkDraft(key,label,option,wrongReadings[lesson+"."+(i+1)+"/"+pad(j+1)]);
       }
     }
     continue;
@@ -442,7 +445,7 @@ for(const file of reviews) {
     if(+lesson>=7 && i>=6 && i<=9) checkDraft(key,label+" 题干",q.ask);
     for(const {jp} of q.turns || []) checkDraft(key,label+" 代读",jp);
     for(const [,jp] of q.ask.matchAll(/「([^」]+)」/g)) checkDraft(key,label,jp);
-    for(const option of q.options) if((id!=="R1" && i>=6 && i<=9) || /[ぁ-ヿ]/.test(option))
+    for(const option of q.options) if((id!=="R1" && i>=6 && i<=9) || japaneseOption(q.ask,option))
       checkDraft(key,label,option,readings);
   }
 }
