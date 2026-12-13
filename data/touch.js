@@ -12,6 +12,8 @@
     gesture = null;
   }
   function swipeSelection(target) {
+    const filters = target.closest(".filters");
+    if (filters) return filters.querySelector(".tab.active");
     const ear = target.closest(".ear");
     if (ear && ear.querySelector(".dictate:not([hidden])")) return null;
     if (target.closest(".segments, .transport"))
@@ -20,7 +22,8 @@
       ?.querySelector(".chapter-bar .story-tabs .chosen");
     if (chapter) return chapter;
     if (ear) return ear.querySelector(".segments [aria-current=true]");
-    return target.closest(".grammar-desk")?.querySelector(".pattern-tabs .chosen");
+    return target.closest(".grammar-desk")?.querySelector(".pattern-tabs .chosen")
+      ?? main.querySelector(".tabbar .tab.active, .saved-filters [aria-pressed=true]");
   }
   main.addEventListener("touchstart", (e) => {
     reset();

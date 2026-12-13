@@ -81,12 +81,19 @@ const { lookup } = require("../scripts/voice-data.cjs");
     async function swipeAcross(selector, direction) {
       const box = await page.locator(selector).first().boundingBox();
       const y = box.y + Math.min(box.height / 2, 240);
-      await swipe(direction > 0 ? 275 : 115, y, -direction * 160);
+      const distance = Math.min(160, box.width * 0.7);
+      await swipe(box.x + (box.width + direction * distance) / 2, y, -direction * distance);
     }
     const menuItem = (name) =>
       page
         .locator(".phone-sheet[open]")
         .getByRole("button", { name, exact: true });
+    await swipeAcross(".tabbar", 1);
+    assert.equal(await page.locator(".tabbar .active").getAttribute("href"), "#grammar");
+    await swipeAcross("#results", -1);
+    await page.waitForURL("**/#lessons");
+    await swipeAcross(".tabbar", 1);
+    await page.waitForURL("**/#grammar");
     await page.locator(".tab[href='#words']").tap();
     await page.locator(".listrow").first().waitFor();
     assert.equal(await page.locator(".listrow .level-tag").count(), 0);
@@ -208,6 +215,12 @@ const { lookup } = require("../scripts/voice-data.cjs");
         ),
         hash,
       );
+      if (hash === "kana") {
+        for (const type of ["kt", "kg"]) {
+          await swipeAcross(`.filters:has([data-do="${type}:0"])`, 1);
+          await page.locator(`.active[data-do="${type}:1"]`).waitFor();
+        }
+      }
       if (hash === "lesson/0/0") {
         const storyPlay = page.locator('.story-head [data-do^="story:"]');
         await storyPlay.tap();
@@ -263,7 +276,8 @@ const { lookup } = require("../scripts/voice-data.cjs");
       db.stars = ["w0", "w1", "g20", "s0-1", "l0"];
       render(false);
     });
-    await page.locator(".saved-filters [value=w]").tap();
+    await swipeAcross(".saved-filters", 1);
+    assert.equal(await page.locator(".saved-filters [aria-pressed=true]").getAttribute("value"), "w");
     assert.equal(await page.locator(".listrow:visible").count(), 2);
     await page.locator("[data-do='star:w0']").tap();
     assert.equal(await page.locator(".listrow:visible").count(), 1);

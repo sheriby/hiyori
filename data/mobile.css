@@ -96,6 +96,7 @@
     flex: none;
     min-width: auto;
   }
+  main:has(.tabbar, .saved-filters),
   .study .scene-lines,
   .study .ear,
   .study .grammar-desk:has(.pattern-tabs),
