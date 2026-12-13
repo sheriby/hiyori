@@ -5,3 +5,4 @@ export * from "./platform";
 export * from "./navigation";
 export * from "./sections";
 export * from "./backup-view";
+export * from "./drill-view";

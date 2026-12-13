@@ -13,6 +13,10 @@ const assert = require("node:assert/strict");
     const url = process.env.HIYORI_URL || (mobile ? "http://127.0.0.1:5299/" : "http://127.0.0.1:5286/");
     await page.goto(url + "#train/order");
     const prompt = await page.waitForSelector(".drill h2");
+    assert.match(await page.evaluate(() => HiyoriCore.renderDrill(
+      {qs: [], idx: 0, score: 0, used: []},
+      {header: "", btn: () => "", link: () => ""},
+    )), /暂时没有到期训练/);
     const bank = page.locator(".tiles:not(.placed) button");
     const original = await bank.allTextContents();
     // Click the padding, outside the double-click dictionary target.

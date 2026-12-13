@@ -3430,35 +3430,15 @@ function drillPage() {
       ? arg
       : "hear";
   drill ??= newDrill(mode);
-  const d = drill,
-    q = d.qs[d.idx];
   const title = local ? "本课巩固" : Drills.modes[mode],
     destination = local ? "lesson/" + part : "practice",
     label = local ? "回看课文" : "练习",
     header =
       back(label, destination) + head(title, local ? unitName(+part) : "N5");
-  if (!q)
-    return `<div class="narrow">${header}<div class="panel studybox"><h2>${d.qs.length ? "答对 " + d.score + " / " + d.qs.length : "暂时没有到期训练"}</h2><div class="actions center">${d.qs.some((x) => x.ok === false) ? btn("重练错题", "drill-retry") : ""}${btn("再来一组", "drill-again", "primary")}${link(label, destination)}</div></div></div>`;
-  const answered = q.ok != null;
-  const tiles = (ids, pick) =>
-    ids
-      .map(
-        (k) =>
-          `<button lang="ja" data-do="tile-${pick}:${k}" ${answered ? 'aria-disabled="true"' : ""}>${passageText(q.tiles[k])}</button>`,
-      )
-      .join("");
-  const controls =
-    q.mode === "order"
-      ? `<div class="tiles placed">${tiles(d.used, "out")}</div><div class="tiles">${tiles(
-          range(q.tiles.length).filter((k) => !d.used.includes(k)),
-          "in",
-        )}</div>`
-      : `<input class="drill-input" aria-label="输入答案" value="${esc(q.input || "")}" placeholder="${q.mode === "particle" ? "输入助词" : isWordInput(q) ? "输入罗马音或日语" : "输入日语或假名"}" autocomplete="off" spellcheck="false" ${answered ? "readonly" : ""}>`;
-  return `<div class="narrow">${header}<div class="progresslabel"><span>${Drills.modes[q.mode]}</span><span>${d.idx + 1} / ${d.qs.length}</span></div><div class="progressbar"><i style="width:${(100 * (d.idx + 1)) / d.qs.length}%"></i></div>
- <section class="panel drill"><h2>${mixedText(q.stem)} ${q.mode === "hear" ? aud("w" + q.w, "再听一次") : ""}</h2>
- ${q.hint && q.mode !== "recall" ? "<p>" + esc(q.hint) + "</p>" : ""}
- ${controls}
- ${answered ? `<div class="drill-result"><b>${q.ok ? "正确" : "参考答案"}　${passageText(q.answer)}</b>${q.w != null ? aud("w" + q.w) : ""}<p>${mixedText(q.why)}</p>${q.w != null ? storyExample(q.w) : ""}</div><div class="actions center">${btn("继续", "drill-next", "primary")}</div>` : `<div class="actions center">${q.mode === "recall" ? btn("提示", "drill-hint") : ""}${btn("不会", "drill-skip")}${btn("检查", "drill-check", "primary")}</div>`}</section></div>`;
+  return HiyoriCore.renderDrill(drill, {
+    header, label, destination, modes: Drills.modes,
+    btn, link, aud, esc, passageText, mixedText, storyExample,
+  });
 }
 function moveDrillTile(button, index, place) {
   if (!HiyoriCore.moveTile(drill, index, place)) return;

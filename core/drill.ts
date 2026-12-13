@@ -1,5 +1,8 @@
 type WordMode = "hear" | "recall";
 type BaseQuestion = {
+  stem: string;
+  hint?: string;
+  why: string;
   answer: string;
   also?: string[];
   input?: string;
@@ -10,7 +13,7 @@ type Question = BaseQuestion & (
   | { mode: "order"; tiles: string[] }
   | { mode: "verb" | "particle" }
 );
-type Drill = {
+export type Drill = {
   qs: Question[];
   idx: number;
   score: number;
