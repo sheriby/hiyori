@@ -398,14 +398,23 @@ for(const [,line] of get("20-test").matchAll(/^1[3-5]　(.+)$/gm))
   checkDraft("20.4","整课听力",line.replace(/[甲乙店员]/g,""));
 for(const [,line] of turns) checkDraft("20.4","整课听力",line);
 
-const [unit1]=papers("R1",get("R1"));
-checkDraft("03.4","R1 阅读",unit1.reading.join(" "));
-for(const [i,q] of unit1.questions.entries()) {
-  const label="R1 "+pad(i+1);
-  for(const {jp} of q.turns || []) checkDraft("03.4",label+" 代读",jp);
-  for(const [,jp] of q.ask.matchAll(/「([^」]+)」/g)) checkDraft("03.4",label,jp);
-  for(const option of q.options) if(/[ぁ-ヿ]/.test(option))
-    checkDraft("03.4",label,option,["いちねん","にくみ","いちくみ","くじ","しちじ","はん"]);
+const reviews=fs.readdirSync(dir).filter(f=>/^R[1-8]\.md$/.test(f)).sort();
+assert.deepEqual(reviews,[...get("README").matchAll(/\]\((R[1-8]\.md)\)/g)].map(m=>m[1]));
+for(const file of reviews) {
+  const id=file.slice(0,2), lesson=pad(3*Number(id[1])), key=lesson+".4";
+  const [paper]=papers(id,get(id));
+  const passage=paper.reading.join(" ");
+  checkSize(lesson,0,passage.replace(/\s/g,"").length,id+" 阅读字数");
+  checkDraft(key,id+" 阅读",passage);
+  for(const [i,q] of paper.questions.entries()) {
+    const label=id+" "+pad(i+1);
+    const readings=id==="R1" && i===11 ? ["いちねん","にくみ","いちくみ","くじ","しちじ","はん"]
+      : id==="R2" && i===11 ? ["じゅうよんぷん","よんぷん","じゅうよんにち","じゅうよんふん"] : [];
+    for(const {jp} of q.turns || []) checkDraft(key,label+" 代读",jp);
+    for(const [,jp] of q.ask.matchAll(/「([^」]+)」/g)) checkDraft(key,label,jp);
+    for(const option of q.options) if((id!=="R1" && i>=6 && i<=9) || /[ぁ-ヿ]/.test(option))
+      checkDraft(key,label,option,readings);
+  }
 }
 for(const f of fs.readdirSync(dir).filter(f=>f.endsWith(".md"))){
   for(const [,dest] of load(path.join(dir,f)).matchAll(/\]\((?!https?:)([^)]+)\)/g)){
@@ -414,4 +423,4 @@ for(const f of fs.readdirSync(dir).filter(f=>f.endsWith(".md"))){
     if(id) assert(text.includes('id="'+id+'"'),dest);
   }
 }
-console.log("24 lesson plans, 96 scenes, 8 review plans, 1 authored review, 81+27 grammar items,",manuscripts.length,"manuscripts. Vocabulary (core / companion / recognition / grouped / extra / gloss):",totals);
+console.log("24 lesson plans, 96 scenes, 8 review plans,",reviews.length,"authored reviews, 81+27 grammar items,",manuscripts.length,"manuscripts. Vocabulary (core / companion / recognition / grouped / extra / gloss):",totals);

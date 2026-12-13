@@ -17,3 +17,7 @@ for(const id of ["02","03","04","05","06"]) {
   assert.deepEqual(sets.map(set=>set.questions.length),[8,8,8,8,20]);
   assert.equal(sets.flatMap(set=>set.questions).filter(q=>q.turns).length,8);
 }
+const [second] = papers("R2",read("R2"));
+assert.equal(second.questions.length,12);
+assert.deepEqual(second.questions[9].turns.map(t=>t.role),["美绪","老师","凛"]);
+assert(second.reading.join("").includes("来週だけ月曜日"));
