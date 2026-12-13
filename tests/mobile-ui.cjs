@@ -99,17 +99,28 @@ const { lookup } = require("../scripts/voice-data.cjs");
       }
     }
     assert.equal(await page.locator(".lesson-number").first().innerText(), "01");
-    const touch = await page.context().newCDPSession(page);
+    await page.evaluate(() => {
+      window.gestures = [];
+      for (const type of ["touchstart", "touchend", "touchcancel", "click", "hashchange"]) {
+        window.addEventListener(type, e => {
+          const target = e.target.closest?.("a,button") || e.target;
+          window.gestures.push([type, location.hash, target.className, target.getAttribute?.("href")]);
+          if (window.gestures.length > 15) window.gestures.shift();
+        }, true);
+      }
+    });
     async function swipe(x, y, dx, dy = 0) {
+      const touch = await page.context().newCDPSession(page);
       const send = (type, touchPoints) =>
         touch.send("Input.dispatchTouchEvent", { type, touchPoints });
-      await send("touchStart", [{ x, y }]);
-      for (let j = 1; j <= 5; j++)
-        await send("touchMove", [{ x: x + dx * j / 5, y: y + dy * j / 5 }]);
-      await send("touchEnd", []);
-      // Linux Chrome can consume the first tap immediately after a CDP
-      // swipe. Space out distinct gestures, independent of DOM readiness.
-      await new Promise(resolve => setTimeout(resolve, 450));
+      try {
+        await send("touchStart", [{ x, y }]);
+        for (let j = 1; j <= 5; j++)
+          await send("touchMove", [{ x: x + dx * j / 5, y: y + dy * j / 5 }]);
+        await send("touchEnd", []);
+      } finally {
+        await touch.detach();
+      }
     }
     async function swipeAcross(selector, direction) {
       const box = await page.locator(selector).first().boundingBox();
@@ -134,7 +145,10 @@ const { lookup } = require("../scripts/voice-data.cjs");
     await swipeAcross(".tabbar", 1);
     await waitForTab("grammar");
     await page.locator(".tab[href='#words']").tap();
-    await waitForTab("words");
+    await waitForTab("words").catch(async error => {
+      console.error(await page.evaluate(() => window.gestures));
+      throw error;
+    });
     await page.locator(".listrow").first().waitFor();
     assert.equal(await page.locator(".listrow .level-tag").count(), 0);
     await page.locator(".scope-picker").tap();
@@ -333,7 +347,6 @@ const { lookup } = require("../scripts/voice-data.cjs");
     assert.equal(await page.locator(".listrow:visible").count(), 1);
     await page.locator(".saved-filters [value=s]").tap();
     assert.equal(await page.locator(".listrow:visible").count(), 1);
-    await touch.detach();
     await page.setViewportSize({ width: 320, height: 700 });
     await page.evaluate(() => {
       db.review[0] = { due: 1 };
