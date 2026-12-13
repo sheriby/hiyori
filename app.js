@@ -166,7 +166,15 @@ const kindOf = {
   line: "l",
   focus: "l",
 };
-const progress = HiyoriCore.openProgress(() => localStorage, progressKey);
+const progress = HiyoriCore.openProgress(() => localStorage, progressKey, {
+  w: WORDS.length, g: GRAMMAR.length, l: LESSONS.length,
+  sections: PLAN.map((rows, i) => Math.max(rows.length, episodes(i).length)),
+  lines: {
+    s: STORIES.map(scene => scene.lines.length),
+    p: PASSAGES.map(rows => rows.length),
+    l: LESSONS.map(row => row[3].length),
+  },
+});
 const db = progress.state;
 const requestedStage = new URL(location.href).searchParams.get("stage");
 let stage = Math.max(
@@ -898,7 +906,7 @@ function routeList(s) {
 rememberLevel();
 
 function save() {
-  if (!progress.save()) toast(progress.readOnly ? "原进度无法读取，已暂停保存" : "此浏览器无法保存学习进度");
+  if (!progress.save()) toast(progress.conflict ? "进度已变更，请刷新后继续" : progress.readOnly ? "原进度无法读取，已暂停保存" : "此浏览器无法保存学习进度");
 }
 const timeKey = "hiyori-study-time";
 let studyTimes = readJSON(timeKey) || {};
@@ -1079,6 +1087,7 @@ window.addEventListener("storage", (event) => {
 });
 const voiceDialog = $("#voice-dialog");
 const voiceButton = $("#voice-button");
+$("#backup-button").onclick = () => HiyoriCore.showBackups($("#backup-dialog"), progress, toast);
 const themeButton = $("#theme-button");
 themeButton.innerHTML = icon("appearance");
 themeButton.onclick = () => {
@@ -3959,6 +3968,11 @@ function savedPage() {
   const rows = db.stars
     .map((key) => {
       if (key.startsWith("x")) return Lexicon.savedRow(key);
+      if (/^[lp]\d+-/.test(key)) {
+        const [i, j] = key.slice(1).split("-").map(Number);
+        const [jp, zh] = key[0] === "p" ? PASSAGES[i][j] : LESSONS[i][3][j];
+        return `<div class="listrow"><div><strong>${passageText(jp)}</strong><small class="reading">${esc(zh)}</small></div><span class="push"></span>${aud(key)}${star(key)}</div>`;
+      }
       if (key.startsWith("s")) {
         const [s, j] = key.slice(1).split("-").map(Number);
         const item = STORIES[s]?.lines[j];

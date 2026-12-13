@@ -66,6 +66,7 @@ export function settings() {
     ["外观 · " + HiyoriCore.theme.label, () => showSheet("外观", [
       ["", HiyoriCore.theme.choices().map(c => [c.name, c.choose, null, c.selected])],
     ]), "appearance"],
+    ["进度备份", document.querySelector("#backup-button"), "cards"],
     ["资料来源", document.querySelector("footer a"), "book"],
   ];
 }

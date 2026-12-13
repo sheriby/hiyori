@@ -6,7 +6,7 @@ function record(value: unknown): value is Fields {
 
 function emptyProgress() {
   return {
-    version: 1,
+    version: 2,
     stars: [] as string[], done: [] as number[], points: [] as number[], heard: [] as string[],
     skills: { hear: {}, recall: {} },
     review: {}, mistakes: {}, days: {}, groups: {}, grammarReview: {},
@@ -14,9 +14,47 @@ function emptyProgress() {
   };
 }
 
-function decode(raw: string) {
-  const input: unknown = JSON.parse(raw);
-  if (!record(input) || ("version" in input && input.version !== 1)) return null;
+// Integrity check for accidental corruption, not an authenticity guarantee.
+function checksum(text: string) {
+  let hash = 2166136261;
+  for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 16777619);
+  return (hash >>> 0).toString(16);
+}
+
+function encode(state: ReturnType<typeof emptyProgress>) {
+  const payload = JSON.stringify(state);
+  return JSON.stringify({ version: 2, catalogue: 1, checksum: checksum(payload), payload });
+}
+
+interface Catalogue {
+  w: number; g: number; l: number;
+  sections: number[]; lines: Record<string, number[]>;
+}
+function index(value: unknown, length: number) {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value < length;
+}
+function validStar(id: string, limits: Catalogue) {
+  if (/^x[0-9]+$/.test(id)) return true;
+  const line = /^[slp](\d+)-(\d+)$/.exec(id);
+  if (line) return index(+line[2], limits.lines[id[0]][+line[1]]);
+  return /^[wgl]\d+$/.test(id) && index(+id.slice(1), limits[id[0] as "w"|"g"|"l"]);
+}
+function validQuiz(q: unknown) {
+  return record(q) && Array.isArray(q.qs) && q.qs.every(record) &&
+    index(q.idx, q.qs.length + 1) && Array.isArray(q.answers);
+}
+
+function decode(raw: string, limits?: Catalogue) {
+  const envelope: unknown = JSON.parse(raw);
+  if (!record(envelope)) return null;
+  let input = envelope;
+  if (envelope.version === 2) {
+    const payload = envelope.payload;
+    if (envelope.catalogue !== 1 || typeof payload !== "string" || checksum(payload) !== envelope.checksum) return null;
+    const parsed: unknown = JSON.parse(payload);
+    if (!record(parsed) || parsed.version !== 2) return null;
+    input = parsed;
+  } else if ("version" in envelope && envelope.version !== 1) return null;
   const defaults = emptyProgress();
   for (const [key, initial] of Object.entries(defaults)) {
     if (!(key in input) || key === "version") continue;
@@ -27,7 +65,7 @@ function decode(raw: string) {
       if (!value.every(item => numeric ? Number.isInteger(item) : typeof item === "string")) return null;
     } else if (!record(value)) return null;
   }
-  const state = { ...defaults, ...input };
+  const state = { ...defaults, ...input, version: defaults.version };
   if (!record(state.skills.hear) || !record(state.skills.recall)) return null;
   for (const group of Object.values(state.groups)) {
     if (!record(group) || !Array.isArray(group.passed) ||
@@ -41,31 +79,102 @@ function decode(raw: string) {
   if ("weak" in input && !record(input.weak)) return null;
   if ("lexicon" in input && (!record(input.lexicon) ||
       !Array.isArray(input.lexicon.history) || ("review" in input.lexicon && !record(input.lexicon.review)))) return null;
+  if (limits) {
+    if (!state.stars.every(id => validStar(id, limits)) ||
+        !state.done.every(i => index(i, limits.l)) ||
+        !state.points.every(i => index(i, limits.g))) return null;
+    for (const table of [state.review, state.skills.hear, state.skills.recall, state.grammarReview]) {
+      const size = table === state.grammarReview ? limits.g : limits.w;
+      if (!Object.keys(table).every(k => index(+k, size))) return null;
+    }
+    for (const row of Object.values(state.history))
+      if (!record(row) || !index(row.i, limits.l)) return null;
+    for (const [id, group] of Object.entries(state.groups)) {
+      const count = limits.sections[+id];
+      if (!count || !record(group) || !Array.isArray(group.passed) || !record(group.sessions) ||
+          !group.passed.every(n => index(n, count)) || new Set(group.passed).size !== group.passed.length ||
+          (group.active != null && !index(group.active, count))) return null;
+      for (const [n, session] of Object.entries(group.sessions))
+        if (!index(+n, count) || !record(session) || (session.quiz && !validQuiz(session.quiz))) return null;
+    }
+  }
   return state;
 }
 
-export function openProgress(storage: () => Storage, key: string) {
+type Slot = "manual" | "previous";
+type Store = Pick<Storage, "getItem" | "setItem">;
+export function openProgress(storage: () => Store, key: string, limits?: Catalogue) {
+  let raw: string | null = null;
+  let protectedVersion = false;
+  let conflict = false;
   function load() {
     try {
-      const raw = storage().getItem(key);
-      return raw === null ? emptyProgress() : decode(raw);
+      raw = storage().getItem(key);
+      if (raw === null) return emptyProgress();
+      const header = JSON.parse(raw);
+      protectedVersion = record(header) && (
+        ("version" in header && ![1, 2].includes(Number(header.version))) ||
+        (header.version === 2 && header.catalogue !== 1)
+      );
+      return decode(raw, limits);
     } catch {
       return null;
     }
   }
   const loaded = load();
   const state = loaded ?? emptyProgress();
+  const slotKey = (slot: Slot) => key + "-" + slot;
+  function snapshot(slot: Slot) {
+    try {
+      const copy = JSON.parse(storage().getItem(slotKey(slot)) ?? "null");
+      if (copy && Number.isFinite(copy.time) && typeof copy.raw === "string" && decode(copy.raw, limits))
+        return { time: Number(copy.time), raw: String(copy.raw) };
+    } catch { /* Invalid snapshots cannot be restored. */ }
+    return null;
+  }
+  function unchanged() {
+    if (conflict) return false;
+    conflict = raw !== storage().getItem(key);
+    return !conflict;
+  }
+  function write(slot: Slot, content: string) {
+    storage().setItem(slotKey(slot), JSON.stringify({ time: Date.now(), raw: content }));
+  }
+  function commit(next: string) {
+    if (!unchanged()) return false;
+    if (raw === next) return true;
+    if (raw !== null) {
+      if (loaded) write("previous", raw);
+      else storage().setItem(key + "-damaged", raw);
+    }
+    storage().setItem(key, next);
+    raw = next;
+    return true;
+  }
   return {
     state,
     readOnly: !loaded,
+    get conflict() { return conflict; },
     save() {
-      if (!loaded) return false;
+      try { return !!loaded && commit(encode(state)); }
+      catch { return false; }
+    },
+    backup() {
       try {
-        storage().setItem(key, JSON.stringify(state));
+        if (!loaded || !unchanged()) return false;
+        write("manual", encode(state));
         return true;
-      } catch {
-        return false;
-      }
+      } catch { return false; }
+    },
+    backupTime(slot: Slot) { return protectedVersion ? null : snapshot(slot)?.time; },
+    restore(slot: Slot) {
+      try {
+        const copy = snapshot(slot);
+        if (protectedVersion || !copy || !commit(copy.raw)) return false;
+        // A restore is followed by reload. Invalidate this writer immediately.
+        conflict = true;
+        return true;
+      } catch { return false; }
     },
   };
 }

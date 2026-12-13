@@ -4,10 +4,12 @@ const assert = require("node:assert/strict");
 (async () => {
   const browser = await chromium.launch({ channel: "chrome" });
   try {
-    const page = await browser.newPage();
+    const mobile = process.argv.includes("--mobile");
+    const page = await browser.newPage(mobile ? {viewport:{width:390,height:844},isMobile:true,hasTouch:true} : {});
+    page.setDefaultTimeout(4000);
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    await page.goto(process.env.HIYORI_URL || "http://127.0.0.1:5286/");
+    await page.goto(process.env.HIYORI_URL || (mobile ? "http://127.0.0.1:5299/" : "http://127.0.0.1:5286/"));
     for (const raw of ["{", '{"groups":{"0":{"passed":"bad"}}}', '{"version":99}']) {
       await page.evaluate(text => localStorage.setItem("hiyori-progress", text), raw);
       await page.reload();
@@ -26,8 +28,21 @@ const assert = require("node:assert/strict");
     const snapshot = await page.evaluate(() => db);
     assert.deepEqual(snapshot.groups[0].passed, [0]);
     assert.deepEqual(snapshot.stars, ["w0"]);
-    assert.equal(snapshot.version, 1);
+    assert.equal(snapshot.version, 2);
     assert.deepEqual(snapshot.skills.hear, {});
+    async function manage() {
+      if (mobile) await page.click(".profile-menu");
+      await page.getByRole("button", {name:"进度备份", exact:true}).click();
+    }
+    await manage();
+    await page.getByRole("button", {name:"备份到本机"}).click();
+    await page.evaluate(() => localStorage.setItem("hiyori-progress", "{"));
+    await page.reload();
+    await manage();
+    page.once("dialog", d => d.accept());
+    await Promise.all([page.waitForEvent("load"), page.getByRole("button", {name:/恢复手动备份/}).click()]);
+    assert.deepEqual(await page.evaluate(() => db.stars), ["w0"]);
+    assert.equal(await page.evaluate(() => localStorage.getItem("hiyori-progress-damaged")), "{");
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
