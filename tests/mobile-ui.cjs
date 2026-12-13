@@ -24,6 +24,12 @@ const { lookup } = require("../scripts/voice-data.cjs");
       errors.push(url.pathname);
       return route.abort();
     });
+    // A transient asset read failure must not poison the worker until restart.
+    await page.route("**/dictionary.bin", (r) => r.abort(), { times: 1 });
+    await assert.rejects(
+      page.evaluate(() => offlineLookup("q=天気")),
+      /Failed to fetch/,
+    );
     const hit = await page.evaluate(
       async () => (await offlineLookup("q=天気")).items[0],
     );
