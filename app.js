@@ -106,6 +106,19 @@ function loadLevel(s) {
   fill("listen", off.l, listen);
   loadedLevels.add(s);
 }
+function releaseLevels(current) {
+  for (const s of loadedLevels) {
+    if (s === 0 || s === current) continue;
+    const level = levelData[s - 1];
+    const off = offsets[s];
+    tables.w.fill(null, off.w, off.w + level.spellings.length);
+    tables.g.fill(null, off.g, off.g + level.grammar);
+    tables.c.fill(null, off.c, off.c + level.gaps);
+    for (const key of ["l", "cues", "listen"])
+      tables[key].fill(null, off.l, off.l + level.lines.length);
+    loadedLevels.delete(s);
+  }
+}
 // A saved card or direct link may address any level, regardless of the selected tab.
 function courseTable(key, owner = key) {
   return new Proxy(tables[key], {
@@ -4877,6 +4890,12 @@ document.addEventListener("keydown", (e) => {
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     checkpoint();
+    clearTimeout(warmTimer);
+    warmQueue = [];
+    prepared.clear();
+    wordExamples.clear();
+    storyIndex = sectionIndex = null;
+    releaseLevels(stage);
     lastEnded = -Infinity;
     stopSound();
   }

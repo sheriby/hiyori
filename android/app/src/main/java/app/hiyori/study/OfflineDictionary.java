@@ -125,6 +125,11 @@ public class OfflineDictionary extends Plugin {
         db = null;
     }
 
+    @Override protected void handleOnStop() {
+        // Serialize with pending reads. The next lookup reopens the same file.
+        worker.execute(this::close);
+    }
+
     @Override protected void handleOnDestroy() {
         worker.execute(this::close);
         worker.shutdown();

@@ -6,7 +6,7 @@ const source = fs.readFileSync("app.js", "utf8");
 const init = source.slice(source.indexOf("const STAGES"), source.indexOf("const progressKey"));
 const inventory = vm.runInNewContext(
   ["words", "grammar", "first-day", "stories", "lessons", "context"].map(read).join("\n") +
-  "\n" + require("../scripts/level-data.cjs")() + init + "\n({ WORDS, GRAMMAR, LESSONS, CLOZE, CUES, LISTEN, offsets, loadedLevels, spellings })",
+  "\n" + require("../scripts/level-data.cjs")() + init + "\n({ WORDS, GRAMMAR, LESSONS, CLOZE, CUES, LISTEN, offsets, loadedLevels, spellings, releaseLevels })",
 );
 const json = value => JSON.parse(JSON.stringify(value));
 const { WORDS, GRAMMAR, LESSONS, CLOZE, CUES, LISTEN, offsets, loadedLevels, spellings } = inventory;
@@ -31,3 +31,7 @@ for (const s of [3, 1, 2]) {
   check(LISTEN, l, listen);
 }
 console.log("Lazy levels and stable course IDs OK");
+inventory.releaseLevels(2);
+assert.deepEqual([...loadedLevels], [0, 2]);
+assert.equal(WORDS[offsets[1].w][0], "あ");
+assert.equal(loadedLevels.has(1), true);
