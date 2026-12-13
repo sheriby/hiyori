@@ -436,6 +436,31 @@ section.block {
   gap: 14px;
   border-top: 1px solid var(--line-dark, #edf1f5);
 }
+button.route-item {
+  width: 100%;
+  text-align: left;
+}
+.route-item > svg, .route-item .tiny {
+  flex: none;
+  white-space: nowrap;
+}
+.route-item .tiny:empty { display: none; }
+.course-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 8px;
+  padding: 14px 0;
+}
+#index-dialog .course-shortcuts .btn {
+  margin: 0;
+  padding: 9px 2px;
+  font-size: var(--font-size-control);
+}
+.course-index .section-entry {
+  min-height: 52px;
+  padding: 9px 0;
+}
+.section-entry small { color: var(--accent-text, #235ab9); }
 .route-item:last-child {
   padding-bottom: 0;
 }
@@ -607,28 +632,6 @@ footer {
   display: grid;
   gap: var(--gap-md);
   grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-.lesson-entry {
-  position: relative;
-  min-width: 0;
-}
-.lesson-entry .tile {
-  height: 100%;
-}
-.lesson-entry .chip {
-  padding-right: 50px;
-}
-.lesson-words {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  padding: 7px 12px;
-  font-size: var(--font-size-control);
-  color: var(--blue);
-  border-radius: var(--border-radius-control);
-}
-.lesson-words:hover {
-  background: var(--soft);
 }
 .tile {
   background: var(--panel);
@@ -3308,11 +3311,17 @@ html:has(#voice-dialog[open]) {
   background: var(--surface-raised, #f1f6ff);
   border-radius: 10px;
 }
-[data-word] {
-  cursor: pointer;
+@media (hover: hover) {
+  [data-word] {
+    cursor: pointer;
+  }
+  [data-word]:hover,
+  [data-word]:hover mark {
+    color: var(--blue);
+    text-decoration: underline;
+    text-underline-offset: 5px;
+  }
 }
-[data-word]:hover,
-[data-word]:hover mark,
 .scene-lines .picked {
   color: var(--blue);
   text-decoration: underline;

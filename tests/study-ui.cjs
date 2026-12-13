@@ -55,7 +55,14 @@ const { chromium } = require("playwright");
     }
     check(await page.evaluate(() => kana.flat().every(k =>
       voiceSource(k.id, 2) === voiceSource(k.id, 0))), "same textbook recordings for all readers");
-    await visit("lessons", ".lesson-number");
+    await visit("lessons", ".tabbar");
+    assert.deepEqual(await page.locator(".tabbar a").allTextContents(), ["课程","五十音","词汇","语法"]);
+    assert.equal(await page.locator(".unitgroup").count(),6);
+    assert.equal(await page.locator(".route-item").count(),18);
+    assert.equal(await page.locator("main .stages, .library-bar .section-link").count(),0);
+    await page.locator(".route-item").first().click();
+    await page.waitForSelector("#index-dialog[open] .section-entry");
+    assert.equal(await page.locator(".section-entry").count(),await page.evaluate(()=>sections[0].length));
     check(await page.locator('[href="#flash/course/0"]').count(), "direct lesson cards");
     if (mobile) check(await page.locator(".library-bar").first().evaluate(el =>
       getComputedStyle(el).animationName === "none"), "stable course tabs");

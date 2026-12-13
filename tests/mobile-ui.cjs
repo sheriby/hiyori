@@ -82,7 +82,7 @@ const { lookup } = require("../scripts/voice-data.cjs");
     for (const width of [320, 390]) {
       await page.setViewportSize({ width, height: 844 });
       let baseline;
-      for (const [route, href] of [["words", "#flash"], ["lessons", "#roadmap"], ["grammar", "#quiz/grammar"]]) {
+      for (const [route, href] of [["words", "#flash"], ["grammar", "#quiz/grammar"]]) {
         await page.evaluate(route => location.hash = route, route);
         const toolbar = page.locator("#results .library-tools");
         await toolbar.locator(`a[href="${href}"]`).waitFor();
@@ -119,8 +119,10 @@ const { lookup } = require("../scripts/voice-data.cjs");
       page
         .locator(".phone-sheet[open]")
         .getByRole("button", { name, exact: true });
+    await page.locator(".tab[href='#words']").tap();
+    await waitForTab("words");
     await swipeAcross(".tabbar", 1);
-    assert.equal(await page.locator(".tabbar .active").getAttribute("href"), "#grammar");
+    await waitForTab("grammar");
     // The URL changes before hashchange replaces the tab bar. Only send
     // the next gesture once the destination tab is actually on screen.
     async function waitForTab(route) {
@@ -128,7 +130,7 @@ const { lookup } = require("../scripts/voice-data.cjs");
       await page.locator(`.tabbar .active[href="#${route}"]`).waitFor();
     }
     await swipeAcross("#results", -1);
-    await waitForTab("lessons");
+    await waitForTab("words");
     await swipeAcross(".tabbar", 1);
     await waitForTab("grammar");
     await page.locator(".tab[href='#words']").tap();
@@ -161,18 +163,30 @@ const { lookup } = require("../scripts/voice-data.cjs");
     await page.locator(".scope-picker").waitFor();
     assert.equal(await page.locator("#query").isVisible(), false);
     await page.locator(".scope-picker").tap();
-    await menuItem("搜索课文").tap();
+    await menuItem("搜索课程").tap();
     await page.fill("#query", "初次");
-    const number = page.locator(".lesson-number").first();
+    const number = page.locator(".route-num").first();
     assert.equal((await number.innerText()).trim(), "01");
     const badge = await number.boundingBox();
     assert.equal(badge.width, badge.height);
     await page.locator(".searchbox button").tap();
     assert.equal(await page.locator("#query").isVisible(), false);
-    await page.locator("#results a[href='#lesson/0']").first().tap();
+    await page.locator('[data-do="course-index:0"]').tap();
+    await page.locator("#index-dialog a[href='#lesson/0']").tap();
     await page.locator(".scene-lines").waitFor();
+    await page.reload();
+    const quickLookup = page.locator(".story-foot .touch-gloss");
+    await quickLookup.tap();
+    await page.locator(".glossary.expanded .gloss-list [data-line]").first().waitFor();
+    const sheet = page.locator(".gloss-sheet[open]");
+    await sheet.evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
+    assert.deepEqual(await sheet.boundingBox(), {x:0, y:422, width:390, height:422});
+    await sheet.getByRole("button", {name:"收起速查"}).tap();
+    await sheet.waitFor({state:"hidden"});
+    assert.equal(await page.locator(".glossary").isVisible(), false);
     await swipeAcross(".scene-lines", 1);
     await page.locator('.scene-lines[data-scene="1"]').waitFor();
+    assert.equal(await quickLookup.count(), 1);
     await swipeAcross(".scene-lines", -1);
     await page.locator('.scene-lines[data-scene="0"]').waitFor();
     for (let n = 1; n < 6; n++) {

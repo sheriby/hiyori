@@ -34,13 +34,19 @@ esbuild.buildSync({
   platform: "browser",
   target: "chrome105",
 });
-const html = fs
+let html = fs
   .readFileSync("index.html", "utf8")
   .replace('<script defer src="data/touch.js"></script>', "")
   .replace(
     '<script defer src="app.js">',
     '<script defer src="mobile.js">',
   );
+if (!android && process.argv.includes("--n5-draft")) {
+  const draft = require("./n5-draft.cjs");
+  for (const file of draft.assets)
+    fs.copyFileSync("scripts/" + file, out + "/data/" + file);
+  html = draft.inject(html);
+}
 // The packaged dictionary is one gzip member, smaller than 4 GiB.
 // Read ISIZE once at build time to allocate a single output buffer on device.
 const dictionary = fs.readFileSync("lexicon/ja-zh.sqlite.gz");

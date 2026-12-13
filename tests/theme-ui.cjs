@@ -66,7 +66,7 @@ const { chromium } = require("playwright");
       for (const [route, selector] of [
         ["practice", ".daily-drill .primary"], ["kana", 'a[href^="#quiz/kana/"]'],
         ["words", ".library-tools .primary"], ["grammar", ".library-tools .primary"],
-        ...(mobile ? [["lessons", '.library-tools a[href="#roadmap"]']] : []),
+        ...(mobile ? [["lessons", '.unit-review']] : []),
       ]) {
         await page.evaluate(route => location.hash = route, route);
         const control = page.locator(selector).first();

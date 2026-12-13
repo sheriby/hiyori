@@ -16,22 +16,22 @@ const { chromium } = require("playwright");
       await page.evaluate(h => location.hash = h, hash);
       await page.waitForSelector(selector);
     };
-    await visit("lessons", ".catalog .lesson-cover");
-    const covers = page.locator(".catalog .lesson-cover");
-    assert.equal(await covers.count(), 18);
+    await visit("lessons", ".lessonmap");
+    assert.equal(await page.locator(".unitgroup").count(), 6);
+    assert.equal(await page.locator(".unit-review").count(), 6);
     for (const width of [1440, 1024, 1280]) {
       await page.setViewportSize({width, height: 800});
-      assert.ok(await covers.evaluateAll(items => items.every(cover => {
-        const tile = cover.closest(".tile");
-        const box = tile.getBoundingClientRect();
-        const image = cover.getBoundingClientRect();
-        const text = tile.querySelector("h3").getBoundingClientRect();
-        return Math.abs(image.left - box.left - tile.clientLeft) < 1 &&
-          Math.abs(image.top - box.top - tile.clientTop) < 1 &&
-          Math.abs(image.height - tile.clientHeight) < 1 &&
-          image.right + 12 <= text.left;
-      })), "Flush lesson covers at " + width);
+      const units = await page.locator(".unitgroup").evaluateAll(nodes =>
+        nodes.map(node=>node.getBoundingClientRect()));
+      assert.equal(units[0].top,units[1].top);
+      assert.ok(units[0].right < units[1].left);
     }
+    await page.click('[data-do="course-index:0"]');
+    await page.locator(".section-entry").nth(1).click();
+    await page.waitForSelector(".groupbar .chosen");
+    assert.equal(await page.evaluate(()=>nextGroup(0)),1);
+    await page.goBack();
+    await page.waitForSelector(".lessonmap");
     await visit("words", ".word-list");
     assert.equal(await page.locator(".word-list .level-tag").count(), 0);
     await page.click('[data-do="scope:all"]');

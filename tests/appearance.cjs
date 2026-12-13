@@ -18,12 +18,51 @@ const routes = ["home","kana","words","lessons","grammar","roadmap","flash/lesso
       await page.emulateMedia({colorScheme:mode});
       await page.waitForFunction(mode => document.documentElement.dataset.theme === mode, mode);
       for (const route of routes) {
-        const issues = await page.evaluate(async ({mode, route}) => {
+        const issues = await page.evaluate(async ({mode, route, mobile}) => {
           await new Promise(resolve => {
             window.addEventListener("hashchange", () => requestAnimationFrame(() => requestAnimationFrame(resolve)), {once:true});
             location.hash = route;
           });
           const issues = [];
+          if (mobile) {
+            const surfaces = {
+              kana: ".panel:has(.kanagrid)", dictionary: "#app > .lex",
+              sources: ".resources > .panel", "listen/0": ".ear-line",
+            };
+            if (route==="listen/0") document.querySelector('.ear [data-do="script"]').click();
+            if (surfaces[route]) {
+              const el = document.querySelector(surfaces[route]);
+              const style = getComputedStyle(el);
+              if (style.backgroundImage!=="none" || style.backgroundColor!=="rgba(0, 0, 0, 0)")
+                issues.push("extra background on "+surfaces[route]);
+            }
+          }
+          if (mobile && route==="flash/lesson/0") {
+            const card = document.querySelector(".word-card");
+            const background = el => getComputedStyle(el).backgroundColor;
+            const face = background(card.closest(".panel"));
+            if (face !== background(document.body))
+              issues.push("word card surface");
+            for (const el of card.querySelectorAll(".card-tools button, .actions button:not(.primary)"))
+              if (background(el) === face) issues.push("word card control lacks contrast");
+          }
+          if (mobile && route==="grammar") {
+            const row = document.querySelector("#results .catalog a.tile");
+            if (!row || row.offsetWidth!==row.parentElement.clientWidth) issues.push("grammar row leaves an empty column");
+          }
+          if (mobile && route==="lessons") {
+            const rows = [...document.querySelectorAll(".lessonmap .route-item")];
+            if (!rows.length || rows.some(row=>row.scrollWidth>row.clientWidth+1))
+              issues.push("lesson row overflow");
+          }
+          if (mobile) {
+            for (const el of document.querySelectorAll("*")) {
+              const style = getComputedStyle(el);
+              if (el !== document.scrollingElement && !/auto|scroll/.test(style.overflow)) continue;
+              if (style.scrollbarWidth !== "none" || getComputedStyle(el, "::-webkit-scrollbar").display !== "none")
+                issues.push("scrollbar on " + el.tagName + "." + el.className);
+            }
+          }
           const rgb = color => color.match(/[\d.]+/g)?.map(Number) || [];
           const wrong = color => {
             const [r,g,b,a=1] = rgb(color);
@@ -37,7 +76,7 @@ const routes = ["home","kana","words","lessons","grammar","roadmap","flash/lesso
             issues.push(el.tagName + "." + el.className);
           }
           return [...new Set(issues)];
-        }, {mode, route});
+        }, {mode, route, mobile});
         if (issues.length) errors.push({mode,route,issues});
       }
     }

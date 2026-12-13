@@ -131,21 +131,8 @@ export function refresh() {
         ],
       ]);
     filters.after(scope);
-    const library = main.querySelector(".library-bar");
-    if (library) {
-      const roadmap = library.querySelector(".section-link");
-      const tools = filters.parentElement;
-      const practice = tools.querySelector(".primary");
-      if (practice) {
-        if (route === "grammar") practice.insertAdjacentHTML("afterbegin", icon("pen"));
-        searchActions.push(["学习路线", () => go("roadmap"), "book"]);
-        roadmap.remove();
-      } else {
-        roadmap.className = "btn route-link";
-        roadmap.innerHTML = icon("book") + "学习路线";
-        tools.append(roadmap);
-      }
-    }
+    if (route === "grammar")
+      filters.parentElement.querySelector(".primary")?.insertAdjacentHTML("afterbegin", icon("pen"));
   }
   const daily = main.querySelector(".daily-drill");
   if (daily) {
