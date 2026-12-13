@@ -1,15 +1,16 @@
 /* Light mode preserves platform-specific colours. Shared roles override them in dark mode. */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --canvas: #101218;
-  --surface: #1b1e27;
-  --surface-raised: #272c38;
-  --line-dark: #343b49;
-  --text-dark: #f0f3fb;
-  --muted-dark: #acb6c9;
-  --subtle-text: #c5d4ed;
-  --accent-text: #91bcff;
-  --accent-soft: #223958;
+  --canvas: #0b0b0d;
+  --surface: #1c1c1e;
+  --surface-raised: #2c2c2e;
+  --line-dark: #38383a;
+  --disclosure: #838387;
+  --text-dark: #f5f5f7;
+  --muted-dark: #aeaeb2;
+  --subtle-text: #c7c7cc;
+  --accent-text: #64afff;
+  --accent-soft: #192f49;
   --positive: #6adabd;
   --positive-soft: #173c36;
   --negative: #ffaca9;
@@ -18,8 +19,8 @@
   --warm-soft: #413121;
   --purple: #c3a8ff;
   --purple-soft: #362d50;
-  --bar-glass: #101218f2;
-  --floating: #20242ff5;
+  --bar-glass: #0b0b0df2;
+  --floating: #2c2c2ee8;
   --cover-start: #101c32f5;
   --cover-mid: #101c32ce;
   --key-face: #414957;
@@ -39,7 +40,7 @@
   filter: brightness(0) invert(94%);
 }
 :root[data-theme="dark"] body:has(main.study) {
-  background: #14161d;
+  background: #111113;
 }
 :root[data-theme="dark"] input::placeholder { color: var(--muted); }
 :root[data-theme="dark"] #app .romaji-pad button:active {
@@ -74,12 +75,23 @@
 #theme-dialog > button:hover { background: var(--surface-raised, #f5f7fb); }
 #theme-dialog > button[aria-pressed=true] { background: var(--soft); color: var(--blue); }
 
-/* The stationery sprite is printed on near-white paper. Remove the paper
-   before blending the coloured strokes into dark surfaces. */
-:root[data-theme="dark"] .desktop .daily-drill::before,
-:root[data-theme="dark"] #app .daily-drill::after,
-:root[data-theme="dark"] #app .saved-tools + .empty::before,
-:root[data-theme="dark"] .stationery {
-  filter: brightness(1.035) invert(1) hue-rotate(180deg) brightness(1.9) saturate(1.25);
-  mix-blend-mode: screen;
+/* Keep lifted controls distinct through luminance, without a light rim. */
+:root[data-theme="dark"] body:not(:has(main.study)) #nav {
+  box-shadow: 0 6px 24px #0005;
 }
+:root[data-theme="dark"] #nav .navlink:not(.active) { color: #d1d1d6; }
+:root[data-theme="dark"] #nav .active { background: #ffffff14; }
+:root[data-theme="dark"] .phone-sheet .sheet-content section {
+  background: #3a3a3c;
+  --line-dark: #505054;
+}
+:root[data-theme="dark"] #app .daily-drill { background: var(--surface); }
+:root[data-theme="dark"] .desktop .daily-drill::before,
+:root[data-theme="dark"] #app:not(.desktop) .daily-drill::after {
+  background: url("../assets/checklist-dark.svg") center / 92% no-repeat;
+}
+:root[data-theme="dark"] #app:not(.desktop) .daily-drill {
+  --art-size: clamp(74px, 21vw, 86px);
+}
+:root[data-theme="dark"] #app .saved-tools + .empty::before,
+:root[data-theme="dark"] .stationery { display: none; }

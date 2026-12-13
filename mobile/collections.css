@@ -118,7 +118,7 @@
   content: "";
   height: 8px;
   width: 8px;
-  border: solid var(--line-dark, #c5c5cc);
+  border: solid var(--disclosure, #c5c5cc);
   border-width: 2px 2px 0 0;
   transform: rotate(45deg);
   grid-column: 3;
@@ -218,7 +218,7 @@
 }
 #app .drill-grid .icon:last-child {
   margin-left: auto;
-  color: var(--muted-dark, #bdbdc4);
+  color: var(--disclosure, #bdbdc4);
 }
 #app .daily-drill ~ .block {
   margin-top: 12px;
@@ -489,7 +489,7 @@ body #toast {
   height: 21px;
 }
 .practice-review .icon:last-child {
-  color: var(--muted-dark, #bdbdc4);
+  color: var(--disclosure, #bdbdc4);
   width: 16px;
   height: 16px;
   stroke-width: 2.5;

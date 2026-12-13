@@ -19,9 +19,17 @@ const { chromium } = require("playwright");
     await page.evaluate(() => location.hash = "practice");
     const art = page.locator(".daily-drill");
     await art.waitFor();
-    const blend = () => art.evaluate((el, pseudo) =>
-      getComputedStyle(el, pseudo).mixBlendMode, mobile ? "::after" : "::before");
-    assert.equal(await blend(), "screen");
+    const illustration = () => art.evaluate((el, pseudo) =>
+      getComputedStyle(el, pseudo).backgroundImage, mobile ? "::after" : "::before");
+    assert.match(await illustration(), /checklist-dark.svg/);
+    if (mobile) {
+      const nav = await page.locator("#nav").evaluate(el => {
+        const style = getComputedStyle(el);
+        return [style.borderWidth, style.boxShadow];
+      });
+      assert.equal(nav[0], "0px");
+      assert.doesNotMatch(nav[1], /inset/);
+    }
     async function choose(label) {
       if (mobile) await page.click(".profile-menu");
       await page.getByRole("button", { name: /外观/ }).click();
@@ -30,7 +38,7 @@ const { chromium } = require("playwright");
     await choose("浅色");
     await page.reload();
     assert.equal(await scheme(), "light");
-    assert.equal(await blend(), "normal");
+    assert.match(await illustration(), /study.jpg/);
     await choose("深色");
     await page.emulateMedia({ colorScheme: "light" });
     assert.equal(await scheme(), "dark");
