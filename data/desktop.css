@@ -47,8 +47,22 @@
   border-radius: var(--border-radius-control);
   background-size: 300% 300%;
 }
-.desktop #results .tile:has(.lesson-cover) { padding-left: 114px; position: relative }
-.desktop .chip .lesson-cover { position: absolute; left: 16px; top: calc(50% - 41px) }
+.desktop #results .tile:has(.lesson-cover) {
+  --cover-width: min(120px, 36%);
+  position: relative;
+  overflow: hidden;
+  min-height: 122px;
+  padding-left: calc(var(--cover-width) + var(--gap-lg));
+}
+.desktop .chip .lesson-cover {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--cover-width);
+  height: 100%;
+  border-radius: 0;
+  /* Keep each cell of the 3 × 3 sprite square when a title wraps. */
+  background-size: auto 300%;
+}
 .desktop .lesson-number { display: inline-flex; align-items: center; gap: 6px; font-size: 13px }
 .desktop .lesson-number .icon { color: var(--positive, #178777) }
 @media (min-width: 900px) {

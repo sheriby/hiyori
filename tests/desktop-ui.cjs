@@ -16,6 +16,22 @@ const { chromium } = require("playwright");
       await page.evaluate(h => location.hash = h, hash);
       await page.waitForSelector(selector);
     };
+    await visit("lessons", ".catalog .lesson-cover");
+    const covers = page.locator(".catalog .lesson-cover");
+    assert.equal(await covers.count(), 18);
+    for (const width of [1440, 1024, 1280]) {
+      await page.setViewportSize({width, height: 800});
+      assert.ok(await covers.evaluateAll(items => items.every(cover => {
+        const tile = cover.closest(".tile");
+        const box = tile.getBoundingClientRect();
+        const image = cover.getBoundingClientRect();
+        const text = tile.querySelector("h3").getBoundingClientRect();
+        return Math.abs(image.left - box.left - tile.clientLeft) < 1 &&
+          Math.abs(image.top - box.top - tile.clientTop) < 1 &&
+          Math.abs(image.height - tile.clientHeight) < 1 &&
+          image.right + 12 <= text.left;
+      })), "Flush lesson covers at " + width);
+    }
     await visit("words", ".word-list");
     assert.equal(await page.locator(".word-list .level-tag").count(), 0);
     await page.click('[data-do="scope:all"]');
