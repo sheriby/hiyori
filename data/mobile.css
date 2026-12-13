@@ -131,7 +131,6 @@
   .wide-study .glossary:not(.expanded) {
     display: none;
   }
-  .reading-desk .glossary.expanded,
   .reading-desk .detail-pane {
     position: absolute;
     inset: 0 0 60px;
@@ -187,4 +186,86 @@
     height: 80dvh;
     border-radius: 20px 20px 0 0;
   }
+}
+
+#app .reading-desk:has(.gloss-sheet[open]) .story-panel {
+  margin-bottom: 50vh;
+  margin-bottom: 50dvh;
+}
+#app .reading-desk:has(.gloss-sheet[open]) .story-foot { display: none; }
+@media (max-height: 600px) {
+  #app .reading-desk:has(.gloss-sheet[open]) .story-head { display: none; }
+}
+#app dialog.gloss-sheet {
+  width: 100%;
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 10;
+  height: 50vh;
+  height: 50dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 20px 20px 0 0;
+  border-top: 1px solid var(--line-dark, #eee);
+  box-shadow: 0 -6px 24px #10111b14;
+  box-sizing: border-box;
+  background: var(--surface, white);
+  color: inherit;
+  overflow: hidden;
+}
+#app .gloss-sheet .glossary.expanded {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  box-sizing: border-box;
+  height: 100%;
+  max-height: none;
+  padding: 0 max(18px, env(safe-area-inset-right))
+    max(18px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+}
+.gloss-sheet .book-title {
+  position: relative;
+  flex: none;
+  padding: 14px 0 6px;
+  margin: 0;
+  touch-action: none;
+}
+.gloss-sheet .book-title::before {
+  content: "";
+  position: absolute;
+  top: 7px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 36px;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--line-dark, #d6dbe4);
+}
+.gloss-sheet .gloss-dismiss {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--surface-raised, #f2f3f7);
+  color: var(--muted);
+  font-size: 22px;
+}
+.gloss-sheet .page-turn { display: none; }
+.gloss-sheet .gloss-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.gloss-sheet .gloss-list::-webkit-scrollbar { display: none; }
+.gloss-sheet .gloss-list > div { min-height: 48px; }
+.gloss-sheet .gloss-list > div:last-child { border-bottom: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  #app .gloss-sheet[open] { animation: gloss-up 240ms cubic-bezier(.2,.75,.25,1); }
+  @keyframes gloss-up { from { transform: translateY(100%); } }
 }

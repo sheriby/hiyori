@@ -20,6 +20,9 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(StudyProgress.class);
         registerPlugin(OfflineDictionary.class);
         super.onCreate(state);
+        View webView = getBridge().getWebView();
+        webView.setVerticalScrollBarEnabled(false);
+        webView.setHorizontalScrollBarEnabled(false);
         View decor = getWindow().getDecorView();
         if (Build.VERSION.SDK_INT >= 35) {
             // Edge-to-edge: paint only behind the status icons, preserving Capacitor's inset handling.
@@ -47,6 +50,9 @@ public class MainActivity extends BridgeActivity {
     void setStatusBarBackground(int color, boolean dark) {
         darkStatusBar = dark;
         statusBar.setColor(color);
+        // Keep the backing surface in sync while WebView redraws individual tiles.
+        getWindow().setBackgroundDrawable(new ColorDrawable(color));
+        getBridge().getWebView().setBackgroundColor(color);
         if (Build.VERSION.SDK_INT < 35) getWindow().setStatusBarColor(color);
         WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView())
             .setAppearanceLightStatusBars(!dark);

@@ -101,9 +101,9 @@ export function layout() {
   showChat();
   const step = find(".flowtabs .chosen");
   const current = find(".groupbar .chosen,.chapter-bar .story-tabs .chosen");
-  const controls = document.createElement("div");
+  const controls = head.querySelector(".study-bar") || document.createElement("div");
   controls.className = "study-bar";
-  controls.innerHTML =
+  if (!controls.childElementCount) controls.innerHTML =
     '<button aria-label="返回课程">' +
     icon("chev") +
     '</button><button class="lesson-picker" aria-haspopup="dialog"><span></span>' +
@@ -112,20 +112,20 @@ export function layout() {
   const [back, title, more] = controls.children;
   back.onclick = () => find(".flowhead a.back").click();
   const sectionTitle = find(".application h2, .role-play h2");
-  const label = !find(".groupbar") ? step.lastChild.textContent
+  const label = find("[data-study-title]")?.dataset.studyTitle || (!find(".groupbar") ? step.lastChild.textContent
     : sectionTitle ? sectionTitle.textContent
     : find(".grammar-desk") ? "精讲"
     : find(".ear") ? "盲听"
     : find(".scene-lines") ? "课文"
     : find(".options") ? "测验"
-    : "单词";
+    : "单词");
   title.querySelector("span").textContent =
     label +
     " · " +
     (current?.textContent || find(".flowhead strong").textContent);
   title.onclick = presentCourse;
   more.onclick = tools;
-  head.append(controls);
+  if (!controls.isConnected) head.append(controls);
   const grammar = find(".grammar-desk");
   if (grammar) grammar.append(grammar.querySelector(".story-next"));
   const next = find(".chapter-bar .story-next a.primary");
@@ -155,8 +155,6 @@ export function layout() {
       cover.classList.add("illustrated");
       cover.style.backgroundPosition = ["", "right top", "left bottom", "left top", "right bottom"][art];
     }
-    caption.parentElement.style.setProperty("--lyric-bg",
-      ["#e5f2ff", "#e6f6ee", "#fff4df", "#e9efff", "#f3ebfc"][art]);
     cover.setAttribute("aria-hidden", "true");
     caption.before(cover);
   }

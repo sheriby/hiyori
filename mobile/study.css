@@ -1,4 +1,5 @@
 #app.study {
+  background: var(--surface, white);
   width: 100%;
   max-width: 740px;
   padding: 0 18px 16px;
@@ -141,7 +142,7 @@
 }
 #app .word-card .actions button:not(.primary) {
   color: var(--accent-text, #007aff);
-  background: var(--surface, white);
+  background: var(--surface-raised, #f2f2f7);
 }
 #app .studybox .linkbtn {
   color: var(--accent-text, #007aff);
@@ -153,11 +154,13 @@
 }
 #app .story-head {
   display: flex;
-  gap: 10px;
+  flex-wrap: nowrap;
+  gap: 6px;
   margin: 6px 0 8px;
 }
 #app .story-head h2 {
-  font-size: 25px;
+  min-width: 0;
+  font-size: clamp(17px, calc(8vw - 10px), 25px);
   font-weight: 700;
   line-height: 1.45;
 }
@@ -181,7 +184,7 @@
   color: var(--muted-dark, #707079);
   background: var(--surface-raised, #f3f3f6);
   border-radius: 20px;
-  padding: 7px 11px;
+  padding: 7px 9px;
 }
 #app .read-switches button[aria-pressed="true"] {
   color: var(--accent-text, #007aff);
@@ -323,13 +326,17 @@
   display: contents;
 }
 #app .story-panel:has(.phone-next, [data-do^="story:"]) .story-head .read-switches {
-  margin-left: auto;
+  margin: 0 0 0 auto;
+  flex: none;
+  gap: 6px;
 }
 #app .story-head .btn[data-do^="story-slow"] {
   display: none;
 }
 #app .story-head .btn[data-do^="story:"] {
   font-size: 0;
+  flex: none;
+  padding: 0;
   width: 40px;
   height: 40px;
   gap: 0;
@@ -477,13 +484,11 @@
   flex: none;
   overflow: auto;
   padding: 18px;
-  background: linear-gradient(155deg, var(--surface, var(--lyric-bg)), var(--surface-raised, #fafafd));
   text-align: center;
   font-weight: 600;
   justify-content: safe center;
   margin: 0 0 10px;
   border: 0;
-  border-radius: 23px;
   font-size: 22px;
   line-height: 2;
   text-wrap: pretty;
@@ -571,14 +576,16 @@
   background: var(--surface-raised, #f5f5f9);
 }
 @media (max-width: 360px) {
-  #app .story-head h2 {
-    font-size: 21px;
-  }
   #app .story-head {
-    gap: 6px;
+    gap: 4px;
+  }
+  #app .story-head .btn[data-do^="story:"] {
+    width: 36px;
+    height: 36px;
   }
   #app .read-switches button {
-    padding: 7px 8px;
+    padding: 8px 5px;
+    font-size: 12px;
   }
 }
 
@@ -661,7 +668,7 @@ body:is([data-page="quiz"], [data-page="train"]) #app.study {
 }
 
 #app .panel:has(> .word-card) {
-  --card-face: var(--surface-raised, #f5f6fa);
+  --card-face: var(--surface, white);
   background: var(--card-face);
   overflow: clip;
 }
@@ -680,7 +687,7 @@ body:is([data-page="quiz"], [data-page="train"]) #app.study {
   height: 44px;
   min-height: 44px;
   padding: 0;
-  background: var(--surface, white);
+  background: var(--surface-raised, #f2f2f7);
   border-radius: 50%;
 }
 #app .word-card .card-tools .round.on {

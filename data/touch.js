@@ -12,13 +12,15 @@
     gesture = null;
   }
   function swipeSelection(target) {
+    const rule = target.closest(".lesson-sheet")?.querySelector('.rule-slider [aria-pressed="true"]');
+    if (rule) return rule;
     const filters = target.closest(".filters");
     if (filters) return filters.querySelector(".tab.active");
     const ear = target.closest(".ear");
     if (ear && ear.querySelector(".dictate:not([hidden])")) return null;
     if (target.closest(".segments, .transport"))
       return ear?.querySelector(".segments [aria-current=true]");
-    const chapter = target.closest(".reader, .listening")
+    const chapter = target.closest(".reader, .listening, .lesson-sheet")
       ?.querySelector(".chapter-bar .story-tabs .chosen");
     if (chapter) return chapter;
     if (ear) return ear.querySelector(".segments [aria-current=true]");
@@ -79,7 +81,47 @@
       ?.click();
   });
   // Keep the original glossary in the lesson so its audio and bookmarks still work.
-  new MutationObserver(() => {
+  function openGlossary(toggle) {
+    clearLine();
+    const gloss = main.querySelector(".glossary");
+    const title = gloss.querySelector(".book-title");
+    const list = gloss.querySelector(".gloss-list");
+    const sheet = document.createElement("dialog");
+    sheet.className = "gloss-sheet";
+    sheet.setAttribute("aria-label", "词句速查");
+    const close = document.createElement("button");
+    close.className = "gloss-dismiss";
+    close.setAttribute("aria-label", "收起速查");
+    close.textContent = "×";
+    title.append(close);
+    gloss.before(sheet);
+    sheet.append(gloss);
+    gloss.classList.add("expanded");
+    toggle.setAttribute("aria-expanded", "true");
+    for (const row of list.children) row.hidden = false;
+    list.style.removeProperty("--row-space");
+    sheet.onclose = () => {
+      close.remove();
+      toggle.setAttribute("aria-expanded", "false");
+      gloss.classList.remove("expanded");
+      sheet.replaceWith(gloss);
+    };
+    sheet.onclick = e => {
+      if (e.target === sheet || e.target === close || e.target.closest('[data-do^="locate:"]'))
+        sheet.close();
+    };
+    let startY;
+    sheet.ontouchstart = e => {
+      startY = title.contains(e.target) && e.touches.length === 1 ? e.touches[0].clientY : null;
+    };
+    sheet.ontouchend = e => {
+      if (startY === null) return;
+      if (e.changedTouches[0].clientY - startY > 50) sheet.close();
+    };
+    sheet.setAttribute("closedby", "closerequest");
+    sheet.show();
+  }
+  function syncReader() {
     const bar = main.querySelector(".story-foot .reader-tools");
     if (
       bar &&
@@ -89,14 +131,9 @@
       const toggle = document.createElement("button");
       toggle.className = "touch-gloss";
       toggle.textContent = "速查";
-      toggle.onclick = () => {
-        clearLine();
-        const gloss = main.querySelector(".glossary");
-        gloss.classList.toggle("expanded");
-        toggle.textContent = gloss.classList.contains("expanded")
-          ? "收起"
-          : "速查";
-      };
+      toggle.setAttribute("aria-haspopup","dialog");
+      toggle.setAttribute("aria-expanded","false");
+      toggle.onclick = () => openGlossary(toggle);
       bar.prepend(toggle);
     }
     const active = main.querySelector(".story-tabs .chosen");
@@ -107,5 +144,8 @@
     )
       active.parentElement.scrollLeft =
         active.offsetLeft - active.parentElement.offsetLeft - 12;
-  }).observe(main, { childList: true });
+  }
+  // Direct lesson links can render before this script loads.
+  syncReader();
+  new MutationObserver(syncReader).observe(main, { childList: true });
 })();
