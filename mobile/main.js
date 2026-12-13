@@ -14,10 +14,23 @@ App.addListener("backButton", ({ canGoBack }) => {
   else location.hash = "home";
 });
 
+import { Capacitor, registerPlugin } from "@capacitor/core";
+import { plan } from "../scripts/search.cjs";
+import { runAsync } from "../scripts/lookup.cjs";
+
+const dictionary = registerPlugin("OfflineDictionary");
+function nativeLookup(params) {
+  const steps = plan(new URL("https://localhost/?" + params));
+  return runAsync(steps, async (requests) => {
+    const { rows } = await dictionary.read({ requests });
+    return rows;
+  });
+}
+
 let worker,
   seq = 0;
 const requests = new Map();
-window.offlineLookup = (params) =>
+const browserLookup = (params) =>
   new Promise((resolve, reject) => {
     if (!worker) {
       worker = new Worker("lookup-worker.js");
@@ -38,6 +51,7 @@ window.offlineLookup = (params) =>
     requests.set(++seq, { resolve, reject });
     worker.postMessage({ id: seq, params: String(params) });
   });
+window.offlineLookup = Capacitor.getPlatform() === "android" ? nativeLookup : browserLookup;
 import "./offline";
 import "./reminder";
 import { refresh } from "./shell";
@@ -54,7 +68,6 @@ window.mobileUI = {
   },
 };
 
-import { Capacitor, registerPlugin } from "@capacitor/core";
 import { nativeProgress } from "./progress";
 
 async function start() {

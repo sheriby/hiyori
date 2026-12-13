@@ -10,7 +10,7 @@
 - `style.css` 是基础样式，`data/desktop.css` 放桌面专用规则。`data/mobile.css` 和 `data/touch.js` 也会加载到浏览器中。区分窄屏网页和 Capacitor 环境。
 - `mobile/` 保存安卓交互和样式，`android/` 是原生工程。`scripts/mobile-build.cjs` 每次会重建 `dist/`，应修改源文件并重新构建。新增图片或其他资源时检查打包清单。
 - `data/` 包含分级课程、分节计划、练习和复习逻辑。调整词条、语法、课文顺序前，核对跨文件索引、音频编号、收藏和旧进度的对应关系。
-- `data/lexicon.js` 负责词典界面，`scripts/search.cjs` 负责查询。桌面端使用 Node SQLite，安卓端通过 `mobile/lookup-worker.js` 在本地查询。修改查询逻辑时验证两端。
+- `data/lexicon.js` 负责词典界面，`scripts/search.cjs` 负责查询。桌面端使用 Node SQLite，安卓端通过 OfflineDictionary 插件调用系统 SQLite，打包网页预览使用 `mobile/lookup-worker.js`。固定语句在 `scripts/lookup.cjs`，变更后重新构建 APK。修改查询逻辑时验证两端。
 - `scripts/voice-data.cjs` 负责音频编号、文本和缓存键，`scripts/word-voice.cjs` 调用 Python 合成。调整发音时一起检查缓存命中、疑问句语调和现有 MP3 回退路径。
 
 ## 保留学习体验

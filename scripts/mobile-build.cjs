@@ -40,6 +40,11 @@ const html = fs
 // The packaged dictionary is one gzip member, smaller than 4 GiB.
 // Read ISIZE once at build time to allocate a single output buffer on device.
 const dictionary = fs.readFileSync("lexicon/ja-zh.sqlite.gz");
+fs.writeFileSync(out + "/lookup.json", JSON.stringify({
+  version: require("node:crypto").createHash("sha256").update(dictionary).digest("hex"),
+  size: dictionary.readUInt32LE(dictionary.length - 4),
+  statements: require("./lookup.cjs").statements,
+}));
 esbuild.buildSync({
   entryPoints: ["mobile/lookup-worker.js"],
   define: { DICTIONARY_BYTES: String(dictionary.readUInt32LE(dictionary.length - 4)) },

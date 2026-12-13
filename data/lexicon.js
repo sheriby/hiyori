@@ -110,7 +110,9 @@ const Lexicon = (() => {
       show(root, id || data.items[0].id, remember);
     } catch {
       if (request === root.request)
-        (window.offlineLookup ? left : right).textContent = "无法读取本地词库，请检查日和服务。";
+        (window.offlineLookup ? left : right).textContent = window.offlineLookup
+          ? "词库读取失败，请检查可用空间后重试。"
+          : "无法读取本地词库，请检查日和服务。";
     }
   }
   function rememberEntry(x) {

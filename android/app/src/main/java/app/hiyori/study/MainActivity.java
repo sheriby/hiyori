@@ -18,6 +18,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(CourseAudio.class);
         registerPlugin(StudyFeedback.class);
         registerPlugin(StudyProgress.class);
+        registerPlugin(OfflineDictionary.class);
         super.onCreate(state);
         View decor = getWindow().getDecorView();
         if (Build.VERSION.SDK_INT >= 35) {

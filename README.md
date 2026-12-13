@@ -54,7 +54,7 @@ Appearance follows the system by default. Use the half-shaded circle in the desk
 
 ## Dictionary and audio
 
-The Japanese–Chinese dictionary ships in `lexicon/ja-zh.sqlite.gz`. The first desktop lookup creates a local SQLite cache in that directory.
+The Japanese–Chinese dictionary ships in `lexicon/ja-zh.sqlite.gz`. The first desktop lookup creates a local SQLite cache in that directory. Android extracts about 80 MiB to private app storage on the first lookup, then queries the file read-only with system SQLite.
 
 Existing MP3s in The bundle includes 1,784 clips covering kana, daily sentences, voice previews and all 18 N5 lessons with the default cast. Other voices, higher levels and extended dictionary entries may need [local synthesis](docs/voicevox.md). On an Apple Silicon Mac with uv and lame installed, run `npm run voicevox:setup` to install the optional engine.
 
