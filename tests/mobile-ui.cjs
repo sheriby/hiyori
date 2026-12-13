@@ -118,19 +118,27 @@ const { lookup } = require("../scripts/voice-data.cjs");
       page
         .locator(".phone-sheet[open]")
         .getByRole("button", { name, exact: true });
-    await swipeAcross(".tabbar", 1);
-    assert.equal(await page.locator(".tabbar .active").getAttribute("href"), "#grammar");
     // The URL changes before hashchange replaces the tab bar. Only send
     // the next gesture once the destination tab is actually on screen.
     async function waitForTab(route) {
       await page.waitForURL("**/#" + route);
       await page.locator(`.tabbar .active[href="#${route}"]`).waitFor();
     }
+    // Exercise taps independently of the synthetic swipe sequence.
+    await page.locator(".tab[href='#words']").tap();
+    await waitForTab("words");
+    await page.locator(".listrow").first().waitFor();
+    await page.locator(".tab[href='#grammar']").tap();
+    await waitForTab("grammar");
+    await swipeAcross(".tabbar", 1);
+    assert.equal(await page.locator(".tabbar .active").getAttribute("href"), "#grammar");
     await swipeAcross("#results", -1);
     await waitForTab("lessons");
     await swipeAcross(".tabbar", 1);
     await waitForTab("grammar");
-    await page.locator(".tab[href='#words']").tap();
+    await swipeAcross(".tabbar", -1);
+    await waitForTab("lessons");
+    await swipeAcross(".tabbar", -1);
     await waitForTab("words");
     await page.locator(".listrow").first().waitFor();
     assert.equal(await page.locator(".listrow .level-tag").count(), 0);
