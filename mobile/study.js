@@ -109,7 +109,12 @@ function layout() {
     '</button><button aria-label="更多操作"><svg width="23" height="24" fill="currentColor" viewBox="0 0 24 24"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>';
   const [back, title, more] = controls.children;
   back.onclick = () => find(".flowhead a.back").click();
-  const label = step.lastChild.textContent;
+  const label = !find(".groupbar") ? step.lastChild.textContent
+    : find(".grammar-desk") ? "精讲"
+    : find(".ear") ? "盲听"
+    : find(".scene-lines") ? "课文"
+    : find(".options") ? "测验"
+    : "单词";
   title.querySelector("span").textContent =
     label +
     " · " +
@@ -133,7 +138,7 @@ function layout() {
   if (caption) {
     const cover = document.createElement("div");
     cover.className = "album";
-    const lesson = Number(arg);
+    const lesson = flowState().i;
     const art = lesson % 5;
     if (owners.l[lesson] === 0) {
       const cell = lesson % 9;

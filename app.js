@@ -275,7 +275,7 @@ function passageExample(k, id) {
   );
 }
 function passageToolbar(i, n, b) {
-  if (b.preview || b.pos === PLAN[i][n][0].length + PLAN[i][n][1].length)
+  if (b.preview || b.pos >= PLAN[i][n][0].length)
     return "";
   return (
     '<div class="narrow section-tools"><span>第 ' +
@@ -374,7 +374,7 @@ function passagePage(i, n, b) {
   const ids = ws.filter((id) => lines.some((row) => row[2][id]));
   const action = b.preview
     ? btn("返回学习", "close-reading", "primary")
-    : btn("开始本节测验" + icon("arrow"), "start-section", "primary");
+    : btn("语法精讲" + icon("arrow"), "section-grammar", "primary");
   if (episodes(i).length) return storyReader(i * 6 + n, action);
   return (
     '<div class="narrow reader wide-study"><div class="reading-desk"><section class="panel story-panel" data-book="section-' +
@@ -498,7 +498,7 @@ function groupPage(i) {
         : nextButton(i, 1);
     return (
       groupHead(i, n) +
-      '<div class="panel narrow studybox"><h2>本课词汇和语法已练完</h2><p class="hint">' +
+      '<div class="panel narrow studybox"><h2>本课所有小节已完成</h2><p class="hint">' +
       courseWords(i).length +
       " 个词 · " +
       courseGrammar(i).length +
@@ -507,22 +507,21 @@ function groupPage(i) {
       "</div>"
     );
   }
-  const [ids, gs] = PLAN[i][n],
-    m = ids.length,
-    total = m + gs.length;
+  const [ids, gs] = PLAN[i][n], total = ids.length;
   const header = groupHead(i, n, b.quiz ? "" : passageToolbar(i, n, b));
-  if (b.preview || (b.pos === total && !b.quiz)) {
-    quiz = null;
+  quiz = b.quiz || null;
+  if (quiz) return header + quizPage();
+  if (b.preview) return header + passagePage(i, n, b);
+  // Older sessions counted grammar cards after the last word.
+  if (b.pos >= total) {
+    if (b.phase === "grammar")
+      return header + (i === 0 ? firstGrammar(n) : episodeGrammar(i, n));
+    if (b.phase === "listen") return header + listeningPlayer(i, n, b);
     return header + passagePage(i, n, b);
   }
-  if (b.quiz) {
-    quiz = b.quiz;
-    return header + quizPage();
-  }
-  quiz = null;
   const label =
     '<div class="narrow"><div class="progresslabel"><span>' +
-    m +
+    total +
     " 词 · " +
     gs.length +
     " 项语法</span><span>" +
@@ -532,61 +531,10 @@ function groupPage(i) {
     '</span></div><div class="progressbar"><i style="width:' +
     (100 * b.pos) / total +
     '%"></i></div><div class="panel above">';
-  if (b.pos < m) {
-    const id = ids[b.pos];
-    return (
-      header +
-      label +
-      wordCard(
-        id,
-        b.flip,
-        "learn",
-        () =>
-          passageExample(passageId(i, n), id) ||
-          wordScene(id, i) ||
-          exampleFor(id, gs),
-      ) +
-      "</div></div>"
-    );
-  }
-  const g = gs[b.pos - m],
-    [pattern, note, zh, jp] = GRAMMAR[g],
-    k = passageId(i, n),
-    term = PASSAGE_FOCUS[k][b.pos - m],
-    index = PASSAGES[k].findIndex(([sentence]) =>
-      plain(sentence).includes(term),
-    ),
-    [line, translation] = PASSAGES[k][index],
-    clip = "p" + k + "-" + index;
-  return (
-    header +
-    label +
-    '<div class="panel-head" data-speak="' +
-    clip +
-    '"><h2 lang="ja">' +
-    mixedText(pattern) +
-    "</h2>" +
-    star("g" + g) +
-    "</div><p>" +
-    mixedText(note) +
-    '</p><div class="usage"><div lang="ja">' +
-    passageText(line, [term]) +
-    aud(clip) +
-    "</div><small>" +
-    esc(translation) +
-    '</small></div><details class="phonetics"><summary>再看一个例句</summary><p lang="ja">' +
-    passageText(jp) +
-    aud("g" + g) +
-    "</p><p>" +
-    esc(zh) +
-    '</p></details><div class="actions center above">' +
-    btn(
-      b.pos + 1 === total ? "阅读本节课文" : "下一项语法",
-      "learn:1",
-      "primary",
-    ) +
-    "</div></div></div>"
-  );
+  const id = ids[b.pos];
+  return header + label + wordCard(id, b.flip, "learn", () =>
+    passageExample(passageId(i, n), id) || wordScene(id, i) || exampleFor(id, gs),
+  ) + "</div></div>";
 }
 const wordExamples = new Map();
 function groupIndex(i) {
@@ -678,21 +626,13 @@ function groupTest(i, n) {
 function learnNext(i, ok) {
   const n = nextGroup(i),
     b = groupSession(i);
-  const [ids, gs] = PLAN[i][n];
-  if (b.pos < ids.length) {
-    trackWord(ids[b.pos], ok);
-    scheduleWord(ids[b.pos], ok);
-  } else {
-    const gi = gs[b.pos - ids.length];
-    if (gi != null && !db.points.includes(gi)) db.points.push(gi);
-  }
+  const [ids] = PLAN[i][n];
+  if (b.pos >= ids.length) return;
+  trackWord(ids[b.pos], ok);
+  scheduleWord(ids[b.pos], ok);
   b.pos++;
   lastSpeak = "";
   b.flip = false;
-  if (b.pos === ids.length + gs.length) {
-    showTrans = false;
-    showRuby = true;
-  }
   stopSound();
   activity();
   render(false);
@@ -1441,8 +1381,8 @@ function prepareChapter() {
   const story = app.querySelector("[data-do^='story:']");
   const ids = story
     ? storyClips(+story.dataset.do.split(":")[1])
-    : route === "listen"
-      ? listening?.ids
+    : listening
+      ? listening.ids
       : route === "lesson"
         ? sceneIds(+arg)
         : route === "flash" &&
@@ -1561,8 +1501,8 @@ function toggleAudio(
     if (!preview && /^[pls]/.test(id)) {
       clearTimeout(warmTimer);
       const track =
-        route === "listen"
-          ? listening?.ids
+        listening
+          ? listening.ids
           : ids.length === 1 && id.startsWith("s")
             ? storyClips(+id.slice(1).split("-")[0])
             : ids;
@@ -2270,25 +2210,48 @@ function storyGloss(n) {
     );
   return glossary(n, [...ids], lines, extras);
 }
-function episodeGrammar(i) {
+function grammarNavigation(i, section, labels) {
+  if (section != null) return {
+    tabs: "",
+    actions: btn("回到课文", "section-reading") +
+      btn("本节盲听" + icon("arrow"), "section-listen", "primary"),
+  };
+  const n = patternIndex;
+  const tabs = labels.map((label, j) =>
+    btn(esc(label), "pattern:" + j, n === j ? "chosen" : ""),
+  );
+  const next = n === labels.length - 1
+    ? nextButton(i, 3)
+    : btn("下一项 · " + esc(labels[n + 1]) + icon("arrow"), "pattern:" + (n + 1), "primary");
+  return {
+    tabs: `<div class="story-tabs pattern-tabs">${tabs.join("")}</div>`,
+    actions: link("回到课文", "lesson/" + i + "/" + n) + next,
+  };
+}
+function episodeGrammar(i, section) {
   const scenes = episodes(i).slice(0, 4),
-    n = patternIndex,
-    story = scenes[n];
+    n = section ?? patternIndex,
+    story = scenes[n],
+    k = passageId(i, n),
+    lines = story?.lines ?? PASSAGES[k],
+    focus = story?.focus ?? PASSAGE_FOCUS[k];
+  const nav = grammarNavigation(i, section, scenes.map(scene => scene.label));
   const gs = PLAN[i][n][1];
-  const examples = gs.flatMap((g, k) => {
-    const term = story.focus[k],
-      j = story.lines.findIndex(([jp]) => plain(jp).includes(term));
-    const [jp, zh] = story.lines[j];
+  const examples = gs.flatMap((g, index) => {
+    const term = focus[index],
+      j = lines.findIndex(([jp]) => plain(jp).includes(term));
+    const [jp, zh] = lines[j];
+    const clip = story ? storyClips(i * 6 + n)[j] : passageClips(k)[j];
     return [
-      [jp, zh, "s" + (i * 6 + n) + "-" + j, term],
+      [jp, zh, clip, term],
       [GRAMMAR[g][3], GRAMMAR[g][2], "g" + g, ""],
     ];
   });
   return `<div class="narrow wide-study grammar-desk"><div class="rule-column">
- <div class="story-tabs pattern-tabs">${scenes.map((v, k) => btn(v.label, "pattern:" + k, n === k ? "chosen" : "")).join("")}</div>
+ ${nav.tabs}
  <section class="panel rule">${gs.map((g) => `<div class="panel-head"><h2>${mixedText(GRAMMAR[g][0])}</h2>${star("g" + g)}</div><p>${mixedText(GRAMMAR[g][1])}</p>`).join("")}
- <div class="contrast">${mixedText(story.tip)}</div></section>
- <div class="actions story-next">${link("回到课文", "lesson/" + i + "/" + n)}${n === 3 ? nextButton(i, 3) : btn("下一项 · " + scenes[n + 1].label + icon("arrow"), "pattern:" + (n + 1), "primary")}</div></div>
+ ${story?.tip ? `<div class="contrast">${mixedText(story.tip)}</div>` : ""}</section>
+ <div class="actions story-next">${nav.actions}</div></div>
  <section class="panel examples" data-book="grammar-${i}-${n}"><div class="book-title"><h3>原句与例句</h3>${pager()}</div>
  <div class="page-body example-deck">${examples.map(([jp, zh, clip, term], j) => `<article><small>${pad(j + 1)}</small><div><div class="jp" lang="ja"><span>${passageText(jp, term ? [term] : [])}</span>${aud(clip, "朗读")}</div><p>${esc(zh)}</p></div></article>`).join("")}</div></section></div>`;
 }
@@ -2480,13 +2443,14 @@ function storyReader(n, sectionAction = "") {
     </section>${storyGloss(n)}<aside class="panel detail-pane" hidden></aside></div></div>`;
 }
 let patternIndex = 0;
-function firstGrammar() {
-  const n = patternIndex,
+function firstGrammar(section) {
+  const n = section ?? patternIndex,
     point = FIRST_PATTERNS[n],
     g = PLAN[0][n][1][0];
+  const nav = grammarNavigation(0, section, PLAN[0].map(([, gs]) => GRAMMAR[gs[0]][0]));
   return `<div class="narrow wide-study grammar-desk">
     <div class="rule-column">
-      <div class="story-tabs pattern-tabs">${FIRST_PATTERNS.map((_, j) => btn(esc(GRAMMAR[PLAN[0][j][1][0]][0]), "pattern:" + j, n === j ? "chosen" : "")).join("")}</div>
+      ${nav.tabs}
       <section class="panel rule">
         <div class="panel-head"><h2>${point.title}</h2>${star("g" + g)}</div>
         <strong class="pattern-form">${mixedText(point.formula)}</strong><p>${mixedText(point.rule)}</p>
@@ -2495,7 +2459,7 @@ function firstGrammar() {
           .map((part) => `<p>${mixedText(part)}</p>`)
           .join("")}</div>
       </section>
-      <div class="actions story-next">${link("回到课文", "lesson/0/" + n)}${n === 3 ? nextButton(0, 3) : btn("下一项 · " + GRAMMAR[PLAN[0][n + 1][1][0]][0] + icon("arrow"), "pattern:" + (n + 1), "primary")}</div>
+      <div class="actions story-next">${nav.actions}</div>
     </div>
     <section class="panel examples" data-book="rule-${n}">
       <div class="book-title"><h3>课文例句 <small>${point.examples.length}</small></h3>${pager()}</div>
@@ -2701,24 +2665,27 @@ app.addEventListener("submit", (e) => {
   if (ok) activity();
 });
 
-function listeningPlayer(i, n) {
+function listeningPlayer(i, n, session) {
   const local = n;
   n += i * 6;
   const story = STORIES[n];
-  const lines = story ? story.lines : LESSONS[i][3];
+  const k = session && !story ? passageId(i, local) : null;
+  const lines = story?.lines ?? (k != null ? PASSAGES[k] : LESSONS[i][3]);
+  const start = session ? session.sentence : +location.hash.split("/")[3];
+  if (!listening && session) showScript = showTrans = false;
   listening ??= {
     lines,
-    ids: story ? storyClips(n) : sceneIds(i),
+    ids: story ? storyClips(n) : k != null ? passageClips(k) : sceneIds(i),
+    session,
     story: !!story,
     repeat: story ? readerSettings.repeat || 1 : 1,
     gap: story ? readerSettings.gap || 0 : 0,
-    index: lines[+location.hash.split("/")[3]]
-      ? +location.hash.split("/")[3]
-      : 0,
+    index: lines[start] ? start : 0,
     slow: false,
   };
-  const next =
-    story && local < 5
+  const next = session
+    ? `<div class="actions section-next">${btn("回看精讲", "section-grammar")}${btn("本节测验" + icon("arrow"), "start-section", "primary")}</div>`
+    : story && local < 5
       ? link(
           "下一篇 · " + STORIES[n + 1].label + icon("arrow"),
           "listen/" + i + "/" + (local + 1),
@@ -2726,7 +2693,7 @@ function listeningPlayer(i, n) {
         )
       : nextButton(i, 4);
   return `<div class="narrow listening">
- ${story ? `<div class="chapter-bar">${storyNav(i, local, true)}<div class="actions story-next">${next}</div></div>` : ""}
+ ${story && !session ? `<div class="chapter-bar">${storyNav(i, local, true)}<div class="actions story-next">${next}</div></div>` : ""}
  <div class="player-space"><section class="panel ear">
  <div class="ear-heading">${lessonCover(i)}<h2 lang="ja">${passageText(story ? story.title : LESSONS[i][1])}</h2><div class="sentence-save"></div><span aria-live="polite"></span></div>
  <div class="segments">${lines.map((_, j) => `<button data-do="seek:${j}" aria-label="切换到第 ${j + 1} 句"></button>`).join("")}</div>
@@ -2741,11 +2708,15 @@ function listeningPlayer(i, n) {
  ${story ? '<button data-do="loop-tools">精听</button><button data-do="write-line">听写</button>' : ""}</div><div class="loop-settings" hidden></div><div class="dictate" hidden></div>
  ${window.mobileAudio ? '<button class="btn screen-listen">锁屏连播</button>' : ""}
  <div class="ear-line" aria-live="polite"></div>
- </section>${story ? "" : next}</div></div>`;
+ </section>${story && !session ? "" : next}</div></div>`;
 }
 function selectSentence(index) {
   if (listening.index === index) return;
   listening.index = index;
+  if (listening.session) {
+    listening.session.sentence = index;
+    save();
+  }
   if (!activeClip) prepareChapter();
   showScript = showTrans = false;
 }
@@ -4103,8 +4074,10 @@ function readerKeys(e) {
       act("next") ||
       act("learn:1") ||
       act("grade:1") ||
-      act("hear") ||
+      act("section-listen") ||
       act("start-section") ||
+      act("section-grammar") ||
+      act("hear") ||
       find(".story-next .primary");
   } else if (/^Digit[1-4]$/.test(code))
     target = act("answer:" + (+code.slice(-1) - 1));
@@ -4299,7 +4272,7 @@ function render(reset = true) {
     pageObserver.observe(box);
   }
   const content = app.lastElementChild;
-  if (restore && listening && listening.lines[restore.index]) {
+  if (restore && listening && !listening.session && listening.lines[restore.index]) {
     listening.index = restore.index;
     listening.slow = restore.slow;
   }
@@ -4589,7 +4562,7 @@ document.addEventListener("click", (e) => {
       break;
     case "trans":
       showTrans = !showTrans;
-      if (route === "listen") syncListening();
+      if (listening) syncListening();
       else {
         readerSettings.translation = showTrans;
         rememberReading();
@@ -4662,12 +4635,23 @@ document.addEventListener("click", (e) => {
       render(false);
       break;
     }
+    case "section-reading":
+    case "section-grammar":
+    case "section-listen":
     case "start-section": {
-      const b = groupSession(+part);
-      b.quiz = groupTest(+part, nextGroup(+part));
+      const i = +part, section = nextGroup(i), b = groupSession(i);
       stopSound();
-      save();
+      if (listening) window.mobileAudio?.stop();
+      listening = null;
+      if (action === "start-section") b.quiz = groupTest(i, section);
+      else b.phase = action.slice("section-".length);
+      if (action === "section-listen") {
+        for (const g of PLAN[i][section][1])
+          if (!db.points.includes(g)) db.points.push(g);
+      }
+      activity();
       render(false);
+      app.scrollTop = 0;
       break;
     }
     case "open-index": {
@@ -4685,6 +4669,8 @@ document.addEventListener("click", (e) => {
     case "group":
       $("#index-dialog").close();
       stopSound();
+      if (listening) window.mobileAudio?.stop();
+      listening = null;
       db.groups[part].active = n;
       showTrans = false;
       showRuby = true;

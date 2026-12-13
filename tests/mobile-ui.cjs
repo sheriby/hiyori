@@ -299,6 +299,7 @@ const { lookup } = require("../scripts/voice-data.cjs");
       }));
     }
     assert.equal(covers.size, 18);
+    await require("./section-flow.cjs")(browser, true);
     assert.deepEqual(errors, []);
     console.log("Mobile layout, lookup and 72 audio manifests OK");
   } finally {

@@ -60,6 +60,7 @@ const { chromium } = require("playwright");
       await page.setViewportSize({ width, height });
       assert.equal(await page.evaluate(() => document.documentElement.scrollHeight), height);
     }
+    await require("./section-flow.cjs")(browser, false);
     assert.deepEqual(errors, []);
     console.log("Desktop catalog, favorites, reading, listening, quiz review and dictionary OK");
   } finally {

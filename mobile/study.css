@@ -318,10 +318,10 @@
 #app .phone-next .icon {
   stroke-width: 2.6;
 }
-#app .story-panel:has(.phone-next) .read-controls {
+#app .story-panel:has(.phone-next, [data-do^="story:"]) .read-controls {
   display: contents;
 }
-#app .story-panel:has(.phone-next) .story-head .read-switches {
+#app .story-panel:has(.phone-next, [data-do^="story:"]) .story-head .read-switches {
   margin-left: auto;
 }
 #app .story-head .btn[data-do^="story-slow"] {
@@ -747,4 +747,23 @@ body:is([data-page="quiz"], [data-page="train"]) #app.study {
 }
 #app .album.second-half {
   background-image: url("../assets/n5-10-18.jpg");
+}
+
+#app .section-next,
+#app .grammar-desk .story-next:has([data-do="section-listen"]) {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  margin: 0;
+  background: white;
+  border-top: 1px solid #ececf1;
+}
+#app :is(.section-next, .grammar-desk .story-next) [data-do^="section-"],
+#app .section-next [data-do="start-section"] {
+  min-height: 44px;
+  font-size: 15px;
 }
