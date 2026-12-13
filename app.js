@@ -2299,15 +2299,20 @@ function replyPractice(n) {
     <p>${esc(STORIES[n].cue ? "你是" + role + "，" + STORIES[n].cue : task)}</p><p lang="ja">${display(lines[j][0])}${aud("s" + n + "-" + j, "听对方说")}</p>
     <details><summary>参考回答</summary><p lang="ja">${display(lines[j + 1][0])}${aud("s" + n + "-" + (j + 1), "听参考回答")}</p><small>${esc(lines[j + 1][1])}</small></details></div>`;
 }
-const storyWords = new Map();
-STORIES.forEach(({ lines }, s) =>
-  lines.forEach(([, , hits], j) => {
-    for (const id of Object.keys(hits || {}))
-      if (!storyWords.has(+id)) storyWords.set(+id, [s, j]);
-  }),
-);
+let storyIndex;
+function storyWords() {
+  if (storyIndex) return storyIndex;
+  storyIndex = new Map();
+  STORIES.forEach(({ lines }, s) =>
+    lines.forEach(([, , hits], j) => {
+      for (const id of Object.keys(hits || {}))
+        if (!storyIndex.has(+id)) storyIndex.set(+id, [s, j]);
+    }),
+  );
+  return storyIndex;
+}
 function storyExample(id) {
-  const source = storyWords.get(id);
+  const source = storyWords().get(id);
   return source ? storyFeedback({ source }) : "";
 }
 function storyGloss(n) {
@@ -2322,7 +2327,7 @@ function storyGloss(n) {
         ids.add(w);
     }
   if (n >= 6 && ids.size < 6) {
-    for (const [w] of storyWords) {
+    for (const [w] of storyWords()) {
       const word = WORDS[w][0];
       if (word.length >= 2 && lines.some(([jp]) => plain(jp).includes(word)))
         ids.add(w);
@@ -2392,14 +2397,20 @@ function episodeGrammar(i, section) {
  <div class="page-body example-deck">${examples.map(([jp, zh, clip, term], j) => `<article><small>${pad(j + 1)}</small><div><div class="jp" lang="ja"><span>${passageText(jp, term ? [term] : [])}</span>${aud(clip, "朗读")}</div><p>${esc(zh)}</p></div></article>`).join("")}</div></section></div>`;
 }
 
-const vocabMap = new Map(),
-  wordSection = new Map();
+const vocabMap = new Map();
 spellings.forEach((word, w) => {
   if (!vocabMap.has(word)) vocabMap.set(word, w);
 });
-PLAN.forEach((groups, i) =>
-  groups.forEach(([ws], n) => ws.forEach((w) => wordSection.set(w, [i, n]))),
-);
+let sectionIndex;
+function wordSection(id) {
+  if (!sectionIndex) {
+    sectionIndex = [];
+    PLAN.forEach((groups, i) =>
+      groups.forEach(([ws], n) => ws.forEach(w => sectionIndex[w] = [i, n])),
+    );
+  }
+  return sectionIndex[id];
+}
 const extrasMap = new Map(
   [...FIRST_GLOSS.flat(), ...STORY_GLOSS].map(([jp, , zh]) => [jp, zh]),
 );
@@ -2418,7 +2429,7 @@ function parseLine(s, j) {
             ["ミオ", "リン", "ソラ", "ちゃん", "さん"].includes(t)
           ? undefined
           : vocabMap.get(b);
-    const [lesson, group] = wordSection.get(w) || [];
+    const [lesson, group] = wordSection(w) || [];
     const timing =
       lesson == null
         ? ""
@@ -2985,7 +2996,7 @@ function reader(i, blind) {
   );
 }
 function wordScene(id, preferred) {
-  if (owners.w[id] === 0 && storyWords.has(id)) return storyExample(id);
+  if (owners.w[id] === 0 && storyWords().has(id)) return storyExample(id);
   const i = lessonWords[preferred]?.includes(id)
     ? preferred
     : lessonWords.findIndex((row) => row.includes(id));

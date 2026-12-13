@@ -128,3 +128,18 @@ assert.ok(Drills.accepts(school, Romaji.convert("gakkou")));
 assert.ok(!Drills.accepts(school, Romaji.convert("gakou")));
 assert.ok(!Drills.accepts(school, Romaji.convert("gakko")));
 console.log("Romaji conversion and kana grading OK");
+
+// Exact lines never need the fallback phrase index.
+let walks = 0;
+const counted = new Proxy(N5_INDEX.tokens, {
+  get(rows, key) {
+    if (key === Symbol.iterator) walks++;
+    return rows[key];
+  },
+});
+const lazy = Hiyori.createTokenizer({ ...N5_INDEX, tokens: counted }, () => false);
+lazy("おはようございます。");
+assert.equal(walks, 0);
+lazy("これは未登録の文章ですね。");
+lazy("新しい文章ですか。");
+assert.equal(walks, 1);

@@ -299,18 +299,21 @@ const Hiyori = (() => {
           ids.map((id) => tokenIndex.tokens[id][0]).join(""),
           ids,
         );
-    const segmenter = new Intl.Segmenter("ja", { granularity: "word" });
-    // Browser segmentation may split okurigana (食 + べ) and set phrases.
-    // Merge adjacent segments only at valid boundaries, preferring longer forms.
-    const byInitial = new Map();
-    for (const token of tokenIndex.tokens) {
-      const [t, , p] = token;
-      if (t.length < 2 || p === "标点") continue;
-      if (!byInitial.has(t[0])) byInitial.set(t[0], []);
-      byInitial.get(t[0]).push(token);
+    let segmenter, byInitial;
+    function prepareFallback() {
+      segmenter = new Intl.Segmenter("ja", { granularity: "word" });
+      // Browser segmentation may split okurigana (食 + べ) and set phrases.
+      // Merge adjacent segments only at valid boundaries, preferring longer forms.
+      byInitial = new Map();
+      for (const token of tokenIndex.tokens) {
+        const [t, , p] = token;
+        if (t.length < 2 || p === "标点") continue;
+        if (!byInitial.has(t[0])) byInitial.set(t[0], []);
+        byInitial.get(t[0]).push(token);
+      }
+      for (const group of byInitial.values())
+        group.sort((a, b) => b[0].length - a[0].length);
     }
-    for (const group of byInitial.values())
-      group.sort((a, b) => b[0].length - a[0].length);
     return function studyTokens(text) {
       const ids = indexedLines.get(text);
       if (ids)
@@ -319,6 +322,7 @@ const Hiyori = (() => {
           return { t, b, p };
         });
       if (isWord(text)) return [{ t: text, b: text }];
+      if (!segmenter) prepareFallback();
       const parts = [...segmenter.segment(text)],
         ends = new Set(parts.map((x) => x.index + x.segment.length));
       const tokens = [];

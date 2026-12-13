@@ -163,7 +163,7 @@ const Lexicon = (() => {
       }
     }
     if (w >= 0 && owners.w[w] > 0) {
-      const loc = wordSection.get(w);
+      const loc = wordSection(w);
       if (loc) {
         const [i, n] = loc,
           k = passageId(i, n);
@@ -185,7 +185,7 @@ const Lexicon = (() => {
     return `<section><h3>课文例句 · ${matches.length}</h3>${matches.slice(0, 2).map(row).join("")}${matches.length > 2 ? `<details><summary>更多例句</summary>${matches.slice(2).map(row).join("")}</details>` : ""}</section>`;
   }
   function course(x, w) {
-    const loc = wordSection.get(w);
+    const loc = wordSection(w);
     if (!loc) return "";
     const [i, n] = loc;
     return `<div class="lex-course"><a href="#flash/lesson/${i}" data-lex-group="${n}">${unitName(i)} · 第 ${n + 1} 节 ↗</a>　${esc(WORDS[w][2])}
