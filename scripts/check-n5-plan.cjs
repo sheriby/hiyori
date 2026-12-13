@@ -50,7 +50,7 @@ const fragments = {
   "02.2":"が", "02.4":"でした じゃありません", "03.2":"も", "03.4":"と",
   "04.1":"ます ません", "04.2":"に", "04.3":"で まで", "04.4":"を ましょう",
   "05.1":"ごろ", "05.2":"ました", "06.3":"ぐらい", "06.4":"だけ", "08.4":"や",
-  "09.2":"な", "09.3":"ない", "11.1":"田中", "11.2":"へ という こむぎ", "12.1":"でしょう",
+  "09.2":"な", "09.3":"ない", "11.1":"田中 山田", "11.2":"へ という こむぎ", "12.1":"でしょう",
   "13.1":"て", "14.2":"てはいけません", "14.3":"ています", "15.1":"とき", "15.2":"た",
   "15.4":"ながら", "16.1":"なかった", "16.3":"なくても", "16.4":"なければなりません",
   "17.1":"たい こと", "17.4":"つもり", "19.1":"かった", "19.3":"たり だり",
@@ -267,7 +267,7 @@ for(const lesson of manuscripts) {
   assert.equal(blocks.length,6,lesson);
   for(const [index,block] of blocks.slice(0,4).entries()) {
     const key=lesson+"."+(index+1);
-    const lines=block.split("\n").filter(r=>/^\| (凛|美绪|老师|学姐|店员|店长)/.test(r)).map(r=>r.split("|")[2].trim());
+    const lines=block.split("\n").filter(r=>/^\| (凛|美绪|老师|学姐|店员|店长|姐姐)/.test(r)).map(r=>r.split("|")[2].trim());
     assert(lines.length>=6 && lines.length<=8,key);
     const pages=block.split("\n### ").slice(1);
     assert(pages.length,key);
@@ -363,6 +363,11 @@ assert(turns.length>=8 && turns.length<=12);
 function checkDraft(key,label,text,local=[]) {
   const tokens=["１","２",...local];
   if(key>="07.2") tokens.push("にじゅういっさい");
+  if(label.startsWith("11-quiz 2/07")) tokens.push("ひかり");
+  if(label.startsWith("11-quiz 5/14")) tokens.push("さくら");
+  if(label==="11-quiz 2/04") tokens.push("え");
+  if(key==="11.4" && label==="课文") tokens.push("取材");
+  if(label.startsWith("11-quiz 5/")) tokens.push("ユキ");
   if(key==="10.1" && label==="课文") tokens.push("メニュー");
   if(key>="10.2") tokens.push("よん");
   if(key>="10.3") tokens.push("さんばい");
@@ -395,7 +400,7 @@ function checkDraft(key,label,text,local=[]) {
   for(const [id,start] of required) if(start<=key) {
     const lemma=lexicon.get(id);
     const kana=id.startsWith("X") ? extras.find(row=>row[0]===id)[3] : words[+id.slice(1)][1];
-    if(kana?.length>=3 || ["晴れ","白","下手","声","人","午後","顔","今朝","夜","箱","部屋","下","窓","外","肉"].includes(lemma)) tokens.push(kana);
+    if(kana?.length>=3 || ["晴れ","白","下手","声","人","午後","顔","今朝","夜","箱","部屋","下","窓","外","肉","川","飴","塩"].includes(lemma)) tokens.push(kana);
     tokens.push(lemma,...(aliases.get(lemma)?.split(" ") || []));
   }
   for(const [id,lemma] of lexicon) {
