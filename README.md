@@ -48,9 +48,9 @@ Open [Hiyori](http://127.0.0.1:5286/) in your browser. The desktop app needs no 
 
 Progress, favorites and voice settings live in browser storage. Use the same browser profile, hostname and port to resume. Clearing site data removes local records. Android keeps a separate history.
 
-Use 进度备份 in the desktop footer or Android menu to create a local snapshot or restore the previous save. Clearing app data removes both the original and the backups. Study time and preferences are stored separately.
+To back up your progress or restore a previous save, open **Progress Backup** from the desktop footer or the Android menu. Clearing app data removes both the original and the backups. Study time and preferences are stored separately.
 
-Appearance follows the system by default. Use the half-shaded circle in the desktop toolbar or **… → 外观** on Android to select light, dark, or system mode.
+Appearance follows the system by default. Use the half-shaded circle in the desktop toolbar or **… → Appearance** on Android to select light, dark, or system mode.
 
 ## Dictionary and audio
 
