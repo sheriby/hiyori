@@ -32,3 +32,6 @@ assert.deepEqual(third.questions.filter(q=>q.askZh).map(q=>q.ask),[
   "作文の「わたし」はだれと映画を見ますか。","妹は何が好きですか。",
   "写真はどこにありますか。","来週、いつ、どこで録音しますか。"
 ]);
+const tenth = read("10-quiz");
+assert.equal(papers("10",tenth)[4].questions.filter(q=>q.askZh).length,0);
+assert.throws(()=>papers("10",tenth.replace("今日は何にしますか。","今日は何にしますか。／今天选什么？")),assert.AssertionError);
