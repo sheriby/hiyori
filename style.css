@@ -2905,13 +2905,40 @@ html:has(#voice-dialog[open]) {
   gap: var(--space);
   min-height: 0;
 }
+.explain-types {
+  display: flex;
+  border-bottom: 1px solid var(--line);
+}
+.explain-types .btn {
+  flex: 1;
+  position: relative;
+  background: transparent;
+  color: var(--muted);
+  border: 0;
+  border-radius: 0;
+  min-height: 40px;
+  padding: 6px 0 10px;
+  font-size: 15px;
+  box-shadow: none;
+}
+.explain-types .btn:is(.chosen, :hover) {
+  color: var(--blue);
+}
+.explain-types .chosen::after {
+  content: "";
+  position: absolute;
+  bottom: -1px;
+  width: 28px;
+  height: 3px;
+  border-radius: 3px;
+  background: currentColor;
+}
 .story-tabs.pattern-tabs {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 12px;
 }
 .pattern-tabs .btn {
-  flex: 1;
-  padding-inline: 5px;
+  flex: 1 1 auto;
+  padding-inline: 4px;
 }
 .rule-column .rule {
   overflow: auto;

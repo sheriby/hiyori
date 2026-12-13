@@ -702,12 +702,21 @@ body:is([data-page="quiz"], [data-page="train"]) #app.study {
   }
 }
 
-#app.study .grammar-desk .pattern-tabs {
+#app.study .explain-nav {
   position: sticky;
   top: 0;
   z-index: 1;
+  background: white;
+}
+#app .explain-nav .pattern-tabs {
   background: #f0f1f6;
   border-radius: 13px;
+}
+#app .explain-nav .pattern-tabs .btn {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-inline: 2px;
+  font-size: clamp(12px, 3.6vw, 14px);
 }
 #app .grammar-desk .rule,
 #app .grammar-desk .examples {

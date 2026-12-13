@@ -538,7 +538,7 @@ function applicationExplanation(s, scene, nav) {
     ? `<p class="chunked" lang="ja">${scene.split[1].split("/").map(t => "<span>" + passageText(t) + "</span>").join("")}</p>`
     : `<p>${esc(scene.cue)}</p>`;
   return `<div class="narrow wide-study grammar-desk application">
-    <div class="rule-column">${nav.tabs}<section class="panel rule"><h2>${applicationTitle(scene)}</h2>
+    <div class="rule-column">${nav.tabs}<section class="panel rule"><h2>${nav.tabs ? esc(scene.label) : applicationTitle(scene)}</h2>
       ${focus}<div class="contrast">${mixedText(scene.explanation || scene.speech)}</div></section>
       <div class="actions story-next">${nav.actions}</div></div>
     <section class="panel examples"><h3>${scene.reading ? "原句" : "对话原声"}</h3>
@@ -2327,19 +2327,24 @@ function grammarNavigation(i, section) {
     actions: btn("回到课文", "section-reading") +
       btn("本节盲听" + icon("arrow"), "section-listen", "primary"),
   };
-  const labels = sections[i].map(({ scene, label, grammar }) => {
-    if (scene) return applicationTitle(scene);
-    return i === 0 ? GRAMMAR[grammar[0]][0] : label;
-  });
+  const labels = sections[i].map(({ scene, label }) => scene ? applicationTitle(scene) : label);
   const n = patternIndex;
-  const tabs = labels.map((label, j) =>
-    btn(esc(label), "pattern:" + j, n === j ? "chosen" : ""),
-  );
+  const count = PLAN[i].length;
+  const tab = (label, index, active) =>
+    `<button class="btn${active ? " chosen" : ""}" data-do="pattern:${index}" aria-pressed="${active}">${esc(label)}</button>`;
+  const types = [
+    tab("情景讲解", n < count ? n : lastSceneIndex, n < count),
+    tab(labels[count], count, n === count),
+    tab(labels[count + 1], count + 1, n === count + 1),
+  ];
+  const topics = n < count
+    ? `<div class="story-tabs pattern-tabs">${labels.slice(0, count).map((label, j) => tab(label, j, n === j)).join("")}</div>`
+    : "";
   const next = n === labels.length - 1
     ? nextButton(i, 3)
     : btn("下一项 · " + esc(labels[n + 1]) + icon("arrow"), "pattern:" + (n + 1), "primary");
   return {
-    tabs: `<div class="story-tabs pattern-tabs">${tabs.join("")}</div>`,
+    tabs: `<div class="explain-nav" role="group" aria-label="精讲"><div class="explain-types">${types.join("")}</div>${topics}</div>`,
     actions: link("回到课文", "lesson/" + i + "/" + n) + next,
   };
 }
@@ -2556,7 +2561,15 @@ function storyReader(n, sectionAction = "") {
       <div class="story-foot">${tools}${sectionAction}</div>
     </section>${storyGloss(n)}<aside class="panel detail-pane" hidden></aside></div></div>`;
 }
-let patternIndex = 0;
+let patternIndex = 0, lastSceneIndex = 0;
+function selectPattern(n) {
+  const i = flowState()?.i;
+  if (!sections[i]?.[n] || n === patternIndex) return;
+  if (!sections[i][n].scene) lastSceneIndex = n;
+  patternIndex = n;
+  stopSound();
+  render(false);
+}
 function firstGrammar(section) {
   const n = section ?? patternIndex,
     point = FIRST_PATTERNS[n],
@@ -4096,7 +4109,7 @@ function checkpoint() {
     scene: list?.dataset.scene,
     index: listening?.index,
     slow: listening?.slow,
-    pattern: patternIndex,
+    pattern: patternIndex, lastSceneIndex,
     flash: route === "flash" && arg !== "lesson" ? flash : null,
     quiz:
       route === "quiz" && !flowState() && quiz && quiz.idx < quiz.qs.length
@@ -4252,7 +4265,7 @@ function render(reset = true) {
     drill = null;
     listening = null;
     showScript = false;
-    patternIndex = 0;
+    patternIndex = lastSceneIndex = 0;
     showRuby = true;
     showTrans = false;
   }
@@ -4265,6 +4278,7 @@ function render(reset = true) {
     chosenLine = restore.line;
     resumeClip = restore.audio;
     patternIndex = restore.pattern || 0;
+    lastSceneIndex = restore.lastSceneIndex || 0;
     drill = restore.drill;
     flash = restore.flash;
     quiz = restore.quiz;
@@ -4719,9 +4733,7 @@ document.addEventListener("click", (e) => {
       turnPage(n, el);
       break;
     case "pattern":
-      patternIndex = n;
-      stopSound();
-      render(false);
+      selectPattern(n);
       break;
     case "story":
     case "story-slow":

@@ -99,7 +99,7 @@
   main:has(.tabbar, .saved-filters),
   .study .scene-lines,
   .study .ear,
-  .study .grammar-desk:has(.pattern-tabs),
+  .study .grammar-desk:has(.explain-nav),
   .study .pattern-tabs {
     touch-action: pan-y pinch-zoom;
   }

@@ -22,7 +22,8 @@
       ?.querySelector(".chapter-bar .story-tabs .chosen");
     if (chapter) return chapter;
     if (ear) return ear.querySelector(".segments [aria-current=true]");
-    return target.closest(".grammar-desk")?.querySelector(".pattern-tabs .chosen")
+    if (target.closest(".explain-types")) return target.closest(".explain-types").querySelector(".chosen");
+    return target.closest(".grammar-desk")?.querySelector(".explain-nav")
       ?? main.querySelector(".tabbar .tab.active, .saved-filters [aria-pressed=true]");
   }
   main.addEventListener("touchstart", (e) => {
@@ -56,6 +57,10 @@
     if (Math.abs(dx) < 65 || Math.abs(dx) < 2 * Math.abs(touch.clientY - y))
       return;
     if (e.cancelable) e.preventDefault();
+    if (selected?.matches(".explain-nav")) {
+      if (selected.isConnected) selectPattern(patternIndex + (dx < 0 ? 1 : -1));
+      return;
+    }
     if (selected) {
       const next = dx < 0 ? selected.nextElementSibling : selected.previousElementSibling;
       if (next?.isConnected) next.click();

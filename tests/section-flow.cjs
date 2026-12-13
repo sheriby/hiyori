@@ -174,16 +174,27 @@ module.exports = async function sectionFlow(browser, mobile) {
     await page.goto(url + "#" + await page.evaluate(i => stepUrl(i, 2), i));
     await page.waitForSelector(".pattern-tabs");
     const tabs = page.locator(".pattern-tabs button");
-    assert.equal(await tabs.count(), 6);
-    await tabs.nth(4).click();
+    const types = page.locator(".explain-types button");
+    assert.deepEqual(await types.allTextContents(), ["情景讲解", "长句拆解", "口语精讲"]);
+    assert.deepEqual(await tabs.allTextContents(), await page.evaluate(i =>
+      episodes(i).slice(0, 4).map(scene => scene.label), i));
+    assert.ok(await page.locator(".pattern-tabs").evaluate(el =>
+      el.scrollWidth <= el.clientWidth + 1 &&
+      el.previousElementSibling.getBoundingClientRect().bottom <= el.getBoundingClientRect().top &&
+      el.getBoundingClientRect().bottom <= document.querySelector(".rule").getBoundingClientRect().top
+    ));
+    await tabs.nth(2).click();
+    await types.nth(1).click();
+    assert.equal(await tabs.count(), 0);
     await page.waitForSelector(".chunked");
     assert.equal(await page.locator(".story-next a").first().getAttribute("href"), "#lesson/" + i + "/4");
     await page.locator(".story-next .primary").click();
-    assert.equal(await tabs.nth(5).innerText(), "口语精讲");
+    assert.equal(await page.innerText(".explain-types .chosen"), "口语精讲");
     assert.equal(await page.locator(".application article").count(), 2);
     assert.equal(await page.locator(".story-next .primary").getAttribute("href"), "#listen/" + i);
     assert.equal(await page.locator("[data-do^=section-]").count(), 0);
-    assert.ok(await page.locator(".pattern-tabs").evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+    await types.first().click();
+    assert.equal(await page.locator(".pattern-tabs .chosen").getAttribute("data-do"), "pattern:2");
   }
   assert.equal(await page.evaluate(() => JSON.stringify([db.history, db.groups])), before);
   assert.deepEqual(errors, []);
