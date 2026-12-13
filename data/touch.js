@@ -39,15 +39,19 @@
   });
   main.addEventListener("touchcancel", reset);
   main.addEventListener("touchmove", (e) => {
-    if (!gesture?.card || !window.mobileAudio || !canAnimate.matches) return;
+    if (!gesture || e.touches.length !== 1) return;
     const { card, x, y } = gesture;
     const dx = e.touches[0].clientX - x;
     if (Math.abs(dx) < 2 * Math.abs(e.touches[0].clientY - y)) return;
+    // Claim horizontal drags before Chromium starts a fling that can
+    // consume the next tap. Leave vertical scrolling and pinching alone.
+    if (Math.abs(dx) > 8 && e.cancelable) e.preventDefault();
+    if (!card || !window.mobileAudio || !canAnimate.matches) return;
     const shift = Math.max(-70, Math.min(70, dx * 0.45));
     card.classList.add("dragging");
     card.style.translate = shift + "px";
     card.style.rotate = shift / 22 + "deg";
-  }, { passive: true });
+  }, { passive: false });
   main.addEventListener("touchend", (e) => {
     if (!gesture) return;
     const { card, selected, x, y } = gesture;
