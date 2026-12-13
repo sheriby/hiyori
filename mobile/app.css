@@ -72,5 +72,5 @@
 .word-card .word-body {
   transform: translateZ(0);
   isolation: isolate;
-  background: var(--surface, white);
+  background: var(--card-face, white);
 }

@@ -77,7 +77,7 @@
 }
 #app .panel:has(> .word-card) {
   max-height: none;
-  padding: 44px 0 24px;
+  padding: 20px 16px 24px;
   align-items: stretch;
 }
 #app .panel:has(.word-card) > .panel-head {
@@ -110,9 +110,10 @@
 }
 #app .word-card .usage {
   margin-top: 22px;
-  background: var(--surface-raised, #f5f5f8);
-  border-radius: 19px;
-  padding: 17px 14px;
+  background: transparent;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  padding: 14px 0 0;
   color: var(--text-dark, #1c1c21);
 }
 #app .word-card .usage > div {
@@ -140,7 +141,7 @@
 }
 #app .word-card .actions button:not(.primary) {
   color: var(--accent-text, #007aff);
-  background: var(--surface-raised, #f2f2f7);
+  background: var(--surface, white);
 }
 #app .studybox .linkbtn {
   color: var(--accent-text, #007aff);
@@ -567,7 +568,7 @@
 }
 #app.study .quiz-media {
   border-radius: 16px;
-  background: var(--canvas, #f5f5f9);
+  background: var(--surface-raised, #f5f5f9);
 }
 @media (max-width: 360px) {
   #app .story-head h2 {
@@ -660,23 +661,29 @@ body:is([data-page="quiz"], [data-page="train"]) #app.study {
 }
 
 #app .panel:has(> .word-card) {
-  padding-top: 20px;
-  overflow-x: hidden;
+  --card-face: var(--surface-raised, #f5f6fa);
+  background: var(--card-face);
+  overflow: clip;
 }
-#app .word-card .sub {
+#app .word-card .card-tools {
+  margin-top: 16px;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-wrap: wrap;
-  gap: var(--gap-xs);
+  gap: var(--gap-md);
 }
-#app .word-card .sub :is(.round, .linkbtn) {
-  width: 38px;
-  height: 38px;
-  background: var(--accent-soft, #eff6ff);
+#app .word-card .card-tools :is(.round, .linkbtn) {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  background: var(--surface, white);
   border-radius: 50%;
 }
-#app .word-card .sub .round.on {
+#app .word-card .card-tools .round.on {
   background: var(--accent-soft, #dcecff);
 }
 #app .word-card .usage [lang=ja] {
@@ -694,7 +701,7 @@ body:is([data-page="quiz"], [data-page="train"]) #app.study {
 #app .word-card .skill-time span {
   padding: 3px 8px;
   border-radius: 8px;
-  background: var(--surface-raised, #f3f4f8);
+  background: transparent;
 }
 @media (prefers-reduced-motion: no-preference) {
   #app .word-card:not(.dragging) {
@@ -722,6 +729,7 @@ body:is([data-page="quiz"], [data-page="train"]) #app.study {
 #app .grammar-desk .examples {
   padding: 14px 4px;
   overflow: visible;
+  background: transparent;
   height: auto;
 }
 #app .grammar-desk .example-deck {
@@ -739,9 +747,17 @@ body:is([data-page="quiz"], [data-page="train"]) #app.study {
 #app .grammar-desk .example-deck article {
   padding: 17px 0;
 }
-#app .grammar-desk .story-next {
-  justify-content: space-between;
-  padding-block: 10px;
+#app.study > .wide-study.grammar-desk:last-child:not(.panel) {
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  gap: var(--gap-sm);
+}
+#app .grammar-desk > :is(.rule-column, .examples, .story-next) {
+  flex: none;
+}
+#app.study .grammar-desk > .story-next {
+  margin-top: auto;
 }
 #app .grammar-desk .story-next .primary {
   min-height: 46px;
@@ -759,8 +775,7 @@ body:is([data-page="quiz"], [data-page="train"]) #app.study {
 }
 
 #app .section-next,
-#app .grammar-desk .story-next:has([data-do="section-listen"]),
-#app .application .story-next {
+#app .grammar-desk .story-next {
   position: sticky;
   bottom: 0;
   z-index: 2;

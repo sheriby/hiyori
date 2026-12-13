@@ -1,15 +1,13 @@
-#app.study .options .option.good,
-#app.study [data-correct="true"] {
+#app.study .options .option.good {
   background: var(--positive-soft, #e6f7ef);
   color: var(--positive, #126348);
 }
-#app.study .options .option.bad,
-#app.study [data-correct="false"] {
+#app.study .options .option.bad {
   background: var(--negative-soft, #fff1ec);
   color: var(--negative, #963e29);
 }
 #app .option:is(.good,.bad) b {
-  background: var(--surface, white);
+  background: transparent;
   color: inherit;
 }
 #app .option:is(.good,.bad)::after {
@@ -18,6 +16,9 @@
   font-size: var(--font-size-heading);
 }
 #app .option.bad::after { content: "×"; }
+#app [data-correct] .usage > div[lang="ja"] {
+  padding-left: 0;
+}
 #app .drill-result {
   padding: 15px;
   border-radius: 16px;

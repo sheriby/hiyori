@@ -1,0 +1,153 @@
+const assert = require("node:assert/strict");
+const { chromium } = require("playwright");
+
+(async () => {
+  const mobile = process.argv.includes("--mobile");
+  const browser = await chromium.launch({ channel: "chrome" });
+  try {
+    const page = await browser.newPage({
+      viewport: mobile ? { width: 390, height: 844 } : { width: 1280, height: 720 },
+      hasTouch: mobile, isMobile: mobile, colorScheme: "dark",
+    });
+    page.setDefaultTimeout(4000);
+    const errors = [];
+    const check = (ok, name) => { if (!ok) errors.push(name); };
+    const visit = async (hash, selector) => {
+      await page.evaluate(h => location.hash = h, hash);
+      await page.waitForSelector(selector);
+    };
+    await page.addInitScript(() => {
+      window.starts = 0;
+      HTMLMediaElement.prototype.play = () => { starts++; return new Promise(() => {}); };
+    });
+    await page.goto(process.env.HIYORI_URL || (mobile ? "http://127.0.0.1:5299/" : "http://127.0.0.1:5286/"));
+    assert.deepEqual(await page.evaluate(() =>
+      ["w0", "g0", "s10-0", "s0-0", "s0-1", "l3-2"].map(id => voiceFor(id))),
+      [2, 2, 2, 2, 10, 10], "Standard Metan reads and plays A, Hau plays B");
+    assert.deepEqual(await page.evaluate(() => {
+      localStorage.setItem("hiyori-voices", JSON.stringify({reader: 0, a: 10, b: 8, volume: 63}));
+      const saved = preferences();
+      localStorage.removeItem("hiyori-voices");
+      return [saved.reader, saved.a, saved.b, saved.volume];
+    }), [0, 10, 8, 63]);
+    await page.evaluate(() => {
+      voices = { ...voices, reader: 0, a: 10, b: 8, volume: 63, speed: 0.9 };
+      showVoices();
+    });
+    const reset = page.getByRole("button", { name: "恢复默认声线" });
+    assert.equal(await reset.count(), 1);
+    assert.equal(await page.locator('[name="lead"]').count(), 0);
+    await reset.click();
+    assert.deepEqual(await page.evaluate(() => draftVoices()),
+      { reader: 2, a: 2, b: 10, volume: 63, speed: 0.9 });
+    assert.equal(await page.evaluate(() => voices.reader), 0, "Only save on submit");
+    await page.click("#voice-form [type=submit]");
+    assert.equal(await page.evaluate(() => preferences().reader), 2);
+    await visit("flash/lesson/0", ".word-card");
+    await page.locator(".word-card [data-do^='audio:']").first().click();
+    check(await page.evaluate(() => starts >= 2 && !!activeClip), "manual replay during automatic startup");
+    if (mobile) {
+      check(await page.locator(".word-card .word-body, .word-card .actions").evaluateAll(nodes =>
+        nodes.every(el => ["rgba(0, 0, 0, 0)", getComputedStyle(el.closest(".panel")).backgroundColor]
+          .includes(getComputedStyle(el).backgroundColor))), "continuous card surface");
+      check(await page.locator(".word-card .actions").evaluate(el =>
+        el.getBoundingClientRect().left - el.closest(".panel").getBoundingClientRect().left >= 14), "card inset");
+    }
+    check(await page.evaluate(() => kana.flat().every(k =>
+      voiceSource(k.id, 2) === voiceSource(k.id, 0))), "same textbook recordings for all readers");
+    await visit("lessons", ".lesson-number");
+    check(await page.locator('[href="#flash/course/0"]').count(), "direct lesson cards");
+    if (mobile) check(await page.locator(".library-bar").first().evaluate(el =>
+      getComputedStyle(el).animationName === "none"), "stable course tabs");
+    const progress = await page.evaluate(() => JSON.stringify(db.groups));
+    await page.click('[href="#flash/course/0"]');
+    await page.waitForSelector(".word-card");
+    if (mobile) check(await page.locator(".practice-bar h1").count(), "compact flash header");
+    assert.deepEqual(await page.evaluate(() => flash.ids),
+      await page.evaluate(() => [...new Set(courseWords(0))]));
+    await page.click('[data-do="grade:1"]');
+    assert.equal(await page.evaluate(() => JSON.stringify(db.groups)), progress);
+    await visit("lesson/0", ".scene-lines");
+    if (mobile) {
+      await page.click('[aria-label="更多操作"]');
+      check(await page.locator(".sheet-content section + section").first().evaluate(el =>
+        el.getBoundingClientRect().top - el.previousElementSibling.getBoundingClientRect().bottom >= 10),
+        "separate sheet groups");
+      await page.keyboard.press("Escape");
+    }
+    check(await page.evaluate(() => {
+      const box = document.querySelector(".scene-lines");
+      box.style.cssText = "height:300px;flex:none;max-height:300px";
+      const row = box.children[3];
+      box.scrollTop = row.getBoundingClientRect().top - box.getBoundingClientRect().top - 10;
+      activeClip = row.querySelector('[data-do^="audio:"]').dataset.do.slice(6);
+      activeAudio = storyClips(0).join(",");
+      updatePlayback();
+      const mid = el => el.getBoundingClientRect().top + el.clientHeight / 2;
+      return Math.abs(mid(row) - mid(box)) < 3;
+    }), "center visible sentence");
+    if (mobile) {
+      await visit(await page.evaluate(() => stepUrl(0, 2)), ".explain-nav");
+      for (const index of [0, 1, 2]) {
+        await page.locator(".explain-types button").nth(index).click();
+        check(await page.locator(".explain-types .chosen").evaluate(el => {
+          const style = getComputedStyle(el);
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          return style.backgroundColor === "rgba(0, 0, 0, 0)" &&
+            Math.abs(parseFloat(getComputedStyle(el, "::after").width) - range.getBoundingClientRect().width) < 2;
+        }), "plain tab with text-width underline " + index);
+        check((await page.locator(".story-next .primary").innerText()).trim() ===
+          ["初次相识", "口语精讲", "盲听"][index], "destination-only action " + index);
+        check(await page.locator(".story-next").evaluate(el =>
+          Math.abs(el.getBoundingClientRect().bottom -
+            el.closest(".grammar-desk").getBoundingClientRect().bottom) < 2),
+          "consistent explanation footer " + index);
+      }
+    }
+    await visit("quiz/word", ".options");
+    await page.evaluate(() => {
+      quiz.qs[0] = mkQ("word", WORDS.findIndex(w => w[0] !== w[1]));
+      render(false);
+    });
+    check(!await page.locator(".quiz-media").count(), "no reading before answer");
+    await page.locator(".option").first().click();
+    check(await page.locator(".feedback[data-correct]").count(), "choice feedback");
+    await visit("train/hear", ".drill-input");
+    if (mobile) {
+      check(await page.locator(".drill-input").evaluate(el =>
+        getComputedStyle(el).fontFamily.startsWith("sans-serif")), "Android sans");
+      check(await page.locator(".drill").evaluate(el =>
+        getComputedStyle(el).backgroundColor === getComputedStyle(document.body).backgroundColor), "continuous study surface");
+    }
+    for (const correct of [false, true]) {
+      await page.evaluate(ok => {
+        drill.qs[0] = drillWord({mode:"hear", w: WORDS.findIndex(w => w[0] === "天気")});
+        drill.qs[0].ok = ok;
+        render(false);
+      }, correct);
+      const result = page.locator(".drill-result");
+      check(await result.getAttribute("data-correct") === String(correct), "drill state " + correct);
+      check(await result.evaluate((el, ok) => {
+        const [red, green] = getComputedStyle(el).backgroundColor.match(/\d+/g).map(Number);
+        return ok ? green > red : red > green;
+      }, correct), "drill color " + correct);
+      check(await result.locator(".usage").evaluate(el =>
+        getComputedStyle(el).backgroundColor === "rgba(0, 0, 0, 0)"), "flat example " + correct);
+    }
+    for (const [route, step] of [["lesson", 2], ["listen", 4]]) {
+      for (const index of [0, 5]) {
+        const [label, target] = await page.evaluate(([route, index, step]) =>
+          index === 0 ? [STORIES[1].label, route + "/0/1"] : [flowLabels[step], stepUrl(0, step)],
+          [route, index, step]);
+        const action = mobile ? ".phone-next" : ".chapter-bar .story-next .primary";
+        await visit(route + "/0/" + index, action + '[href$="#' + target + '"]');
+        const next = page.locator(action);
+        const text = mobile ? await next.getAttribute("aria-label") : await next.textContent();
+        check(text.trim() === label, route + "/" + index + " destination: " + text);
+      }
+    }
+    assert.deepEqual(errors, []);
+    console.log("Study surfaces, replay, navigation and feedback OK");
+  } finally { await browser.close(); }
+})();

@@ -50,8 +50,8 @@ function showChat() {
 }
 function practiceLayout() {
   const page = find(".narrow:not(.flowhead)");
-  if (!page || !page.querySelector(".drill,.options,.studybox:not(.word-card)")) return;
-  if (!["train", "quiz"].includes(route) && !page.querySelector(".options")) return;
+  if (!page || !page.querySelector(".drill,.options,.studybox")) return;
+  if (!["train", "quiz", "flash"].includes(route) && !page.querySelector(".options")) return;
   const back = page.querySelector(":scope > .back");
   const heading = page.querySelector("h1");
   if (back && heading) {
@@ -71,11 +71,6 @@ function practiceLayout() {
     const pad = page.querySelector(".romaji-pad");
     if (pad) page.append(pad);
     const feedback = page.querySelector(".feedback, .drill-result");
-    if (feedback) {
-      const correct = route === "train" ? drill.qs[drill.idx].ok :
-        quiz.answers[quiz.idx] === quiz.qs[quiz.idx].ans;
-      feedback.dataset.correct = String(correct);
-    }
     if (feedback) feedback.scrollIntoView({ block: "nearest" });
   }
 }
@@ -85,7 +80,12 @@ export function layout() {
   if (card) {
     const mark = find(".panel-head .round");
     const read = card.querySelector(".sub");
-    if (mark && read) read.append(mark);
+    const play = read.querySelector("[data-do^='audio:']");
+    const controls = document.createElement("div");
+    controls.className = "card-tools";
+    controls.append(play, mark);
+    read.after(controls);
+    if (!read.textContent.trim()) read.remove();
     const skills = card.querySelector(".skill-time");
     if (skills) {
       const labels = skills.textContent.split("　").map((text) => {

@@ -8,7 +8,10 @@
 html body {
   background: var(--canvas, #f5f5f9);
   color: var(--ink);
-  font-family: system-ui, sans-serif;
+  font-family: sans-serif;
+}
+body :is(input, textarea, select, button, [lang="ja"], [data-word], .hero h1, .profile, .kana-icon):not(.daily-phrase *) {
+  font-family: sans-serif;
   -webkit-tap-highlight-color: transparent;
 }
 body header {
@@ -425,12 +428,16 @@ body dialog::backdrop {
   padding: 0 16px;
   border-radius: 18px;
 }
+.sheet-content section + section {
+  margin-top: 14px;
+}
 .sheet-content section button {
   display: flex;
   gap: var(--gap-md);
   align-items: center;
   width: 100%;
-  height: 51px;
+  min-height: 51px;
+  padding-block: 10px;
   text-align: left;
   font-size: var(--font-size-body);
   background: transparent;
@@ -466,7 +473,7 @@ body #app:not(.study):has(.lex input:focus) {
   white-space: nowrap;
 }
 @media (prefers-reduced-motion: no-preference) {
-  #app:not(.study) > :first-child {
+  #app:not(.study) > :first-child:not(.library-bar) {
     animation: arrive 160ms ease-out;
   }
   @keyframes arrive {

@@ -608,6 +608,28 @@ footer {
   gap: var(--gap-md);
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
+.lesson-entry {
+  position: relative;
+  min-width: 0;
+}
+.lesson-entry .tile {
+  height: 100%;
+}
+.lesson-entry .chip {
+  padding-right: 50px;
+}
+.lesson-words {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 7px 12px;
+  font-size: var(--font-size-control);
+  color: var(--blue);
+  border-radius: var(--border-radius-control);
+}
+.lesson-words:hover {
+  background: var(--soft);
+}
 .tile {
   background: var(--panel);
   border: 1px solid var(--line);
@@ -750,10 +772,8 @@ footer {
   opacity: 1;
 }
 .feedback {
-  border-left: 3px solid var(--line-dark, #c9dcf7);
   padding: 8px 14px;
   margin: 16px 0;
-  background: var(--accent-soft, #eaf2ff);
   font-size: var(--font-size-control);
 }
 .dialogline {
@@ -2922,13 +2942,14 @@ html:has(#voice-dialog[open]) {
   box-shadow: none;
 }
 .explain-types .btn:is(.chosen, :hover) {
+  background: transparent;
   color: var(--blue);
 }
 .explain-types .chosen::after {
   content: "";
   position: absolute;
   bottom: -1px;
-  width: 28px;
+  width: 4em;
   height: 3px;
   border-radius: 3px;
   background: currentColor;
@@ -3421,10 +3442,34 @@ html:has(#voice-dialog[open]) {
 .drill-result {
   margin: 10px auto 20px;
   font-size: 19px;
-  color: var(--accent-text, #2359a7);
+  max-width: 480px;
+  padding: 12px 16px;
 }
-.drill-result .usage {
-  margin: 12px auto;
+:is(.feedback, .drill-result)[data-correct] {
+  border: 0;
+  border-radius: var(--border-radius-action);
+}
+[data-correct="true"] {
+  color: var(--positive, #126348);
+  background: var(--positive-soft, #e6f7ef);
+}
+[data-correct="false"] {
+  color: var(--negative, #963e29);
+  background: var(--negative-soft, #fff1ec);
+}
+[data-correct] > p {
+  color: inherit;
+  margin: 6px 0 0;
+}
+[data-correct] .usage {
+  background: transparent;
+  border-radius: 0;
+  margin: 12px auto 0;
+  padding: 10px 0 0;
+  border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+}
+[data-correct] .usage > div[lang="ja"] {
+  padding-left: 38px;
 }
 .ear-heading .sentence-save {
   margin-left: auto;

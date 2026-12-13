@@ -56,7 +56,7 @@
 :root[data-theme="dark"] .wordmark {
   filter: brightness(0) invert(94%);
 }
-:root[data-theme="dark"] body:has(main.study) {
+:root[data-theme="dark"] body:has(main.study.desktop) {
   background: #111113;
 }
 :root[data-theme="dark"] input::placeholder { color: var(--muted); }
@@ -99,9 +99,8 @@
 :root[data-theme="dark"] #nav .navlink:not(.active) { color: #d1d1d6; }
 :root[data-theme="dark"] #nav { --nav-highlight: #ffffff14; }
 :root[data-theme="dark"] header #nav .active { background: var(--nav-highlight); }
-:root[data-theme="dark"] .phone-sheet .sheet-content section {
-  background: #3a3a3c;
-  --line-dark: #505054;
+:root[data-theme="dark"] :is(.phone-sheet, .sheet-title) {
+  background: var(--canvas);
 }
 :root[data-theme="dark"] #app .daily-drill { background: var(--surface); }
 :root[data-theme="dark"] .stationery { display: none; }

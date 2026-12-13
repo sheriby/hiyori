@@ -84,6 +84,7 @@
   padding: 16px 0;
   min-height: 82px;
 }
+#app #results .lesson-entry + .lesson-entry,
 #app #results a.tile + .tile,
 #app .drill-grid a + a {
   border-top: 1px solid var(--line-dark, #ececf1);
@@ -337,12 +338,8 @@ body .voice-title h2 {
   font-size: 20px;
   letter-spacing: 0;
 }
-body .voice-title > div > span,
-.voice-tools > span {
+body .voice-title > div > span {
   display: none;
-}
-#voice-dialog .voice-tools {
-  justify-content: end;
 }
 body .voice-close,
 #lex-dialog .lex-close {
@@ -391,7 +388,8 @@ body #toast {
   }
 }
 #app #results .catalog a.tile:has(.lesson-number) {
-  grid-template-columns: 42px minmax(0, 1fr) 14px;
+  grid-template-columns: 42px minmax(0, 1fr);
+  margin-right: 56px;
   gap: 3px 14px;
   padding: 14px 0;
   min-height: 74px;
@@ -400,6 +398,13 @@ body #toast {
   width: auto;
   padding: 0;
   background: transparent;
+}
+#app #results .catalog .lesson-entry a.tile::after { content: none; }
+#app .lesson-words {
+  inset: 50% 0 auto auto;
+  transform: translateY(-50%);
+  padding: 10px;
+  background: var(--accent-soft, #ecf4ff);
 }
 .lesson-number {
   width: 42px;
