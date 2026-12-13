@@ -9,6 +9,14 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 
 @CapacitorPlugin(name = "StudyFeedback")
 public class StudyFeedback extends Plugin {
+    @PluginMethod public void setStatusBarBackground(PluginCall call) {
+        MainActivity activity = (MainActivity) getActivity();
+        activity.runOnUiThread(() -> {
+            activity.setStatusBarBackground(call.getBoolean("study", false));
+            call.resolve();
+        });
+    }
+
     @PluginMethod public void pulse(PluginCall call) {
         getActivity().runOnUiThread(() -> {
             int effect = HapticFeedbackConstants.CLOCK_TICK;

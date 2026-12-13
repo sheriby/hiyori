@@ -19,3 +19,17 @@ document.addEventListener("click", (event) => {
     });
   }
 });
+
+// Match the status bar to the same main.study state as shell.css.
+if (Capacitor.isNativePlatform()) {
+  const main = document.querySelector("main");
+  let previous;
+  const syncBackground = () => {
+    const study = main.classList.contains("study");
+    if (previous === study) return;
+    previous = study;
+    feedback.setStatusBarBackground({ study });
+  };
+  new MutationObserver(syncBackground).observe(main, { attributeFilter: ["class"] });
+  syncBackground();
+}
