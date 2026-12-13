@@ -9,7 +9,41 @@ function promptFor(lesson, prompt) {
   return {ask, askZh};
 }
 
-function papers(lesson, source) {
+// Lessons 01 and 20 keep questions and teacher keys on separate pages.
+// Normalize their rows before running the same arity and audio checks.
+function samplePaper(id, sections, exam) {
+  const [body, notes] = sections.split("## 教师页");
+  const [test, key] = exam.split("## 教师页");
+  const rows = text => text.split("\n").filter(line=>/^\| (S\d|\d\d) \|/.test(line))
+    .map(line=>line.split("|").slice(1,-1).map(x=>x.trim()));
+  const answers = new Map(rows(key).map(([n,correct,why])=>[n,[correct[0],why]]));
+  const scripts = new Map([...key.matchAll(/^(?:- )?(S7|1[3-6])　(.+)$/gm)].map(([,n,line])=>[n,line]));
+  if (id==="20") scripts.set("16",[...key.matchAll(/^\| ([甲乙]) \| (.+) \|$/gm)].map(([,role,jp])=>role+"「"+jp+"」").join(""));
+  const parts = body.split(/^## /m).slice(1);
+  const offset = id==="01"?1:0;
+  if(offset) parts.unshift(test.split("## 01.1")[1].split("## 整课测验")[0]);
+  parts.push(test);
+  const columns = rows(notes);
+  const sectionAudio = [...notes.matchAll(/^(?:- |\| )\d\d\.\d (?:\| )?(.+」)/gm)].map(m=>m[1]);
+  return parts.map((part,i)=>{
+    const final=i===4, special=final || i<offset;
+    const lines=["## "+(final?"整课测验":id+"."+(i+1))];
+    if(final) lines.push(...test.split("\n").filter(x=>x.startsWith("> ")));
+    for(const [n,...fields] of rows(part)) {
+      if(final && n.startsWith("S")) continue;
+      const no=n.replace(/^S/,"0");
+      const answer=special ? answers.get(n) : columns[Number(n)-1][i-offset+1];
+      const [letter,why]=special ? answer : [answer[0],answer.slice(1).replace(/^[。 ]+/,"")];
+      lines.push("| "+[no,...fields,letter,why].join(" | ")+" |");
+      const script=special ? scripts.get(n) : no==="07" ? sectionAudio[i-offset] : null;
+      if(script) lines.push("代读 "+no+"　"+script);
+    }
+    return lines.join("\n");
+  }).join("\n");
+}
+
+function papers(lesson, source, exam) {
+  if(exam) source=samplePaper(lesson,source,exam);
   const review = /^R[1-8]$/.test(lesson);
   const blocks = review ? [source] : source.split(/^## /m).slice(1);
   assert.equal(blocks.length, review ? 1 : 5, lesson + " 缺试卷");
