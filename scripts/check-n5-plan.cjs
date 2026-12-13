@@ -239,6 +239,8 @@ for(const [file,min,max] of [["01",35,65],["sample",35,65],["20",145,210],["20-t
   assert(size>=min && size<=max,file+" 阅读字数 "+size);
 }
 const wrongReadings={
+  "05.1/05":["洗ます"], "05.2/01":["ぎゅにゅう","ぎゅうにゅ"],
+  "05.2/04":["飲りました"], "05.5/02":["め","て"], "05.5/06":["洗ました"],
   "04.1/01":["じゅうぎょう","じゅきょう"], "04.1/04":["終わます"],
   "04.2/01":["くます","こます"], "04.2/06":["行りません"],
   "04.3/03":["ばじょ","はしょ"], "04.4/01":["しつも","しっもん"],
@@ -355,13 +357,13 @@ function checkDraft(key,label,text,local=[]) {
   const tokens=["１","２",...local];
   if(key>="04.2") tokens.push("五","六","きます");
   if(key>="04.1" && label==="课文") tokens.push("放課後");
-  if(key==="04.3" && label==="课文") tokens.push("予約","どうですか");
+  if(key==="04.3" && label==="课文") tokens.push("予約");
   if(key>="02.1") tokens.push("一階","二階","三階");
   if(key==="02.2" && label==="课文") tokens.push("練習用");
   if(key==="02.3" && label==="课文") tokens.push("本番");
   if(key==="02.4") tokens.push("ではありません");
   if(label==="课文" && key>="01.2") tokens.push("どうぞ");
-  if(label==="课文" && key==="01.3") tokens.push("どうですか");
+  if(key>="01.3") tokens.push("どうですか");
   if(label==="阅读" && key==="01.4") tokens.push("じゃありません");
   if(key>="03.1") tokens.push("あ");
   if(["03.3","03.4"].includes(key) && label==="课文") tokens.push("担当");
@@ -373,7 +375,7 @@ function checkDraft(key,label,text,local=[]) {
   for(const [id,start] of required) if(start<=key) {
     const lemma=lexicon.get(id);
     const kana=id.startsWith("X") ? extras.find(row=>row[0]===id)[3] : words[+id.slice(1)][1];
-    if(kana?.length>=3 || ["晴れ","白","下手","声","人","午後"].includes(lemma)) tokens.push(kana);
+    if(kana?.length>=3 || ["晴れ","白","下手","声","人","午後","顔","今朝","夜"].includes(lemma)) tokens.push(kana);
     tokens.push(lemma,...(aliases.get(lemma)?.split(" ") || []));
   }
   for(const [id,lemma] of lexicon) {
