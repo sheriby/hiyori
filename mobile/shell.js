@@ -140,7 +140,7 @@ export function refresh() {
         searchActions.push(["学习路线", () => go("roadmap"), "book"]);
         roadmap.remove();
       } else {
-        roadmap.className = "btn primary";
+        roadmap.className = "btn route-link";
         roadmap.innerHTML = icon("book") + "学习路线";
         tools.append(roadmap);
       }

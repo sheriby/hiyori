@@ -20,7 +20,7 @@ body header {
 header .bar.wrap {
   height: 62px;
   width: calc(100% - 40px);
-  gap: 12px;
+  gap: var(--gap-md);
   align-items: center;
 }
 header .bar .brand {
@@ -130,15 +130,15 @@ body #app:not(.study) {
 #app .tile {
   border: none;
   box-shadow: none;
-  border-radius: 21px;
+  border-radius: var(--border-radius-card);
 }
 #app .btn {
   border: none;
-  border-radius: 24px;
+  border-radius: var(--border-radius-pill);
   box-shadow: none;
 }
 #app .primary {
-  background: #007aff;
+  background: var(--primary-fill);
   color: white;
 }
 #app .home-main,
@@ -146,7 +146,7 @@ body #app:not(.study) {
 #app .home-stats {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 20px;
+  gap: var(--gap-xl);
 }
 #app .dashboard .hero {
   position: relative;
@@ -182,7 +182,7 @@ body #app:not(.study) {
   background: #ffffffdb;
   backdrop-filter: blur(14px);
   padding: 7px 12px;
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   border-radius: 20px;
 }
 #app .hero .tag svg,
@@ -268,7 +268,7 @@ body #app:not(.study) {
 }
 #app .section-link {
   color: var(--accent-text, #007aff);
-  font-size: 14px;
+  font-size: var(--font-size-control);
 }
 #app .home-task {
   height: 55px;
@@ -277,7 +277,7 @@ body #app:not(.study) {
   background: var(--surface, white);
   border: 0;
   position: relative;
-  gap: 12px;
+  gap: var(--gap-md);
 }
 #app .home-task + .home-task:before {
   position: absolute;
@@ -295,12 +295,12 @@ body #app:not(.study) {
   border-radius: 0 0 20px 20px;
 }
 #app .home-task strong {
-  font-size: 16px;
+  font-size: var(--font-size-body);
   font-weight: 520;
 }
 #app .home-task span:not(.task-icon) {
   color: var(--muted-dark, #85858d);
-  font-size: 14px;
+  font-size: var(--font-size-control);
 }
 #app .task-icon {
   border-radius: 9px;
@@ -329,14 +329,14 @@ body #app:not(.study) {
   position: relative;
   background: var(--surface, white);
   border: 0;
-  border-radius: 21px;
+  border-radius: var(--border-radius-card);
   padding: 17px 20px;
   display: grid;
-  gap: 8px;
+  gap: var(--gap-sm);
   grid-template-columns: 1fr auto;
 }
 #app .daily-phrase h2 {
-  font-size: 14px;
+  font-size: var(--font-size-control);
   color: var(--accent-text, #007aff);
   justify-content: flex-start;
 }
@@ -397,7 +397,7 @@ body dialog::backdrop {
   height: 34px;
 }
 .sheet-content h3 {
-  font-size: 14px;
+  font-size: var(--font-size-control);
   font-weight: 500;
   color: var(--muted-dark, #73737b);
   margin: 18px 14px 7px;
@@ -409,12 +409,12 @@ body dialog::backdrop {
 }
 .sheet-content section button {
   display: flex;
-  gap: 12px;
+  gap: var(--gap-md);
   align-items: center;
   width: 100%;
   height: 51px;
   text-align: left;
-  font-size: 16px;
+  font-size: var(--font-size-body);
   background: transparent;
   color: var(--text-dark, #171719);
 }
@@ -444,7 +444,7 @@ body #app:not(.study):has(.lex input:focus) {
   color: #fff;
   background: #152c4eaa;
   padding: 5px 10px;
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   white-space: nowrap;
 }
 @media (prefers-reduced-motion: no-preference) {

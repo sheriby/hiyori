@@ -18,7 +18,7 @@
   background: var(--surface-raised, #f6f8fc);
   color: var(--muted-dark, #627692);
   border: 1px solid var(--line-dark, #e4eaf3);
-  border-radius: 12px;
+  border-radius: var(--border-radius-control);
   font-size: 13px;
   white-space: nowrap;
   transition:
@@ -97,7 +97,7 @@
 }
 .lex-top {
   padding: 16px 22px;
-  gap: 16px;
+  gap: var(--gap-lg);
   border-bottom: 1px solid var(--line);
   color: var(--subtle-text, #4d6990);
 }
@@ -153,7 +153,7 @@
   border-radius: 11px;
 }
 .lex-row strong {
-  font-size: 18px;
+  font-size: var(--font-size-heading);
   font-weight: 600;
 }
 .lex-row small,
@@ -173,7 +173,7 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-size: 14px;
+  font-size: var(--font-size-control);
   color: var(--subtle-text, #536e8a);
 }
 .lex-row.selected,
@@ -208,7 +208,7 @@
 }
 .lex-reading {
   color: var(--accent-text, #3666ad);
-  font-size: 18px;
+  font-size: var(--font-size-heading);
 }
 .lex-detail ol {
   padding: 0 0 0 23px;
@@ -226,7 +226,7 @@
 .lex-note {
   padding: 12px 16px;
   background: var(--accent-soft, #eef6ff);
-  border-radius: 12px;
+  border-radius: var(--border-radius-control);
   color: var(--subtle-text, #2a568c);
 }
 .lex-detail section {
@@ -236,7 +236,7 @@
 }
 .lex-detail h3 {
   margin: 0 0 8px;
-  font-size: 16px;
+  font-size: var(--font-size-body);
   color: var(--ink);
 }
 .lex-detail details {
@@ -251,7 +251,7 @@
   min-width: 42px;
 }
 .lex-kanji {
-  font-size: 14px;
+  font-size: var(--font-size-control);
   margin-top: 8px;
 }
 .lex-credit {
@@ -307,7 +307,7 @@
 .lex-example {
   padding: 9px 14px;
   background: var(--surface-raised, #f5f8fc);
-  border-radius: 12px;
+  border-radius: var(--border-radius-control);
   margin-top: 10px;
 }
 .lex-example [lang="ja"] {
@@ -326,7 +326,7 @@
 .lex-controls {
   margin-left: auto;
   display: flex;
-  gap: 8px;
+  gap: var(--gap-sm);
   align-items: center;
   font-size: 13px;
   color: var(--accent-text, #3365b2);

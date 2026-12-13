@@ -38,13 +38,13 @@
   gap: 10px;
 }
 .session-result article > div > span {
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   color: var(--muted-dark, #7182a0);
 }
 .session-result article .linkbtn { margin-left: auto; }
 #app .session-result article p { margin: 6px 0; color: var(--positive, #107557); }
 .session-result del { color: var(--negative, #a65444); }
-.session-result article small { color: var(--muted-dark, #626d80); font-size: 14px; }
+.session-result article small { color: var(--muted-dark, #626d80); font-size: var(--font-size-control); }
 .session-result article > div > span {
   flex: none;
   font-variant-numeric: tabular-nums;

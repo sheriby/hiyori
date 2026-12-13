@@ -58,6 +58,26 @@ const { chromium } = require("playwright");
     assert.equal(await scheme(), "dark");
     await choose("跟随系统");
     assert.equal(await scheme(), "light");
+    for (const colorScheme of ["light", "dark"]) {
+      await page.emulateMedia({ colorScheme });
+      await page.waitForFunction(mode => document.documentElement.dataset.theme === mode, colorScheme);
+      for (const [route, selector] of [
+        ["practice", ".daily-drill .primary"], ["kana", 'a[href^="#quiz/kana/"]'],
+        ["words", ".library-tools .primary"], ["grammar", ".library-tools .primary"],
+        ...(mobile ? [["lessons", '.library-tools a[href="#roadmap"]']] : []),
+      ]) {
+        await page.evaluate(route => location.hash = route, route);
+        const control = page.locator(selector).first();
+        await control.waitFor();
+        const appearance = await control.evaluate(el => {
+          const css = getComputedStyle(el);
+          return [css.backgroundImage, css.boxShadow, css.backgroundColor, css.color];
+        });
+        assert.deepEqual(appearance.slice(0, 2), ["none", "none"], route);
+        if (route === "lessons") assert.equal(appearance[2], "rgba(0, 0, 0, 0)");
+        else assert.deepEqual(appearance.slice(2), ["rgb(49, 107, 219)", "rgb(255, 255, 255)"], route);
+      }
+    }
     await page.evaluate(() => location.hash = "train/recall");
     const field = page.locator(".drill-input");
     await field.fill("あき");

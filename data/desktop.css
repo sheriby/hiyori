@@ -44,7 +44,7 @@
   display: block;
   width: 82px;
   aspect-ratio: 1;
-  border-radius: 12px;
+  border-radius: var(--border-radius-control);
   background-size: 300% 300%;
 }
 .desktop #results .tile:has(.lesson-cover) { padding-left: 114px; position: relative }
@@ -56,7 +56,7 @@
   .desktop .word-list {
     display: grid;
     grid-template-columns: repeat(2, minmax(0,1fr));
-    gap: 12px;
+    gap: var(--gap-md);
     background: transparent;
     border: 0;
     box-shadow: none;
@@ -118,7 +118,7 @@
     justify-content: start;
     gap: 14px;
     padding: 0 10px;
-    font-size: 16px;
+    font-size: var(--font-size-body);
   }
   .desktop .daily-drill + section .btn .icon:first-child { color: var(--blue) }
   .desktop .daily-drill + section .btn .icon:last-child { margin-left: auto; color: var(--muted-dark, #8496ad) }
@@ -135,7 +135,7 @@
   .desktop.study .narrow > .session-result {
     display: flex;
     flex-direction: column;
-    gap: 20px;
+    gap: var(--gap-xl);
   }
   .desktop .session-summary { overflow: auto; scrollbar-width: thin; padding-inline: 12px }
   .desktop .session-result .actions { flex: none; margin: 0 }
@@ -154,7 +154,7 @@
   }
   .desktop.study .titleline h1 { font-size: 22px }
   .desktop.study .drill:has(.drill-result) { padding-block: 20px }
-  .desktop.study .panel:has(.options) .feedback { border-radius: 12px; border: none }
+  .desktop.study .panel:has(.options) .feedback { border-radius: var(--border-radius-control); border: none }
 }
 
 @media (min-width: 900px) {

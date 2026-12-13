@@ -1,3 +1,20 @@
+:root {
+  --primary-fill: #316bdb;
+  --primary-hover: #235aba;
+  --font-size-caption: 12px;
+  --font-size-control: 14px;
+  --font-size-body: 16px;
+  --font-size-heading: 18px;
+  --border-radius-control: 12px;
+  --border-radius-action: 15px;
+  --border-radius-card: 21px;
+  --border-radius-pill: 24px;
+  --gap-xs: 4px;
+  --gap-sm: 8px;
+  --gap-md: 12px;
+  --gap-lg: 16px;
+  --gap-xl: 20px;
+}
 /* Light mode preserves platform-specific colours. Shared roles override them in dark mode. */
 :root[data-theme="dark"] {
   color-scheme: dark;
@@ -33,7 +50,7 @@
   --muted: var(--muted-dark);
   --dim: var(--muted-dark);
   --blue: var(--accent-text);
-  --primary-fill: #316bdb;
+  --primary-hover: #285fc9;
   --soft: var(--accent-soft);
 }
 :root[data-theme="dark"] .wordmark {
