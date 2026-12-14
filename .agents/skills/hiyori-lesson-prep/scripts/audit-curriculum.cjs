@@ -16,7 +16,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 function parseArgs(argv) {
-  const args = { dir: null, lessons: null, words: null, wordVar: null, ruby: false, calendar: null };
+  const args = { dir: null, lessons: null, words: null, wordVar: null, ruby: false, compile: false, calendar: null };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--dir") args.dir = argv[++i];
@@ -24,6 +24,7 @@ function parseArgs(argv) {
     else if (a === "--words") args.words = argv[++i];
     else if (a === "--var") args.wordVar = argv[++i];
     else if (a === "--ruby") args.ruby = true;
+    else if (a === "--compile") args.compile = true;
     else if (a === "--calendar") args.calendar = argv[++i];
     else if (a === "-h" || a === "--help") {
       console.log(
@@ -394,7 +395,8 @@ function main() {
   // 5. Optional Ruby pre-flight scan (extracts Japanese spans only, catches P0 mis-readings early)
   let rubyFlags = [];
   if (args.ruby) {
-    const rubyPath = path.resolve(process.cwd(), "scripts/n5-ruby.cjs");
+    const rubyV3Path = path.resolve(process.cwd(), "scripts/n5-ruby-v3.cjs");
+    const rubyPath = fs.existsSync(rubyV3Path) ? rubyV3Path : path.resolve(process.cwd(), "scripts/n5-ruby.cjs");
     if (fs.existsSync(rubyPath)) {
       const ruby = require(rubyPath);
       const candidates = new Set();
@@ -434,6 +436,25 @@ function main() {
       }
     } else {
       warnings.push("[RUBY] 未找到 scripts/n5-ruby.cjs，跳过注音预检");
+    }
+  }
+
+  // 6. Optional CoursePackage compile & schema verification
+  if (args.compile) {
+    const compilerPath = path.resolve(process.cwd(), "scripts/course-compiler.cjs");
+    if (fs.existsSync(compilerPath)) {
+      try {
+        const { compileLevel } = require(compilerPath);
+        compileLevel({
+          dir,
+          extraV2Path: path.resolve(process.cwd(), "docs/n5/v2/extra.md"),
+          lessonsPlanPath: path.resolve(process.cwd(), "docs/n5/v2/lessons.md"),
+        });
+      } catch (err) {
+        errors.push(`[COMPILE] CoursePackage 编译或 Schema 校验失败: ${err.message}`);
+      }
+    } else {
+      warnings.push("[COMPILE] 未找到 scripts/course-compiler.cjs，跳过编译校验");
     }
   }
 

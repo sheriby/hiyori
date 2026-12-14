@@ -1,4 +1,6 @@
-export { openProgress } from "./progress";
+export { openProgress, migrateV2ToV3 } from "./progress";
+export { validateCourse } from "./course-schema";
+export type { CoursePackage, CourseTheme, CourseLesson, CourseReview } from "./course-schema";
 export { theme } from "./theme";
 export * from "./drill";
 export * from "./platform";

@@ -8,6 +8,7 @@ function emptyProgress() {
   return {
     version: 2,
     stars: [] as string[], done: [] as number[], points: [] as number[], heard: [] as string[],
+    topics: [] as string[],
     skills: { hear: {}, recall: {} },
     review: {}, mistakes: {}, days: {}, groups: {}, grammarReview: {},
     daily: {}, sessions: {}, history: {},
@@ -224,4 +225,39 @@ export function openProgress(storage: () => Store, key: string, limits?: Catalog
       } catch { return false; }
     },
   };
+}
+
+// Carry over stable word/grammar/kana/activity records when moving from N5 v2 to N5 v3,
+// while isolating v2 broadcast-club lesson/section/sentence bookmarks.
+export function migrateV2ToV3(storage: () => Store, oldKey: string, newKey: string, limits?: Catalogue) {
+  try {
+    const store = storage();
+    if (store.getItem(newKey) !== null) return false;
+    const raw = store.getItem(oldKey);
+    if (!raw) return false;
+    const old = decode(raw);
+    if (!old) return false;
+    const next = {
+      ...old,
+      stars: old.stars.filter((id) => {
+        if (/^[wgx]/.test(id)) return !limits || validStar(id, limits);
+        const m = /^([lp])(\d+)/.exec(id);
+        if (!m) return false;
+        const ok = m[1] === "l" ? +m[2] >= 24 : +m[2] >= 96;
+        return ok && (!limits || validStar(id, limits));
+      }),
+      done: old.done.filter((i) => i >= 24 && (!limits || index(i, limits.l))),
+      groups: Object.fromEntries(
+        Object.entries(old.groups).filter(([id]) => +id >= 24),
+      ),
+      history: Object.fromEntries(
+        Object.entries(old.history).filter(([s]) => +s > 0),
+      ),
+      sessions: {},
+    };
+    store.setItem(newKey, encode(next));
+    return true;
+  } catch {
+    return false;
+  }
 }

@@ -68,15 +68,17 @@ function courseClips() {
     result.set(key, [spoken, spokenKana]);
   }
   sentence("demo", "こんにちは！今日は一緒に、図書館で勉強しませんか？");
+  const { n5WordOverrides } = require("../data/course-meta.js");
   for (const [level, offset] of Object.entries({
     N5: 0,
     N4: 1000,
     N3: 2000,
     N2: 5000,
   })) {
-    course[level + "_WORDS"].forEach(([word, kana], i) =>
-      result.set("w" + (offset + i), [word, kana]),
-    );
+    course[level + "_WORDS"].forEach(([word, kana], i) => {
+      const ov = level === "N5" && n5WordOverrides[i];
+      result.set("w" + (offset + i), ov ? [ov[0], ov[1]] : [word, kana]);
+    });
     course[level + "_GRAMMAR"].forEach((row, i) =>
       sentence("g" + (offset + i), row[3]),
     );

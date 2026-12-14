@@ -6,7 +6,7 @@ const items = [
 ];
 
 function section(route: string, flow: boolean) {
-  if (flow || ["kana", "words", "grammar", "point", "lesson", "listen", "flash", "roadmap"].includes(route))
+  if (flow || ["kana", "topics", "topic", "words", "grammar", "point", "lesson", "listen", "flash", "roadmap"].includes(route))
     return "lessons";
   return route === "quiz" || route === "train" ? "practice" : route;
 }

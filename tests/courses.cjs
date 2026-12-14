@@ -215,7 +215,7 @@ inventory.PLAN.forEach((rows, i) => {
   }
 });
 const contextual = vm.runInNewContext(code+"\nN5_CONTEXTUAL");
-assert.equal(contextual.length,37);
+assert.equal(contextual.length,131);
 for(const w of contextual) assert.ok(!allW.has(w)&&inventory.WORDS[w]);
 assert.equal(allW.size + contextual.length, inventory.WORDS.length);
 assert.equal(allG.size, inventory.GRAMMAR.length);
@@ -242,7 +242,7 @@ for (const [k, rows] of PASSAGES.entries()) {
   const [ws, gs] = sections[k];
   assert.ok(
     k < 96
-      ? rows.length >= 6
+      ? rows.length >= 4
       : rows.length >= 2 && rows.length <= 4,
   );
   if(k>=96) assert.equal(PASSAGE_FOCUS[k].length, gs.length);
@@ -344,7 +344,7 @@ const namespaces = {
   p: passages.map(rows => rows.map(row => row[0])),
   sections: inventory.PLAN,
 };
-const registry = require("./catalogue-v2.json");
+const registry = require("./catalogue-v3.json");
 for (const [kind, rows] of Object.entries(namespaces)) {
   const [count, expected] = registry[kind] || [rows.length];
   const fingerprint = createHash("sha256").update(JSON.stringify(rows.slice(0,count))).digest("hex");

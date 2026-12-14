@@ -1,0 +1,749 @@
+// Generic level manuscript compiler (themes, 6-section lessons, quizzes, unit reviews, word matrix).
+// Designed for N5 v3 and reusable for future N4/N3/N2 re-authored courses.
+const fs = require("node:fs");
+const path = require("node:path");
+const assert = require("node:assert/strict");
+
+const clean = (text) =>
+  String(text || "")
+    .replace(/\*\*/g, "")
+    .replace(/\\$/g, "")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .trim();
+
+const stripTicks = (text) =>
+  String(text || "")
+    .trim()
+    .replace(/^`+|`+$/g, "")
+    .replace(/`/g, "")
+    .trim();
+
+const parseTableRows = (text) =>
+  text
+    .split("\n")
+    .filter((line) => /^\|.*\|$/.test(line.trim()))
+    .filter((line) => !/^\|[\s:|-]+\|$/.test(line.trim()))
+    .map((line) =>
+      line
+        .trim()
+        .split("|")
+        .slice(1, -1)
+        .map((cell) => cell.trim()),
+    );
+
+function parseMaterials(text) {
+  const blocks = [];
+  let headings = [];
+  let lines = [];
+  const gloss = [];
+  const finish = () => {
+    if (!lines.length) return;
+    blocks.push({ headings, lines });
+    headings = [];
+    lines = [];
+  };
+  for (const raw of text.split("\n")) {
+    const line = raw.trim();
+    if (/^>?\s*\*?(?:阅读辅助注|随文注)\*?[:：]/.test(line)) {
+      finish();
+      gloss.push(
+        clean(line.replace(/^>\s*/, "").replace(/^\*?(?:阅读辅助注|随文注)\*?[:：]\s*/, "")),
+      );
+      continue;
+    }
+    if (/^\*\*(.+)\*\*$/.test(line)) {
+      finish();
+      headings.push(clean(line));
+    } else if (line.startsWith("> ")) {
+      const body = line.slice(2).replace(/\\$/, "").trim();
+      if (!body) {
+        finish();
+        continue;
+      }
+      if (/^\*(?:※|阅读辅助注|随文注)/.test(body)) {
+        if (/^\*(?:阅读辅助注|随文注)/.test(body)) {
+          gloss.push(clean(body.replace(/^\*?(?:阅读辅助注|随文注)\*?[:：]\s*/, "")));
+        } else {
+          lines.push(clean(body.replace(/^\*|\*$/g, "")));
+        }
+        continue;
+      }
+      if (body.startsWith("**") && !body.startsWith("**・")) {
+        const m = body.match(/^\*\*(.+?)\*\*(.*)$/);
+        if (m && !m[2].trim()) {
+          finish();
+          headings.push(clean(m[1]));
+          continue;
+        }
+      }
+      lines.push(clean(body));
+    } else if (line === ">") {
+      finish();
+    }
+  }
+  finish();
+  return { blocks, gloss };
+}
+
+function parseDialogueLines(body) {
+  const lines = [];
+  let inTable = false;
+  for (const raw of body.split("\n")) {
+    const line = raw.trim();
+    if (/^\|\s*人物\s*\|\s*(?:日语)?课文\s*\|/.test(line)) {
+      inTable = true;
+      continue;
+    }
+    if (inTable && !line.startsWith("|")) {
+      inTable = false;
+      continue;
+    }
+    if (!inTable || /^\|[\s:|-]+\|$/.test(line)) continue;
+    const cols = line
+      .split("|")
+      .slice(1, -1)
+      .map((s) => s.trim());
+    const [role, jp, zh] = cols;
+    // Skip non-spoken stage-direction rows like "*(六分後)* | — | —"
+    if (!jp || jp === "—" || /^\*\(/.test(role)) continue;
+    lines.push([role.replace(/（[^）]*）/g, "").trim(), jp, zh || ""]);
+  }
+  return lines;
+}
+
+function extractRuleExamples(text, dialogueLines) {
+  const examples = [];
+  for (const raw of text.split("\n")) {
+    const line = raw.trim();
+    const m = line.match(/^-\s+(.+?)／(.+)$/);
+    if (m && /[ぁ-んァ-ヶ]/.test(m[1]) && !/[的是在有和了把被将给让请]/.test(m[1])) {
+      examples.push([clean(stripTicks(m[1])), clean(m[2])]);
+    }
+  }
+  if (!examples.length) {
+    // Extract embedded Japanese example phrases from backticks or quotes.
+    for (const m of text.matchAll(/(?:`([^`]+)`|「([^」]+)」)(?:（([^）]+)）)?/g)) {
+      const jp = (m[1] || m[2] || "").trim();
+      if (
+        jp.length >= 3 &&
+        /[ぁ-んァ-ヶ]/.test(jp) &&
+        !/[〜→↔／]|^[ぁ-んァ-ヶ]+形$|^[A-Z]/.test(jp) &&
+        !/[的是在有和了把被将给让请]/.test(jp)
+      ) {
+        const matchLine = dialogueLines.find(([, dJp]) => dJp.includes(jp));
+        const zh = m[3] && /[一-龯]/.test(m[3]) ? clean(m[3]) : matchLine ? matchLine[2] : "";
+        if (!examples.some(([e]) => e === jp)) examples.push([jp, zh]);
+        if (examples.length >= 2) break;
+      }
+    }
+  }
+  if (!examples.length && dialogueLines.length) {
+    examples.push([dialogueLines[0][1], dialogueLines[0][2]]);
+  }
+  return examples;
+}
+
+function parseRulePage(tabRaw, bodyText, dialogueLines) {
+  const cleanedBody = bodyText
+    .replace(/^盲听时[\s\S]*$/m, "")
+    .replace(/^完成\s*\[.+$/gm, "")
+    .trim();
+  const examples = extractRuleExamples(cleanedBody, dialogueLines);
+  const table = parseTableRows(cleanedBody);
+  const notes = [];
+  for (const raw of cleanedBody.split("\n")) {
+    const line = raw.trim();
+    if (!line || line.startsWith("|") || line === "---") continue;
+    if (/^-\s+.+?／.+$/.test(line)) continue;
+    const text = clean(line.replace(/^-\s+/, "").replace(/^>\s*/, ""));
+    if (text) notes.push(text);
+  }
+  return { tab: clean(tabRaw), notes, examples, table };
+}
+
+function parseRules(part, dialogueLines) {
+  if (/^### 精讲\s*$/m.test(part)) {
+    const block = part.split(/^### 精讲\s*$/m)[1].split(/^### 盲听/m)[0].trim();
+    const items = block.split(/^(?=\d+\.\s+\*\*)/m).filter((s) => s.trim());
+    return items.map((item) => {
+      const [head, ...rest] = item.trim().split("\n");
+      const titleMatch = head.match(/^\d+\.\s+\*\*(.+?)\*\*(.*)$/);
+      const tab = titleMatch ? titleMatch[1] : head.replace(/^\d+\.\s+/, "");
+      const leadTail = titleMatch && titleMatch[2].trim() ? clean(titleMatch[2]) : "";
+      const body = (leadTail ? leadTail + "\n" : "") + rest.join("\n");
+      return parseRulePage(tab, body, dialogueLines);
+    });
+  }
+  const pages = part.split(/^### /m).slice(1);
+  return pages.map((page) => {
+    const [tab, ...rest] = page.trim().split("\n");
+    return parseRulePage(tab, rest.join("\n"), dialogueLines);
+  });
+}
+
+function parseReading(readingPart, lessonId) {
+  const title = readingPart.split("\n")[0].trim();
+  const [, articleAndRest] = readingPart.split(/^### 阅读课文\s*$/m);
+  assert(articleAndRest, `${lessonId}.5 缺少阅读课文`);
+  const [articleRaw, qAndK] = articleAndRest.split(/^### 阅读理解\s*$/m);
+  assert(qAndK, `${lessonId}.5 缺少阅读理解`);
+  const [qsRaw, keysRaw] = qAndK.split(/^### 阅读精讲[^\n]*\n/m);
+  assert(keysRaw, `${lessonId}.5 缺少阅读精讲`);
+
+  const { blocks, gloss } = parseMaterials(articleRaw);
+  assert(blocks.length > 0, `${lessonId}.5 阅读材料为空`);
+
+  const qMatches = [...qsRaw.matchAll(/^(\d)\.\s+(.+)$/gm)];
+  assert.equal(qMatches.length, 3, `${lessonId}.5 阅读题数量应为 3`);
+
+  const kBlocks = keysRaw
+    .split(/^> \*\*解锁译文/m)[0]
+    .trim()
+    .split(/^(?=\d\.\s+\*\*)/m)
+    .filter((s) => s.trim());
+  assert.equal(kBlocks.length, 3, `${lessonId}.5 阅读精讲数量应为 3`);
+
+  const transMatch = keysRaw.match(/^> \*\*解锁译文[^：]*\*\*：(.+)$/m);
+  const translation = transMatch ? clean(transMatch[1]) : "";
+
+  const questions = qMatches.map((m, idx) => {
+    const line = m[2].trim();
+    const parts = line.split(/[　 ]+(?=[ABCD] )/);
+    const promptRaw = parts[0].trim();
+    const options = parts.slice(1).map((opt) => stripTicks(opt.replace(/^[ABCD]\s+/, "")));
+    assert(options.length >= 3 && options.length <= 4, `${lessonId}.5 Q${idx + 1} 选项数异常`);
+
+    const kb = kBlocks[idx];
+    const ansMatch = kb.match(/^\d\.\s+\*\*([ABCD])（([\s\S]*?)）\*\*/);
+    assert(ansMatch, `${lessonId}.5 精讲 ${idx + 1} 缺少正解`);
+    const answer = "ABCD".indexOf(ansMatch[1]);
+    assert(answer >= 0 && answer < options.length, `${lessonId}.5 精讲 ${idx + 1} 正解越界`);
+
+    const evMatch = kb.match(/-\s+\*\*证据与拆解\*\*[：:](.+)/);
+    const errMatch = kb.match(/-\s+\*\*排错\*\*[：:](.+)/);
+    const breakdown = evMatch ? clean(evMatch[1]) : "";
+    const distractors = errMatch ? clean(errMatch[1]) : "";
+    const why = [breakdown, distractors].filter(Boolean).join(" ");
+
+    return {
+      ask: clean(promptRaw),
+      options,
+      answer,
+      why,
+      breakdown,
+      distractors,
+    };
+  });
+
+  return { title, blocks, gloss, questions, translation };
+}
+
+function parseSpeaking(speakingPart, lessonId) {
+  const title = speakingPart.split("\n")[0].trim();
+  const [turnsRaw, keysRaw] = speakingPart.split(/^### 选后精讲[^\n]*\n/m);
+  assert(keysRaw, `${lessonId}.6 缺少选后精讲`);
+
+  const turnBlocks = turnsRaw.split(/^### 第 \d 轮\s*$/m).slice(1);
+  assert.equal(turnBlocks.length, 3, `${lessonId}.6 接话轮数应为 3`);
+
+  const keyBlocks = keysRaw
+    .split(/^> \*\*换词练参考/m)[0]
+    .trim()
+    .split(/^(?=\d\.\s+\*\*正解)/m)
+    .filter((s) => s.trim());
+  assert.equal(keyBlocks.length, 3, `${lessonId}.6 选后精讲轮数应为 3`);
+
+  const drillRefMatch = keysRaw.match(/^> \*\*换词练参考[^：]*\*\*：(.+)$/m);
+  const drillAnswers = drillRefMatch
+    ? drillRefMatch[1]
+        .split(/\s*[｜|]\s*/)
+        .map((s) => stripTicks(s.replace(/^\d+\.\s*/, "")))
+    : [];
+
+  const turns = turnBlocks.map((tb, idx) => {
+    const oppMatch = tb.match(/-\s+\*\*对方（([^）]+)）\*\*[：:](.+)/);
+    const taskMatch = tb.match(/-\s+\*\*事实与任务\*\*[：:](.+)/);
+    const optMatch = tb.match(/-\s+\*\*选项\*\*[：:](.+)/);
+    assert(oppMatch && taskMatch && optMatch, `${lessonId}.6 第 ${idx + 1} 轮结构不完整`);
+
+    const role = oppMatch[1].trim();
+    const ask = clean(stripTicks(oppMatch[2]));
+    const task = clean(taskMatch[1]);
+    const options = optMatch[1]
+      .trim()
+      .split(/[　 ]+(?=[ABC] )/)
+      .map((s) => stripTicks(s.replace(/^[ABC]\s+/, "")));
+    assert.equal(options.length, 3, `${lessonId}.6 第 ${idx + 1} 轮应有 3 个选项`);
+
+    const kb = keyBlocks[idx];
+    const ansMatch = kb.match(/^\d\.\s+\*\*正解 ([ABC])\*\*(?:（等价[：:](.+?)）)?/);
+    assert(ansMatch, `${lessonId}.6 精讲 ${idx + 1} 缺少正解`);
+    const answer = "ABC".indexOf(ansMatch[1]);
+    const alt = ansMatch[2] ? clean(ansMatch[2]) : "";
+    const tipMatch = kb.match(/-\s+\*\*要点\*\*[：:](.+)/);
+    const drillMatch = kb.match(/-\s+\*\*换词练\*\*[：:](.+)/);
+
+    return {
+      role,
+      ask,
+      task,
+      options,
+      answer,
+      answerText: options[answer],
+      alt,
+      tip: tipMatch ? clean(tipMatch[1]) : "",
+      drill: drillMatch ? clean(drillMatch[1]) : "",
+      drillAnswer: drillAnswers[idx] || "",
+    };
+  });
+
+  return { title, turns };
+}
+
+function parseAudioTurns(script, label) {
+  const cleaned = script.trim();
+  const turns = [];
+  let i = 0;
+  while (i < cleaned.length) {
+    while (i < cleaned.length && /\s/.test(cleaned[i])) i++;
+    if (i >= cleaned.length) break;
+    const open = cleaned.indexOf("「", i);
+    assert(open > i, `${label} 音频脚本缺少说话人: ${cleaned.slice(i)}`);
+    const role = cleaned.slice(i, open).trim();
+    let depth = 1;
+    let j = open + 1;
+    while (j < cleaned.length && depth > 0) {
+      if (cleaned[j] === "「") depth++;
+      else if (cleaned[j] === "」") depth--;
+      j++;
+    }
+    assert.equal(depth, 0, `${label} 音频脚本引号未闭合: ${cleaned}`);
+    const jp = cleaned.slice(open + 1, j - 1).trim();
+    assert(jp, `${label} 音频脚本空台词`);
+    turns.push({ role, jp });
+    i = j;
+  }
+  assert(turns.length > 0, `${label} 音频脚本解析失败: ${cleaned}`);
+  return turns;
+}
+
+function parseQuiz(lessonId, quizText) {
+  const [student, teacher] = quizText.split(/^## 教师页[^\n]*\n/m);
+  assert(teacher, `${lessonId}-quiz 缺少教师页`);
+
+  // 1. Parse all 8 audio scripts (4 section + 4 exam)
+  const audioMap = new Map();
+  for (const m of teacher.matchAll(/^- \*\*([^*]+)\*\*[　 ]+(.+)$/gm)) {
+    const key = m[1].trim();
+    audioMap.set(key, parseAudioTurns(m[2], `${lessonId} ${key}`));
+  }
+
+  // 2. Parse section answer matrix (8 rows x 4 sections)
+  const secAnsBlock = teacher.split(/^### 分节小测/m)[1].split(/^### 整课测验/m)[0];
+  const secAnsRows = parseTableRows(secAnsBlock).filter(([no]) => /^\d\d$/.test(no));
+  assert.equal(secAnsRows.length, 8, `${lessonId}-quiz 分节答案矩阵应为 8 行`);
+
+  const sectionSets = [];
+  for (let s = 1; s <= 4; s++) {
+    const secKey = `${lessonId}.${s}`;
+    const secRe = new RegExp(`^## ${lessonId}\\.${s} 小测([\\s\\S]*?)(?=^## )`, "m");
+    const m = student.match(secRe);
+    assert(m, `${lessonId}-quiz 缺少 ${secKey} 小测`);
+    const qRows = parseTableRows(m[1]).filter(([no]) => /^\d\d$/.test(no));
+    assert.equal(qRows.length, 8, `${secKey} 应有 8 题`);
+
+    const questions = qRows.map(([no, ask, ...opts], idx) => {
+      const options = opts.map(stripTicks);
+      const cell = secAnsRows[idx][s];
+      const am = cell.match(/^\*\*([ABCD])\*\*\s*(.+)$/);
+      assert(am, `${secKey}-${no} 答案解析格式错误: ${cell}`);
+      const answer = "ABCD".indexOf(am[1]);
+      assert(answer >= 0 && answer < options.length, `${secKey}-${no} 正解越界`);
+      const turns = no === "07" ? audioMap.get(`${secKey}-07`) : undefined;
+      if (no === "07") assert(turns, `${secKey}-07 缺少听力脚本`);
+      return { ask: clean(ask), options, answer, why: clean(am[2]), turns };
+    });
+    sectionSets.push({ questions });
+  }
+
+  // 3. Parse exam (20 questions + reading material blocks)
+  const examPart = student.split(/^## 整课测验[^\n]*\n/m)[1];
+  assert(examPart, `${lessonId}-quiz 缺少整课测验`);
+  const examBlocksRaw = examPart.split(/^### 13～16/m)[0];
+  const { blocks: rawBlocks, gloss } = parseMaterials(examBlocksRaw);
+  // Drop the top intro blockquote ("共 20 题...")
+  const blocks = rawBlocks.filter(
+    (b) => !(b.lines.length === 1 && /^共\s*20\s*题/.test(b.lines[0])),
+  );
+  assert(blocks.length > 0, `${lessonId}-quiz 整课测验缺少阅读材料`);
+
+  const examRows = parseTableRows(examPart).filter(([no]) => /^\d\d$/.test(no));
+  assert.equal(examRows.length, 20, `${lessonId}-quiz 整课测验应为 20 题`);
+
+  const examAnsBlock = teacher.split(/^### 整课测验/m)[1];
+  const examAnsRows = parseTableRows(examAnsBlock).filter(([no]) => /^\d\d$/.test(no));
+  assert.equal(examAnsRows.length, 20, `${lessonId}-quiz 整课答案应为 20 行`);
+
+  const examQuestions = examRows.map(([no, ask, ...opts], idx) => {
+    const options = opts.map(stripTicks);
+    const [, ansCell, whyCell] = examAnsRows[idx];
+    const am = ansCell.match(/^\*\*([ABCD])\*\*/);
+    assert(am, `${lessonId} 整课 ${no} 答案格式错误: ${ansCell}`);
+    const answer = "ABCD".indexOf(am[1]);
+    assert(answer >= 0 && answer < options.length, `${lessonId} 整课 ${no} 正解越界`);
+    const turns = +no >= 13 && +no <= 16 ? audioMap.get(`整课 ${no}`) : undefined;
+    if (+no >= 13 && +no <= 16) assert(turns, `${lessonId} 整课 ${no} 缺少听力脚本`);
+    return { ask: clean(ask), options, answer, why: clean(whyCell), turns };
+  });
+
+  return { sections: sectionSets, exam: { blocks, gloss, questions: examQuestions } };
+}
+
+function parseReview(id, reviewText) {
+  const title = reviewText.split("\n")[0].replace(/^#\s*R\d+[　 ]+/, "").trim();
+  const [student, teacher] = reviewText.split(/^## 教师页[^\n]*\n/m);
+  assert(teacher, `${id} 缺少教师页`);
+
+  // Reading material blocks (exclude top intro blockquote)
+  const { blocks: rawBlocks, gloss } = parseMaterials(student);
+  const blocks = rawBlocks.filter(
+    (b) =>
+      !(
+        b.headings.length === 0 &&
+        b.lines.length === 1 &&
+        /(?:范围|先遮住底部|第 07)/.test(b.lines[0])
+      ),
+  );
+  assert(blocks.length > 0, `${id} 缺少阅读材料`);
+
+  // Audio scripts (09, 10)
+  const audioMap = new Map();
+  for (const m of teacher.matchAll(/^- \*\*代读 (\d\d)\*\*[　 ]+(.+)$/gm)) {
+    audioMap.set(m[1], parseAudioTurns(m[2], `${id} 代读 ${m[1]}`));
+  }
+
+  // Answers (01..12)
+  const ansRows = parseTableRows(teacher).filter(([no]) => /^\d\d$/.test(no));
+  assert.equal(ansRows.length, 12, `${id} 答案应为 12 行`);
+  const ansMap = new Map(
+    ansRows.map(([no, ansCell, why]) => {
+      const am = ansCell.match(/^\*\*([ABCD])\*\*/);
+      assert(am, `${id}-${no} 答案格式错误`);
+      return [no, { answer: "ABCD".indexOf(am[1]), why: clean(why) }];
+    }),
+  );
+
+  // Questions: table rows + optional block-formatted Q11 (R7/R8)
+  const qMap = new Map();
+  for (const [no, ask, ...opts] of parseTableRows(student).filter(([no]) => /^\d\d$/.test(no))) {
+    qMap.set(no, { ask: clean(ask), options: opts.map(stripTicks) });
+  }
+  if (!qMap.has("11")) {
+    const q11Match = student.match(/^## 11[　 ][^\n]*\n([\s\S]*?)(?=^---|\n## 12)/m);
+    assert(q11Match, `${id} 缺少第 11 题`);
+    const q11 = q11Match[1];
+    const opp = q11.match(/-\s+\*\*对方（([^）]+)）\*\*[：:](.+)/);
+    const task = q11.match(/-\s+\*\*事实与任务\*\*[：:](.+)/);
+    const opts = [...q11.matchAll(/^\s*-\s+[ABC]\s+(.+)$/gm)].map((m) => stripTicks(m[1]));
+    assert(opp && task && opts.length === 3, `${id} 第 11 题块格式不完整`);
+    qMap.set("11", {
+      ask: `${opp[1].trim()}问「${clean(opp[2])}」。${clean(task[1])}`,
+      options: opts,
+    });
+  }
+
+  const questions = Array.from({ length: 12 }, (_, idx) => {
+    const no = String(idx + 1).padStart(2, "0");
+    const q = qMap.get(no);
+    const a = ansMap.get(no);
+    assert(q && a, `${id} 缺少第 ${no} 题或答案`);
+    assert(a.answer >= 0 && a.answer < q.options.length, `${id}-${no} 正解越界`);
+    const turns = no === "09" || no === "10" ? audioMap.get(no) : undefined;
+    if (no === "09" || no === "10") assert(turns, `${id}-${no} 缺少听力脚本`);
+    return { ask: q.ask, options: q.options, answer: a.answer, why: a.why, turns };
+  });
+
+  return { title, blocks, gloss, questions };
+}
+
+function parseThemeBlocks(text) {
+  const blocks = [];
+  let tableRows = [];
+  let listItems = [];
+  const flushTable = () => {
+    if (tableRows.length) {
+      blocks.push({ type: "table", rows: tableRows });
+      tableRows = [];
+    }
+  };
+  const flushList = () => {
+    if (listItems.length) {
+      blocks.push({ type: "list", items: listItems });
+      listItems = [];
+    }
+  };
+  for (const raw of text.split("\n")) {
+    const line = raw.trim();
+    if (!line || line === "---") {
+      flushTable();
+      flushList();
+      continue;
+    }
+    if (/^\|.*\|$/.test(line)) {
+      flushList();
+      if (!/^\|[\s:|-]+\|$/.test(line)) {
+        tableRows.push(
+          line
+            .split("|")
+            .slice(1, -1)
+            .map((c) => clean(c)),
+        );
+      }
+      continue;
+    }
+    flushTable();
+    if (/^####\s+/.test(line)) {
+      flushList();
+      blocks.push({ type: "heading", text: clean(line.replace(/^####\s+/, "")) });
+    } else if (line.startsWith("- ")) {
+      listItems.push(clean(line.slice(2)));
+    } else if (line.startsWith("> ")) {
+      flushList();
+      blocks.push({ type: "callout", text: clean(line.slice(2)) });
+    } else {
+      flushList();
+      blocks.push({ type: "note", text: clean(line) });
+    }
+  }
+  flushTable();
+  flushList();
+  return blocks;
+}
+
+function extractThemeClips(blocks) {
+  const clips = [];
+  const seen = new Set();
+  const push = (jp, zh = "") => {
+    const t = jp.replace(/<br>/g, " ").replace(/\*+/g, "").trim();
+    if (!t || seen.has(t) || !/[ぁ-んァ-ヶ一-龯]/.test(t)) return;
+    if (/[的是在有和了把被将给让请]/.test(t)) return;
+    if (/^[〜→・\s]+$|^[一-龯ぁ-ん]+形$|^[0-9\s]+$/.test(t)) return;
+    seen.add(t);
+    clips.push([t, zh.replace(/<br>/g, " ").trim()]);
+  };
+  for (const b of blocks) {
+    if (b.type !== "table" || b.rows.length < 2) continue;
+    const header = b.rows[0];
+    // Horizontal kana tables (e.g., 月曜日..日曜日 / 一月..六月 / 一歳..二十歳 / 一つ..五つ / 一杯..五杯)
+    if (header.every((h) => /[ぁ-んァ-ヶ一-龯]/.test(h)) && b.rows.length === 2 && b.rows[1].every((c) => /^[ぁ-んー]+$/.test(c))) {
+      header.forEach((h, i) => push(h.replace(/（[^）]*）/g, "").trim(), b.rows[1][i]));
+      continue;
+    }
+    const exCol = header.findIndex((h) => /^示例$/.test(h));
+    if (exCol >= 0) {
+      for (const row of b.rows.slice(1)) {
+        const raw = row[exCol].split(/<br>|／/)[0].replace(/（[^）]*）/g, "").replace(/\*[^*]*\*/g, "").trim();
+        if (raw && /[ぁ-んァ-ヶ]/.test(raw) && !/[〜→]/.test(raw)) push(raw, row[1] || "");
+      }
+      continue;
+    }
+    if (/^(?:日语|例子|时刻|分钟)$/.test(header[0])) {
+      for (const row of b.rows.slice(1)) {
+        const cell = row[0].replace(/（[^）]*）/g, "").trim();
+        if (cell && !/[／↔→〜]/.test(cell)) push(cell, row[2] || row[1] || "");
+        if (clips.length >= 10) break;
+      }
+      continue;
+    }
+    if (header.some((h) => /自动词/.test(h))) {
+      for (const row of b.rows.slice(1)) {
+        for (const col of [1, 2]) {
+          const m = (row[col] || "").match(/[　 ]([^\s（()）]+(?:ます|ています))/);
+          if (m) push(m[1], row[0]);
+        }
+      }
+    }
+  }
+  return clips.slice(0, 10);
+}
+
+function parseThemes(themesText) {
+  const parts = themesText.split(/^## 专题 0(\d) 明细：/m).slice(1);
+  assert.equal(parts.length, 14, "themes.md 应包含 7 个专题");
+  const themes = [];
+  for (let i = 0; i < parts.length; i += 2) {
+    const num = Number(parts[i]);
+    const body = parts[i + 1];
+    const [headLine, ...rest] = body.split("\n");
+    const title = headLine.replace(/（第 \d 单元前）/, "").trim();
+    const restText = rest.join("\n");
+    const [contentRaw, quizRaw] = restText.split(/^### (?:\d\. )?专题 0\d 即时速练[^\n]*\n/m);
+    assert(quizRaw, `专题 0${num} 缺少即时速练`);
+
+    const introLines = [];
+    const contentBody = contentRaw
+      .split("\n")
+      .filter((l) => {
+        if (!introLines.closed && l.startsWith("> ")) {
+          introLines.push(clean(l.slice(2)));
+          return false;
+        }
+        if (l.startsWith("### ")) introLines.closed = true;
+        return true;
+      })
+      .join("\n");
+
+    const pageParts = contentBody.split(/^### /m).slice(1);
+    const pages = pageParts.map((pp) => {
+      const [pTitle, ...pRest] = pp.trim().split("\n");
+      const blocks = parseThemeBlocks(pRest.join("\n"));
+      const clips = extractThemeClips(blocks);
+      return { title: clean(pTitle), blocks, clips };
+    });
+
+    const [qTableRaw, ansRaw] = quizRaw.split(/^#### 速练答案[^\n]*\n/m);
+    const qRows = parseTableRows(qTableRaw).filter(([no]) => /^0\d$/.test(no));
+    const ansMatches = [...ansRaw.matchAll(/^(\d)\.\s+\*\*([ABC])（([^）]+)）\*\*[：:](.+)$/gm)];
+    assert.equal(qRows.length, 6, `专题 0${num} 速练应为 6 题`);
+    assert.equal(ansMatches.length, 6, `专题 0${num} 速练答案应为 6 题`);
+
+    const quiz = qRows.map(([, ask, ...opts], idx) => {
+      const options = opts.map(stripTicks);
+      const answer = "ABC".indexOf(ansMatches[idx][2]);
+      assert(answer >= 0 && answer < options.length, `专题 0${num} 速练 ${idx + 1} 正解越界`);
+      return { ask: clean(ask), options, answer, why: clean(ansMatches[idx][4]) };
+    });
+
+    themes.push({
+      id: "T" + String(num).padStart(2, "0"),
+      unit: num - 1,
+      title,
+      summary: introLines.join(" "),
+      pages,
+      quiz,
+    });
+  }
+  return themes;
+}
+
+function parseWordsMatrix(wordsText, extraV2Text) {
+  // Preserve immutable X001..X142 slots from extra.md + append X143..X152 from v3 words.md
+  const extraMap = new Map();
+  for (const row of parseTableRows(extraV2Text)) {
+    if (/^X\d{3}$/.test(row[0])) {
+      extraMap.set(row[0], { id: row[0], jp: row[2], kana: row[3], zh: row[4] });
+    }
+  }
+  for (const m of wordsText.matchAll(
+    /^\| `(X1[4-9]\d|X[2-9]\d{2})` \| ([^|]+) \| ([^|]+) \| ([^|]+) \| ([^|]+) \|/gm,
+  )) {
+    extraMap.set(m[1], { id: m[1], jp: m[3].trim(), kana: m[4].trim(), zh: m[5].trim() });
+  }
+  const extra = [...extraMap.values()].sort(
+    (a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1)),
+  );
+
+  const sections = new Map();
+  for (const m of wordsText.matchAll(
+    /^\| \*\*(\d\d\.\d)\*\* \| ([^|]+) \| ([^|]+) \| ([^|]+) \|$/gm,
+  )) {
+    const key = m[1];
+    const words = m[3].match(/[WX]\d{3}/g) || [];
+    const gloss = m[4].match(/[WX]\d{3}/g) || [];
+    sections.set(key, { words, gloss });
+  }
+  assert.equal(sections.size, 96, "words.md 应包含 96 个课节词表行");
+  return { extra, sections };
+}
+
+function compileLevel({ dir, extraV2Path, lessonsPlanPath, lessonCount = 24, reviewCount = 8 }) {
+  const read = (file) => fs.readFileSync(path.join(dir, file), "utf8");
+  const themes = parseThemes(read("themes.md"));
+  const { extra, sections: wordMatrix } = parseWordsMatrix(
+    read("words.md"),
+    fs.readFileSync(extraV2Path, "utf8"),
+  );
+
+  // Reuse stable G00–G80 / A1–A27 syllabus IDs per section from lessons plan
+  const planRows = parseTableRows(fs.readFileSync(lessonsPlanPath, "utf8")).filter(([k]) =>
+    /^\d\d\.\d /.test(k),
+  );
+  const plan = new Map(
+    planRows.map(([key, goal, forms]) => [
+      key.split(" ")[0],
+      { goal, grammar: forms.match(/[GA]\d+/g) || [] },
+    ]),
+  );
+
+  const lessons = Array.from({ length: lessonCount }, (_, i) => {
+    const id = String(i + 1).padStart(2, "0");
+    const md = read(`${id}.md`);
+    const quizMd = read(`${id}-quiz.md`);
+    const [intro, ...parts] = md.split(/^## \d\d\.\d[　 ]/m);
+    assert.equal(parts.length, 6, `${id}.md 应包含 6 个小节`);
+    const quiz = parseQuiz(id, quizMd);
+    const lessonTitle = intro.split("\n")[0].replace(/^#\s*\d\d[　 ]+/, "").trim();
+    const unit = Math.floor(i / 3);
+
+    const dialogues = parts.slice(0, 4).map((part, n) => {
+      const key = `${id}.${n + 1}`;
+      const secTitle = part.split("\n")[0].trim();
+      const body = part.split(/^### (?:精讲|[^词课])/m)[0];
+      const lines = parseDialogueLines(part);
+      assert(lines.length >= 2, `${key} 对话行数不足`);
+      const rules = parseRules(part, lines);
+      assert(rules.length >= 1, `${key} 缺少精讲`);
+
+      const sceneMatch = part.match(/^>?\s*\*\*场记\*\*[　 ：:]+(.+)$/m);
+      const themeMatch = part.match(/^>?\s*\*\*回看专题\*\*[　 ：:]+(.+)$/m);
+      const topics = [];
+      for (const line of body.split("\n")) {
+        const t = line.trim();
+        if (/^>?\s*\*\*(?:随句听懂|回看专题)\*\*/.test(t) || /^>?\s*\*随文注\*/.test(t)) {
+          topics.push(clean(t.replace(/^>\s*/, "")));
+        }
+      }
+
+      const wm = wordMatrix.get(key);
+      assert(wm, `${key} 缺少词表映射`);
+      const pl = plan.get(key) || { goal: secTitle, grammar: [] };
+
+      return {
+        title: secTitle,
+        goal: pl.goal,
+        grammar: pl.grammar,
+        sceneNote: sceneMatch ? clean(sceneMatch[1]) : "",
+        themeRef: themeMatch ? { unit: unit < 7 ? unit : null, note: clean(themeMatch[1]) } : null,
+        topics,
+        lines,
+        rules,
+        words: wm.words,
+        gloss: wm.gloss,
+        questions: quiz.sections[n].questions,
+      };
+    });
+
+    return {
+      title: lessonTitle,
+      unit,
+      themeUnit: unit < 7 ? unit : null,
+      dialogues,
+      reading: parseReading(parts[4], id),
+      speaking: parseSpeaking(parts[5], id),
+      exam: quiz.exam,
+    };
+  });
+
+  const reviews = Array.from({ length: reviewCount }, (_, i) => {
+    const id = "R" + (i + 1);
+    return parseReview(id, read(`${id}.md`));
+  });
+
+  const pkg = { themes, lessons, reviews, extra };
+  const { validateCourse } = require("../core/course-schema.ts");
+  const schemaErrors = validateCourse(pkg);
+  assert.equal(schemaErrors.length, 0, "CoursePackage schema validation failed:\n" + schemaErrors.join("\n"));
+  return pkg;
+}
+
+module.exports = { compileLevel, parseThemes, parseQuiz, parseReview };
