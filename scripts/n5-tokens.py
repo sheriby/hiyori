@@ -68,6 +68,14 @@ const rows=vm.runInNewContext(code+`
  }
  for(const section of STORIES){
    for(const rule of section.rules||[])for(const [jp] of rule.examples)out.push(jp);
+   for(const t of section.tasks||[]){
+     if(t.options)out.push(...t.options);
+     if(t.drillAnswer)out.push(t.drillAnswer);
+   }
+ }
+ for(const theme of (typeof N5_THEMES!=="undefined"?N5_THEMES:[])){
+   for(const p of theme.pages||[])for(const c of p.clips||[])out.push(c.jp);
+   for(const q of theme.quiz||[])out.push(q.ask,...q.options);
  }
  for(const paper of [...N5_PAPERS,...N5_REVIEWS,...STORIES.filter(s=>s.rules).map(s=>({questions:s.tasks}))]){
    for(const q of paper.questions)out.push(q.ask,...q.options,...(q.turns||[]).map(t=>t.jp));

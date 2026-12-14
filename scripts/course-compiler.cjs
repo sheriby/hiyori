@@ -18,6 +18,18 @@ const stripTicks = (text) =>
     .replace(/`/g, "")
     .trim();
 
+const cleanJp = (text) =>
+  clean(text)
+    // Convert "*(※ ...)*" Japanese footnotes to clean "※..."
+    .replace(/^\*\(\s*(※[^)]+)\)\*$/g, "$1")
+    // Strip inline Chinese stage directions like "*(坐下开动)* " from spoken Japanese
+    .replace(/\*\([^)]*\)\*\s*/g, "")
+    // Strip inline Chinese gloss parens inside Japanese lines
+    .replace(/（(?:展区|装在[^）]*|怎么|在找什么)）/g, "")
+    // Replace ASCII spaces with full-width Japanese spaces so MeCab token offsets align 1:1
+    .replace(/ +/g, "　")
+    .trim();
+
 const parseTableRows = (text) =>
   text
     .split("\n")
@@ -60,11 +72,11 @@ function parseMaterials(text) {
         finish();
         continue;
       }
-      if (/^\*(?:※|阅读辅助注|随文注)/.test(body)) {
-        if (/^\*(?:阅读辅助注|随文注)/.test(body)) {
-          gloss.push(clean(body.replace(/^\*?(?:阅读辅助注|随文注)\*?[:：]\s*/, "")));
+      if (/^\*\(?(?:※|阅读辅助注|随文注)/.test(body)) {
+        if (/^\*\(?(?:阅读辅助注|随文注)/.test(body)) {
+          gloss.push(clean(body.replace(/^\*\(?/, "").replace(/\)?\*$/, "").replace(/^(?:阅读辅助注|随文注)[:：]\s*/, "")));
         } else {
-          lines.push(clean(body.replace(/^\*|\*$/g, "")));
+          lines.push(cleanJp(body));
         }
         continue;
       }
@@ -76,7 +88,8 @@ function parseMaterials(text) {
           continue;
         }
       }
-      lines.push(clean(body));
+      const jpLine = cleanJp(body);
+      if (jpLine) lines.push(jpLine);
     } else if (line === ">") {
       finish();
     }
@@ -103,7 +116,8 @@ function parseDialogueLines(body) {
       .split("|")
       .slice(1, -1)
       .map((s) => s.trim());
-    const [role, jp, zh] = cols;
+    const [role, jpRaw, zh] = cols;
+    const jp = cleanJp(jpRaw);
     // Skip non-spoken stage-direction rows like "*(六分後)* | — | —"
     if (!jp || jp === "—" || /^\*\(/.test(role)) continue;
     lines.push([role.replace(/（[^）]*）/g, "").trim(), jp, zh || ""]);
@@ -113,23 +127,31 @@ function parseDialogueLines(body) {
 
 function extractRuleExamples(text, dialogueLines) {
   const examples = [];
+  const cleanEx = (s) =>
+    clean(stripTicks(s))
+      .replace(/^\*?[^：:]*[：:]\s*/, "")
+      .replace(/（[^）]*）/g, "")
+      .replace(/^\*|\*$/g, "")
+      .trim();
+  const validJp = (s) =>
+    s.length >= 3 &&
+    /[ぁ-んァ-ヶ]/.test(s) &&
+    !/[＋〜→↔／]|^[ぁ-んァ-ヶ]+形$|^[A-Z]/.test(s) &&
+    !/[的是在有和了把被将给让请时刻词形类句组选对语动称处项单双与变铁律须]/.test(s);
+
   for (const raw of text.split("\n")) {
     const line = raw.trim();
     const m = line.match(/^-\s+(.+?)／(.+)$/);
-    if (m && /[ぁ-んァ-ヶ]/.test(m[1]) && !/[的是在有和了把被将给让请]/.test(m[1])) {
-      examples.push([clean(stripTicks(m[1])), clean(m[2])]);
+    if (m) {
+      const jp = cleanEx(m[1]);
+      if (validJp(jp)) examples.push([jp, clean(m[2])]);
     }
   }
   if (!examples.length) {
     // Extract embedded Japanese example phrases from backticks or quotes.
     for (const m of text.matchAll(/(?:`([^`]+)`|「([^」]+)」)(?:（([^）]+)）)?/g)) {
-      const jp = (m[1] || m[2] || "").trim();
-      if (
-        jp.length >= 3 &&
-        /[ぁ-んァ-ヶ]/.test(jp) &&
-        !/[〜→↔／]|^[ぁ-んァ-ヶ]+形$|^[A-Z]/.test(jp) &&
-        !/[的是在有和了把被将给让请]/.test(jp)
-      ) {
+      const jp = cleanEx(m[1] || m[2] || "");
+      if (validJp(jp)) {
         const matchLine = dialogueLines.find(([, dJp]) => dJp.includes(jp));
         const zh = m[3] && /[一-龯]/.test(m[3]) ? clean(m[3]) : matchLine ? matchLine[2] : "";
         if (!examples.some(([e]) => e === jp)) examples.push([jp, zh]);
@@ -267,12 +289,12 @@ function parseSpeaking(speakingPart, lessonId) {
     assert(oppMatch && taskMatch && optMatch, `${lessonId}.6 第 ${idx + 1} 轮结构不完整`);
 
     const role = oppMatch[1].trim();
-    const ask = clean(stripTicks(oppMatch[2]));
+    const ask = cleanJp(stripTicks(oppMatch[2]));
     const task = clean(taskMatch[1]);
     const options = optMatch[1]
       .trim()
       .split(/[　 ]+(?=[ABC] )/)
-      .map((s) => stripTicks(s.replace(/^[ABC]\s+/, "")));
+      .map((s) => cleanJp(stripTicks(s.replace(/^[ABC]\s+/, ""))));
     assert.equal(options.length, 3, `${lessonId}.6 第 ${idx + 1} 轮应有 3 个选项`);
 
     const kb = keyBlocks[idx];
@@ -682,7 +704,11 @@ function compileLevel({ dir, extraV2Path, lessonsPlanPath, lessonCount = 24, rev
     const [intro, ...parts] = md.split(/^## \d\d\.\d[　 ]/m);
     assert.equal(parts.length, 6, `${id}.md 应包含 6 个小节`);
     const quiz = parseQuiz(id, quizMd);
-    const lessonTitle = intro.split("\n")[0].replace(/^#\s*\d\d[　 ]+/, "").trim();
+    const lessonTitle = intro
+      .split("\n")[0]
+      .replace(/^#\s*(?:第\s*\d+\s*课|\d\d)[　 ]+/, "")
+      .replace(/（[^）]*）\s*$/, "")
+      .trim();
     const unit = Math.floor(i / 3);
 
     const dialogues = parts.slice(0, 4).map((part, n) => {

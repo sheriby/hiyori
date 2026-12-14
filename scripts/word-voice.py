@@ -45,9 +45,9 @@ def synthesize(actor, number, word, kana, pack):
     ensure_model(pack)
     text = word if word == kana or reading(word) == reading(kana) else kana
     query = engine.create_audio_query(text, actor)
-    # Metan nearly whispers sentence-initial うん before a full stop.
+    # Metan nearly whispers sentence-initial うん before punctuation.
     # Use the standalone reading while keeping the original pause.
-    if actor == 2 and text.startswith("うん。"):
+    if actor == 2 and text.startswith(("うん。", "うん！", "うん、")):
         query.accent_phrases[0].moras = engine.create_audio_query("うん", actor).accent_phrases[0].moras
     if number.startswith(("w", "k")):
         query.speed_scale = 0.9
