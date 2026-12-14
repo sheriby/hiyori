@@ -1,4 +1,4 @@
 interface:
   display_name: "日和备课"
-  short_description: "规划与审校日和各等级课程和专题，核对教学进阶、练习依据与跨级衔接"
-  default_prompt: "用 $hiyori-lesson-prep 根据我指定的课程和学习目标备课，核对先修内容并独立试答练习。"
+  short_description: "规划、编写并自审日和 N5–N2 课程与专题，内置脚本质检与独立盲审闭环"
+  default_prompt: "用 $hiyori-lesson-prep 为指定等级备课或审校，严格遵循防坑铁律并执行脚本质检与独立盲审子代理复核。"
