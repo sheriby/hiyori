@@ -141,7 +141,8 @@ const extraIds = ADDITIONS.map(([s, w, r, zh], i) => {
   extraVoices.set(id, 8000 + i);
   return id;
 });
-const stages = ["日常入门", "生活会话", "校园短片", "动画工作室"];
+const ACTIVE_STAGES = typeof HIYORI_META !== "undefined" ? HIYORI_META.activeStages : ["N5"];
+const stages = typeof HIYORI_META !== "undefined" ? HIYORI_META.stageTitles : ["星川动漫社", "生活会话", "校园短片", "动画工作室"];
 const chapters = [
   N5_UNITS,
   [
@@ -159,7 +160,7 @@ const localId = (k, i) => i - offsets[owners[k][i]][k];
 const levelOf = (k, i) => STAGES[owners[k][i]];
 const unitName = (i) =>
   levelOf("l", i) + " · 第 " + pad(localId("l", i) + 1) + " 课";
-const progressKey = "hiyori-progress-2";
+const progressKey = "hiyori-progress-3";
 const platform = HiyoriCore.createPlatform(window);
 const updateNavigation = HiyoriCore.navigation($("#nav"), icon);
 function stored(key) {
@@ -185,7 +186,7 @@ const kindOf = {
   line: "l",
   focus: "l",
 };
-const progress = HiyoriCore.openProgress(() => window.studyStorage ?? localStorage, progressKey, {
+const progressLimits = {
   w: WORDS.length, g: GRAMMAR.length, l: LESSONS.length,
   sections: PLAN.map((rows, i) => Math.max(rows.length, episodes(i).length)),
   lines: {
@@ -193,19 +194,21 @@ const progress = HiyoriCore.openProgress(() => window.studyStorage ?? localStora
     p: PASSAGES.map(rows => rows.length),
     l: lessonLengths,
   },
-});
+};
+HiyoriCore.migrateV2ToV3(() => window.studyStorage ?? localStorage, "hiyori-progress-2", progressKey, progressLimits);
+const progress = HiyoriCore.openProgress(() => window.studyStorage ?? localStorage, progressKey, progressLimits);
 const db = progress.state;
 const requestedStage = new URL(location.href).searchParams.get("stage");
-let stage = Math.max(
-  0,
-  STAGES.indexOf(requestedStage || stored("hiyori-level") || "N5"),
-);
+const requestedIndex = STAGES.indexOf(requestedStage || stored("hiyori-level") || ACTIVE_STAGES[0]);
+let stage = ACTIVE_STAGES.includes(STAGES[requestedIndex]) ? requestedIndex : STAGES.indexOf(ACTIVE_STAGES[0]);
 let filter = STAGES[stage];
 function rememberLevel() {
   try {
     localStorage.setItem("hiyori-level", STAGES[stage]);
   } catch {}
-  $("#course").innerHTML = STAGES[stage] + icon("chev");
+  const btnEl = $("#course");
+  btnEl.innerHTML = STAGES[stage] + (ACTIVE_STAGES.length > 1 ? icon("chev") : "");
+  btnEl.hidden = ACTIVE_STAGES.length <= 1;
 }
 function selectStage(s) {
   stage = s;
@@ -911,7 +914,8 @@ const nextButton = (i, step) =>
 function stageBar() {
   return (
     '<div class="stages">' +
-    STAGES.map((name, s) => {
+    ACTIVE_STAGES.map((name) => {
+      const s = STAGES.indexOf(name);
       const num = inStage("l", s).filter(finished).length;
       return (
         '<button data-do="stage:' +
@@ -934,10 +938,19 @@ function stageBar() {
 }
 function routeList(s, visible) {
   const active = nextUnit(s);
+  const doneTopics = new Set(db.topics || []);
   return chapters[s]
     .map((name, n) => {
       const ids = inStage("l", s).slice(n * 3, n * 3 + 3).filter(i => visible.has(i));
       if (!ids.length) return "";
+      const theme = s === 0 && typeof N5_THEMES !== "undefined" ? N5_THEMES[n] : null;
+      const themeCard = theme
+        ? link(
+            `<span>${doneTopics.has(theme.id) ? icon("check") : icon("book")} 专题 ${pad(n + 1)}：${esc(theme.title)}</span><span class="push"></span><small>${doneTopics.has(theme.id) ? "已学 · 回看" : "单元前置"}</small>${icon("chev")}`,
+            "topic/" + n,
+            "unit-topic",
+          )
+        : "";
       return (
         '<section class="panel unitgroup"><h3><small>' +
         STAGES[s] +
@@ -951,6 +964,7 @@ function routeList(s, visible) {
           "section-link unit-review",
         ) +
         "</h3>" +
+        themeCard +
         ids.map(i => {
           const done = finished(i);
           const current = i === active && !done;
@@ -1115,13 +1129,9 @@ const kana = KANA_GROUPS.map(([name, chs, rom], i) =>
   })),
 );
 const cast = VOICE_STYLES;
-const voiceDefaults = {
-  reader: 2,
-  a: 2,
-  b: 10,
-  speed: 1,
-  volume: 100,
-};
+const voiceDefaults = typeof HIYORI_META !== "undefined"
+  ? { ...HIYORI_META.voiceDefaults }
+  : { reader: 2, a: 8, b: 10, speed: 1, volume: 100 };
 const speeds = [0.85, 0.9, 1, 1.1, 1.2];
 function preferences() {
   const prefs = { ...voiceDefaults };
@@ -1902,6 +1912,7 @@ function tabs() {
     '<div class="tabbar">' +
     [
       ["lessons", "课程"],
+      ["topics", "专题"],
       ["kana", "五十音"],
       ["words", "词汇"],
       ["grammar", "语法"],
@@ -1927,13 +1938,16 @@ function resourcePage() {
     "</div>" +
     (route === "kana"
       ? kanaPage()
-      : '<div id="results">' + catalog() + "</div>")
+      : route === "topics"
+        ? N5Study.topicsList()
+        : '<div id="results">' + catalog() + "</div>")
   );
 }
 function filters() {
+  const scopes = ACTIVE_STAGES.length > 1 ? ["all", ...ACTIVE_STAGES] : ACTIVE_STAGES;
   return (
-    '<div class="scopes">' +
-    ["all", ...STAGES]
+    '<div class="scopes' + (ACTIVE_STAGES.length <= 1 ? " single-stage" : "") + '">' +
+    scopes
       .map(
         (t) =>
           '<button aria-pressed="' +
@@ -1958,11 +1972,11 @@ const lessonBadge = (title, number, done) =>
     ${number}${done ? icon("check") : ""}
   </span>`;
 
-// First two sheets hold illustrated scenes. The last one holds the radio motifs.
-const n5Art=[0,7,1,2,8,18,19,6,10,4,5,20,21,22,13,23,12,24,3,9,25,15,11,26];
+// Three seamless 3x3 cover atlases from HIYORI_META: 24 lessons + topic + review + emblem.
+const n5Art = HIYORI_META.n5Covers.lessons;
 function coverStyle(id){
-  const cell=id%9;
-  const sheet=["n5-01-09.jpg","n5-10-18.jpg","radio.svg"][Math.floor(id/9)];
+  const cell = id % 9;
+  const sheet = HIYORI_META.n5Covers.sheets[Math.floor(id / 9)] || HIYORI_META.n5Covers.sheets[0];
   return `background-image:url(assets/${sheet});background-size:300% 300%;background-position:${cell%3*50}% ${Math.floor(cell/3)*50}%`;
 }
 function lessonCover(i) {
@@ -2153,13 +2167,13 @@ function episodes(i) {
   return STORIES.slice(6 * i, 6 * i + 6);
 }
 const storyClips = (n) => STORIES[n].lines.map((_, j) => `s${n}-${j}`);
-const storyNames = ["凛", "美绪"];
+const storyNames = ["心羽", "柚叶"];
 function speakerLabel(story, j) {
   if (story.reading) return pad(j + 1);
   const name = story.roles?.[j] || storyNames[j % 2];
-  const portrait = { 凛: "rin", 美绪: "mio", 老师: "teacher" }[name];
-  return portrait && !platform.mobile
-    ? `<img src="assets/avatar-${portrait}.svg" alt="${esc(name)}" title="${esc(name)}">`
+  const avatar = HIYORI_META.avatarFor(name);
+  return avatar && !platform.mobile
+    ? `<img src="${avatar}" alt="${esc(name)}" title="${esc(name)}">`
     : esc(name);
 }
 function storyNav(i, n, listening) {
@@ -4102,7 +4116,7 @@ function sources() {
     ext("CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/") +
     ' 共享。分级采用社区整理的参考范围。</p><p>词表参考 Jonathan Waller 的 JLPT Resources 与 EDRDG 的 JMdict。日中词典的中文释义、用词辨析来自 Tomoshi © Y1Z，含模型辅助翻译，汉字资料来自 EDRDG 的 KANJIDIC2。完整上游署名见 <a href="data/NOTICE.md">数据来源说明</a>。</p><hr class="divider"><h2>课文与听力</h2><p>' +
     LESSONS.length +
-    " 课涵盖原创校园广播故事、日本国际交流基金《彩》初级主题与原创动画制作故事" +
+    " 课涵盖原创校园动漫社故事（星川アニメ部）、日本国际交流基金《彩》初级主题与原创动画制作故事" +
     '。N4 附教材与原声链接。五十音采用 <a href="https://webjapanese.com/archives/6539">WEB JAPANESE BOOKS《Minimum Japanese》</a> 教材录音（CC BY-SA，已裁剪、调平并转码）。其他站内配音由 VOICEVOX 合成。</p><p lang="ja">' +
     [...castGroups.keys(),"冥鳴ひまり","玄野武宏"]
       .map((name) => "VOICEVOX:" + wordLabel(name))
@@ -4353,8 +4367,9 @@ function render(reset = true) {
   if (route === "home") filter = STAGES[stage];
   if (route === "dictionary") view = Lexicon.page();
   else if (route === "home") view = home();
-  else if (["kana", "words", "lessons", "grammar"].includes(route))
+  else if (["kana", "topics", "words", "lessons", "grammar"].includes(route))
     view = resourcePage();
+  else if (route === "topic") view = N5Study.topic(+arg || 0);
   else if (route === "train") view = drillPage();
   else if (route === "practice") view = practice();
   else if (route === "quiz") view = quizPage();
@@ -4368,7 +4383,7 @@ function render(reset = true) {
   else view = home();
   app.classList.toggle(
     "study",
-    ["flash", "lesson", "listen", "point", "quiz", "train"].includes(route),
+    ["flash", "lesson", "listen", "point", "quiz", "train", "topic"].includes(route),
   );
   syncTime();
   if (reset && $("#index-dialog").open) $("#index-dialog").close();
@@ -4522,11 +4537,18 @@ document.addEventListener("click", (e) => {
     case "sheet-ruby":
     case "sheet-reset":
     case "sheet-pick":
+    case "sheet-speak":
     case "sheet-retry":
     case "sheet-next":
     case "sheet-back":
     case "sheet-done":
-      N5Study.act(action,n);
+      N5Study.act(action, n);
+      break;
+    case "topic-page":
+    case "topic-pick":
+    case "topic-submit":
+    case "topic-reset":
+      N5Study.topicAct(action, id);
       break;
     case "tile-in":
     case "tile-out":

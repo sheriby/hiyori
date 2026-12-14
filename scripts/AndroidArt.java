@@ -26,7 +26,7 @@ class AndroidArt {
         int left = Math.round((coast.getWidth() - width) * .84f);
         write(coast.getSubimage(left, 0, width, coast.getHeight()), "coast-phone");
         int lesson = 0;
-        for (String name : new String[]{"n5-01-09", "n5-10-18"}) {
+        for (String name : new String[]{"n5-v3-01-09", "n5-v3-10-18", "n5-v3-19-27"}) {
             var sheet = ImageIO.read(new File("assets/" + name + ".jpg"));
             int size = sheet.getWidth() / 3;
             for (int i = 0; i < 9; i++)

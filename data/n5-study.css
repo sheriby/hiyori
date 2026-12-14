@@ -238,6 +238,79 @@
   .lesson-sheet .sheet-sources .source-note [lang=ja] { font-size: 17px; }
 }
 .lesson-sheet table { width: 100%; border-collapse: collapse; }
+.lesson-sheet th { text-align: left; padding: 8px; border-bottom: 2px solid var(--sheet-line); font-size: 13px; color: var(--muted); font-weight: 600; }
 .lesson-sheet td { padding: 8px; border-bottom: 1px solid var(--sheet-line); }
 .lesson-sheet .rule-slider button { min-width: 0; overflow-wrap: anywhere; }
 .lesson-sheet .turn-prompt strong { font-size: 13px; color: var(--sheet-blue); }
+.lesson-sheet .turn-avatar { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; }
+.lesson-sheet .turn-mission { margin-top: 12px; font-size: 15px; line-height: 1.65; }
+.lesson-sheet .theme-backlink { margin: 2px 0 10px; }
+.lesson-sheet .reading-gloss { font-size: 13px; color: var(--muted); margin: 8px 2px 0; line-height: 1.6; }
+.lesson-sheet .reading-summary {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--sheet-note);
+  margin-bottom: 14px;
+}
+.lesson-sheet .unlocked-translation { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--sheet-line); }
+.lesson-sheet .unlocked-translation h3 { font-size: 13px; color: var(--sheet-blue); margin-bottom: 4px; }
+.lesson-sheet .unlocked-translation p { margin: 0; font-size: 14px; line-height: 1.7; background: transparent; }
+.lesson-sheet .reading-detail { margin: 6px 0; font-size: 14px; line-height: 1.65; background: transparent; }
+.lesson-sheet .speak-feedback {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-radius: 14px;
+}
+.lesson-sheet .speak-feedback.is-right { background: var(--positive-soft, #e3f7ee); }
+.lesson-sheet .speak-feedback.is-wrong { background: var(--negative-soft, #fcece8); }
+.lesson-sheet .speak-feedback .turn-prompt { background: transparent; padding: 6px 0; margin: 4px 0 8px; border-radius: 0; }
+.lesson-sheet .speak-drill { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--sheet-line); }
+.lesson-sheet .speak-drill summary { color: var(--sheet-blue); font-size: 14px; cursor: pointer; font-weight: 600; }
+
+/* Independent Pre-Topic Overview & Study Sheet */
+.topic-overview { display: grid; gap: 16px; }
+.topic-hero {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 18px;
+  border-radius: 18px;
+  background: var(--surface, white);
+  border: 1px solid var(--line, #e6eaf1);
+}
+.topic-hero h2 { margin: 0 0 6px; font-size: 19px; }
+.topic-hero p { margin: 0; font-size: 14px; color: var(--muted); line-height: 1.6; }
+.topic-cover { width: 72px; height: 72px; border-radius: 14px; flex-shrink: 0; display: block; }
+.topic-grid { display: grid; gap: 10px; }
+.topic-card { text-decoration: none; color: inherit; }
+.topic-sheet .topic-header { margin-bottom: 8px; }
+.topic-sheet .topic-title-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 6px 0; }
+.topic-sheet .topic-title-line h1 { margin: 0; font-size: 21px; }
+.topic-sheet .topic-tabs { width: 100%; overflow-x: auto; scrollbar-width: none; }
+.topic-sheet .topic-tabs::-webkit-scrollbar { display: none; }
+.topic-sheet .topic-body { display: block !important; max-width: 820px; width: 100%; }
+.topic-sheet .topic-page-body { display: grid; gap: 10px; }
+.topic-sheet .topic-page-body h2 { color: var(--sheet-blue); font-size: 19px; margin-bottom: 4px; }
+.topic-sheet .topic-page-body h3 { font-size: 15px; margin-top: 10px; color: var(--text, inherit); }
+.topic-sheet .topic-list { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 15px; line-height: 1.65; }
+.topic-sheet .topic-table-wrap { overflow-x: auto; }
+.topic-sheet .topic-clips { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--sheet-line); }
+.topic-sheet .topic-clip-grid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); margin-top: 10px; }
+.unitgroup .unit-topic {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  margin: 0 0 8px;
+  border-radius: 12px;
+  background: var(--accent-soft, #eaf2ff);
+  color: var(--accent-text, #235ab9);
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 600;
+}
+.unitgroup .unit-topic small { font-weight: 500; opacity: 0.82; }
+@media (max-width: 720px) {
+  .topic-hero { padding: 14px; gap: 12px; }
+  .topic-cover { width: 56px; height: 56px; }
+}

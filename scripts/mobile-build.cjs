@@ -10,9 +10,11 @@ for (const file of [
   "app.js",
   "style.css",
   "data",
-  "assets/avatar-rin.svg",
-  "assets/avatar-mio.svg",
-  "assets/avatar-teacher.svg",
+  "assets/avatar-kohane.jpg",
+  "assets/avatar-yuzuha.jpg",
+  "assets/avatar-nanase.jpg",
+  "assets/avatar-hoshino.jpg",
+  "assets/avatar-kinoshita.jpg",
   "assets/mark-cat.svg",
   "assets/hiyori.svg",
   "assets/coast.jpg",
@@ -20,8 +22,9 @@ for (const file of [
   "assets/radio.svg",
   "assets/checklist.svg",
   "assets/saved-book.svg",
-  ...(android ? [] : ["assets/n5-01-09.jpg", "assets/n5-10-18.jpg"]),
+  ...(android ? [] : ["assets/n5-v3-01-09.jpg", "assets/n5-v3-10-18.jpg", "assets/n5-v3-19-27.jpg"]),
   "assets/illustrations.md",
+  "assets/n5-v3-art.md",
 ])
   fs.cpSync(file, out + "/" + file, {
     recursive: true,
@@ -107,7 +110,7 @@ if (android) {
   }
 }
 #app .album.n5-cover { background-size: cover; }
-` + Array.from({ length: 18 }, (_, i) =>
+` + Array.from({ length: 27 }, (_, i) =>
     `#app .album[data-cover="${i}"] { background-image: url("../assets/cover-${i}.jpg"); }`
   ).join("\n"));
 }

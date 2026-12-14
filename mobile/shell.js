@@ -52,11 +52,15 @@ export function showSheet(title, groups) {
 }
 export function settings() {
   return [
-    [
-      "学习阶段 · " + STAGES[stage],
-      document.querySelector("#course"),
-      "library",
-    ],
+    ...(ACTIVE_STAGES.length > 1
+      ? [
+          [
+            "学习阶段 · " + STAGES[stage],
+            document.querySelector("#course"),
+            "library",
+          ],
+        ]
+      : []),
     [
       "离线课程与提醒",
       document.querySelector(".account button:last-child"),

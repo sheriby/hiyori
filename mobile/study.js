@@ -29,25 +29,25 @@ function tools() {
   ];
   showSheet("更多", [
     ["", items],
-    ["", settings().slice(1, 3)],
+    ["", settings().filter(([label]) => label.startsWith("离线") || label.startsWith("声线"))],
   ]);
 }
-const portraits = { 凛: "rin", 美绪: "mio", 老师: "teacher" };
 function showChat() {
   for (const line of many(".scene-lines .dialogline:is(.turn-0, .turn-1)")) {
     const speaker = line.querySelector(".speaker");
     const play = line.querySelector("button[data-do^='audio:']");
     if (!speaker || !play) continue;
     const name = speaker.textContent;
-    if(!portraits[name]){
-      play.classList.add("chat-avatar","guest-avatar");
-      play.textContent=name;
+    const avatar = HIYORI_META.avatarFor(name);
+    if (!avatar) {
+      play.classList.add("chat-avatar", "guest-avatar");
+      play.textContent = name;
       speaker.remove();
       continue;
     }
     const image = document.createElement("img");
     image.alt = "";
-    image.src = "assets/avatar-" + portraits[name] + ".svg";
+    image.src = avatar;
     play.classList.add("chat-avatar");
     play.setAttribute("aria-label", name + "，" + play.getAttribute("aria-label"));
     play.replaceChildren(image);
@@ -153,7 +153,7 @@ export function layout() {
     if (owners.l[lesson] === 0) {
       const id=n5Art[lesson];
       cover.classList.add("n5-cover");
-      if(ANDROID_ART && id<18) cover.dataset.cover=id;
+      if(ANDROID_ART && id<27) cover.dataset.cover=id;
       else cover.style.cssText=coverStyle(id);
     } else if (art) {
       cover.classList.add("illustrated");

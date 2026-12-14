@@ -8,6 +8,11 @@ export function lessonFiles(i, prefs = voices) {
     ...episodes(i).flatMap((_, j) => storyClips(i * 6 + j)),
   ];
   if (episodes(i).length) {
+    if (i % 3 === 0 && typeof N5_THEMES !== "undefined" && N5_THEMES[i / 3]) {
+      for (const page of N5_THEMES[i / 3].pages) {
+        for (const clip of page.clips || []) ids.push(clip.id);
+      }
+    }
     for(const word of N5_CONTEXTUAL)if(N5_GLOSS_LESSON[word]===i)ids.push("w"+word);
     for (let n=0;n<6;n++) {
       if (n<4) episodes(i)[n].rules.forEach((rule,k)=>
