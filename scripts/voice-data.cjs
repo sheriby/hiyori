@@ -46,13 +46,26 @@ function courseClips() {
     "({N5_WORDS,N5_GRAMMAR,N4_WORDS,N4_GRAMMAR,N4_LESSONS,N3_WORDS,N3_GRAMMAR,N3_LESSONS,N2_WORDS,N2_GRAMMAR,N2_LESSONS,KANA_GROUPS,ADDITIONS,N5_DAILY})",
   );
   const result = new Map();
+  const forceKanaRe = /[０-９0-9一二三四五六七八九十百千万日月時分人本枚冊杯歳席票番円階]|^(?:何|行|空|開|降|熱|辛|弾|着|方)$|明日|今朝|昨日|山崎|星野|木下|人気|大勢|上手|下手|風呂|上映会|交換会|来賓|館長|東口|西口|南口|北口|案内|舞台/;
   function sentence(key, jp) {
-    const text = jp
-      .replace(/\{([^|{}]+)\|[^{}]+\}/g, "$1")
+    const raw = jp.replace(/\{([^|{}]+)\|[^{}]+\}/g, "$1").replace(/[「」]/g, "");
+    const kana = jp.replace(/\{[^|{}]+\|([^{}]+)\}/g, "$1").replace(/[「」]/g, "");
+    const spoken = speechText(raw);
+    const spokenKana = speechText(kana);
+    if (spoken !== raw) revised.add(key);
+    result.set(key, [spoken, spokenKana]);
+  }
+  function annotatedSentence(key, jp) {
+    const mixed = jp
+      .replace(/\{([^|{}]+)\|([^{}]+)\}/g, (_, word, kana) =>
+        forceKanaRe.test(word) ? kana : word,
+      )
       .replace(/[「」]/g, "");
-    const spoken = speechText(text);
-    if (spoken !== text) revised.add(key);
-    result.set(key, [spoken, spoken]);
+    const kana = jp.replace(/\{[^|{}]+\|([^{}]+)\}/g, "$1").replace(/[「」]/g, "");
+    const spoken = speechText(mixed);
+    const spokenKana = speechText(kana);
+    if (spoken !== mixed) revised.add(key);
+    result.set(key, [spoken, spokenKana]);
   }
   sentence("demo", "こんにちは！今日は一緒に、図書館で勉強しませんか？");
   for (const [level, offset] of Object.entries({
@@ -87,11 +100,12 @@ function courseClips() {
   );
   const records = require("./n5-recordings.cjs").recordings();
   for (const [key, jp] of records.clips) {
-    sentence(key, jp.replace(/\{([^|{}]+)\|([^{}]+)\}/g,
-      (_, word, kana) => /[０-９0-9一二三四五六七八九十百千日月時分人]|明日|今朝|昨日|山崎|辛|弾|人気|大勢|上手|下手|行っ|行き/.test(word) ? kana : word));
+    annotatedSentence(key, jp);
   }
-  require("./n5-manuscripts.cjs").compile().extra.forEach(({jp,kana},i)=>
-    result.set("w"+(8000+course.ADDITIONS.length+i),[jp,kana]));
+  // Map extra words by their stable X-ID slot to match scripts/n5-runtime.cjs and app.js.
+  require("./n5-manuscripts.cjs").compile().extra.forEach(({ id, jp, kana }) =>
+    result.set("w" + (8000 + course.ADDITIONS.length + Number(id.slice(1)) - 1), [jp, kana]),
+  );
   course.N5_DAILY.forEach(([jp], i) => sentence("d" + i, jp));
   return result;
 }
