@@ -2760,6 +2760,27 @@ function chunkRubyHTML(jp, chunks) {
     return out;
   });
 }
+function buildAuthoredChunks(authored, parsed) {
+  const ranges = [];
+  let pos = 0;
+  for (let i = 0; i < parsed.length; i++) {
+    const len = parsed[i].t.length;
+    ranges.push([pos, pos + len, i]);
+    pos += len;
+  }
+  let cur = 0;
+  return authored.map(([text, role, label, note]) => {
+    const cStart = cur;
+    const cEnd = cur + text.length;
+    cur = cEnd;
+    const matched = ranges
+      .filter(([s, e]) => e > cStart && s < cEnd)
+      .map(([, , idx]) => ({ ...parsed[idx], idx }));
+    const start = matched.length ? matched[0].idx : 0;
+    const end = matched.length ? matched[matched.length - 1].idx : start;
+    return { text, role, label, note, start, end, tokens: matched, authored: true };
+  });
+}
 function inspectLine(j, k = -1) {
   const list = app.querySelector(".scene-lines[data-scene]");
   if (!list?.children[j]) return;
@@ -2769,7 +2790,9 @@ function inspectLine(j, k = -1) {
     panel = app.querySelector(".detail-pane"),
     gloss = app.querySelector(".glossary");
   const parsed = parseLine(s, j);
-  const chunks = Hiyori.chunkTokens(parsed);
+  const chunks = Array.isArray(story.chunks?.[j])
+    ? buildAuthoredChunks(story.chunks[j], parsed)
+    : Hiyori.chunkTokens(parsed);
   let activeIdx = k >= 0 ? chunks.findIndex((c) => k >= c.start && k <= c.end) : 0;
   if (activeIdx < 0) activeIdx = 0;
   chosenLine = { s, j, k: k >= 0 ? k : chunks[activeIdx]?.start ?? -1 };
@@ -2796,7 +2819,14 @@ function inspectLine(j, k = -1) {
         `<button type="button" class="chunk role-${c.role}${ci === activeIdx ? " active" : ""}" data-chunk="${ci}" role="tab" aria-selected="${ci === activeIdx}"><span class="chunk-jp" lang="ja">${chunkHTML[ci]}</span><span class="chunk-bar" aria-hidden="true"></span><span class="chunk-tag">${esc(c.label)}</span></button>`,
     )
     .join("");
-  const activeTokens = pickedChunk?.tokens || [];
+  const rawTokens = pickedChunk?.tokens || [];
+  const activeTokens = pickedChunk?.authored
+    ? rawTokens.filter(
+        ({ p, w }) =>
+          p !== "标点" &&
+          (w != null || !["助词", "助动", "语气"].includes(p)),
+      )
+    : rawTokens;
   const rows = activeTokens
     .map(({ t, b, p, w, note, lesson, timing, change, idx }) => {
       if (p === "标点") return "";
@@ -2812,9 +2842,12 @@ function inspectLine(j, k = -1) {
  ${desc ? `<p>${esc(desc)}</p>` : ""}${meta}</div>`;
     })
     .join("");
+  const chunkNoteHTML = pickedChunk?.note
+    ? `<p class="chunk-note">${esc(pickedChunk.note)}</p>`
+    : "";
   const focus = [story.focus || []].flat().some((t) => plain(jp).includes(t));
   panel.innerHTML = `<div class="book-title"><h3>句子解析 <small>${pad(j + 1)} / ${story.lines.length}</small></h3><div class="detail-actions">${aud(clip, "朗读本句")}${star(clip)}<button type="button" class="detail-close" data-do="clear-line" aria-label="关闭句子解析"><span class="detail-close-text">词句速查</span><span class="detail-close-icon" aria-hidden="true">${icon("close")}</span></button></div></div>
- <div class="term-list"><div class="chunk-flow" role="tablist" aria-label="句子分段">${flowHTML}</div><div class="line-meaning">${esc(zh)}</div>${focus ? '<div class="focus-note">' + esc(story.tip) + "</div>" : ""}<div class="chunk-detail"><div class="chunk-detail-head"><span>分段详解 · ${esc(pickedChunk?.text || "")}</span></div>${rows}</div></div>`;
+ <div class="term-list"><div class="chunk-flow" role="tablist" aria-label="句子分段">${flowHTML}</div><div class="line-meaning">${esc(zh)}</div>${focus ? '<div class="focus-note">' + esc(story.tip) + "</div>" : ""}<div class="chunk-detail"><div class="chunk-detail-head"><span>分段详解 · ${esc(pickedChunk?.text || "")}</span></div>${chunkNoteHTML}${rows}</div></div>`;
   followLine(list, line);
 }
 function clearLine() {
@@ -2831,7 +2864,11 @@ app.addEventListener("click", (e) => {
   const chunkBtn = e.target.closest(".detail-pane [data-chunk]");
   if (chunkBtn && chosenLine) {
     const ci = +chunkBtn.dataset.chunk;
-    const chunks = Hiyori.chunkTokens(parseLine(chosenLine.s, chosenLine.j));
+    const story = storyRef(chosenLine.s).story;
+    const parsed = parseLine(chosenLine.s, chosenLine.j);
+    const chunks = Array.isArray(story.chunks?.[chosenLine.j])
+      ? buildAuthoredChunks(story.chunks[chosenLine.j], parsed)
+      : Hiyori.chunkTokens(parsed);
     if (chunks[ci]) inspectLine(chosenLine.j, chunks[ci].start);
     return;
   }

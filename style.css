@@ -3404,7 +3404,7 @@ html:has(#voice-dialog[open]) {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 12px 4px;
+  gap: 10px 2px;
   padding: 6px 0 12px;
 }
 .chunk {
@@ -3412,10 +3412,10 @@ html:has(#voice-dialog[open]) {
   display: inline-flex;
   flex-direction: column;
   align-items: center;
-  gap: 5px;
+  gap: 3px;
   max-width: 100%;
-  padding: 5px 8px 6px;
-  border-radius: 10px;
+  padding: 4px 6px 5px;
+  border-radius: 8px;
   background: transparent;
   color: var(--text-dark, #16161a);
   text-align: center;
@@ -3458,13 +3458,20 @@ html:has(#voice-dialog[open]) {
   }
 }
 .chunk-jp {
-  display: inline-flex;
-  align-items: flex-end;
-  min-height: 1.55em;
-  font-size: 17px;
+  display: block;
+  font-size: 16.5px;
   font-weight: 560;
   line-height: 1.5;
+  letter-spacing: 0.01em;
   word-break: keep-all;
+}
+.chunk-jp ruby {
+  ruby-align: center;
+}
+.chunk-jp rt {
+  font-size: 9.5px;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
 }
 .chunk-bar {
   width: 100%;
@@ -3499,6 +3506,18 @@ html:has(#voice-dialog[open]) {
   font-size: 12px;
   font-weight: 500;
   color: var(--muted-dark, #657d9c);
+}
+.chunk-note {
+  margin: 0 0 6px;
+  padding: 2px 4px 10px;
+  border-bottom: 1px solid var(--line-dark, #edf1f7);
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--text-dark, #1c1c20);
+}
+.chunk-note:last-child {
+  border-bottom: 0;
+  padding-bottom: 2px;
 }
 .term {
   padding: 10px 4px;
