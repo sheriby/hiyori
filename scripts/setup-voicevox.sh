@@ -37,11 +37,12 @@ fetch "$base/voicevox_vvm/releases/download/0.17.1/0.vvm" ecd35374d4182cd883cba5
 fetch "$base/voicevox_vvm/releases/download/0.17.1/1.vvm" e16ffb6fc3e13e1be4ebc3831cc39df019cbac96b28bbed7653a4bb51c4d7d5d
 fetch "$base/voicevox_vvm/releases/download/0.17.1/4.vvm" 716d2900f6b93ba22119af0e236c32fdbf6fea81c519b5d4830afcb2db349522
 fetch "$base/voicevox_vvm/releases/download/0.17.1/5.vvm" 67451cdbc3e473dba4d09c878903a656be9e7030cb5901155e5a51634ed8b318
+fetch "$base/voicevox_vvm/releases/download/0.17.1/15.vvm" c29b0c0f8e332fcedc2a5de4b4426feb75fc9f587c314da99af8dbc964287221
 
 uv venv --python 3.12 .voicevox
 uv pip install --python .voicevox/bin/python numpy==2.5.5 "$temp/$wheel"
 tar -xzf "$temp/$runtime" -C .voicevox
 tar -xzf "$temp/$dictionary" -C .voicevox
-cp "$temp/0.vvm" "$temp/1.vvm" "$temp/4.vvm" "$temp/5.vvm" .voicevox/
+cp "$temp/0.vvm" "$temp/1.vvm" "$temp/4.vvm" "$temp/5.vvm" "$temp/15.vvm" .voicevox/
 .voicevox/bin/python scripts/word-voice.py </dev/null
 echo "VOICEVOX is ready."

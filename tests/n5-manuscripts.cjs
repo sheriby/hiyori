@@ -64,6 +64,6 @@ const allTests = [
   ...lessons.flatMap((l) => [l.exam, ...l.dialogues]),
   ...reviews,
 ].flatMap((p) => p.questions);
-assert.equal(allTests.length, 1344);
+assert.equal(allTests.length, 1350);
 assert.equal(allTests.filter((q) => q.turns).length, 208);
-console.log("n5-manuscripts v3 OK: 7 themes, 24 lessons, 8 reviews, 152 X words, 1344 quiz items");
+console.log("n5-manuscripts v3 OK: 7 themes, 24 lessons, 8 reviews, 152 X words, 1350 quiz items");

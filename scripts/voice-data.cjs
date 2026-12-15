@@ -15,6 +15,8 @@ const styles = new Map(
 );
 styles.set("14",1);
 styles.set("11",4);
+styles.set("13",15);
+styles.set("20",15);
 let clips;
 const revised = new Set();
 // Japanese textbook questions often use 。. Only mark direct questions

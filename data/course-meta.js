@@ -9,8 +9,8 @@ const HIYORI_META = (() => {
     kohane: { name: "心羽", avatar: "assets/avatar-kohane.jpg", voice: "a" },
     yuzuha: { name: "柚叶", avatar: "assets/avatar-yuzuha.jpg", voice: "b" },
     nanase: { name: "七濑学姐", avatar: "assets/avatar-nanase.jpg", voice: 2 },
-    teacher_f: { name: "星野老师", avatar: "assets/avatar-hoshino.jpg", voice: 14 },
-    shopkeeper: { name: "木下先生", avatar: "assets/avatar-kinoshita.jpg", voice: 11 },
+    teacher_f: { name: "星野老师", avatar: "assets/avatar-hoshino.jpg", voice: 20 },
+    shopkeeper: { name: "木下先生", avatar: "assets/avatar-kinoshita.jpg", voice: 13 },
   };
 
   const roleAliases = {
@@ -23,13 +23,8 @@ const HIYORI_META = (() => {
     老师: "teacher_f",
     先生: "teacher_f",
     事务室老师: "teacher_f",
-    女店员: "teacher_f",
-    店员: "teacher_f",
-    书店店员: "teacher_f",
     木下先生: "shopkeeper",
     店长: "shopkeeper",
-    医生: "shopkeeper",
-    男老师: "shopkeeper",
   };
 
   // Deterministic voice assignment for quiz/review/speaking guest speakers.
@@ -40,11 +35,18 @@ const HIYORI_META = (() => {
     B: "b",
     女: "a",
     男: 11,
+    女店员: 14,
+    店员: 14,
+    书店店员: 14,
+    医生: 11,
+    男老师: 11,
     // Male guests -> 11 (玄野武宏)
     ケン: 11,
     コウキ: 11,
+    タカ: 11,
     ハルト: 11,
     ユウト: 11,
+    リク: 11,
     ツバサ: 11,
     亮: 11,
     优: 11,
@@ -52,6 +54,7 @@ const HIYORI_META = (() => {
     圭: 11,
     康太: 11,
     拓: 11,
+    森: 11,
     陆: 11,
     男同学: 11,
     访客: 11,
@@ -63,7 +66,9 @@ const HIYORI_META = (() => {
     お客さん: 11,
     // Female / peer guests -> 8 / 10 / 2 / 14
     サキ: "a",
+    ハル: "a",
     リナ: "a",
+    夏: "a",
     奈奈: "a",
     优奈: "a",
     枫: "a",
@@ -71,6 +76,8 @@ const HIYORI_META = (() => {
     葵: "a",
     阳菜: "a",
     メイ: "b",
+    マヤ: "b",
+    ミオ: "b",
     ノア: "b",
     明里: "b",
     桃: "b",
@@ -81,6 +88,7 @@ const HIYORI_META = (() => {
     莲: 11,
     友: "b",
     同伴: "b",
+    マヤ先輩: 2,
     新同学: 2,
     同班同学: 2,
     同学: 2,

@@ -72,7 +72,7 @@ const assert = require("node:assert/strict");
     await go("quiz/read/23", ".quiz-stem");
     assert.match(await page.locator(".progresslabel").innerText(), /20/);
     await go("quiz/unit/21", ".quiz-stem");
-    assert.match(await page.locator(".progresslabel").innerText(), /12/);
+    assert.match(await page.locator(".progresslabel").innerText(), /16/);
     console.log("N5 study v3", mobile ? "mobile" : "desktop", "OK");
   } finally {
     await browser.close();

@@ -147,7 +147,7 @@ async function main() {
 
   // Prune orphaned v2 N5 sentence clips (s*.mp3) no longer referenced by N5 v3
   let pruned = 0;
-  for (const actor of ["2", "8", "10", "11", "14"]) {
+  for (const actor of ["2", "8", "10", "11", "13", "14", "20"]) {
     const dir = path.join(root, "assets/voices", actor);
     if (!fs.existsSync(dir)) continue;
     for (const file of fs.readdirSync(dir)) {

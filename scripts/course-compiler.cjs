@@ -444,9 +444,9 @@ function parseReview(id, reviewText) {
     audioMap.set(m[1], parseAudioTurns(m[2], `${id} 代读 ${m[1]}`));
   }
 
-  // Answers (01..12)
+  // Answers (01..N, >= 12)
   const ansRows = parseTableRows(teacher).filter(([no]) => /^\d\d$/.test(no));
-  assert.equal(ansRows.length, 12, `${id} 答案应为 12 行`);
+  assert(ansRows.length >= 12, `${id} 答案应至少 12 行，实际 ${ansRows.length}`);
   const ansMap = new Map(
     ansRows.map(([no, ansCell, why]) => {
       const am = ansCell.match(/^\*\*([ABCD])\*\*/);
@@ -474,13 +474,13 @@ function parseReview(id, reviewText) {
     });
   }
 
-  const questions = Array.from({ length: 12 }, (_, idx) => {
+  const questions = Array.from({ length: ansRows.length }, (_, idx) => {
     const no = String(idx + 1).padStart(2, "0");
     const q = qMap.get(no);
     const a = ansMap.get(no);
     assert(q && a, `${id} 缺少第 ${no} 题或答案`);
     assert(a.answer >= 0 && a.answer < q.options.length, `${id}-${no} 正解越界`);
-    const turns = no === "09" || no === "10" ? audioMap.get(no) : undefined;
+    const turns = audioMap.get(no);
     if (no === "09" || no === "10") assert(turns, `${id}-${no} 缺少听力脚本`);
     return { ask: q.ask, options: q.options, answer: a.answer, why: a.why, turns };
   });

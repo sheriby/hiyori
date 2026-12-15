@@ -187,7 +187,7 @@ export function validateCourse(pkg: CoursePackage): string[] {
   pkg.reviews.forEach((r, ri) => {
     const rTag = `R${ri + 1}`;
     check(r.blocks.length >= 1, `${rTag} missing blocks`);
-    check(r.questions.length === 12, `${rTag} must have 12 questions`);
+    check(r.questions.length >= 12, `${rTag} must have at least 12 questions`);
   });
 
   return errors;
