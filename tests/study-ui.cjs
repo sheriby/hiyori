@@ -23,7 +23,7 @@ const { chromium } = require("playwright");
     await page.goto(process.env.HIYORI_URL || (mobile ? "http://127.0.0.1:5299/" : "http://127.0.0.1:5286/"));
     assert.deepEqual(await page.evaluate(() =>
       ["w0", "g0", "s10-0", "s0-0", "s0-1", "l3-2"].map(id => voiceFor(id))),
-      [2, 2, 2, 2, 10, 10], "Standard Metan reads and plays A, Hau plays B");
+      [2, 2, 2, 8, 10, 8], "Standard Metan reads, Tsumugi plays Kohane (a), Hau plays Yuzuha (b)");
     assert.deepEqual(await page.evaluate(() => {
       localStorage.setItem("hiyori-voices", JSON.stringify({reader: 0, a: 10, b: 8, volume: 63}));
       const saved = preferences();
@@ -39,7 +39,7 @@ const { chromium } = require("playwright");
     assert.equal(await page.locator('[name="lead"]').count(), 0);
     await reset.click();
     assert.deepEqual(await page.evaluate(() => draftVoices()),
-      { reader: 2, a: 2, b: 10, volume: 63, speed: 0.9 });
+      { reader: 2, a: 8, b: 10, volume: 63, speed: 0.9 });
     assert.equal(await page.evaluate(() => voices.reader), 0, "Only save on submit");
     await page.click("#voice-form [type=submit]");
     assert.equal(await page.evaluate(() => preferences().reader), 2);
@@ -56,7 +56,7 @@ const { chromium } = require("playwright");
     check(await page.evaluate(() => kana.flat().every(k =>
       voiceSource(k.id, 2) === voiceSource(k.id, 0))), "same textbook recordings for all readers");
     await visit("lessons", ".tabbar");
-    assert.deepEqual(await page.locator(".tabbar a").allTextContents(), ["课程","五十音","词汇","语法"]);
+    assert.deepEqual(await page.locator(".tabbar a").allTextContents(), ["课程","专题","五十音","词汇","语法"]);
     assert.equal(await page.locator(".unitgroup").count(), 8);
     assert.equal(await page.locator(".route-item").count(), 24);
     assert.equal(await page.locator("main .stages, .library-bar .section-link").count(),0);

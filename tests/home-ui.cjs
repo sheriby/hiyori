@@ -91,17 +91,12 @@ const assert = require("node:assert/strict");
     await page.waitForSelector(".option");
     assert.ok(page.url().endsWith("#quiz/word/0"));
     await page.click(".brand");
-    await page.click("#course");
-    await page.click('#stage-dialog [data-do="stage:1"]');
-    await page.waitForSelector('.home-progress:has-text("N4")');
-    assert.equal(await page.locator(".home-weak").count(), 0);
-    assert.equal(
-      await page.locator('.home-task[href="#flash/due"]').count(),
-      1,
-    );
+    // Single active stage (N5): #course switcher is hidden and roadmap shows 8 N5 units + 7 pre-topics.
+    assert.equal(await page.locator("#course").isHidden(), true);
     await page.click(".home-progress .section-link");
     await page.waitForSelector(".lessonmap");
-    assert.equal(await page.locator(".unitgroup").count(), 6);
+    assert.equal(await page.locator(".unitgroup").count(), 8);
+    assert.equal(await page.locator(".unit-topic").count(), 7);
     // Force a classic scrollbar so short and long pages exercise the same header.
     await page.addStyleTag({ content: "html::-webkit-scrollbar {width:16px}" });
     const positions = () =>
@@ -134,7 +129,6 @@ const assert = require("node:assert/strict");
     await page.fill("#query", "zzzzzz");
     assert.equal(await page.innerText(".library-tools .count"), "0 课");
     await page.fill("#query", "");
-    await page.click('[data-do="scope:N5"]');
     assert.equal(await page.locator(".lessonmap .route-item").count(), 24);
     await page.click('#nav a[href="#practice"]');
     await page.waitForSelector(".daily-drill");

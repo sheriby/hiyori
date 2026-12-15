@@ -2547,9 +2547,11 @@ function inspectLine(j, k = -1) {
     .map(({ t, b, p, w, note, lesson, timing, change }, idx) => {
       if (p === "标点") return "";
       const meta =
-        w != null
+        w != null && lesson != null && lesson >= 0 && owners.l[lesson] != null
           ? `<small>${timing} · ${levelOf("w", w)} 第 ${localId("l", lesson) + 1} 课</small>`
-          : "";
+          : w != null && timing
+            ? `<small>${timing} · ${levelOf("w", w)} 专题/拓展词</small>`
+            : "";
       return `<div class="term ${k === idx ? "accent" : ""}" data-term="${idx}"><div><b lang="ja">${wordLabel(t, b)}</b><small>${p}</small><button class="linkbtn" data-lookup="${esc(b)}" aria-label="查词 ${esc(b)}">${icon("search")}</button>${w != null ? aud("w" + w) + star("w" + w) : ""}</div>
  ${change ? `<small>${wordLabel(b)} → ${wordLabel(t, b)} · ${esc(change)}</small>` : ""}
  <p>${esc(note)}</p>${meta}</div>`;

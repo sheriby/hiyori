@@ -214,7 +214,7 @@ const N5Study = (() => {
               : k === pick
                 ? " incorrect"
                 : "";
-          const marked = q.optionsAnnotated?.[k] ? passageText(q.optionsAnnotated[k]) : esc(label);
+          const marked = q.optionsAnnotated?.[k] ? ruby(q.optionsAnnotated[k]) : esc(label);
           return `<button data-do="sheet-speak:${k}" class="choice${cls}" ${answered ? "disabled" : ""} aria-pressed="${pick === k}"><b>${"ABC"[k]}</b><span lang="ja" data-no-lookup>${marked}</span></button>`;
         })
         .join("")}</div>`;

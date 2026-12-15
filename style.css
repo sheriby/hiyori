@@ -1466,6 +1466,9 @@ button.linkbtn[data-do^="audio:"].playing {
   border-radius: var(--border-radius-control);
   font-weight: 650;
 }
+.level[hidden] {
+  display: none;
+}
 .level .icon {
   width: 14px;
   height: 14px;

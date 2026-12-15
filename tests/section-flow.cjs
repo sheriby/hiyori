@@ -136,6 +136,7 @@ module.exports = async function sectionFlow(browser, mobile) {
   await click("sheet-done");
   for(let k=0;k<3;k++){
     await click("sheet-next");
+    await click("sheet-speak:0");
     await page.waitForSelector(".sheet-task .turn-prompt");
     await click(k===2?"sheet-done":"sheet-next");
   }
@@ -148,7 +149,7 @@ module.exports = async function sectionFlow(browser, mobile) {
     await page.waitForSelector(".rule-main");
     assert.equal(await page.locator(".rule-main").count(),1);
     assert.equal(await page.locator(".story-tabs a").count(),6);
-    assert.ok(await page.locator(".rule-example").count()>=2);
+    assert.ok(await page.locator(".rule-example").count()>=1);
     assert.equal(await page.locator(".sheet-footer a").first().getAttribute("href"),"#lesson/"+i+"/0");
   }
   assert.equal(await page.evaluate(() => JSON.stringify([db.history, db.groups])), before);

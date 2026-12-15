@@ -137,34 +137,12 @@ const { lookup } = require("../scripts/voice-data.cjs");
     await waitForTab("words");
     await page.locator(".listrow").first().waitFor();
     assert.equal(await page.locator(".listrow .level-tag").count(), 0);
-    await page.locator(".scope-picker").tap();
-    await menuItem("全部等级").tap();
-    await page.locator(".listrow .level-tag").first().waitFor();
-    const aligned = await page.locator(".listrow").evaluateAll((rows) => {
-      const box = (row, selector) => row.querySelector(selector).getBoundingClientRect();
-      const mid = ({ y, height }) => y + height / 2;
-      return rows.slice(0, 8).every((row) => {
-        const word = box(row, ".word");
-        const reading = box(row, ".reading");
-        const tag = box(row, ".level-tag");
-        const gloss = box(row, ".gloss");
-        const play = box(row, "[data-do^='audio:']");
-        const star = box(row, "[data-do^='star:']");
-        return word.right < reading.left && reading.right < tag.left &&
-          Math.abs(mid(word) - mid(tag)) < 1 && Math.abs(mid(word) - mid(reading)) < 1 &&
-          gloss.left === word.left && gloss.top > word.bottom &&
-          play.right < star.left && Math.abs(mid(play) - mid(star)) < 1;
-      });
-    });
-    assert.ok(aligned);
-    await page.locator(".scope-picker").tap();
-    await menuItem("N5").tap();
     await page.locator("#nav a[href='#lessons']").tap();
     await page.locator(".scope-picker").waitFor();
     assert.equal(await page.locator("#query").isVisible(), false);
     await page.locator(".scope-picker").tap();
     await menuItem("搜索课程").tap();
-    await page.fill("#query", "初次");
+    await page.fill("#query", "动漫社");
     const number = page.locator(".route-num").first();
     assert.equal((await number.innerText()).trim(), "01");
     const badge = await number.boundingBox();
@@ -289,8 +267,8 @@ const { lookup } = require("../scripts/voice-data.cjs");
         assert.equal(await page.locator(".scene-lines .speaker").count(), 0);
         const rin = avatars.first();
         const mio = avatars.nth(1);
-        assert.match(await rin.getAttribute("aria-label"), /凛/);
-        assert.match(await mio.getAttribute("aria-label"), /美绪/);
+        assert.match(await rin.getAttribute("aria-label"), /心羽/);
+        assert.match(await mio.getAttribute("aria-label"), /柚叶/);
         assert.ok((await rin.boundingBox()).x < (await mio.boundingBox()).x);
         const bubbles = page.locator(".scene-lines .dialogline > div");
         const bounds = () => bubbles.evaluateAll((list) =>
