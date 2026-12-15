@@ -13,6 +13,14 @@ for (const [i, theme] of themes.entries()) {
   assert.equal(theme.quiz.length, 6);
   assert.ok(theme.quiz.every((q) => q.ask && q.options.length === 3 && q.options[q.answer] && q.why));
   assert.ok(theme.pages.some((p) => p.clips.length > 0), `${theme.id} 应包含可听音示例`);
+  for (const [pi, page] of theme.pages.entries()) {
+    for (const [jp] of page.clips) {
+      assert.doesNotMatch(jp, /[（(]$/, `${theme.id} P${pi + 1} 示范音频被截断: ${jp}`);
+    }
+    for (const [key] of page.audioItems || []) {
+      assert.doesNotMatch(key, /[／/]/, `${theme.id} P${pi + 1} 词格音频不应合并两词: ${key}`);
+    }
+  }
 }
 
 // 153 stable X-ID entries (X001..X153)
@@ -35,6 +43,12 @@ for (const [i, lesson] of lessons.entries()) {
     );
     assert.equal(section.questions.length, 8);
     assert.ok(section.grammar.length && section.goal);
+    for (const r of section.rules) {
+      for (const [jp] of r.examples) {
+        assert.doesNotMatch(jp, /[（(]$/, `L${i + 1} 精讲例句被截断: ${jp}`);
+        assert.notEqual(jp, "足で行きます", `L${i + 1} 不应把反例提取为示范音`);
+      }
+    }
   }
   assert.ok(lesson.reading.blocks.length >= 1);
   assert.equal(lesson.reading.questions.length, 3);
@@ -64,6 +78,17 @@ const allTests = [
   ...lessons.flatMap((l) => [l.exam, ...l.dialogues]),
   ...reviews,
 ].flatMap((p) => p.questions);
+for (const [i, paper] of [...lessons.map((l) => l.exam), ...reviews].entries()) {
+  for (const b of paper.blocks) {
+    for (const line of b.lines) {
+      assert.doesNotMatch(
+        line,
+        /^(?:共[\s　]*20[\s　]*题|说明[：:]|范围[：:]|标题中的|你是|周六你要|周末同好)/,
+        `阅读材料混入中文审稿说明 (#${i}): ${line}`,
+      );
+    }
+  }
+}
 assert.equal(allTests.length, 1350);
 assert.equal(allTests.filter((q) => q.turns).length, 208);
 console.log("n5-manuscripts v3 OK: 7 themes, 24 lessons, 8 reviews, 153 X words, 1350 quiz items");

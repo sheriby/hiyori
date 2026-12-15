@@ -40,6 +40,10 @@ const rubyCases = [
   ["部長の発表、映画同好会、来月の遠足、料金は六十以上", "{部長|ぶちょう}の{発表|はっぴょう}、{映画|えいが}{同好会|どうこうかい}、{来月|らいげつ}の{遠足|えんそく}、{料金|りょうきん}は{六十|ろくじゅう}{以上|いじょう}"],
   ["駅前の山本さんと木村さん、二十日と二十歳", "{駅前|えきまえ}の{山本|やまもと}さんと{木村|きむら}さん、{二十日|はつか}と{二十歳|はたち}"],
   ["五月一日（木）と五月二日（金）、一日に一回、鈴木さんと森さん、四コマまんが二ページ", "{五月|ごがつ}{一日|ついたち}（{木|もく}）と{五月|ごがつ}{二日|ふつか}（{金|きん}）、{一日|いちにち}に{一回|いっかい}、{鈴木|すずき}さんと{森|もり}さん、{四|よん}コマまんが{二|に}ページ"],
+  ["何時間かかりますか。五つと六つ。電気が消えます。電気を消します。", "{何時間|なんじかん}かかりますか。{五つ|いつつ}と{六つ|むっつ}。{電気|でんき}が{消|き}えます。{電気|でんき}を{消|け}します。"],
+  ["一キロ歩きます。山に登る会、展示会、映画会、音楽会、友達に会います。", "{一|いち}キロ{歩|ある}きます。{山|やま}に{登|のぼ}る{会|かい}、{展示会|てんじかい}、{映画会|えいがかい}、{音楽会|おんがくかい}、{友達|ともだち}に{会|あ}います。"],
+  ["友達の分、三人分、分かります。道具、映画館の前着、古本と窓口。", "{友達|ともだち}の{分|ぶん}、{三人|さんにん}{分|ぶん}、{分|わ}かります。{道具|どうぐ}、{映画館|えいがかん}の{前|まえ}{着|ちゃく}、{古本|ふるほん}と{窓口|まどぐち}。"],
+  ["お祖父さんとお祖母さん、嫌いです、嫌だ、足で行きます、席は足ります。", "お{祖父|じい}さんとお{祖母|ばあ}さん、{嫌|きら}いです、{嫌|いや}だ、{足|あし}で{行|い}きます、{席|せき}は{足|た}ります。"],
 ];
 for (const [src, want] of rubyCases) {
   assert.equal(annotate(src), want, `Ruby mismatch for: ${src}`);
@@ -85,4 +89,26 @@ if (unannotated.length) {
   console.error("Unannotated kanji in v3:\n" + unannotated.join("\n"));
 }
 assert.equal(unannotated.length, 0, `${unannotated.length} v3 Japanese lines have unannotated kanji`);
-console.log(`n5-ruby-v3 OK: ${rubyCases.length} regression suites + ${totalLines} v3 Japanese lines verified`);
+
+// 4. Verify compiled exam blocks, review blocks, listening turns, and theme clips have zero unannotated kanji
+const { compile } = require("../scripts/n5-manuscripts.cjs");
+const compiled = compile();
+const compiledItems = [
+  ...compiled.themes.flatMap((t, ti) => t.pages.flatMap((p, pi) => p.clips.map((c) => [`T${ti + 1}.P${pi + 1}`, c[0]]))),
+  ...compiled.lessons.flatMap((l, li) => [
+    ...l.exam.blocks.flatMap((b) => b.lines.map((x) => [`L${li + 1} exam`, x])),
+    ...l.exam.questions.flatMap((q, qi) => (q.turns || []).map((t) => [`L${li + 1} examQ${qi + 1}`, t.jp])),
+    ...l.dialogues.flatMap((d, di) => d.questions.flatMap((q, qi) => (q.turns || []).map((t) => [`L${li + 1}.${di + 1} Q${qi + 1}`, t.jp]))),
+  ]),
+  ...compiled.reviews.flatMap((r, ri) => [
+    ...r.blocks.flatMap((b) => b.lines.map((x) => [`R${ri + 1}`, x])),
+    ...r.questions.flatMap((q, qi) => (q.turns || []).map((t) => [`R${ri + 1} Q${qi + 1}`, t.jp])),
+  ]),
+];
+for (const [tag, jp] of compiledItems) {
+  const marked = annotate(jp);
+  assert.equal(marked.replace(/\{([^|]+)\|[^}]+\}/g, "$1"), jp, `Compiled roundtrip failed in ${tag}: ${jp}`);
+  const left = marked.replace(/\{[^|]+\|[ぁ-んー]+\}/g, "").match(/[一-龯々]+/g);
+  assert.equal(left, null, `Unannotated kanji in ${tag}: [${left}] in ${jp}`);
+}
+console.log(`n5-ruby-v3 OK: ${rubyCases.length} regression suites + ${totalLines} v3 lines + ${compiledItems.length} compiled items verified`);

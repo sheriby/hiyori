@@ -56,6 +56,10 @@ function parseMaterials(text) {
   };
   for (const raw of text.split("\n")) {
     const line = raw.trim();
+    if (/^#{2,4}\s+/.test(line) || line === "---" || /^\|.*\|$/.test(line)) {
+      finish();
+      continue;
+    }
     if (/^>?\s*\*?(?:阅读辅助注|随文注)\*?[:：]/.test(line)) {
       finish();
       gloss.push(
@@ -139,17 +143,31 @@ function extractRuleExamples(text, dialogueLines) {
     !/[＋〜→↔／]|^[ぁ-んァ-ヶ]+形$|^[A-Z]/.test(s) &&
     !/[的是在有和了把被将给让请时刻词形类句组选对语动称处项单双与变铁律须]/.test(s);
 
+  const isWarnLine = (line) => /(?:不说|误用|错误|不能|不可|别说|不读|不可用|忌说)/.test(line);
+
   for (const raw of text.split("\n")) {
     const line = raw.trim();
-    const m = line.match(/^-\s+(.+?)／(.+)$/);
+    if (isWarnLine(line)) continue;
+    const normalized = line.replace(/（／[^）]+）/g, "");
+    const m = normalized.match(/^-\s+(.+?)／(.+)$/);
     if (m) {
       const jp = cleanEx(m[1]);
       if (validJp(jp)) examples.push([jp, clean(m[2])]);
+      continue;
+    }
+    const pm = normalized.match(/^-\s+\*\*(.+?[。？！])\*\*（([^）]+)）$/);
+    if (pm) {
+      const jp = cleanEx(pm[1]);
+      if (validJp(jp)) examples.push([jp, clean(pm[2])]);
     }
   }
   if (!examples.length) {
-    // Extract embedded Japanese example phrases from backticks or quotes.
-    for (const m of text.matchAll(/(?:`([^`]+)`|「([^」]+)」)(?:（([^）]+)）)?/g)) {
+    // Extract embedded Japanese example phrases from backticks or quotes (excluding negative/warning lines).
+    const safeText = text
+      .split("\n")
+      .filter((line) => !isWarnLine(line))
+      .join("\n");
+    for (const m of safeText.matchAll(/(?:`([^`]+)`|「([^」]+)」)(?:（([^）]+)）)?/g)) {
       const jp = cleanEx(m[1] || m[2] || "");
       if (validJp(jp)) {
         const matchLine = dialogueLines.find(([, dJp]) => dJp.includes(jp));
@@ -391,12 +409,14 @@ function parseQuiz(lessonId, quizText) {
   // 3. Parse exam (20 questions + reading material blocks)
   const examPart = student.split(/^## 整课测验[^\n]*\n/m)[1];
   assert(examPart, `${lessonId}-quiz 缺少整课测验`);
-  const examBlocksRaw = examPart.split(/^### 13～16/m)[0];
+  const beforeAudio = examPart.split(/^### 13～16/m)[0];
+  const readingStart = beforeAudio.search(/^### 10～12/m);
+  const examBlocksRaw = readingStart >= 0 ? beforeAudio.slice(readingStart) : beforeAudio;
   const { blocks: rawBlocks, gloss } = parseMaterials(examBlocksRaw);
-  // Drop the top intro blockquote ("共 20 题...")
-  const blocks = rawBlocks.filter(
-    (b) => !(b.lines.length === 1 && /^共\s*20\s*题/.test(b.lines[0])),
-  );
+  const isChineseIntro = (b) =>
+    b.headings.length === 0 &&
+    b.lines.every((l) => /^(?:共[\s　]*20[\s　]*题|范围[：:]|说明[：:]|标题中的|先遮住)/.test(l));
+  const blocks = rawBlocks.filter((b) => !isChineseIntro(b));
   assert(blocks.length > 0, `${lessonId}-quiz 整课测验缺少阅读材料`);
 
   const examRows = parseTableRows(examPart).filter(([no]) => /^\d\d$/.test(no));
@@ -426,14 +446,17 @@ function parseReview(id, reviewText) {
   const [student, teacher] = reviewText.split(/^## 教师页[^\n]*\n/m);
   assert(teacher, `${id} 缺少教师页`);
 
-  // Reading material blocks (exclude top intro blockquote)
-  const { blocks: rawBlocks, gloss } = parseMaterials(student);
+  // Reading material blocks: start strictly from the reading material heading (### 资料 / ## 07～08)
+  const matStart = student.search(/^(?:### 资料|## 07～08)/m);
+  const matSection = matStart >= 0 ? student.slice(matStart) : student;
+  const { blocks: rawBlocks, gloss } = parseMaterials(matSection);
   const blocks = rawBlocks.filter(
     (b) =>
       !(
         b.headings.length === 0 &&
-        b.lines.length === 1 &&
-        /(?:范围|先遮住底部|第 07)/.test(b.lines[0])
+        b.lines.every((l) =>
+          /^(?:范围[：:]|说明[：:]|标题中的|你是|周六你要|周末同好|先遮住|共[\s　]*20[\s　]*题)/.test(l),
+        )
       ),
   );
   assert(blocks.length > 0, `${id} 缺少阅读材料`);
@@ -564,7 +587,12 @@ function extractThemeClips(blocks) {
     const exCol = header.findIndex((h) => /^示例$/.test(h));
     if (exCol >= 0) {
       for (const row of b.rows.slice(1)) {
-        const raw = row[exCol].split(/<br>|／/)[0].replace(/（[^）]*）/g, "").replace(/\*[^*]*\*/g, "").trim();
+        const raw = row[exCol]
+          .split(/<br>/)[0]
+          .replace(/（[^）]*）/g, "")
+          .split(/／/)[0]
+          .replace(/\*[^*]*\*/g, "")
+          .trim();
         if (raw && /[ぁ-んァ-ヶ]/.test(raw) && !/[〜→]/.test(raw)) push(raw, row[1] || "");
       }
       continue;
