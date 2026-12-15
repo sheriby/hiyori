@@ -229,4 +229,10 @@ const guestChunks = Hiyori.chunkTokens([
 ]);
 assert.equal(guestChunks[0].label, "定语");
 assert.equal(guestChunks[1].label, "也");
-console.log("Bunsetsu phrase chunking OK");
+const { validateDir } = require("../scripts/validate-breakdowns.cjs");
+for (const dir of ["docs/n5/v3", "docs/n4/v2"]) {
+  const res = validateDir(dir, null, true);
+  assert.equal(res.errors.length, 0, `${dir} authored breakdowns errors: ${res.errors.slice(0, 3).join("; ")}`);
+  assert.equal(res.checkedLessons, 24, `${dir} must cover all 24 lessons`);
+}
+console.log("Bunsetsu phrase chunking and authored breakdowns OK");

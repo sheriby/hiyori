@@ -110,6 +110,11 @@ function buildLevelPack(dir) {
   }));
 
   for (const [i, l] of lessons.entries()) {
+    const padNum = String(i + 1).padStart(2, "0");
+    const bdFile = path.join(absDir, "breakdowns", `${padNum}.json`);
+    const lessonBreakdowns = fs.existsSync(bdFile)
+      ? JSON.parse(fs.readFileSync(bdFile, "utf8"))
+      : null;
     const groups = [];
     for (const s of l.dialogues) {
       const items = s.words.map(idx);
@@ -175,10 +180,14 @@ function buildLevelPack(dir) {
       const sceneKey = `${String(i + 1).padStart(2, "0")}.${groups.length}`;
       const shortIntro = sceneIntros[sceneKey] || s.sceneNote;
       const hasProtagonist = roles.some((name) => name.includes("心羽"));
+      const sceneChunks = lessonBreakdowns?.[sceneKey];
       stories.push({
         title: annotate(s.title),
         label: s.title,
         lines,
+        ...(Array.isArray(sceneChunks) && sceneChunks.length === lines.length
+          ? { chunks: sceneChunks }
+          : {}),
         roles,
         turns: hasProtagonist
           ? roles.map((name) => (name.includes("心羽") ? 1 : 0))
