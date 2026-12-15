@@ -799,9 +799,14 @@
 }
 .topic-sheet .topic-prose-wrap td:nth-child(2).is-prose {
   flex: 1 0 100%;
-  font-size: 14.5px;
+  font-size: 14px;
+  font-weight: 500;
   line-height: 1.65;
-  color: var(--ink, #1d2b40);
+  color: var(--sheet-blue);
+  background: var(--sheet-note);
+  padding: 8px 12px;
+  border-radius: 11px;
+  border-left: 3px solid color-mix(in srgb, var(--sheet-blue) 45%, transparent);
 }
 .topic-sheet .topic-prose-wrap.is-family td:nth-child(n + 2) {
   flex: 1 0 100%;
