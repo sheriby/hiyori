@@ -426,7 +426,7 @@ function main() {
           }
         }
       }
-      const suspectRe = /\{木\|き\}\{下\|くだ\}|\{空\|そら\}いている|\{来\|き\}賓|\{上\|うえ\}映|\{三\|みっ\}\{十\|じゅう\}|\{一\|ひと\}(?:冊|万|歳)|\{八\|やっ\}(?:本|冊|十|歳)|\{雨\|あめ\}が\{降\|お\}|館\{長\|なが\}|\{東\|ひがし\}\{口\|くち\}|交\{換\|か\}/;
+      const suspectRe = /\{木\|き\}\{下\|くだ\}|\{空\|そら\}いている|\{来\|き\}賓|\{上\|うえ\}映|\{三\|みっ\}\{十\|じゅう\}|\{一\|ひと\}(?:冊|万|歳|キロ)|\{八\|やっ\}(?:本|冊|十|歳)|\{雨\|あめ\}が\{降\|お\}|館\{長\|なが\}|\{東\|ひがし\}\{口\|くち\}|交\{換\|か\}|\{消\|け\}え|\{五\|ご\}つ|\{六\|ろく\}つ|\{何時\|なんじ\}\{間\|あいだ\}|\{道\|みち\}具|\{前\|まえ\}\{着\|き\}|\{窓\|まど\}\{口\|くち\}|\{足\|た\}で/;
       for (const c of [...candidates].sort()) {
         const out = ruby.annotate(c);
         const stripped = out.replace(/\{[^|]+\|[^}]+\}/g, "");
@@ -439,16 +439,59 @@ function main() {
     }
   }
 
-  // 6. Optional CoursePackage compile & schema verification
+  // 6. Optional CoursePackage compile, schema & compiled-artifact verification (Gate A2)
   if (args.compile) {
     const compilerPath = path.resolve(process.cwd(), "scripts/course-compiler.cjs");
+    const rubyV3Path = path.resolve(process.cwd(), "scripts/n5-ruby-v3.cjs");
     if (fs.existsSync(compilerPath)) {
       try {
         const { compileLevel } = require(compilerPath);
-        compileLevel({
+        const pkg = compileLevel({
           dir,
           extraV2Path: path.resolve(process.cwd(), "docs/n5/v2/extra.md"),
           lessonsPlanPath: path.resolve(process.cwd(), "docs/n5/v2/lessons.md"),
+        });
+        const ruby = fs.existsSync(rubyV3Path) ? require(rubyV3Path) : null;
+        const compiledSuspectRe = /\{消\|け\}え|\{五\|ご\}つ|\{六\|ろく\}つ|\{何時\|なんじ\}\{間\|あいだ\}|\{道\|みち\}具|\{前\|まえ\}\{着\|き\}|\{窓\|まど\}\{口\|くち\}|\{足\|た\}で|\{会\|あ\}(?![ういっわえお])|\{分\|わ\}(?![かけ])/;
+        const checkJp = (tag, jp) => {
+          if (/[（(]$/.test(jp)) errors.push(`[COMPILE] ${tag} 示范句被括号截断: ${jp}`);
+          if (ruby) {
+            const marked = ruby.annotate(jp);
+            const left = marked.replace(/\{[^|]+\|[ぁ-んー]+\}/g, "").match(/[一-龯々]+/g);
+            if (left) errors.push(`[COMPILE] ${tag} 存在漏注汉字 [${left.join(",")}]: ${jp}`);
+            if (compiledSuspectRe.test(marked)) errors.push(`[COMPILE] ${tag} 命中高危错注: ${marked}`);
+          }
+        };
+        for (const t of pkg.themes) {
+          t.pages.forEach((p, pi) => {
+            for (const [jp] of p.clips || []) checkJp(`${t.id}.P${pi + 1} clip`, jp);
+            for (const [key] of p.audioItems || []) {
+              if (/[／/]/.test(key)) errors.push(`[COMPILE] ${t.id}.P${pi + 1} 专题词格音频不应合并两词: ${key}`);
+            }
+          });
+        }
+        pkg.lessons.forEach((l, li) => {
+          l.dialogues.forEach((d, di) => {
+            d.rules.forEach((r, ri) => {
+              for (const [jp] of r.examples) checkJp(`L${li + 1}.${di + 1} rule${ri}`, jp);
+            });
+          });
+          for (const b of l.exam.blocks) {
+            for (const line of b.lines) {
+              if (/^(?:共[\s　]*20[\s　]*题|说明[：:]|范围[：:]|标题中的|先遮住)/.test(line)) {
+                errors.push(`[COMPILE] L${li + 1} 整卷阅读混入中文说明: ${line.slice(0, 60)}`);
+              } else checkJp(`L${li + 1} exam`, line);
+            }
+          }
+        });
+        pkg.reviews.forEach((r, ri) => {
+          for (const b of r.blocks) {
+            for (const line of b.lines) {
+              if (/^(?:范围[：:]|说明[：:]|标题中的|你是|周六你要|周末同好|先遮住)/.test(line)) {
+                errors.push(`[COMPILE] R${ri + 1} 阅读混入中文说明: ${line.slice(0, 60)}`);
+              } else checkJp(`R${ri + 1}`, line);
+            }
+          }
         });
       } catch (err) {
         errors.push(`[COMPILE] CoursePackage 编译或 Schema 校验失败: ${err.message}`);
