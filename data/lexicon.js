@@ -43,7 +43,7 @@ const Lexicon = (() => {
     input.value = query;
     if (window.offlineLookup) {
       el(root, ".lex-top").insertAdjacentHTML("afterbegin",
-        '<button data-lex="results" aria-label="返回搜索结果">‹</button>');
+        `<button type="button" class="lex-back-btn" data-lex="results" aria-label="返回搜索结果">${icon("chev")}</button>`);
     }
     if (!window.offlineLookup || !query) {
       input.focus({ preventScroll: true });

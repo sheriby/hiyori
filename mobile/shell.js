@@ -81,7 +81,31 @@ const symbols = [
   "M4 15 16 3q2-2 4 0t0 4L8 19l-6 2Z",
   "M5 4Q5 2 7 2h10q2 0 2 2v18l-7-5-7 5Z",
 ];
-let lastTabIdx = null;
+const sliderMemory = new Map();
+function syncSlider(el, itemSel, activeSel, key, countVar, indexVar) {
+  if (!el) {
+    sliderMemory.delete(key);
+    return;
+  }
+  const items = [...el.querySelectorAll(itemSel)];
+  const activeIdx = items.findIndex((n) => n.matches(activeSel));
+  if (!items.length || activeIdx < 0) return;
+  el.style.setProperty(countVar, String(items.length));
+  const prev = sliderMemory.get(key);
+  if (prev != null && prev !== activeIdx && prev < items.length) {
+    el.classList.add("no-slide");
+    el.style.setProperty(indexVar, String(prev));
+    void el.offsetWidth;
+    el.classList.remove("no-slide");
+    el.style.setProperty(indexVar, String(activeIdx));
+  } else {
+    el.classList.add("no-slide");
+    el.style.setProperty(indexVar, String(activeIdx));
+    void el.offsetWidth;
+    el.classList.remove("no-slide");
+  }
+  sliderMemory.set(key, activeIdx);
+}
 export function refresh() {
   document.body.dataset.page = route;
   document.querySelectorAll("#nav a").forEach((el, i) => {
@@ -89,31 +113,28 @@ export function refresh() {
       el.querySelector("svg").innerHTML =
         '<path fill="currentColor" stroke="none" d="' + symbols[i] + '"/>';
   });
-  const tabbar = main.querySelector(".tabbar");
-  if (tabbar) {
-    const tabs = [...tabbar.querySelectorAll("a")];
-    const activeIdx = tabs.findIndex((a) => a.classList.contains("active"));
-    tabbar.style.setProperty("--tab-count", String(Math.max(1, tabs.length)));
-    if (activeIdx >= 0) {
-      if (lastTabIdx != null && lastTabIdx !== activeIdx && lastTabIdx < tabs.length) {
-        tabbar.classList.add("no-slide");
-        tabbar.style.setProperty("--tab-index", String(lastTabIdx));
-        void tabbar.offsetWidth;
-        tabbar.classList.remove("no-slide");
-        tabbar.style.setProperty("--tab-index", String(activeIdx));
-      } else {
-        tabbar.classList.add("no-slide");
-        tabbar.style.setProperty("--tab-index", String(activeIdx));
-        void tabbar.offsetWidth;
-        tabbar.classList.remove("no-slide");
-      }
-      lastTabIdx = activeIdx;
-    }
+  syncSlider(main.querySelector(".tabbar"), "a", ".active", "tabbar", "--tab-count", "--tab-index");
+  const ruleSlider = main.querySelector(".rule-slider");
+  if (ruleSlider) {
+    ruleSlider.dataset.slider = "1";
+    const sKey = ruleSlider.classList.contains("topic-tabs")
+      ? "topic:" + location.hash
+      : "rule:" + location.hash.split("/").slice(0, 4).join("/");
+    syncSlider(ruleSlider, "button", '[aria-pressed="true"]', sKey, "--slider-count", "--slider-index");
   } else {
-    lastTabIdx = null;
+    for (const k of [...sliderMemory.keys()]) {
+      if (k.startsWith("topic:") || k.startsWith("rule:")) sliderMemory.delete(k);
+    }
   }
   const filters = main.querySelector(".scopes");
   if (filters) {
+    if (route === "practice" && ACTIVE_STAGES.length <= 1) {
+      filters.hidden = true;
+      const head = document.createElement("h3");
+      head.className = "practice-subhead";
+      head.textContent = "更多测验";
+      filters.after(head);
+    } else {
     const scope = document.createElement("button");
     scope.className = "scope-picker";
     scope.innerHTML =
@@ -161,6 +182,7 @@ export function refresh() {
     filters.after(scope);
     if (route === "grammar")
       filters.parentElement.querySelector(".primary")?.insertAdjacentHTML("afterbegin", icon("pen"));
+    }
   }
   const daily = main.querySelector(".daily-drill");
   if (daily) {

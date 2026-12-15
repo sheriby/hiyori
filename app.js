@@ -997,7 +997,7 @@ function routeList(s, visible) {
       const themeHref = s === 0 ? "topic/" + n : "topic/" + STAGES[s] + "/" + n;
       const themeCard = theme
         ? link(
-            `<span>${doneTopics.has(themeKey) ? icon("check") : icon("book")} 专题 ${pad(n + 1)}：${esc(theme.title)}</span><span class="push"></span>${doneTopics.has(themeKey) ? "<small>已学 · 回看</small>" : ""}${icon("chev")}`,
+            `<span>${doneTopics.has(themeKey) ? icon("check") : icon("book")}<span class="topic-entry-text">专题 ${pad(n + 1)}：${esc(theme.title)}</span></span><span class="push"></span>${doneTopics.has(themeKey) ? "<small>已学 · 回看</small>" : ""}${icon("chev")}`,
             themeHref,
             "unit-topic",
           )

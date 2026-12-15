@@ -78,6 +78,7 @@
 #app .library-tools input {
   font-size: var(--font-size-body);
 }
+#app .scopes[hidden],
 #app .scopes:has(+ .scope-picker) {
   display: none;
 }
@@ -577,9 +578,21 @@ body:has(#app > .lex input:focus) #nav {
   display: none;
 }
 .lex[data-view] [data-lex="results"] {
-  font-size: 32px;
+  display: grid;
+  place-items: center;
   width: 34px;
-  color: var(--blue);
+  height: 34px;
+  padding: 0;
+  line-height: 0;
+  color: var(--accent-text, #007aff);
+  flex-shrink: 0;
+}
+.lex[data-view] [data-lex="results"] .icon {
+  width: 20px;
+  height: 20px;
+  stroke-width: 2.4;
+  transform: rotate(180deg);
+  pointer-events: none;
 }
 .lex[data-view] .lex-row {
   padding: 12px 8px;

@@ -90,6 +90,15 @@ body:not(:has(main.study)) {
   padding-bottom: 0;
   overflow: hidden;
 }
+body:not(:has(main.study))::after {
+  content: "";
+  position: fixed;
+  inset: auto 0 0;
+  height: 36px;
+  pointer-events: none;
+  z-index: 20;
+  background: linear-gradient(to top, var(--canvas, #f5f5f9), transparent);
+}
 body:not(:has(main.study)) #nav {
   position: fixed;
   inset: auto 16px 14px;
@@ -103,11 +112,12 @@ body:not(:has(main.study)) #nav {
   gap: var(--nav-gap);
   border-radius: 38px;
   box-shadow:
-    0 6px 30px #1b223421,
-    0 0 0 0.5px #0001,
+    0 8px 30px rgba(20, 28, 46, 0.14),
+    0 0 0 0.5px rgba(0, 0, 0, 0.06),
     inset 0 0 0 1px var(--line-dark, #fffd);
-  backdrop-filter: blur(28px) saturate(180%);
-  background: var(--floating, #fffffff2);
+  backdrop-filter: blur(30px) saturate(190%);
+  -webkit-backdrop-filter: blur(30px) saturate(190%);
+  background: var(--floating, #ffffffe6);
   border: none;
   z-index: 30;
 }
@@ -150,11 +160,11 @@ body #nav .icon {
 }
 body #app:not(.study) {
   width: min(736px, 100%);
-  height: calc(100dvh - 156px);
+  height: calc(100dvh - 62px);
   min-height: 0;
   overflow: auto;
   scrollbar-width: none;
-  padding: 0 18px 12px;
+  padding: 2px 18px 104px;
   margin: auto;
 }
 #app .panel,
@@ -518,13 +528,22 @@ body #app:not(.study):has(.lex input:focus) {
   #nav .navlink {
     transition: scale 120ms ease-out, color 160ms ease-out;
   }
-  #app :is(.linkbtn, .round, .transport button, .btn, .option) {
-    transition: scale 120ms ease-out, background-color 140ms;
+  #app :is(.linkbtn, .round, .transport button, .btn, .option, .kanacell, .topic-card, .home-task, .topic-chip-tile, .topic-pair-tile, .choice, .phone-next, .unit-topic) {
+    transition: scale 115ms ease-out, background-color 140ms;
   }
-  #app :is(.linkbtn, .round, .transport button, .btn, .option):active,
+  #app :is(.linkbtn, .round, .transport button, .btn, .option, .kanacell, .topic-card, .home-task, .topic-chip-tile, .topic-pair-tile, .choice, .phone-next, .unit-topic):active,
   #nav .navlink:active {
-    scale: .96;
+    scale: .97;
   }
+}
+#app :is(.route-num, .topic-step, .progresslabel, .sheet-count, .ear-count, .home-streak, .count, .lesson-number) {
+  font-variant-numeric: tabular-nums;
+}
+#app .practice-subhead {
+  font-size: 16px;
+  font-weight: 650;
+  color: var(--text-dark, #171719);
+  margin: 18px 4px 10px;
 }
 
 /* While the offline course scripts load, avoid showing empty controls. */
