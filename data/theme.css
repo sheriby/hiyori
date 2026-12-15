@@ -36,8 +36,9 @@
   --warm-soft: #413121;
   --purple: #c3a8ff;
   --purple-soft: #362d50;
-  --bar-glass: #0b0b0df2;
-  --floating: #2c2c2ee8;
+  --bar-glass: rgba(11, 11, 13, 0.68);
+  --floating: rgba(28, 28, 32, 0.56);
+  --floating-ring: rgba(255, 255, 255, 0.18);
   --cover-start: #101c32f5;
   --cover-mid: #101c32ce;
   --key-face: #414957;

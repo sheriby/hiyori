@@ -25,8 +25,9 @@ body :is(input, textarea, select, button, [lang="ja"], [data-word], .hero h1, .p
   font-family: sans-serif;
 }
 body header {
-  background: var(--bar-glass, #f5f5f9eb);
-  backdrop-filter: blur(26px);
+  background: var(--bar-glass, rgba(245, 245, 249, 0.72));
+  backdrop-filter: blur(18px) saturate(180%);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
   border: none;
   box-shadow: none;
 }
@@ -94,7 +95,7 @@ body:not(:has(main.study))::after {
   content: "";
   position: fixed;
   inset: auto 0 0;
-  height: 36px;
+  height: 22px;
   pointer-events: none;
   z-index: 20;
   background: linear-gradient(to top, var(--canvas, #f5f5f9), transparent);
@@ -112,12 +113,13 @@ body:not(:has(main.study)) #nav {
   gap: var(--nav-gap);
   border-radius: 38px;
   box-shadow:
-    0 8px 30px rgba(20, 28, 46, 0.14),
-    0 0 0 0.5px rgba(0, 0, 0, 0.06),
-    inset 0 0 0 1px var(--line-dark, #fffd);
-  backdrop-filter: blur(30px) saturate(190%);
-  -webkit-backdrop-filter: blur(30px) saturate(190%);
-  background: var(--floating, #ffffffe6);
+    0 10px 32px rgba(15, 23, 42, 0.14),
+    0 1px 2px rgba(15, 23, 42, 0.06),
+    inset 0 1px 0 var(--floating-ring, rgba(255, 255, 255, 0.92)),
+    inset 0 0 0 1px var(--floating-ring, rgba(255, 255, 255, 0.55));
+  backdrop-filter: blur(10px) saturate(190%);
+  -webkit-backdrop-filter: blur(10px) saturate(190%);
+  background: var(--floating, rgba(255, 255, 255, 0.52));
   border: none;
   z-index: 30;
 }
@@ -129,7 +131,7 @@ body #nav:has(.active)::before {
   inset: var(--nav-inset) auto var(--nav-inset) var(--nav-inset);
   width: calc((100% - 2 * var(--nav-inset) - 3 * var(--nav-gap)) / 4);
   border-radius: 32px;
-  background: var(--nav-highlight, #ebf3ff);
+  background: var(--nav-highlight, rgba(0, 122, 255, 0.12));
   transform: translateX(calc(var(--nav-index, 0) * (100% + var(--nav-gap))));
 }
 body #nav:has(.active:nth-child(2)) { --nav-index: 1; }
