@@ -128,6 +128,7 @@ function buildRuntime() {
           : roles.map((name) => (name === roles[0] ? 0 : 1)),
         focus: [...new Set(rules.map((r) => r.phrase).filter(Boolean))],
         tip: s.goal,
+        note: s.sceneNote,
         sceneNote: s.sceneNote,
         themeRef: s.themeRef,
         rules,
