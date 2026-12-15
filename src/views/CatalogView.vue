@@ -212,7 +212,23 @@ const kanaExternalHtml = computed(() =>
       ".php",
   ),
 );
-const kitteLabel = wordLabel("切手");
+const longSoundHintHtml = mixedText(
+  "长音多占一拍。おばさん 是阿姨，おばあさん 是奶奶。片假名常用「ー」拉长，如 コーヒー。",
+);
+const sokuonHintHtml = mixedText(
+  "小写的「っ」表示促音，先停一拍再发下一个音。切手（きって）读作 ki、停一拍、te。",
+);
+const kanaBeginnerGuide = [
+  mixedText(
+    "平假名（あいうえお）圆圆弯弯，负责标读音和串起语法，相当于日语的“拼音”；比如番剧里常听到的 ありがとう（谢谢）就是平假名。",
+  ),
+  mixedText(
+    "片假名（アイウエオ）方方正正，主要写外来词和拟声词，比如 アニメ（动画）、コーヒー（咖啡）。先混个眼熟就行，不必一口气死背完。",
+  ),
+  mixedText(
+    "清音是基础 46 音；浊音是在右上角加两点或小圈（如 か→が、は→ば／ぱ）；拗音是大假名配小 ゃ・ゅ・ょ 合念成 1 拍（如 き＋ょ→きょ）。直接点下方任意格子就能听标准读音！",
+  ),
+];
 
 function loadMore() {
   visibleLimit.value += PAGE_SIZE;
@@ -311,6 +327,10 @@ onBeforeUnmount(() => {
         {{ name }}
       </button>
     </div>
+    <details class="phonetics">
+      <summary>没学过五十音？先花 1 分钟看懂日语的三种字</summary>
+      <p v-for="(line, idx) in kanaBeginnerGuide" :key="idx" v-html="line"></p>
+    </details>
     <div class="kanagrid" :class="{ compound: uiState.kGroup === 2 }">
       <button
         v-for="k in kanaCells"
@@ -328,30 +348,21 @@ onBeforeUnmount(() => {
     </div>
     <details class="phonetics">
       <summary>长音和促音</summary>
-      <p>
-        长音多占一拍。おばさん 是阿姨，おばあさん 是奶奶。片假名常用「ー」拉长，如
-        コーヒー。
-      </p>
+      <p v-html="longSoundHintHtml"></p>
       <div class="actions">
         <button class="btn" data-do="audio:w125">
-          おばさん <AppIcon name="speaker" />
+          <span data-no-lookup>おばさん</span> <AppIcon name="speaker" />
         </button>
         <button class="btn" data-do="audio:w124">
-          おばあさん <AppIcon name="speaker" />
+          <span data-no-lookup>おばあさん</span> <AppIcon name="speaker" />
         </button>
         <button class="btn" data-do="audio:w233">
-          コーヒー <AppIcon name="speaker" />
+          <span data-no-lookup>コーヒー</span> <AppIcon name="speaker" />
         </button>
       </div>
-      <p>
-        小写的「っ」表示促音，先停一拍再发下一个音。<span
-          style="display: contents"
-          v-html="kitteLabel"
-        ></span
-        >（きって）读作 ki、停一拍、te。
-      </p>
+      <p v-html="sokuonHintHtml"></p>
       <button class="btn" data-do="audio:w185">
-        きって <AppIcon name="speaker" />
+        <span data-no-lookup>きって</span> <AppIcon name="speaker" />
       </button>
     </details>
     <div class="source-links" v-html="kanaExternalHtml"></div>

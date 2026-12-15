@@ -15,6 +15,7 @@
   "grammarSeed": {
     "plan": "docs/n5/v3/lessons-seed.md",
     "supplements": "docs/n5/v3/grammar-seed.md",
+    "supplementMeta": "docs/n5/v3/grammar-supplements.json",
     "baseCount": 81
   },
   "units": [

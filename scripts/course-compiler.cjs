@@ -145,16 +145,33 @@ function extractRuleExamples(text, dialogueLines) {
 
   const isWarnLine = (line) => /(?:不说|误用|错误|不能|不可|别说|不读|不可用|忌说)/.test(line);
 
+  const parseSlashExample = (rawLine) => {
+    const line = rawLine.trim();
+    if (isWarnLine(line)) return null;
+    const normalized = line.replace(/（／[^）]+）/g, "");
+    const m = normalized.match(/^-\s+(.+?)／(.+)$/);
+    if (!m) return null;
+    const leftRaw = m[1].trim();
+    const rightRaw = m[2].trim();
+    // Skip prose bullet headings (e.g. "- **接续规则**..." / "- **接受邀请**...")
+    // and multi-phrase Japanese lists whose right side still contains Japanese kana.
+    if (/^\*\*/.test(leftRaw)) return null;
+    if (/[：:]/.test(leftRaw) && !/^\*扩展例句\*[：:]/.test(leftRaw)) return null;
+    if (/[ぁ-んァ-ヶ]/.test(rightRaw.replace(/（[^）]*）/g, ""))) return null;
+    const jp = cleanEx(leftRaw);
+    if (!validJp(jp)) return null;
+    return [jp, clean(rightRaw)];
+  };
+
   for (const raw of text.split("\n")) {
     const line = raw.trim();
     if (isWarnLine(line)) continue;
-    const normalized = line.replace(/（／[^）]+）/g, "");
-    const m = normalized.match(/^-\s+(.+?)／(.+)$/);
-    if (m) {
-      const jp = cleanEx(m[1]);
-      if (validJp(jp)) examples.push([jp, clean(m[2])]);
+    const slashEx = parseSlashExample(line);
+    if (slashEx) {
+      examples.push(slashEx);
       continue;
     }
+    const normalized = line.replace(/（／[^）]+）/g, "");
     const pm = normalized.match(/^-\s+\*\*(.+?[。？！])\*\*（([^）]+)）$/);
     if (pm) {
       const jp = cleanEx(pm[1]);
@@ -162,15 +179,16 @@ function extractRuleExamples(text, dialogueLines) {
     }
   }
   if (!examples.length) {
-    // Extract embedded Japanese example phrases from backticks or quotes (excluding negative/warning lines).
+    // Extract embedded complete Japanese sentences from backticks or quotes (excluding negative/warning lines).
     const safeText = text
       .split("\n")
       .filter((line) => !isWarnLine(line))
       .join("\n");
     for (const m of safeText.matchAll(/(?:`([^`]+)`|「([^」]+)」)(?:（([^）]+)）)?/g)) {
       const jp = cleanEx(m[1] || m[2] || "");
-      if (validJp(jp)) {
-        const matchLine = dialogueLines.find(([, dJp]) => dJp.includes(jp));
+      const hasSentenceMark = /[。？！]$/.test(jp);
+      const matchLine = dialogueLines.find(([, dJp]) => dJp === jp || (jp.length >= 8 && dJp.includes(jp)));
+      if (validJp(jp) && (hasSentenceMark || matchLine)) {
         const zh = m[3] && /[一-龯]/.test(m[3]) ? clean(m[3]) : matchLine ? matchLine[2] : "";
         if (!examples.some(([e]) => e === jp)) examples.push([jp, zh]);
         if (examples.length >= 2) break;
@@ -181,6 +199,30 @@ function extractRuleExamples(text, dialogueLines) {
     examples.push([dialogueLines[0][1], dialogueLines[0][2]]);
   }
   return examples;
+}
+
+function isExplicitSlashExampleLine(rawLine) {
+  const line = rawLine.trim();
+  if (/(?:不说|误用|错误|不能|不可|别说|不读|不可用|忌说)/.test(line)) return false;
+  const normalized = line.replace(/（／[^）]+）/g, "");
+  const m = normalized.match(/^-\s+(.+?)／(.+)$/);
+  if (!m) return false;
+  const leftRaw = m[1].trim();
+  const rightRaw = m[2].trim();
+  if (/^\*\*/.test(leftRaw)) return false;
+  if (/[：:]/.test(leftRaw) && !/^\*扩展例句\*[：:]/.test(leftRaw)) return false;
+  if (/[ぁ-んァ-ヶ]/.test(rightRaw.replace(/（[^）]*）/g, ""))) return false;
+  const jp = clean(stripTicks(leftRaw))
+    .replace(/^\*?[^：:]*[：:]\s*/, "")
+    .replace(/（[^）]*）/g, "")
+    .replace(/^\*|\*$/g, "")
+    .trim();
+  return (
+    jp.length >= 3 &&
+    /[ぁ-んァ-ヶ]/.test(jp) &&
+    !/[＋〜→↔／]|^[ぁ-んァ-ヶ]+形$|^[A-Z]/.test(jp) &&
+    !/[的是在有和了把被将给让请时刻词形类句组选对语动称处项单双与变铁律须]/.test(jp)
+  );
 }
 
 function parseRulePage(tabRaw, bodyText, dialogueLines) {
@@ -194,7 +236,7 @@ function parseRulePage(tabRaw, bodyText, dialogueLines) {
   for (const raw of cleanedBody.split("\n")) {
     const line = raw.trim();
     if (!line || line.startsWith("|") || line === "---") continue;
-    if (/^-\s+.+?／.+$/.test(line)) continue;
+    if (isExplicitSlashExampleLine(line)) continue;
     const text = clean(line.replace(/^-\s+/, "").replace(/^>\s*/, ""));
     if (text) notes.push(text);
   }
@@ -615,6 +657,8 @@ function extractThemeClips(blocks) {
       const paired = /^(?:时刻|分钟)$/.test(header[0]);
       for (const row of b.rows.slice(1)) {
         const cell = row[0].replace(/（[^）]*）/g, "").trim();
+        // Skip isolated kana lists like "は・へ・を" (TTS pronounces standalone particles literally as ha/he/wo)
+        if (/^[ぁ-ん](?:・[ぁ-ん])+$/.test(cell)) continue;
         if (cell && !/[／↔→〜]/.test(cell)) push(cell, paired ? row[1] || "" : row[2] || row[1] || "");
         if (clips.length >= 10) break;
       }

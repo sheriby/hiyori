@@ -89,7 +89,7 @@ export function listeningCue(i) {
     "</strong>" +
     aud("l" + i + "-" + line, "重听原句") +
     "</p><p>" +
-    esc(hint) +
+    mixedText(hint) +
     "</p></details>"
   );
 }

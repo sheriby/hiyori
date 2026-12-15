@@ -62,6 +62,7 @@ function buildLevelPack(dir) {
   const recordings = recordingsForLevel({ themes, lessons, reviews }, { prefix, annotate }).map;
   const supplements = [];
   const labels = new Map();
+  const supplementMetaByNum = new Map();
   const baseGrammarCount = manifest.grammarSeed?.baseCount ?? 0;
   if (manifest.grammarSeed?.supplements) {
     const gPath = path.join(root, manifest.grammarSeed.supplements);
@@ -69,6 +70,15 @@ function buildLevelPack(dir) {
       const grammarDoc = fs.readFileSync(gPath, "utf8");
       for (const m of grammarDoc.matchAll(/^\| A(\d+) \| (.+?) \| \d+\./gm)) {
         labels.set(+m[1], m[2]);
+      }
+    }
+  }
+  if (manifest.grammarSeed?.supplementMeta) {
+    const metaPath = path.join(root, manifest.grammarSeed.supplementMeta);
+    if (fs.existsSync(metaPath)) {
+      for (const entry of JSON.parse(fs.readFileSync(metaPath, "utf8"))) {
+        const num = Number(String(entry.id || "").replace(/^A/, ""));
+        if (num > 0) supplementMetaByNum.set(num, entry);
       }
     }
   }
@@ -138,22 +148,6 @@ function buildLevelPack(dir) {
       const rules = s.rules.map((rule, k) => {
         const g = grammarId(s.grammar[k] ?? (k >= s.grammar.length ? s.grammar.at(-1) : null));
         const examples = rule.examples.map(([jp, zh]) => [annotate(jp), zh]);
-        if (baseGrammarCount && g >= baseGrammarCount) {
-          recordings["g" + g] ??= recordings[prefix + "e" + stories.length + "-" + k + "-0"];
-          const exZh =
-            examples[0]?.[1] ||
-            s.lines.find(
-              ([, dJp]) =>
-                examples[0]?.[0] && dJp.includes(examples[0][0].replace(/\{([^|]+)\|[^}]+\}/g, "$1")),
-            )?.[2] ||
-            s.lines[0][2];
-          supplements[g - baseGrammarCount] ??= [
-            labels.get(g - baseGrammarCount + 1) || rule.tab,
-            rule.notes[0] || rule.tab,
-            exZh,
-            examples[0]?.[0] || annotate(s.lines[0][1]),
-          ];
-        }
         const phrases = Array.from(rule.notes.join(" ").matchAll(/「([^」]+)」/g), (m) =>
           m[1].replace(/[。？！]$/, ""),
         );
@@ -164,15 +158,69 @@ function buildLevelPack(dir) {
         return { ...rule, g, examples, source, phrase };
       });
       if (baseGrammarCount) {
-        for (const g of grammar) {
+        const pickRuleForSupplement = (label, fallbackIdx) => {
+          if (label) {
+            const tokens = label
+              .split(/[＋／（）()・\s与的]+|敬体转/)
+              .map((t) => t.replace(/^〜/, "").trim())
+              .filter((t) => t.length >= 2);
+            let bestIdx = -1;
+            let bestScore = 0;
+            for (let rIdx = 0; rIdx < rules.length; rIdx++) {
+              const tab = rules[rIdx].tab || "";
+              const score = tokens.reduce((acc, tok) => acc + (tab.includes(tok) ? tok.length : 0), 0);
+              if (score > bestScore) {
+                bestScore = score;
+                bestIdx = rIdx;
+              }
+            }
+            if (bestIdx >= 0) return bestIdx;
+          }
+          return fallbackIdx < rules.length ? fallbackIdx : 0;
+        };
+        for (let gIdx = 0; gIdx < grammar.length; gIdx++) {
+          const g = grammar[gIdx];
+          const supNum = g - baseGrammarCount + 1;
           if (g >= baseGrammarCount && !supplements[g - baseGrammarCount]) {
-            const fallbackRule = rules[0];
-            recordings["g" + g] ??= recordings[prefix + "e" + stories.length + "-0-0"];
+            const explicit = supplementMetaByNum.get(supNum);
+            if (explicit) {
+              const curScene = `${String(i + 1).padStart(2, "0")}.${groups.length}`;
+              if (explicit.scene && explicit.scene !== curScene) {
+                throw new Error(`Supplement ${explicit.id} scene mismatch: expected ${explicit.scene}, got ${curScene}`);
+              }
+              const targetLine = s.lines[explicit.line] || s.lines[0];
+              const jp = explicit.jp || targetLine[1];
+              const zh = explicit.zh || targetLine[2];
+              recordings["g" + g] = recordings[prefix + "s" + stories.length + "-" + explicit.line];
+              supplements[g - baseGrammarCount] = [
+                explicit.label || labels.get(supNum),
+                explicit.desc,
+                zh,
+                annotate(jp),
+              ];
+              continue;
+            }
+            const label = labels.get(supNum);
+            const rIdx = pickRuleForSupplement(label, gIdx);
+            const matchedRule = rules[rIdx] || rules[0];
+            recordings["g" + g] ??= recordings[prefix + "e" + stories.length + "-" + rIdx + "-0"];
+            const exZh =
+              matchedRule.examples[0]?.[1] ||
+              s.lines.find(
+                ([, dJp]) =>
+                  matchedRule.examples[0]?.[0] &&
+                  dJp.includes(matchedRule.examples[0][0].replace(/\{([^|]+)\|[^}]+\}/g, "$1")),
+              )?.[2] ||
+              s.lines[0][2];
+            const summaryNote =
+              matchedRule.notes.find((n) => n.replace(/[（()）]/g, "").trim().length > 16) ||
+              matchedRule.notes[0] ||
+              matchedRule.tab;
             supplements[g - baseGrammarCount] = [
-              labels.get(g - baseGrammarCount + 1) || fallbackRule.tab,
-              fallbackRule.notes[0] || fallbackRule.tab,
-              fallbackRule.examples[0]?.[1] || s.lines[0][2],
-              fallbackRule.examples[0]?.[0] || annotate(s.lines[0][1]),
+              label || matchedRule.tab,
+              summaryNote,
+              exZh,
+              matchedRule.examples[0]?.[0] || annotate(s.lines[0][1]),
             ];
           }
         }
@@ -253,7 +301,15 @@ function buildLevelPack(dir) {
       opening.lines.map(([jp, zh]) => [jp, zh]),
       ...first(l.reading.questions[0]),
     ]);
-    cues.push([0, opening.rules[0].tab, opening.rules[0].notes[0] || opening.rules[0].tab]);
+    const cueNote =
+      opening.rules[0].notes.find((n) => n.replace(/[（()）]/g, "").trim().length > 16) ||
+      opening.rules[0].notes[0] ||
+      opening.rules[0].tab;
+    cues.push([
+      0,
+      opening.rules[0].tab.replace(/`/g, ""),
+      cueNote.replace(/`/g, "").replace(/[：:]\s*$/, "。"),
+    ]);
     listen.push(first(l.exam.questions[Math.min(12, l.exam.questions.length - 1)]));
   }
 
