@@ -164,7 +164,8 @@ body #app:not(.study) {
   width: min(736px, 100%);
   height: calc(100dvh - 62px);
   min-height: 0;
-  overflow: auto;
+  overflow-y: auto;
+  overflow-x: hidden;
   scrollbar-width: none;
   padding: 2px 18px 104px;
   margin: auto;

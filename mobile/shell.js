@@ -82,7 +82,8 @@ const symbols = [
   "M5 4Q5 2 7 2h10q2 0 2 2v18l-7-5-7 5Z",
 ];
 const sliderMemory = new Map();
-function syncSlider(el, itemSel, activeSel, key, countVar, indexVar) {
+const prefersReduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+function syncSlider(el, itemSel, activeSel, key, contentNodes = []) {
   if (!el) {
     sliderMemory.delete(key);
     return;
@@ -90,19 +91,43 @@ function syncSlider(el, itemSel, activeSel, key, countVar, indexVar) {
   const items = [...el.querySelectorAll(itemSel)];
   const activeIdx = items.findIndex((n) => n.matches(activeSel));
   if (!items.length || activeIdx < 0) return;
-  el.style.setProperty(countVar, String(items.length));
+  el.dataset.slider = "1";
+  let thumb = el.querySelector(":scope > .seg-thumb");
+  if (!thumb) {
+    thumb = document.createElement("i");
+    thumb.className = "seg-thumb";
+    thumb.setAttribute("aria-hidden", "true");
+    el.append(thumb);
+  }
+  const activeEl = items[activeIdx];
+  const pad = parseFloat(getComputedStyle(el).paddingLeft) || 3;
+  const toX = activeEl.offsetLeft - pad;
+  const toW = activeEl.offsetWidth;
+  thumb.style.width = toW + "px";
+  thumb.style.transform = `translateX(${toX}px)`;
+
   const prev = sliderMemory.get(key);
-  if (prev != null && prev !== activeIdx && prev < items.length) {
-    el.classList.add("no-slide");
-    el.style.setProperty(indexVar, String(prev));
-    void el.offsetWidth;
-    el.classList.remove("no-slide");
-    el.style.setProperty(indexVar, String(activeIdx));
-  } else {
-    el.classList.add("no-slide");
-    el.style.setProperty(indexVar, String(activeIdx));
-    void el.offsetWidth;
-    el.classList.remove("no-slide");
+  if (prev != null && prev !== activeIdx && prev < items.length && !prefersReduced()) {
+    const prevEl = items[prev];
+    const fromX = prevEl.offsetLeft - pad;
+    const fromW = prevEl.offsetWidth;
+    thumb.animate(
+      [
+        { transform: `translateX(${fromX}px)`, width: fromW + "px" },
+        { transform: `translateX(${toX}px)`, width: toW + "px" },
+      ],
+      { duration: 300, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+    );
+    const dir = activeIdx > prev ? 1 : -1;
+    for (const node of contentNodes) {
+      node.animate(
+        [
+          { opacity: 0.45, transform: `translateX(${dir * 16}px)` },
+          { opacity: 1, transform: "translateX(0px)" },
+        ],
+        { duration: 240, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+      );
+    }
   }
   sliderMemory.set(key, activeIdx);
 }
@@ -113,14 +138,28 @@ export function refresh() {
       el.querySelector("svg").innerHTML =
         '<path fill="currentColor" stroke="none" d="' + symbols[i] + '"/>';
   });
-  syncSlider(main.querySelector(".tabbar"), "a", ".active", "tabbar", "--tab-count", "--tab-index");
+  const tabbar = main.querySelector(".tabbar");
+  const tabContent = [];
+  if (tabbar) {
+    for (const c of main.children) {
+      if (c.classList.contains("library-bar")) continue;
+      if (c.id === "results" && c.querySelector(":scope > .library-tools")) {
+        for (const sub of c.children) {
+          if (!sub.classList.contains("library-tools")) tabContent.push(sub);
+        }
+      } else {
+        tabContent.push(c);
+      }
+    }
+  }
+  syncSlider(tabbar, "a", ".active", "tabbar", tabContent);
   const ruleSlider = main.querySelector(".rule-slider");
   if (ruleSlider) {
-    ruleSlider.dataset.slider = "1";
     const sKey = ruleSlider.classList.contains("topic-tabs")
       ? "topic:" + location.hash
       : "rule:" + location.hash.split("/").slice(0, 4).join("/");
-    syncSlider(ruleSlider, "button", '[aria-pressed="true"]', sKey, "--slider-count", "--slider-index");
+    const body = main.querySelector(".sheet-body");
+    syncSlider(ruleSlider, "button", '[aria-pressed="true"]', sKey, body ? [body] : []);
   } else {
     for (const k of [...sliderMemory.keys()]) {
       if (k.startsWith("topic:") || k.startsWith("rule:")) sliderMemory.delete(k);

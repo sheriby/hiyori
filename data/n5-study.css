@@ -97,21 +97,14 @@
   margin: 4px 0 6px;
   background: var(--sheet-neutral);
 }
-.rule-slider[data-slider]::before {
-  content: "";
+.rule-slider > .seg-thumb {
   position: absolute;
   pointer-events: none;
+  z-index: 0;
   inset: var(--slider-pad) auto var(--slider-pad) var(--slider-pad);
-  width: calc((100% - 2 * var(--slider-pad) - (var(--slider-count, 2) - 1) * var(--slider-gap)) / var(--slider-count, 2));
   border-radius: 11px;
   background: var(--surface, white);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08), 0 0 0 0.5px rgba(0, 0, 0, 0.03);
-  transform: translateX(calc(var(--slider-index, 0) * (100% + var(--slider-gap))));
-}
-@media (prefers-reduced-motion: no-preference) {
-  .rule-slider[data-slider]:not(.no-slide)::before {
-    transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
 }
 .rule-slider button {
   position: relative;

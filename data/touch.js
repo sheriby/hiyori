@@ -69,7 +69,7 @@
     }
     if (selected) {
       const next = dx < 0 ? selected.nextElementSibling : selected.previousElementSibling;
-      if (next?.isConnected) next.click();
+      if (next?.isConnected && next.matches("a,button")) next.click();
       return;
     }
     const actions =
