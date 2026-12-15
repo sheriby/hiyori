@@ -117,10 +117,10 @@ function createAnnotator({ level = "N5", extraWords = [], overrides = {} } = {})
     const arr = vm.runInNewContext(load(file) + ";" + varName);
     for (const row of arr) wordRows.push([row[0], row[1]]);
   }
-  const v2ExtraPath = path.join(root, "docs/n5/v2/extra.md");
-  if (fs.existsSync(v2ExtraPath)) {
+  const n5ExtraSeedPath = path.join(root, "docs/n5/v3/extra-seed.md");
+  if (fs.existsSync(n5ExtraSeedPath)) {
     for (const row of fs
-      .readFileSync(v2ExtraPath, "utf8")
+      .readFileSync(n5ExtraSeedPath, "utf8")
       .split("\n")
       .filter((r) => r.startsWith("| X"))
       .map((r) => r.split(" | ").slice(2, 4))) {

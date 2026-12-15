@@ -76,4 +76,4 @@ npm start
 
 - 课程和词典使用了 OpenJLPT、Tomoshi、JMdict 等资料，授权与署名见[资料来源](data/NOTICE.md)。
 - VOICEVOX:四国めたん · VOICEVOX:雨晴はう · VOICEVOX:春日部つむぎ
-- [插画记录](assets/illustrations.md) · [N5 封面记录](assets/n5-covers.md)
+- [插画记录](assets/illustrations.md) · [N5 美术记录](assets/n5-v3-art.md) · [角色设定](docs/characters.md)

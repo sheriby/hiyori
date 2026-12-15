@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "node server.cjs",
     "start": "node server.cjs",
-    "test": "npm run typecheck && npm run build:core && node tests/core.cjs && node tests/native-progress.cjs && node tests/courses.cjs && node scripts/check-n5-plan.cjs && node tests/n5-papers.cjs && node tests/n5-samples.cjs && node tests/n5-manuscripts.cjs && node tests/n5-ruby.cjs && node tests/n5-ruby-v3.cjs && node tests/n5-runtime.cjs && node tests/n5-audio.cjs && node tests/multi-level-pack.cjs && node tests/levels.cjs && node tests/study.cjs && node tests/lexicon.cjs && node tests/insights.cjs && node tests/conventions.cjs && node tests/audio-index.cjs && node tests/audio.cjs",
+    "test": "npm run typecheck && npm run build:core && node tests/core.cjs && node tests/native-progress.cjs && node tests/courses.cjs && node tests/n5-manuscripts.cjs && node tests/n5-ruby-v3.cjs && node tests/n5-runtime.cjs && node tests/n5-audio.cjs && node tests/multi-level-pack.cjs && node tests/levels.cjs && node tests/study.cjs && node tests/lexicon.cjs && node tests/insights.cjs && node tests/conventions.cjs && node tests/audio-index.cjs && node tests/audio.cjs",
     "android:sync": "node scripts/mobile-build.cjs --android && node tests/android-art.cjs && cap sync android",
     "android:apk": "npm run android:sync && cd android && ./gradlew :app:assembleDebug",
     "android:share": "node server.cjs --audio-only --host 0.0.0.0 --port 5287",

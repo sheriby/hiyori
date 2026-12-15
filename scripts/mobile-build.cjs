@@ -24,7 +24,6 @@ for (const file of [
   "assets/hiyori.svg",
   "assets/coast.jpg",
   "assets/study.jpg",
-  "assets/radio.svg",
   "assets/checklist.svg",
   "assets/saved-book.svg",
   ...coverSheets,

@@ -11,10 +11,10 @@
     "file": "data/words.js",
     "var": "N5_WORDS"
   },
-  "extraSeed": "docs/n5/v2/extra.md",
+  "extraSeed": "docs/n5/v3/extra-seed.md",
   "grammarSeed": {
-    "plan": "docs/n5/v2/lessons.md",
-    "supplements": "docs/n5/v2/grammar.md",
+    "plan": "docs/n5/v3/lessons-seed.md",
+    "supplements": "docs/n5/v3/grammar-seed.md",
     "baseCount": 81
   },
   "units": [

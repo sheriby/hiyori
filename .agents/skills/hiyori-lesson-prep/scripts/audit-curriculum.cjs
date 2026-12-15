@@ -396,7 +396,7 @@ function main() {
   let rubyFlags = [];
   if (args.ruby) {
     const rubyV3Path = path.resolve(process.cwd(), "scripts/n5-ruby-v3.cjs");
-    const rubyPath = fs.existsSync(rubyV3Path) ? rubyV3Path : path.resolve(process.cwd(), "scripts/n5-ruby.cjs");
+    const rubyPath = path.resolve(process.cwd(), "scripts/n5-ruby-v3.cjs");
     if (fs.existsSync(rubyPath)) {
       const ruby = require(rubyPath);
       const candidates = new Set();
@@ -435,7 +435,7 @@ function main() {
         }
       }
     } else {
-      warnings.push("[RUBY] 未找到 scripts/n5-ruby.cjs，跳过注音预检");
+      warnings.push("[RUBY] 未找到 scripts/n5-ruby-v3.cjs，跳过注音预检");
     }
   }
 
@@ -451,8 +451,8 @@ function main() {
           ? compileLevel({ dir, manifest })
           : compileLevel({
               dir,
-              extraV2Path: path.resolve(process.cwd(), "docs/n5/v2/extra.md"),
-              lessonsPlanPath: path.resolve(process.cwd(), "docs/n5/v2/lessons.md"),
+              extraV2Path: path.resolve(process.cwd(), "docs/n5/v3/extra-seed.md"),
+              lessonsPlanPath: path.resolve(process.cwd(), "docs/n5/v3/lessons-seed.md"),
             });
         const ruby = fs.existsSync(annotatorPath)
           ? require(annotatorPath).createAnnotator({

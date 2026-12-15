@@ -76,4 +76,4 @@ Original source code is licensed under [Apache-2.0](LICENSE). Course data, dicti
 
 - Course and dictionary data include material from OpenJLPT, Tomoshi and JMdict. See [data notices](data/NOTICE.md) for attribution and licenses.
 - VOICEVOX:四国めたん · VOICEVOX:雨晴はう · VOICEVOX:春日部つむぎ
-- [Illustrations](assets/illustrations.md) · [N5 cover art](assets/n5-covers.md)
+- [Illustrations](assets/illustrations.md) · [N5 v3 art notes](assets/n5-v3-art.md) · [Characters](docs/characters.md)
