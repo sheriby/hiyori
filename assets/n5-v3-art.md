@@ -240,3 +240,33 @@ Precision edit of this square YUZUSOFT anime illustration. Change ONLY Yuzuha's 
 ```text
 Precision edit of this square YUZUSOFT anime illustration. Change ONLY Yuzuha's hairstyle. Yuzuha is the dusty rose milk tea brown haired girl on the right. Give her TWO LOW TWIN PONYTAILS, one tied just below EACH ear with matching thin pale coral pink ribbon bows. Retain her bangs, color and soft waves. Add the missing matching ponytail and bow on the viewer LEFT of her face. Both tails fall forward over her shoulders. Preserve all other girls and accessories exactly. Do not alter any artwork or page orientation on the table or in sketchbooks. Keep exact original framing, scale, expression, face, pose, clothing, lighting and background. No text, letters, logos, borders.
 ```
+
+## 动漫社创作与展映封面单格修订
+
+使用内置 imagegen，以各课原始切片为第一张参考图。第 24 课依次追加 [心羽头像](avatar-kohane.jpg) 和第 18 课切片，第 15 课追加第 18 课切片。单格缩至 418 × 418 后原位回贴，保留跨格的 JPEG 编码块，在目标格内过渡边缘颜色。三张图集均为 1254 × 1254，JPEG 质量 93，4:4:4 采样。
+
+### 第 24 课
+
+```text
+Edit image 1. Lock Kohane's identity to image 2, keep the same joyous open smile, sparkling amber eyes, short flipped honey-orange bob, single gold five-point star clip on viewer LEFT, microphone, welcoming gesture, paper flowers, curtains and warm stage beams. Replace sailor outfit with a white collared shirt and long-sleeved dark navy school blazer. Move her slightly left to clearly show image 3 as a hand-painted animation projected behind her on the right, white green-domed clock tower and arched stone bridge over turquoise sea. On a lectern corner in lower right foreground show a small stack of freshly printed original four-panel manga club magazines, only cartoon characters and stars on cover. Single square full-bleed illustration. Precisely match the reference YUZUSOFT 柚子社 visual novel event CG, delicate colored lines, polished luminous cel shading and airy detailed watercolor background. Absolutely zero writing anywhere, including tiny details. No Japanese, letters, digits, pseudo-text, labels, speech bubbles, logos, watermarks or outer borders. Plain solid book spines, picture-only covers, blank devices and dials, clock hands only.
+```
+
+### 第 04 课
+
+```text
+Edit the reference empty school anime clubroom. Keep golden afterschool sunlight through left windows, wooden long table, blank grid whiteboard with magnets, small projector and hydrangeas. Remove tripod and film reels. Display a large original anime character line drawing on the back wall beside the grid. Bring tabletop closer, spread out prominent four-panel manga roughs with expressive pictorial scenes, mechanical pencil, eraser, pastel halftone sheets and a neat loose unbound stack of fresh manga prints. Single square full-bleed illustration. Precisely match the reference YUZUSOFT 柚子社 visual novel event CG, delicate colored lines, polished luminous cel shading and airy detailed watercolor background. Absolutely zero writing anywhere, including tiny details. No Japanese, letters, digits, pseudo-text, labels, speech bubbles, logos, watermarks or outer borders. Plain solid book spines, picture-only covers, blank devices and dials, clock hands only.
+```
+
+### 第 09 课
+
+```text
+Edit the reference sunny school anime club shelf. Keep dappled light, ivy, shiny discs, books and headphones. Enlarge foreground desktop. Make the main focus a large expressive original anime character model sheet with multiple emotions and a four-panel voice audition storyboard showing that character speaking with varied expressions. Beside them place a cute tiny pastel desktop microphone on a short stand and a few small pastel survey cards illustrated only with curry rice and triangular onigiri icons and empty checkboxes. Cozy amateur club, no studio equipment. Single square full-bleed illustration. Precisely match the reference YUZUSOFT 柚子社 visual novel event CG, delicate colored lines, polished luminous cel shading and airy detailed watercolor background. Absolutely zero writing anywhere, including tiny details. No Japanese, letters, digits, pseudo-text, labels, speech bubbles, logos, watermarks or outer borders. Plain solid book spines, picture-only covers, blank devices and dials, clock hands only.
+```
+
+### 第 15 课
+
+```text
+Edit image 1. Keep morning light, small retro radio, steaming floral coffee cup, lamp and manga shelves. Move the folded picture newspaper behind the cup, grayscale photos only. Foreground centerpiece is an open sketchbook with four clear hand-sketched comic panels, two per page, showing the same smiling short dark-haired shopkeeper in round glasses and apron baking bread then shelving books. Beside it a small steaming bread roll and an anime soundtrack CD case with silver disc peeking out, cover reproducing image 2's seaside white clock tower and arched stone bridge. Single square full-bleed illustration. Precisely match the reference YUZUSOFT 柚子社 visual novel event CG, delicate colored lines, polished luminous cel shading and airy detailed watercolor background. Absolutely zero writing anywhere, including tiny details. No Japanese, letters, digits, pseudo-text, labels, speech bubbles, logos, watermarks or outer borders. Plain solid book spines, picture-only covers, blank devices and dials, clock hands only.
+
+Precise local cleanup only. Preserve this exact square illustration including every panel, pose, CD, colors and composition. Erase ALL print-like marks from newspaper including folded edge, leaving one single large grayscale landscape photograph surrounded by wide completely blank white paper. Remove ALL marks from yellow book spine and radio. Completely plain solid-color spines. No text, fake text, digits, logos or borders anywhere.
+```
