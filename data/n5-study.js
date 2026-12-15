@@ -197,8 +197,7 @@ const N5Study = (() => {
     const answered = pick != null;
     const avatar = typeof HIYORI_META !== "undefined" ? HIYORI_META.avatarFor(q.role) : null;
     const line = (k, name, showAvatar) =>
-      `<div class="turn-prompt">${showAvatar && avatar ? `<img class="turn-avatar" src="${avatar}" alt="${esc(name)}">` : ""}<div class="turn-body"><strong>${esc(name)}</strong><div lang="ja">${passageText(s.lines[k][0])}</div></div>
-      ${aud("s" + (6 * i + n) + "-" + k, "听" + name)}</div>`;
+      `<div class="turn-prompt">${showAvatar && avatar ? `<img class="turn-avatar" src="${avatar}" alt="${esc(name)}">` : ""}<div class="turn-body"><div class="turn-head"><strong>${esc(name)}</strong>${aud("s" + (6 * i + n) + "-" + k, "听" + name)}</div><div class="turn-text" lang="ja">${passageText(s.lines[k][0])}</div></div></div>`;
 
     let rightPanel = "";
     if (!state.open && !answered) {

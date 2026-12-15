@@ -269,7 +269,7 @@ const { lookup } = require("../scripts/voice-data.cjs");
         const mio = avatars.nth(1);
         assert.match(await rin.getAttribute("aria-label"), /心羽/);
         assert.match(await mio.getAttribute("aria-label"), /柚叶/);
-        assert.ok((await rin.boundingBox()).x < (await mio.boundingBox()).x);
+        assert.ok((await rin.boundingBox()).x > (await mio.boundingBox()).x);
         const bubbles = page.locator(".scene-lines .dialogline > div");
         const bounds = () => bubbles.evaluateAll((list) =>
           list.slice(0, 2).map((el) => [el.offsetWidth, el.offsetHeight]),
@@ -277,7 +277,7 @@ const { lookup } = require("../scripts/voice-data.cjs");
         const before = await bounds();
         for (const [index, avatar] of [rin, mio].entries()) {
           await avatar.tap();
-          await page.locator(`.turn-${index}.current .chat-avatar.playing`).first().waitFor();
+          await page.locator(`.turn-${index === 0 ? 1 : 0}.current .chat-avatar.playing`).first().waitFor();
           const highlighted = await bubbles.evaluateAll((list) =>
             list.map((el) => getComputedStyle(el).boxShadow.includes("rgb(0, 122, 255)")),
           );

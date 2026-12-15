@@ -117,12 +117,15 @@ function buildRuntime() {
           ];
         }
       }
+      const hasProtagonist = roles.some((name) => name.includes("心羽"));
       stories.push({
         title: annotate(s.title),
         label: s.title,
         lines,
         roles,
-        turns: roles.map((name) => (name === roles[0] ? 0 : 1)),
+        turns: hasProtagonist
+          ? roles.map((name) => (name.includes("心羽") ? 1 : 0))
+          : roles.map((name) => (name === roles[0] ? 0 : 1)),
         focus: [...new Set(rules.map((r) => r.phrase).filter(Boolean))],
         tip: s.goal,
         sceneNote: s.sceneNote,

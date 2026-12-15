@@ -209,13 +209,16 @@
   display: flex;
   flex-direction: row-reverse;
   align-items: flex-start;
-  gap: 13px;
+  gap: 10px;
   width: fit-content;
-  max-width: 95%;
-  margin: 16px 0;
+  max-width: 96%;
+  margin: 13px 0;
   padding: 0;
   background: none;
   box-shadow: none;
+}
+#app .scene-lines .dialogline.same-speaker {
+  margin-top: -5px;
 }
 #app .scene-lines .dialogline.turn-1 {
   flex-direction: row;
@@ -224,9 +227,16 @@
 #app .scene-lines .dialogline:is(.turn-0, .turn-1) > div {
   position: relative;
   min-width: 0;
-  padding: 8px 13px;
+  padding: 8px 12px;
   border-radius: 14px;
   background: var(--surface-raised, #f2f2f7);
+}
+#app .scene-lines .dialogline .chat-name {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted-dark, #6b6b73);
+  margin-bottom: 2px;
+  line-height: 1.3;
 }
 #app .scene-lines .dialogline.turn-1 > div {
   background: var(--accent-soft, #e7f2ff);
@@ -266,8 +276,8 @@
 }
 #app .scene-lines .dialogline .chat-avatar {
   flex: none;
-  width: 44px;
-  height: 44px;
+  width: 38px;
+  height: 38px;
   padding: 0;
   margin: 0;
   background: none;
@@ -300,8 +310,8 @@
 }
 #app .scene-lines .dialogline .jp {
   color: var(--text-dark, #171719);
-  font-size: var(--font-size-heading);
-  line-height: 1.75;
+  font-size: var(--font-size-body);
+  line-height: 1.7;
 }
 #app .story-foot {
   padding: 9px 0 0;

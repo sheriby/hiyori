@@ -67,10 +67,19 @@
 .sheet-choices .choice.incorrect, .sheet-wrong { color: var(--negative,#a52b19); }
 .sheet-choices .choice.incorrect { background: var(--negative-soft,#fcece8); border-color: currentColor; }
 .choice svg { margin-left: auto; flex-shrink: 0; }
-.turn-prompt, .turn-gap { grid-template-columns: auto minmax(0,1fr) auto; margin: 12px 0 20px; gap: 10px; }
-.turn-prompt:not(:has(.turn-avatar)) { grid-template-columns: minmax(0,1fr) auto; }
-.turn-prompt .turn-body { min-width: 0; display: grid; gap: 2px; }
-.turn-prompt img, .turn-gap img { width: 38px; }
+.turn-prompt, .turn-gap {
+  grid-template-columns: auto minmax(0,1fr);
+  align-items: start;
+  margin: 12px 0 18px;
+  gap: 12px;
+  padding: 12px 14px;
+}
+.turn-prompt:not(:has(.turn-avatar)) { grid-template-columns: minmax(0,1fr); }
+.turn-prompt .turn-body { min-width: 0; display: grid; gap: 6px; }
+.turn-prompt .turn-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; }
+.turn-prompt .turn-head .linkbtn { width: 28px; height: 28px; margin: -4px -4px -4px 0; }
+.turn-prompt .turn-text { line-height: 1.85; font-size: 16.5px; }
+.turn-prompt img, .turn-gap img { width: 40px; height: 40px; margin-top: 2px; }
 .turn-gap { display:block; text-align:center; color: var(--sheet-blue); background: var(--sheet-note); }
 .rule-slider {
   display: flex;
