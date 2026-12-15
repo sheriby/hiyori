@@ -958,7 +958,7 @@ function routeList(s, visible) {
       const theme = s === 0 && typeof N5_THEMES !== "undefined" ? N5_THEMES[n] : null;
       const themeCard = theme
         ? link(
-            `<span>${doneTopics.has(theme.id) ? icon("check") : icon("book")} 专题 ${pad(n + 1)}：${esc(theme.title)}</span><span class="push"></span><small>${doneTopics.has(theme.id) ? "已学 · 回看" : "单元前置"}</small>${icon("chev")}`,
+            `<span>${doneTopics.has(theme.id) ? icon("check") : icon("book")} 专题 ${pad(n + 1)}：${esc(theme.title)}</span><span class="push"></span>${doneTopics.has(theme.id) ? "<small>已学 · 回看</small>" : ""}${icon("chev")}`,
             "topic/" + n,
             "unit-topic",
           )

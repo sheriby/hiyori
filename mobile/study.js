@@ -128,10 +128,14 @@ export function layout() {
     : find(".scene-lines") ? "课文"
     : find(".options") ? "测验"
     : "单词");
-  title.querySelector("span").textContent =
-    label +
-    " · " +
-    (current?.textContent || find(".flowhead strong").textContent);
+  const lessonIdx = flowState().i;
+  const lessonNo = Number.isInteger(lessonIdx) ? "第 " + pad(localId("l", lessonIdx) + 1) + " 课" : find(".flowhead strong").textContent;
+  const tabs = many(".groupbar button,.chapter-bar .story-tabs a");
+  const secIdx = current ? tabs.indexOf(current) : -1;
+  const isLessonBody = !!find(".scene-lines, .ear, .lesson-sheet");
+  title.querySelector("span").textContent = isLessonBody
+    ? lessonNo + " · " + (secIdx >= 0 ? "第 " + (secIdx + 1) + " 节" : label)
+    : label + " · " + (current?.textContent || find(".flowhead strong").textContent);
   title.onclick = presentCourse;
   more.onclick = tools;
   if (!controls.isConnected) head.append(controls);
@@ -141,10 +145,11 @@ export function layout() {
   if (next) {
     const forward = document.createElement("a");
     forward.href = next.href;
-    forward.className = "phone-next";
-    forward.setAttribute("aria-label", next.textContent);
-    forward.innerHTML = icon("chev");
     const target = find(".story-foot,.ear-heading");
+    const isEar = target?.classList.contains("ear-heading");
+    forward.className = isEar ? "phone-next ear-next" : "phone-next";
+    forward.setAttribute("aria-label", next.textContent);
+    forward.innerHTML = isEar ? "<span>下一节</span>" + icon("chev") : icon("chev");
     target?.append(forward);
   }
   const caption = find(".ear-heading");

@@ -35,12 +35,30 @@ const assert = require("node:assert/strict");
     await go("topic/0", ".topic-sheet");
     assert.ok((await page.locator(".topic-clips .rule-example").count()) >= 1);
     await page.locator('[data-do="topic-page:4"]').click();
+    // Scroll down in quiz and pick an option: must not jump scrollTop back to 0.
+    await page.evaluate(() => {
+      const b = document.querySelector(".topic-sheet .sheet-body");
+      if (b) b.scrollTop = 180;
+    });
+    const beforeScroll = await page.evaluate(() => document.querySelector(".topic-sheet .sheet-body")?.scrollTop || 0);
+    await page.locator('[data-do="topic-pick:2-1"]').click();
+    const afterScroll = await page.evaluate(() => document.querySelector(".topic-sheet .sheet-body")?.scrollTop || 0);
+    if (beforeScroll > 50) assert.ok(afterScroll >= beforeScroll - 20, `topic-pick jumped scroll from ${beforeScroll} to ${afterScroll}`);
     for (let q = 0; q < 6; q++) {
       await page.locator(`[data-do="topic-pick:${q}-1"]`).click();
     }
     await click("topic-submit");
     await page.locator(".reading-summary").waitFor();
     assert.ok(await page.evaluate(() => db.topics.includes("T01")));
+    // Verify Topic 03 Page 1 exposes clear kinship legend & Desktop no-clips topic centers body.
+    await go("topic/2", ".topic-table-legend");
+    assert.match(await page.locator(".topic-table-legend").innerText(), /当面/);
+    if (!mobile) {
+      await go("topic/1", ".topic-sheet");
+      await page.locator('[data-do="topic-page:2"]').click();
+      const box = await page.locator(".topic-page-body").boundingBox();
+      assert.ok(box && box.width >= 700, `Desktop no-clips topic body too narrow: ${box?.width}`);
+    }
 
     // 2. Section 5 Reading: Read -> 3 Questions -> Unlocked Translation & Breakdown
     await go("lesson/23/4", '[data-study-title="阅读课文"]');
@@ -57,6 +75,7 @@ const assert = require("node:assert/strict");
 
     // 3. Section 6 Speaking: Speak -> 3-Choice Discrimination -> Explanation & Collapsible Drill
     await go("lesson/22/5", '[data-study-title="口语接话"]');
+    assert.equal(await page.locator(".turn-gap").count(), 0);
     assert.match(await page.locator(".turn-mission").innerText(), /尚未完成/);
     await click("sheet-next");
     assert.equal(await page.locator(".sheet-choices button").count(), 3);

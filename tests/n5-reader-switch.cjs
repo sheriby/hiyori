@@ -50,7 +50,7 @@ const assert=require("node:assert/strict");
           const play=head.querySelector('[data-do="story:'+n+'"]');
           const title=head.querySelector("h2");
           return [
-            bar.isConnected && bar.innerText.includes(STORIES[n].label),
+            bar.isConnected && bar.innerText.includes("第 " + (n + 1) + " 节"),
             head.clientHeight<=50 && head.scrollWidth<=head.clientWidth+1 &&
               title.scrollWidth<=title.clientWidth+1 && play.offsetWidth>=34,
             document.querySelectorAll(".touch-gloss").length===1 &&

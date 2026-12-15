@@ -170,12 +170,11 @@
 }
 #app .story-head h2 {
   min-width: 0;
-  font-size: clamp(15px, 4.6vw, 20px);
+  font-size: clamp(16px, 4.6vw, 20px);
   font-weight: 700;
-  line-height: 1.45;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.4;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 #app .story-head .read-controls {
   margin-left: auto;
@@ -207,7 +206,7 @@
   flex: none;
   background: none;
   padding: 0 0 10px;
-  color: var(--muted-dark, #74747b);
+  color: var(--subtle-text, #646b78);
   font-size: 13px;
   margin: 0;
   white-space: nowrap;
@@ -237,6 +236,13 @@
 }
 #app .scene-lines .dialogline.same-speaker {
   margin-top: -5px;
+}
+#app .scene-lines .dialogline.same-speaker .chat-avatar img {
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+#app .scene-lines .dialogline.same-speaker .chat-avatar.playing img {
+  opacity: 1;
 }
 #app .scene-lines .dialogline.turn-1 {
   flex-direction: row;
@@ -330,7 +336,7 @@
   bottom: 0;
   z-index: 2;
   margin-top: auto;
-  background: var(--canvas, var(--surface, white));
+  background: var(--surface, white);
   padding: 9px 0 0;
   border-top: 1px solid var(--line-dark, #ececf1);
 }
@@ -420,6 +426,21 @@
 #app .ear-heading .phone-next {
   height: 32px;
   width: 32px;
+}
+#app .ear-heading .phone-next.ear-next {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  height: 32px;
+  padding: 0 9px 0 12px;
+  gap: 3px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent-text, #007aff);
+  background: var(--accent-soft, #eff6ff);
+  white-space: nowrap;
 }
 #app .ear-heading .linkbtn {
   color: var(--accent-text, #007aff);

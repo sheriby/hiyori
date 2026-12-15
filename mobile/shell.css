@@ -185,7 +185,7 @@ body #app:not(.study) {
   border: 0;
   border-radius: 25px;
   background:
-    linear-gradient(20deg, #071930ed, #10254666 40%, transparent 66%),
+    linear-gradient(18deg, #061326f5 0%, #0b1c36b8 42%, transparent 72%),
     url("../assets/coast.jpg") 84% center/cover;
   height: clamp(216px, 28svh, 318px);
   min-height: 0;
@@ -209,10 +209,10 @@ body #app:not(.study) {
   inset: 16px auto auto 16px;
 }
 #app .hero .tag {
-  color: #102236;
-  background: #ffffffdb;
-  backdrop-filter: blur(14px);
-  padding: 7px 12px;
+  color: #ffffffeb;
+  background: #0c1b3070;
+  backdrop-filter: blur(12px);
+  padding: 5px 10px;
   font-size: var(--font-size-caption);
   border-radius: 20px;
 }

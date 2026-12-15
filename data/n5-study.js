@@ -6,14 +6,14 @@ const N5Study = (() => {
   function section() {
     return route === "point" ? Number(location.hash.split("/")[3] || 0) : Number(part || 0);
   }
-  function page(title, body, actions, controls = "") {
+  function page(title, body, actions, controls = "", extraCls = "") {
     const { i, n, session } = current;
     const tabs = episodes(i)
       .map((s, k) =>
         link(s.label, route === "point" && k < 4 ? pointUrl(i, k) : "lesson/" + i + "/" + k, n === k ? "chosen" : ""),
       )
       .join("");
-    return `<div class="narrow lesson-sheet" data-study-title="${title}">
+    return `<div class="narrow lesson-sheet${extraCls ? " " + extraCls : ""}" data-study-title="${title}">
       ${session ? "" : '<div class="chapter-bar"><div class="story-tabs">' + tabs + "</div></div>"}
       ${controls}<div class="sheet-body">${body}</div>
       <div class="actions sheet-footer">${actions}</div></div>`;
@@ -108,7 +108,17 @@ const N5Study = (() => {
           ({ headings, lines }) =>
             '<section class="source-note" data-reading-source>' +
             headings.map((h) => "<h3>" + esc(h) + "</h3>").join("") +
-            lines.map((jp) => '<div lang="ja">' + passageText(jp, [], rubyOn) + "</div>").join("") +
+            lines
+              .map((jp) => {
+                const plain = String(jp || "").replace(/\{([^|]+)\|[^}]+\}/g, "$1").trim();
+                const cls = /^※/.test(plain)
+                  ? ' class="reading-line is-note"'
+                  : /^[・①②③④⑤⑥\-]/.test(plain) || /^\d+\.\s*/.test(plain)
+                    ? ' class="reading-line is-bullet"'
+                    : ' class="reading-line"';
+                return `<div lang="ja"${cls}>` + passageText(jp, [], rubyOn) + "</div>";
+              })
+              .join("") +
             "</section>",
         )
         .join("") +
@@ -199,12 +209,13 @@ const N5Study = (() => {
     const line = (k, name, showAvatar) =>
       `<div class="turn-prompt">${showAvatar && avatar ? `<img class="turn-avatar" src="${avatar}" alt="${esc(name)}">` : ""}<div class="turn-body"><div class="turn-head"><strong>${esc(name)}</strong>${aud("s" + (6 * i + n) + "-" + k, "听" + name)}</div><div class="turn-text" lang="ja">${passageText(s.lines[k][0])}</div></div></div>`;
 
-    let rightPanel = "";
-    if (!state.open && !answered) {
-      rightPanel = `<div class="turn-gap">① 先看着提示用日语开口试说，再展开三选一辨析</div>`;
+    const isIntro = !state.open && !answered;
+    let body = "";
+    if (isIntro) {
+      body = `<div class="turn-context"><p class="sheet-count">口语接话　${step + 1} / ${s.tasks.length}</p>${line(j, q.role, true)}<p class="turn-mission"><b>事实与任务：</b>${esc(q.task)}</p><p class="turn-hint">先用日语开口试说，准备好后查看选项</p></div>`;
     } else {
       const opts = q.options || [];
-      const optList = `<div class="sheet-choices">${opts
+      const optList = `<div class="sheet-choices${answered ? " is-answered" : ""}">${opts
         .map((label, k) => {
           const cls = !answered
             ? ""
@@ -212,7 +223,7 @@ const N5Study = (() => {
               ? " correct"
               : k === pick
                 ? " incorrect"
-                : "";
+                : " is-dimmed";
           const marked = q.optionsAnnotated?.[k] ? ruby(q.optionsAnnotated[k]) : esc(label);
           return `<button data-do="sheet-speak:${k}" class="choice${cls}" ${answered ? "disabled" : ""} aria-pressed="${pick === k}"><b>${"ABC"[k]}</b><span lang="ja" data-no-lookup>${marked}</span></button>`;
         })
@@ -234,18 +245,16 @@ const N5Study = (() => {
             }
           </div>`
         : "";
-      rightPanel = optList + feedback;
+      body = `<div class="turn-context"><p class="sheet-count">口语接话　${step + 1} / ${s.tasks.length}</p>${line(j, q.role, true)}<p class="turn-mission"><b>事实与任务：</b>${esc(q.task)}</p></div>
+        <div class="sheet-task"><h2>${answered ? "选后精讲与换词练" : "选出最恰当的日语回应"}</h2>${optList + feedback}</div>`;
     }
 
-    const body = `<div class="turn-context"><p class="sheet-count">口语接话　${step + 1} / ${s.tasks.length}</p>${line(j, q.role, true)}<p class="turn-mission"><b>事实与任务：</b>${esc(q.task)}</p></div>
-      <div class="sheet-task"><h2>${answered ? "选后精讲与换词练" : state.open ? "② 选出最恰当的日语回应" : "① 请先用日语开口试说"}</h2>${rightPanel}</div>`;
-
-    const actions = !state.open && !answered
-      ? forward("展开三选一辨析")
+    const actions = isIntro
+      ? forward("查看选项")
       : !answered
         ? btn("收起选项", "sheet-retry")
         : btn("重做本轮", "sheet-retry") + (step === s.tasks.length - 1 ? finish : forward("下一轮"));
-    return page("口语接话", body, actions);
+    return page("口语接话", body, actions, "", isIntro ? "speak-intro" : "");
   }
 
   // Independent Pre-Topic overview (#topics) & interactive study/quiz page (#topic/:id)
@@ -257,7 +266,7 @@ const N5Study = (() => {
         <i aria-hidden="true" class="lesson-cover topic-cover" style="${coverStyle(HIYORI_META.n5Covers.topic)}"></i>
         <div>
           <h2>N5 单元前置专题</h2>
-          <p>把数字、时刻、日期、量词、动词变形和敬简体等成体系规律集中在单元前一次打通，随时可回看听音与重刷速练。</p>
+          <p>每单元开始前，先学基础规则并完成速练。</p>
         </div>
       </div>
       <div class="topic-grid">${list
@@ -332,6 +341,29 @@ const N5Study = (() => {
     return { main: s, kana: "", tail: "" };
   }
 
+  function inlineAudioText(raw, audioMap) {
+    const s = String(raw || "");
+    if (!audioMap) return { html: mixedText(s), count: 0 };
+    const re = /([０-９0-9一-龯ぁ-んァ-ヶー]+)[（(]([ぁ-んァ-ヶー]+)[）)](\*?)/g;
+    let out = "";
+    let last = 0;
+    let count = 0;
+    for (const m of s.matchAll(re)) {
+      const term = m[1];
+      const kana = m[2];
+      const star = m[3] || "";
+      const id = audioMap[audioKey(term)];
+      if (!id) continue;
+      if (m.index > last) out += mixedText(s.slice(last, m.index));
+      out += `<button type="button" class="inline-spk" data-do="audio:${id}" data-no-lookup aria-label="听读 ${esc(term)}"><span class="isk-term">${mixedText(term)}${star ? '<sup class="isk-star">*</sup>' : ""}</span><span class="isk-kana">${esc(kana)}</span><span class="isk-ico" aria-hidden="true">${icon("speaker")}</span></button>`;
+      last = m.index + m[0].length;
+      count++;
+    }
+    if (!count) return { html: mixedText(s), count: 0 };
+    if (last < s.length) out += mixedText(s.slice(last));
+    return { html: out, count };
+  }
+
   function topicNoteBlock(text, audioMap) {
     const raw = String(text || "").trim();
     // Turn `0 ゼロ（れい）` · `1 いち` · ... into a tappable 4-column number tile grid
@@ -368,7 +400,7 @@ const N5Study = (() => {
       const plain = cleanItem.replace(/`([^`]+)`/g, "$1");
 
       // Pattern A: Formula + number-kana enumeration (e.g. "十几 ＝ じゅう ＋ 个位：11 じゅういち、12 じゅうに...")
-      const formulaMatch = plain.match(/^([^：:]+)[：:]\s*(.+)$/);
+      const formulaMatch = plain.match(/^([^：:（()）]{1,18})[：:]\s*(.+)$/);
       if (formulaMatch) {
         const [, head, body] = formulaMatch;
         const numPairs = [...body.matchAll(/(?:^|[、，\s])(\d+)\s+([ぁ-んァ-ヶー]+)/g)];
@@ -410,44 +442,50 @@ const N5Study = (() => {
           .filter(Boolean);
         const parsed = entries
           .map((e) => e.match(/^([０-９0-9一-龯ぁ-んァ-ヶー]+)[（(]([ぁ-んァ-ヶー]+)[）)](.*)$/))
-          .filter(Boolean);
+          .filter((m) => m && m[3].replace(/（[^）]*）$/g, "").trim().length <= 14 && !/[，；。]/.test(m[3].replace(/（[^）]*）$/g, "")));
         if (parsed.length >= 1 && parsed.length === entries.length) {
           const trailingNote = parsed[parsed.length - 1][3].match(/（([^）]+)）$/);
-          out.push(
-            `<div class="topic-formula-card"><div class="formula-head">${mixedText(head)}</div><div class="topic-chip-grid topic-sample-grid">${parsed
-              .map(([, term, kana, tail]) => {
-                const zh = tail.replace(/（[^）]*）$/g, "").trim();
-                return tapBox(
-                  "topic-chip-tile",
-                  term,
-                  `<div class="chip-top">${mixedText(term)}</div><div class="chip-sub">${esc(kana)}</div>${zh ? `<div class="chip-sub muted">${esc(zh)}</div>` : ""}`,
-                  audioMap,
-                );
-              })
-              .join("")}</div>${trailingNote ? `<div class="formula-note">${mixedText(trailingNote[1])}</div>` : ""}</div>`,
-          );
+          const tilesHtml = parsed
+            .map(([, term, kana, tail]) => {
+              const zh = tail.replace(/（[^）]*）$/g, "").trim();
+              return tapBox(
+                "topic-chip-tile",
+                term,
+                `<div class="chip-top">${mixedText(term)}</div><div class="chip-sub">${esc(kana)}</div>${zh ? `<div class="chip-sub muted">${esc(zh)}</div>` : ""}`,
+                audioMap,
+              );
+            })
+            .join("");
+          out.push({
+            kind: parsed.length <= 2 && !trailingNote ? "compact-formula" : "html",
+            count: parsed.length,
+            head,
+            tilesHtml,
+            html: `<div class="topic-formula-card"><div class="formula-head">${mixedText(head)}</div><div class="topic-chip-grid topic-sample-grid" data-count="${parsed.length}">${tilesHtml}</div>${trailingNote ? `<div class="formula-note">${mixedText(trailingNote[1])}</div>` : ""}</div>`,
+          });
           continue;
         }
         // Pattern D: Clean labeled rule item (e.g. "います：人和一般动物的存在...", "时刻 vs 时长：...")
         out.push(
-          `<div class="topic-point-row"><div class="point-label">${mixedText(head)}</div><div class="point-body">${mixedText(body)}</div></div>`,
+          `<div class="topic-point-row"><div class="point-label">${mixedText(head)}</div><div class="point-body">${inlineAudioText(body, audioMap).html}</div></div>`,
         );
         continue;
       }
 
       // Pattern E: Slash-separated vocab strip without prefix (e.g. "１年（いちねん） 一年级 ／ ２年（にねん） 二年级 ／ ３年（さんねん） 三年级")
-      const slashParts = plain
+      const plainTrim = plain.replace(/[。]$/, "").trim();
+      const slashNote = plainTrim.match(/（(注意[：:][^）]+)）$/);
+      const slashParts = plainTrim
         .replace(/（注意[：:][^）]+）$/, "")
         .split(/\s*[／/]\s*/)
         .map((e) => e.trim())
         .filter(Boolean);
-      const slashNote = plain.match(/（(注意[：:][^）]+)）$/);
       const slashParsed = slashParts
         .map((e) => e.match(/^([０-９0-9一-龯ぁ-んァ-ヶー]+)[（(]([ぁ-んァ-ヶー]+)[）)](.*)$/))
         .filter(Boolean);
       if (slashParsed.length >= 2 && slashParsed.length === slashParts.length) {
         out.push(
-          `<div class="topic-chip-grid topic-sample-grid">${slashParsed
+          `<div class="topic-chip-grid topic-sample-grid" data-count="${slashParsed.length}">${slashParsed
             .map(([, term, kana, tail]) => {
               const zh = tail.trim();
               return tapBox(
@@ -462,9 +500,31 @@ const N5Study = (() => {
         continue;
       }
 
-      out.push(`<div class="topic-point-row"><div class="point-body">${mixedText(cleanItem)}</div></div>`);
+      out.push(`<div class="topic-point-row"><div class="point-body">${inlineAudioText(cleanItem, audioMap).html}</div></div>`);
     }
-    return `<div class="topic-list-cards">${out.join("")}</div>`;
+    // Group consecutive compact formula cards (e.g. 周长 + 月长) into one unified strip so neither sits isolated
+    const rendered = [];
+    for (let idx = 0; idx < out.length; idx++) {
+      const cur = out[idx];
+      if (typeof cur === "object" && cur.kind === "compact-formula") {
+        const group = [cur];
+        while (idx + 1 < out.length && typeof out[idx + 1] === "object" && out[idx + 1].kind === "compact-formula") {
+          group.push(out[++idx]);
+        }
+        if (group.length >= 2) {
+          const total = group.reduce((n, g) => n + g.count, 0);
+          const heading = group.map((g) => g.head).join(" · ");
+          rendered.push(
+            `<div class="topic-formula-card"><div class="formula-head">${mixedText(heading)}</div><div class="topic-chip-grid topic-sample-grid" data-count="${total}">${group.map((g) => g.tilesHtml).join("")}</div></div>`,
+          );
+        } else {
+          rendered.push(cur.html);
+        }
+      } else {
+        rendered.push(typeof cur === "string" ? cur : cur.html);
+      }
+    }
+    return `<div class="topic-list-cards">${rendered.join("")}</div>`;
   }
 
   function topicTable(rows, audioMap) {
@@ -525,7 +585,7 @@ const N5Study = (() => {
         }
       }
       return (
-        '<div class="topic-chip-grid">' +
+        `<div class="topic-chip-grid" data-count="${tiles.length}">` +
         tiles
           .map(([top, subs]) =>
             tapBox(
@@ -582,7 +642,7 @@ const N5Study = (() => {
               .slice(1)
               .map((cell, ci) => ({ cell: String(cell || "").trim(), slot: slotNames[ci], isNow: /当前/.test(slotNames[ci]) }))
               .filter((x) => x.cell && x.cell !== "—");
-            return `<div class="topic-timeline-card"><div class="tl-dim">${esc(dim)}</div><div class="tl-track">${cells
+            return `<div class="topic-timeline-card"><div class="tl-dim">${esc(dim)}</div><div class="tl-track" style="--tl-cols:${cells.length}">${cells
               .map(({ cell, slot, isNow }) => {
                 const { main, kana } = splitTermKana(cell);
                 return tapBox(
@@ -622,20 +682,35 @@ const N5Study = (() => {
 
     // 6. 3-4 column explanatory tables -> unified stacked native learning rows (with tap-to-play pills when audio exists)
     if (cols <= 4) {
-      const cleanHdr = hdr.map((h) =>
-        h
-          .replace(/（[^）]*）/g, "")
-          .replace(/\*[^*]*\*/g, "")
-          .replace(/^(含义|意思)$/, "")
-          .replace(/^代表示例|示例$/, "例")
-          .replace(/^使用对象与场合$/, "")
-          .replace(/^易混区分|易错提醒$/, "注意")
-          .replace(/^本课接续要点$/, "接续")
-          .replace(/^主语与助词骨架$/, "骨架")
-          .trim(),
-      );
+      const isFamily = hdr[0] === "关系" && cols === 3;
+      const legends = [];
+      if (isFamily) {
+        legends.push("对外正式介绍自己家人用「对外介绍」；当面叫自己的父母/兄姐/祖父母，或谈别人家人时用「当面 / 他家」（日常聊自己家人也常见）。");
+      } else {
+        for (const h of hdr) {
+          const m = String(h).match(/（([^）]*\*[^）]*)）/);
+          if (m) legends.push(m[1].replace(/^\*|\*$/g, "").trim());
+        }
+      }
+      const cleanHdr = isFamily
+        ? ["", "对外介绍", "谈他家"]
+        : hdr.map((h) =>
+            h
+              .replace(/（[^）]*）/g, "")
+              .replace(/\*[^*]*\*/g, "")
+              .replace(/^(含义|意思)$/, "")
+              .replace(/^代表示例|示例$/, "例")
+              .replace(/^使用对象与场合$/, "")
+              .replace(/^易混区分|易错提醒$/, "注意")
+              .replace(/^本课接续要点$/, "接续")
+              .replace(/^主语与助词骨架$/, "骨架")
+              .trim(),
+          );
+      const legendHtml = legends.length
+        ? `<p class="topic-table-legend">${isFamily ? "" : "注："}${legends.map((l) => mixedText(l)).join("；")}</p>`
+        : "";
       return (
-        `<div class="topic-table-wrap topic-prose-wrap" data-cols="${cols}"><table><thead><tr>` +
+        `<div class="topic-table-wrap topic-prose-wrap${isFamily ? " is-family" : ""}" data-cols="${cols}">${legendHtml}<table><thead><tr>` +
         hdr.map((h) => "<th>" + mixedText(h.replace(/<br>/g, " ")) + "</th>").join("") +
         "</tr></thead><tbody>" +
         body
@@ -646,15 +721,29 @@ const N5Study = (() => {
               row
                 .map((cell, ci) => {
                   const text = String(cell || "").replace(/<br>/g, " / ");
-                  const { main } = splitTermKana(text);
-                  const id = ci >= 1 && audioMap && audioMap[audioKey(main)];
-                  const playMini = id
-                    ? ` <button type="button" class="mini-spk" data-do="audio:${id}" data-no-lookup aria-label="听读 ${esc(main)}">${icon("speaker")}</button>`
-                    : "";
+                  const hasStar = isFamily && ci === 2 && /\*/.test(text);
+                  const displayText = isFamily ? text.replace(/\*/g, "") : text;
+                  const plain = displayText.replace(/`([^`]+)`/g, "$1").trim();
+                  const inline = ci >= 1 ? inlineAudioText(displayText, audioMap) : { html: mixedText(displayText), count: 0 };
+                  let content = inline.html;
+                  if (ci >= 1 && inline.count === 0) {
+                    const { main } = splitTermKana(displayText);
+                    const id = audioMap && audioMap[audioKey(main)];
+                    if (id) {
+                      content += ` <button type="button" class="mini-spk" data-do="audio:${id}" data-no-lookup aria-label="听读 ${esc(main)}">${icon("speaker")}</button>`;
+                    }
+                  }
+                  const classes = [];
+                  if (ci === 1 && sameSub) classes.push("dup-sub");
+                  if (ci === 1 && !sameSub) {
+                    const isShortPill = !isFamily && inline.count === 0 && plain.length <= 16 && !/[、。]/.test(plain);
+                    classes.push(isShortPill ? "is-pill" : "is-prose");
+                  }
+                  const showLabel = (isFamily && ci >= 1) || (cols === 4 && ci >= 2);
+                  const cellLabel = hasStar ? "当面 / 他家" : cleanHdr[ci];
                   return (
-                    `<td${cleanHdr[ci] ? ` data-label="${esc(cleanHdr[ci])}"` : ""}${ci === 1 && sameSub ? ' class="dup-sub"' : ""}>` +
-                    mixedText(text) +
-                    playMini +
+                    `<td${showLabel && cellLabel ? ` data-label="${esc(cellLabel)}"` : ""}${classes.length ? ` class="${classes.join(" ")}"` : ""}>` +
+                    content +
                     "</td>"
                   );
                 })
@@ -706,19 +795,36 @@ const N5Study = (() => {
           mergedBlocks.push(b);
         }
       }
+      const renderCallout = (lines) => {
+        const html = lines
+          .map((l) => {
+            if (l.length > 90) {
+              const splitParen = l.match(/^([^（]{12,75})（([\s\S]{35,})）[。.]?$/);
+              if (splitParen) {
+                return `<p>${mixedText(splitParen[1])}</p><details class="topic-more"><summary>展开举例与说明</summary><p>${mixedText(splitParen[2])}</p></details>`;
+              }
+            }
+            return "<p>" + mixedText(l) + "</p>";
+          })
+          .join("");
+        return '<div class="rule-note topic-callout">' + html + "</div>";
+      };
       const blocksHtml = mergedBlocks
         .map((b) => {
           if (b.type === "heading") return "<h3>" + mixedText(b.text) + "</h3>";
-          if (b.type === "callout")
-            return '<div class="rule-note topic-callout">' + b.lines.map((l) => "<p>" + mixedText(l) + "</p>").join("") + "</div>";
+          if (b.type === "callout") return renderCallout(b.lines);
           if (b.type === "list") return topicListBlock(b.items, audioMap);
           if (b.type === "table") return topicTable(b.rows, audioMap);
           return topicNoteBlock(b.text, audioMap);
         })
         .join("");
-      hasClips = !!(p.clips && p.clips.length);
+      const uniqueClips = (p.clips || []).filter((c) => {
+        const plain = String(c.jp || "").replace(/\{([^|]+)\|[^}]+\}/g, "$1").trim();
+        return !audioMap[audioKey(plain)];
+      });
+      hasClips = uniqueClips.length > 0;
       const clipsHtml = hasClips
-        ? `<aside class="topic-clips"><h3>跟读听音</h3><div class="topic-clip-grid">${p.clips
+        ? `<aside class="topic-clips"><h3>跟读听音</h3><div class="topic-clip-grid">${uniqueClips
             .map(
               (c) =>
                 `<div class="rule-example"><div lang="ja">${passageText(c.jp)}</div>${aud(c.id, "听读")}${c.zh ? "<small>" + mixedText(c.zh) + "</small>" : ""}</div>`,
@@ -775,8 +881,8 @@ const N5Study = (() => {
       <div class="topic-topbar">
         <a href="#topics" class="topic-back" aria-label="返回专题列表">${icon("chev")}</a>
         <div class="topic-top-title">
-          <span class="topic-top-sub">第 ${pad(t.unit + 1)} 单元 · ${HIYORI_META.n5Units[t.unit]}</span>
-          <h1>专题 ${pad(idx + 1)}：${esc(t.title)}</h1>
+          <span class="topic-top-sub">专题 ${pad(idx + 1)} · 第 ${pad(t.unit + 1)} 单元 · ${HIYORI_META.n5Units[t.unit]}</span>
+          <h1>${esc(t.title)}</h1>
         </div>
         <span class="topic-step" aria-label="当前页">${topicState.page + 1} / ${totalPages + 1}</span>
       </div>
@@ -794,6 +900,15 @@ const N5Study = (() => {
     } else if (action === "topic-pick") {
       const [qIdx, oIdx] = String(raw).split("-").map(Number);
       topicState.answers[qIdx] = oIdx;
+      const t = N5_THEMES[topicState.idx];
+      document.querySelectorAll(`[data-do^="topic-pick:${qIdx}-"]`).forEach((el) => {
+        el.setAttribute("aria-pressed", String(el.dataset.do === `topic-pick:${qIdx}-${oIdx}`));
+      });
+      const submit = document.querySelector('[data-do="topic-submit"]');
+      if (submit && t) {
+        submit.classList.toggle("muted", !t.quiz.every((_, k) => topicState.answers[k] != null));
+      }
+      return;
     } else if (action === "topic-submit") {
       const t = N5_THEMES[topicState.idx];
       if (!t.quiz.every((_, k) => topicState.answers[k] != null)) {
@@ -854,6 +969,11 @@ const N5Study = (() => {
     }
     if (session) activity();
     render(false);
+    if (action === "sheet-speak") {
+      requestAnimationFrame(() => {
+        document.querySelector(".speak-feedback")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      });
+    }
   }
 
   return {
