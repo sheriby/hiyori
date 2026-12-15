@@ -350,20 +350,26 @@ onBeforeUnmount(() => {
       <summary>长音和促音</summary>
       <p v-html="longSoundHintHtml"></p>
       <div class="actions">
-        <button class="btn" data-do="audio:w125">
-          <span data-no-lookup>おばさん</span> <AppIcon name="speaker" />
-        </button>
-        <button class="btn" data-do="audio:w124">
-          <span data-no-lookup>おばあさん</span> <AppIcon name="speaker" />
-        </button>
-        <button class="btn" data-do="audio:w233">
-          <span data-no-lookup>コーヒー</span> <AppIcon name="speaker" />
-        </button>
+        <span class="kana-ex-chip">
+          <span class="kana-ex-word" v-html="wordLabel('おばさん', 'おばさん', 'おばさん')"></span>
+          <button type="button" class="kana-ex-aud" data-do="audio:w125" aria-label="朗读 おばさん"><AppIcon name="speaker" /></button>
+        </span>
+        <span class="kana-ex-chip">
+          <span class="kana-ex-word" v-html="wordLabel('おばあさん', 'おばあさん', 'おばあさん')"></span>
+          <button type="button" class="kana-ex-aud" data-do="audio:w124" aria-label="朗读 おばあさん"><AppIcon name="speaker" /></button>
+        </span>
+        <span class="kana-ex-chip">
+          <span class="kana-ex-word" v-html="wordLabel('コーヒー', 'コーヒー', 'コーヒー')"></span>
+          <button type="button" class="kana-ex-aud" data-do="audio:w233" aria-label="朗读 コーヒー"><AppIcon name="speaker" /></button>
+        </span>
       </div>
       <p v-html="sokuonHintHtml"></p>
-      <button class="btn" data-do="audio:w185">
-        <span data-no-lookup>きって</span> <AppIcon name="speaker" />
-      </button>
+      <div class="actions">
+        <span class="kana-ex-chip">
+          <span class="kana-ex-word" v-html="wordLabel('きって', 'きって', 'きって')"></span>
+          <button type="button" class="kana-ex-aud" data-do="audio:w185" aria-label="朗读 きって"><AppIcon name="speaker" /></button>
+        </span>
+      </div>
     </details>
     <div class="source-links" v-html="kanaExternalHtml"></div>
   </div>

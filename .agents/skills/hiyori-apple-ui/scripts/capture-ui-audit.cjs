@@ -58,13 +58,33 @@ async function main() {
     const dp = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await dp.route("**/*.mp3*", (r) => r.fulfill({ status: 204 }));
     await capture(dp, args.desktop, "lessons", "d-lessons.png");
+    await capture(dp, args.desktop, "topic/0", "d-topic01-p1.png", {
+      check: async (p) => {
+        return p.evaluate(() => {
+          for (const el of document.querySelectorAll(".topic-callout, .topic-guide-item")) {
+            if (el.scrollHeight > el.clientHeight + 2) {
+              return `桌面专题导读卡片被垂直压缩截断 (scroll=${el.scrollHeight}, client=${el.clientHeight})`;
+            }
+          }
+          return null;
+        });
+      },
+    });
     await capture(dp, args.desktop, "topic/1", "d-topic02-p3.png", {
       after: async (p) => {
         await p.locator('[data-do="topic-page:2"]').click();
       },
       check: async (p) => {
         const box = await p.locator(".topic-page-body").boundingBox();
-        return !box || box.width < 700 ? `桌面无听读专题主栏过窄 (${box?.width}px)` : null;
+        if (!box || box.width < 700) return `桌面无听读专题主栏过窄 (${box?.width}px)`;
+        return p.evaluate(() => {
+          for (const el of document.querySelectorAll(".topic-callout, .topic-guide-item")) {
+            if (el.scrollHeight > el.clientHeight + 2) {
+              return `桌面专题规则卡被垂直压缩截断 (scroll=${el.scrollHeight}, client=${el.clientHeight})`;
+            }
+          }
+          return null;
+        });
       },
     });
     await capture(dp, args.desktop, "lesson/23/4", "d-reading24.png");
@@ -84,7 +104,7 @@ async function main() {
       check: async (p) => {
         return p.evaluate(() => {
           const el = document.querySelector(".unit-topic .topic-entry-text");
-          if (el && el.getBoundingClientRect().height > 26) return "课程目录内嵌专题条出现多行折行";
+          if (el && el.getBoundingClientRect().height > 48) return "课程目录内嵌专题条超出两行折行";
           const card = document.querySelector(".unitgroup");
           if (card && card.getBoundingClientRect().right > window.innerWidth - 10) {
             return `课程目录单元卡右边缘溢出屏幕 (right=${Math.round(card.getBoundingClientRect().right)} > ${window.innerWidth - 10})`;

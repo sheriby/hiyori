@@ -1006,11 +1006,81 @@ rt {
 }
 .phonetics {
   margin: 14px 0;
-  padding: 10px 14px;
-  border-radius: 9px;
-  background: var(--surface-raised, #f5f8fc);
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface, #fff);
+  border: 1px solid var(--line-dark, #e8edf5);
   color: var(--subtle-text, #50627a);
   font-size: var(--font-size-control);
+  line-height: 1.65;
+}
+.phonetics summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--accent-text, #1c57b8);
+}
+.phonetics summary::-webkit-details-marker {
+  display: none;
+}
+.phonetics summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  border: solid currentColor;
+  border-width: 1.8px 1.8px 0 0;
+  transform: rotate(45deg);
+  transition: transform 0.18s ease;
+  opacity: 0.7;
+}
+.phonetics[open] summary::after {
+  transform: rotate(135deg);
+}
+.phonetics p {
+  margin: 10px 0 0;
+}
+.kana-ex-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: 999px;
+  background: var(--surface-raised, #eef3fa);
+  border: 1px solid var(--line-dark, #e2e8f2);
+  padding: 2px 4px 2px 12px;
+  min-height: 40px;
+}
+.kana-ex-word {
+  font-size: 14px;
+  font-weight: 560;
+  color: var(--ink);
+}
+.kana-ex-aud {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--accent-text, #007aff);
+  padding: 0;
+}
+.kana-ex-aud::after {
+  content: "";
+  position: absolute;
+  inset: -4px -4px -4px 0;
+}
+.kana-ex-aud.playing {
+  border-radius: 50%;
+}
+.kana-ex-aud .icon {
+  width: 17px;
+  height: 17px;
 }
 summary {
   cursor: pointer;
@@ -1540,6 +1610,26 @@ button.linkbtn[data-do^="audio:"].playing {
 .stages b {
   font: 700 17px var(--mono);
   color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+}
+.stages .stage-badge {
+  font-family: var(--sans, system-ui, -apple-system, sans-serif);
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  padding: 4px 7px;
+  border-radius: 999px;
+  background: var(--surface-raised, #eef1f7);
+  color: var(--subtle-text, #5b6a82);
+  letter-spacing: 0.01em;
+}
+.stages button[aria-pressed="true"] .stage-badge {
+  background: color-mix(in srgb, var(--accent-text, #007aff) 14%, transparent);
+  color: var(--accent-text, #007aff);
 }
 .stages small {
   margin-left: auto;
@@ -1554,7 +1644,7 @@ button.linkbtn[data-do^="audio:"].playing {
 }
 .stages button:hover,
 .stages button[aria-pressed="true"] {
-  border-color: #a1bff2;
+  border-color: color-mix(in srgb, var(--accent-text, #2156af) 48%, transparent);
   background: var(--accent-soft, #edf5ff);
   color: var(--accent-text, #2156af);
 }
@@ -1562,11 +1652,21 @@ button.linkbtn[data-do^="audio:"].playing {
   color: var(--accent-text, #275fc0);
 }
 #stage-dialog {
+  background: var(--panel, #fff);
   border: 1px solid var(--line);
   border-radius: 22px;
   width: min(380px, 92vw);
   padding: 24px;
   color: var(--ink);
+}
+#stage-dialog .section-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  color: var(--accent-text, #007aff);
+  font-size: var(--font-size-control);
+  font-weight: 560;
 }
 #stage-dialog::backdrop {
   background: #152b4a44;
@@ -1644,9 +1744,13 @@ button.linkbtn[data-do^="audio:"].playing {
 .unitgroup {
   padding: 16px 22px;
 }
-.route-item.current strong,
-.route-item:hover strong {
+.route-item.current strong {
   color: var(--blue);
+}
+@media (hover: hover) {
+  .route-item:hover strong {
+    color: var(--blue);
+  }
 }
 .route-item .route-num {
   width: 36px;
@@ -3271,17 +3375,17 @@ html:has(#voice-dialog[open]) {
 }
 .segments button {
   flex: 1;
-  padding: 10px 0;
+  padding: 18px 0;
 }
 .segments button:before {
   content: "";
   display: block;
-  background: var(--accent-soft, #e6edf7);
+  background: color-mix(in srgb, var(--ink, #171719) 18%, transparent);
   height: 5px;
   border-radius: 5px;
 }
 .segments .past:before {
-  background: var(--accent-soft, #aac7ff);
+  background: color-mix(in srgb, var(--accent-text, #316bdb) 52%, transparent);
 }
 .segments button[aria-current="true"]:before,
 .segments button:hover:before {
@@ -3387,6 +3491,7 @@ html:has(#voice-dialog[open]) {
 }
 .detail-actions button.linkbtn,
 .detail-actions button.linkbtn:has(> .icon:only-child) {
+  position: relative;
   display: inline-grid;
   place-items: center;
   flex: none;
@@ -3397,6 +3502,11 @@ html:has(#voice-dialog[open]) {
   border-radius: 50%;
   background: var(--surface-raised, #f2f2f7);
   color: var(--subtle-text, #4a5568);
+}
+.detail-actions button.linkbtn::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
 }
 .detail-actions button.linkbtn .icon {
   width: 16px;
@@ -3592,9 +3702,15 @@ html:has(#voice-dialog[open]) {
   gap: 2px;
 }
 .term-actions button.linkbtn {
+  position: relative;
   width: 30px;
   height: 30px;
   padding: 0;
+}
+.term-actions button.linkbtn::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
 }
 .term-actions button.linkbtn .icon {
   width: 17px;

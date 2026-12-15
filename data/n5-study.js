@@ -903,10 +903,37 @@ const StudyPack = (() => {
         }
       }
       const renderCallout = (lines) => {
+        // When a callout block consists of numbered points (e.g. "1) ... / 2) ... / 3) ..."),
+        // render each point as a clean collapsible guide card (first open) instead of a screen-overflowing wall of text.
+        const numberedStarts = lines.filter((l) => /^\d+[)）]\s*/.test(l.trim())).length;
+        if (numberedStarts >= 2 && lines.length >= 4) {
+          const items = [];
+          for (const l of lines) {
+            if (/^\d+[)）]\s*/.test(l.trim())) {
+              items.push({ title: l.replace(/[：:]\s*$/, ""), body: [] });
+            } else if (items.length) {
+              items[items.length - 1].body.push(l);
+            } else {
+              items.push({ title: l, body: [] });
+            }
+          }
+          return (
+            '<div class="topic-guide-stack">' +
+            items
+              .map(
+                (it, idx) =>
+                  `<details class="topic-guide-item"${idx === 0 ? " open" : ""}><summary><span class="topic-guide-title">${mixedText(it.title)}</span></summary><div class="topic-guide-body">${it.body
+                    .map((b) => "<p>" + mixedText(b) + "</p>")
+                    .join("")}</div></details>`,
+              )
+              .join("") +
+            "</div>"
+          );
+        }
         const html = lines
           .map((l) => {
-            if (l.length > 90) {
-              const splitParen = l.match(/^([^（]{12,75})（([\s\S]{35,})）[。.]?$/);
+            if (l.length > 100) {
+              const splitParen = l.match(/^([^（]{18,80}[。！？」：:])（([\s\S]{35,})）[。.]?$/);
               if (splitParen) {
                 return `<p>${mixedText(splitParen[1])}</p><details class="topic-more"><summary>展开举例与说明</summary><p>${mixedText(splitParen[2])}</p></details>`;
               }

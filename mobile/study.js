@@ -162,6 +162,30 @@ export function layout() {
   title.onclick = presentCourse;
   more.onclick = tools;
   if (!controls.isConnected) head.append(controls);
+  const intro = find(".scene-intro");
+  if (intro && !intro.dataset.bound) {
+    intro.dataset.bound = "1";
+    const lineHeight = parseFloat(getComputedStyle(intro).lineHeight) || 19.5;
+    if (intro.scrollHeight > lineHeight * 2.4) {
+      intro.classList.add("collapsible");
+      intro.setAttribute("role", "button");
+      intro.setAttribute("tabindex", "0");
+      intro.setAttribute("aria-expanded", "false");
+      intro.setAttribute("aria-label", "展开场景导语");
+      const toggle = () => {
+        const expanded = intro.classList.toggle("expanded");
+        intro.setAttribute("aria-expanded", String(expanded));
+        intro.setAttribute("aria-label", expanded ? "收起场景导语" : "展开场景导语");
+      };
+      intro.addEventListener("click", toggle);
+      intro.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          toggle();
+        }
+      });
+    }
+  }
   const grammar = find(".grammar-desk");
   if (grammar) grammar.append(grammar.querySelector(".story-next"));
   const next = find(".chapter-bar .story-next a.primary");

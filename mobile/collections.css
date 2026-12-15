@@ -297,7 +297,8 @@
   border-radius: 11px;
   font-size: var(--font-size-control);
   color: var(--muted-dark, #66666e);
-  padding: 8px 10px;
+  padding: 8px 12px;
+  min-height: 40px;
 }
 #app .panel .filters .tab.active {
   background: var(--accent-soft, #eaf4ff);
@@ -341,7 +342,8 @@ body
   max-height: 92dvh;
   box-shadow: none;
 }
-body #downloads {
+body #downloads,
+body #stage-dialog {
   background: var(--surface-raised, #f2f2f7);
 }
 #downloads .packages {
@@ -377,6 +379,7 @@ body .voice-title > div > span {
 }
 body .voice-close,
 #lex-dialog .lex-close {
+  position: relative;
   border-radius: 50%;
   background: color-mix(in srgb, var(--ink, #171719) 8%, transparent);
   color: var(--muted-dark, #64646d);
@@ -387,6 +390,12 @@ body .voice-close,
   width: 32px;
   height: 32px;
   flex-shrink: 0;
+}
+body .voice-close::after,
+#lex-dialog .lex-close::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
 }
 body .voice-close .icon,
 #lex-dialog .lex-close .icon {
@@ -414,6 +423,12 @@ body #voice-form .btn {
 }
 body #toast {
   border-radius: var(--border-radius-pill);
+  bottom: 94px;
+  z-index: 40;
+  white-space: normal;
+  text-align: center;
+  max-width: calc(100vw - 32px);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.22);
 }
 @media (prefers-reduced-motion: no-preference) {
   dialog[open] {
@@ -573,11 +588,11 @@ body:has(#app > .lex input:focus) #nav {
 .lex:not([data-view="detail"]) [data-lex="results"] {
   display: none;
 }
-.lex[data-view] [data-lex="results"] {
+.lex[data-view="detail"] [data-lex="results"] {
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: 40px;
+  height: 40px;
   padding: 0;
   line-height: 0;
   color: var(--accent-text, #007aff);

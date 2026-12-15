@@ -21,7 +21,7 @@ html body {
   color: var(--ink);
   font-family: sans-serif;
 }
-body :is(input, textarea, select, button, [lang="ja"], [data-word], .hero h1, .profile, .kana-icon):not(.daily-phrase *) {
+body :is(input, textarea, select, button, [lang="ja"], [data-word], .hero h1, .profile, .kana-icon, .daily-phrase .quotejp) {
   font-family: sans-serif;
 }
 body header {
@@ -90,6 +90,9 @@ body main + footer {
   box-shadow: 0 1px 4px #17172309;
   color: var(--text-dark, #151518);
 }
+.account .dict-link.active {
+  display: none;
+}
 .account .dict-link > *:not(svg) {
   display: none;
 }
@@ -138,9 +141,9 @@ body:not(:has(main.study)) #nav {
     0 1px 2px rgba(15, 23, 42, 0.06),
     inset 0 1px 0 var(--floating-ring, rgba(255, 255, 255, 0.92)),
     inset 0 0 0 1px var(--floating-ring, rgba(255, 255, 255, 0.55));
-  backdrop-filter: blur(10px) saturate(190%);
-  -webkit-backdrop-filter: blur(10px) saturate(190%);
-  background: var(--floating, rgba(255, 255, 255, 0.52));
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  background: var(--floating, rgba(255, 255, 255, 0.90));
   border: none;
   z-index: 30;
 }
@@ -255,15 +258,16 @@ body #app:not(.study) {
   display: none;
 }
 #app .hero h1 {
-  font: 700 clamp(25px, 7.4vw, 34px)/1.3 system-ui;
+  font: 700 clamp(22px, 6.2vw, 30px)/1.3 system-ui;
   margin: 0 0 5px;
   color: white;
   letter-spacing: 0;
-  width: calc(100% - 40px);
+  width: calc(100% - 68px);
+  text-wrap: balance;
   text-shadow: 0 1px 6px #1b1b1b44;
 }
 #app .hero h1.long {
-  font-size: 22px;
+  font-size: 21px;
 }
 #app .hero .lesson-completion {
   display: flex;
@@ -415,7 +419,10 @@ body #app:not(.study) {
   text-align: left;
 }
 #app .daily-copy .quotejp {
-  font-size: 21px;
+  font-size: 18px;
+  font-weight: 560;
+  line-height: 1.75;
+  text-wrap: pretty;
   color: var(--ink);
 }
 #app .daily-phrase button {
@@ -465,6 +472,11 @@ body dialog::backdrop {
   color: var(--muted-dark, #64646a);
   width: 32px;
   height: 32px;
+}
+.sheet-title button::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
 }
 .sheet-title button .icon {
   width: 16px;
