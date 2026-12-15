@@ -80,10 +80,70 @@ async function main() {
     const mp = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     await mp.route("**/*.mp3*", (r) => r.fulfill({ status: 204 }));
     await capture(mp, args.mobile, "home", "m-home.png");
-    await capture(mp, args.mobile, "lessons", "m-lessons.png");
+    await capture(mp, args.mobile, "lessons", "m-lessons.png", {
+      check: async (p) => {
+        return p.evaluate(() => {
+          const el = document.querySelector(".unit-topic .topic-entry-text");
+          if (el && el.getBoundingClientRect().height > 26) return "课程目录内嵌专题条出现多行折行";
+          const card = document.querySelector(".unitgroup");
+          if (card && card.getBoundingClientRect().right > window.innerWidth - 10) {
+            return `课程目录单元卡右边缘溢出屏幕 (right=${Math.round(card.getBoundingClientRect().right)} > ${window.innerWidth - 10})`;
+          }
+          return null;
+        });
+      },
+    });
+    await capture(mp, args.mobile, "topics", "m-topics.png", {
+      check: async (p) => {
+        return p.evaluate(() => {
+          const app = document.querySelector("#app");
+          app.scrollTop = app.scrollHeight;
+          const cards = [...document.querySelectorAll(".topic-card")];
+          if (cards.length < 2) return "专题卡片不足";
+          const a = cards.at(-2);
+          const b = cards.at(-1);
+          if (getComputedStyle(a).paddingBottom !== getComputedStyle(b).paddingBottom) {
+            return `专题末卡底边距不一致 (${getComputedStyle(a).paddingBottom} vs ${getComputedStyle(b).paddingBottom})`;
+          }
+          const navTop = document.querySelector("#nav").getBoundingClientRect().top;
+          const lastBottom = b.getBoundingClientRect().bottom;
+          if (lastBottom > navTop - 4) {
+            return `专题末卡滚到底仍被悬浮底栏遮挡 (bottom=${Math.round(lastBottom)} > navTop=${Math.round(navTop)})`;
+          }
+          return null;
+        });
+      },
+    });
+    await capture(mp, args.mobile, "practice", "m-practice.png");
+    await capture(mp, args.mobile, "home", "m-sheet-settings.png", {
+      after: async (p) => {
+        await p.locator(".profile-menu").click();
+        await p.waitForSelector("dialog.phone-sheet[open]");
+        await p.waitForTimeout(300);
+      },
+      check: async (p) => {
+        const delta = await p.evaluate(() => {
+          const btn = document.querySelector("dialog.phone-sheet .sheet-title button").getBoundingClientRect();
+          const svg = document.querySelector("dialog.phone-sheet .sheet-title button svg").getBoundingClientRect();
+          return {
+            dx: Math.abs(svg.left + svg.width / 2 - (btn.left + btn.width / 2)),
+            dy: Math.abs(svg.top + svg.height / 2 - (btn.top + btn.height / 2)),
+          };
+        });
+        await p.locator("dialog.phone-sheet .sheet-title button").click();
+        return delta.dx > 0.6 || delta.dy > 0.6
+          ? `弹窗圆形关闭图标未几何居中 (dx=${delta.dx.toFixed(2)}, dy=${delta.dy.toFixed(2)})`
+          : null;
+      },
+    });
     await capture(mp, args.mobile, "topic/1", "m-topic02-p3.png", {
       after: async (p) => {
         await p.locator('[data-do="topic-page:2"]').click();
+        await p.waitForTimeout(300);
+      },
+      check: async (p) => {
+        const ok = await p.evaluate(() => !!document.querySelector(".topic-tabs[data-slider]"));
+        return ok ? null : "专题分页栏未启用共享滑块动画";
       },
     });
     await capture(mp, args.mobile, "topic/2", "m-topic03-p1.png", {
