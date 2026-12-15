@@ -377,6 +377,7 @@ function passageText(jp, terms = [], withRuby = true, sceneTokens) {
 // Keep Chinese instructions and translations outside the Japanese lookup targets.
 function mixedText(text) {
   return String(text)
+    .replace(/`([^`]+)`/g, "$1")
     .split(/([\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}ー々]+)/u)
     .map((s, i) =>
       i % 2 && (/[ぁ-ヿ]/u.test(s) || vocabMap.has(s))

@@ -197,7 +197,7 @@ const N5Study = (() => {
     const answered = pick != null;
     const avatar = typeof HIYORI_META !== "undefined" ? HIYORI_META.avatarFor(q.role) : null;
     const line = (k, name, showAvatar) =>
-      `<div class="turn-prompt">${showAvatar && avatar ? `<img class="turn-avatar" src="${avatar}" alt="${esc(name)}">` : ""}<strong>${esc(name)}</strong><div lang="ja">${passageText(s.lines[k][0])}</div>
+      `<div class="turn-prompt">${showAvatar && avatar ? `<img class="turn-avatar" src="${avatar}" alt="${esc(name)}">` : ""}<div class="turn-body"><strong>${esc(name)}</strong><div lang="ja">${passageText(s.lines[k][0])}</div></div>
       ${aud("s" + (6 * i + n) + "-" + k, "听" + name)}</div>`;
 
     let rightPanel = "";
@@ -313,7 +313,7 @@ const N5Study = (() => {
         ? `<div class="topic-clips"><h3>本页跟读听音</h3><div class="topic-clip-grid">${p.clips
             .map(
               (c) =>
-                `<div class="rule-example"><div lang="ja">${passageText(c.jp)}</div>${aud(c.id, "听读")}${c.zh ? "<small>" + esc(c.zh) + "</small>" : ""}</div>`,
+                `<div class="rule-example"><div lang="ja">${passageText(c.jp)}</div>${aud(c.id, "听读")}${c.zh ? "<small>" + mixedText(c.zh) + "</small>" : ""}</div>`,
             )
             .join("")}</div></div>`
         : "";
