@@ -34,7 +34,9 @@ const assert=require("node:assert/strict");
           .filter(el=>getComputedStyle(el).webkitTapHighlightColor!=="rgba(0, 0, 0, 0)").length);
         if(highlights) failures.push({highlights});
         await checkLookup(".story-head h2",false);
-        await checkLookup(".scene-lines .jp",true);
+        await checkLookup(".scene-lines .jp",false);
+        await page.waitForSelector(".detail-pane:not([hidden]) .chunk-flow .chunk");
+        await page.locator('.detail-pane [data-do="clear-line"]').tap();
       }
       for(const n of [1,0,1,2,3,1,3]) {
         const current=Number(await page.locator(".scene-lines").getAttribute("data-scene"));

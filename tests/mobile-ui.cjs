@@ -291,11 +291,15 @@ const { lookup } = require("../scripts/voice-data.cjs");
         assert.equal(await avatars.count(), await page.evaluate(()=>STORIES[0].lines.length));
         await translate.tap();
         await page.locator(".scene-lines [data-word]").first().tap();
+        await page.locator(".detail-pane:not([hidden]) .chunk-flow .chunk").first().waitFor();
+        assert.equal(await page.locator("#lex-dialog[open]").count(), 0);
+        await page.locator(".detail-pane [data-lookup]").first().tap();
         await page.locator("#lex-dialog[open] .lex-title").waitFor();
         assert.equal(await page.locator("#lex-dialog .lex-list").isVisible(), false);
         await page.evaluate(() =>
           document.querySelector("#lex-dialog").close(),
         );
+        await page.locator('.detail-pane [data-do="clear-line"]').tap();
       }
     }
     await page.evaluate(() => {

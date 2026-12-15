@@ -228,8 +228,13 @@ const Lexicon = (() => {
       let control = e.target.closest("a,button,summary");
       const word = e.target.closest("[data-word]");
       if (fromTouch(e)) {
-        // Only running text is tappable. Controls never wait for a second tap.
-        if (!word?.closest(touchText) || e.target.closest(touchControl)) return;
+        // Only running text is tappable. Controls and inspectable dialogue lines never misfire lookup.
+        if (
+          !word?.closest(touchText) ||
+          e.target.closest(touchControl) ||
+          word.closest(".scene-lines[data-scene] .dialogline")
+        )
+          return;
         e.preventDefault();
         e.stopImmediatePropagation();
         const { entry, reading } = word.dataset;

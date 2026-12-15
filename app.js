@@ -2712,7 +2712,7 @@ function parseLine(s, j) {
       w,
       timing,
       lesson,
-      note: note || extrasMap.get(b) || WORDS[w]?.[2] || p,
+      note: note || extrasMap.get(b) || WORDS[w]?.[2] || p || "",
     };
   });
 }
@@ -2727,7 +2727,40 @@ function sentenceHTML(s, j) {
     parseLine(s, j),
   );
 }
-function inspectLine(j, k = -1) {
+function chunkRubyHTML(jp, chunks) {
+  const units = [...jp.matchAll(/\{([^|{}]+)\|([^{}]+)\}|./gu)].map(
+    ([src, base, kana]) => ({ src, text: base ?? src, kana }),
+  );
+  let ui = 0,
+    used = 0;
+  return chunks.map((chunk) => {
+    let need = chunk.text.length,
+      out = "";
+    while (need > 0 && ui < units.length) {
+      const u = units[ui];
+      const rem = u.text.length - used;
+      if (used === 0 && rem <= need) {
+        out +=
+          u.kana && showRuby
+            ? `<ruby>${esc(u.text)}<rt>${esc(u.kana)}</rt></ruby>`
+            : esc(u.text);
+        need -= rem;
+        ui++;
+      } else if (rem <= need) {
+        out += esc(u.text.slice(used));
+        need -= rem;
+        ui++;
+        used = 0;
+      } else {
+        out += esc(u.text.slice(used, used + need));
+        used += need;
+        need = 0;
+      }
+    }
+    return out;
+  });
+}
+function inspectLine(j, k = -1, showAll = false) {
   const list = app.querySelector(".scene-lines[data-scene]");
   if (!list?.children[j]) return;
   const s = +list.dataset.scene,
@@ -2735,20 +2768,39 @@ function inspectLine(j, k = -1) {
     line = list.children[j],
     panel = app.querySelector(".detail-pane"),
     gloss = app.querySelector(".glossary");
-  chosenLine = { s, j, k };
+  const parsed = parseLine(s, j);
+  const chunks = Hiyori.chunkTokens(parsed);
+  let activeIdx = k >= 0 ? chunks.findIndex((c) => k >= c.start && k <= c.end) : 0;
+  if (activeIdx < 0) activeIdx = 0;
+  chosenLine = { s, j, k: k >= 0 ? k : chunks[activeIdx]?.start ?? -1, showAll };
   gloss.hidden = true;
   panel.hidden = false;
   list
     .querySelectorAll(".selected,.picked")
     .forEach((x) => x.classList.remove("selected", "picked"));
   line.classList.add("selected");
-  line
-    .querySelectorAll('[data-token="' + k + '"]')
-    .forEach((x) => x.classList.add("picked"));
+  const pickedChunk = chunks[activeIdx];
+  if (pickedChunk) {
+    for (let idx = pickedChunk.start; idx <= pickedChunk.end; idx++) {
+      line
+        .querySelectorAll('[data-token="' + idx + '"]')
+        .forEach((x) => x.classList.add("picked"));
+    }
+  }
   const [jp, zh] = story.lines[j],
     clip = storyClipId(s, j);
-  const rows = parseLine(s, j)
-    .map(({ t, b, p, w, note, lesson, timing, change }, idx) => {
+  const chunkHTML = chunkRubyHTML(jp, chunks);
+  const flowHTML = chunks
+    .map(
+      (c, ci) =>
+        `<button type="button" class="chunk role-${c.role}${ci === activeIdx && !showAll ? " active" : ""}" data-chunk="${ci}" role="tab" aria-selected="${ci === activeIdx && !showAll}"><span class="chunk-jp" lang="ja">${chunkHTML[ci]}</span><span class="chunk-bar" aria-hidden="true"></span><span class="chunk-tag">${esc(c.label)}</span></button>`,
+    )
+    .join("");
+  const activeTokens = showAll
+    ? parsed.map((tok, idx) => ({ ...tok, idx }))
+    : pickedChunk?.tokens || [];
+  const rows = activeTokens
+    .map(({ t, b, p, w, note, lesson, timing, change, idx }) => {
       if (p === "标点") return "";
       const meta =
         w != null && lesson != null && lesson >= 0 && owners.l[lesson] != null
@@ -2756,17 +2808,18 @@ function inspectLine(j, k = -1) {
           : w != null && timing
             ? `<small>${timing} · ${levelOf("w", w)} 专题/拓展词</small>`
             : "";
-      return `<div class="term ${k === idx ? "accent" : ""}" data-term="${idx}"><div><b lang="ja">${wordLabel(t, b)}</b><small>${p}</small><button class="linkbtn" data-lookup="${esc(b)}" aria-label="查词 ${esc(b)}">${icon("search")}</button>${w != null ? aud("w" + w) + star("w" + w) : ""}</div>
+      const desc = note && note !== p ? note : "";
+      return `<div class="term ${k === idx ? "accent" : ""}" data-term="${idx}"><div><b lang="ja">${wordLabel(t, b)}</b>${p ? `<small>${esc(p)}</small>` : ""}<button class="linkbtn" data-lookup="${esc(b)}" aria-label="查词 ${esc(b)}">${icon("search")}</button>${w != null ? aud("w" + w) + star("w" + w) : ""}</div>
  ${change ? `<small>${wordLabel(b)} → ${wordLabel(t, b)} · ${esc(change)}</small>` : ""}
- <p>${esc(note)}</p>${meta}</div>`;
+ ${desc ? `<p>${esc(desc)}</p>` : ""}${meta}</div>`;
     })
     .join("");
   const focus = [story.focus || []].flat().some((t) => plain(jp).includes(t));
+  const detailTitle = showAll
+    ? "全句词条"
+    : "分段详解 · " + (pickedChunk?.text || "");
   panel.innerHTML = `<div class="book-title"><h3>句子解析 <small>${pad(j + 1)} / ${story.lines.length}</small></h3><button data-do="clear-line">词句速查</button></div>
- <div class="term-list"><div class="line-meaning">${star(clip)}${aud(clip, "重听本句")}${esc(zh)}</div>${focus ? '<div class="focus-note">' + esc(story.tip) + "</div>" : ""}${rows}</div>`;
-  const scroll = panel.querySelector(".term-list"),
-    accent = scroll.querySelector(".accent");
-  if (accent) followLine(scroll, accent);
+ <div class="term-list"><div class="line-meaning">${star(clip)}${aud(clip, "重听本句")}${esc(zh)}</div>${focus ? '<div class="focus-note">' + esc(story.tip) + "</div>" : ""}<div class="chunk-flow" role="tablist" aria-label="句子分段">${flowHTML}</div><div class="chunk-detail"><div class="chunk-detail-head"><span>${esc(detailTitle)}</span>${chunks.length > 1 ? `<button type="button" class="chunk-toggle" data-chunk-all="${showAll ? 0 : 1}">${showAll ? "只看当前段" : "展开全句"}</button>` : ""}</div>${rows}</div></div>`;
   followLine(list, line);
 }
 function clearLine() {
@@ -2780,6 +2833,18 @@ function clearLine() {
     .forEach((x) => x.classList.remove("selected", "picked"));
 }
 app.addEventListener("click", (e) => {
+  const chunkBtn = e.target.closest(".detail-pane [data-chunk]");
+  if (chunkBtn && chosenLine) {
+    const ci = +chunkBtn.dataset.chunk;
+    const chunks = Hiyori.chunkTokens(parseLine(chosenLine.s, chosenLine.j));
+    if (chunks[ci]) inspectLine(chosenLine.j, chunks[ci].start, false);
+    return;
+  }
+  const allBtn = e.target.closest(".detail-pane [data-chunk-all]");
+  if (allBtn && chosenLine) {
+    inspectLine(chosenLine.j, chosenLine.k, allBtn.dataset.chunkAll === "1");
+    return;
+  }
   const line = e.target.closest(".scene-lines[data-scene] .dialogline");
   if (!line || e.target.closest("button") || window.getSelection()?.toString())
     return;
