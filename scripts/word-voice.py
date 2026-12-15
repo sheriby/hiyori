@@ -17,7 +17,8 @@ lame = shutil.which("lame") or "/opt/homebrew/bin/lame"
 library = next(runtime.glob("voicevox_onnxruntime-*/lib/libvoicevox_onnxruntime.dylib"))
 ort = Onnxruntime.load_once(filename=str(library))
 dictionary = OpenJtalk(str(runtime / "open_jtalk_dic_utf_8-1.11"))
-engine = Synthesizer(ort, dictionary, acceleration_mode="CPU", cpu_num_threads=4)
+threads = max(1, int(os.environ.get("VOICEVOX_THREADS") or "4"))
+engine = Synthesizer(ort, dictionary, acceleration_mode="CPU", cpu_num_threads=threads)
 loaded = OrderedDict()
 
 

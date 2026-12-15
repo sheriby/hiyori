@@ -175,7 +175,8 @@ async function main() {
 
   if (jobs.length) {
     if (!fs.existsSync(python)) throw new Error("Missing .voicevox/bin/python — run npm run voicevox:setup first");
-    const workers = Math.min(2, jobs.length);
+    const maxWorkers = Math.max(1, Number(process.env.VOICEVOX_WORKERS) || 2);
+    const workers = Math.min(maxWorkers, jobs.length);
     const buckets = Array.from({ length: workers }, () => []);
     jobs.forEach((j, i) => buckets[i % workers].push(j));
     let done = 0;
