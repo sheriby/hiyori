@@ -3,6 +3,7 @@ const Hiyori = (() => {
   const hints = {
     あの: "那个；用于开口搭话",
     え: "咦？",
+    っ: "促音停顿，加强急促或惊讶语气",
     ちゃう: "てしまう 的口语缩略",
     は: "读 wa，提出话题或对比",
     も: "也，追加同类信息",
@@ -34,6 +35,16 @@ const Hiyori = (() => {
     でも: "不过；即使",
     なら: "如果是……的话",
     ため: "目的或受益者",
+    あと: "之后；剩余",
+    すぎる: "过度、太……（接动词ます形或形容词词干后）",
+    心羽: "心羽（社员名）",
+    柚葉: "柚叶（社员名）",
+    七瀬: "七濑（社长名）",
+    美織: "美织（社员名）",
+    ミル: "米露（角色名）",
+    ぽてねこ: "土豆猫（角色名）",
+    星野: "星野（顾问老师）",
+    木下: "木下（书店店长）",
     よう: "样子、方式",
     う: "意向，提议一起做",
     ます: "礼貌叙述",
@@ -259,6 +270,8 @@ const Hiyori = (() => {
         : /^(言|思|書)/.test(after)
           ? "引出引用的内容"
           : "和、与，列举或表示同行";
+    if (p === "语气" && next?.[0] === "、" && tokens[i + 2]?.[0]?.startsWith(t))
+      return "口语停顿（重复起头音）";
     return speech[t]?.join(" · ") || hints[t] || hints[base];
   }
   const clean = (s) =>
@@ -329,7 +342,7 @@ const Hiyori = (() => {
           const [t, b, p] = tokenIndex.tokens[id];
           return { t, b, p };
         });
-      if (isWord(text)) return [{ t: text, b: text }];
+      if (isWord(text)) return [{ t: text, b: text, p: "" }];
       if (!segmenter) prepareFallback();
       const parts = [...segmenter.segment(text)],
         ends = new Set(parts.map((x) => x.index + x.segment.length));
@@ -344,8 +357,8 @@ const Hiyori = (() => {
               ([t]) => text.startsWith(t, index) && ends.has(index + t.length),
             );
         if (phrase) {
-          const [t, b] = phrase;
-          tokens.push({ t, b });
+          const [t, b, p] = phrase;
+          tokens.push({ t, b, p: p || "" });
           while (parts[i + 1]?.index < index + t.length) i++;
         } else
           tokens.push({ t: segment, b: segment, p: isWordLike ? "" : "标点" });
@@ -353,5 +366,245 @@ const Hiyori = (() => {
       return tokens;
     };
   }
-  return { explain, speech, clean, readingWords, createTokenizer };
+  const FUNCTIONAL_EXPR = new Set(
+    "ます ました ません ませんでした ましょう ましょうか ませんか です でした でしょう ている ています ていました でいる でいます てる でる てない でない てた でた てみる てみて てみよう ていい てもいい てください ないでください てはいけません ではありません なければなりません なくてもいい たことがある だことがある てから た後で 前に んだ んです んだって だって じゃん ちゃった じゃった じゃない ながら たり ぐらい くらい ごろ のに より ずつ という っていう てくれる てもらう ちゃん さん".split(" "),
+  );
+  const AUX_VERBS = new Set(
+    "すぎる いる いく くる みる おく しまう ある あげる くれる もらう 始める 終わる 続ける 忘れる 直す 合う 出す 込む やすい にくい ほしい たい そう よう られる れる させる せる できる なる てる でる てた でた てない でない ちゃう じゃう ちゃった じゃった".split(" "),
+  );
+  const NOUN_SUFFIX_RE =
+    /^(年|月|日|時|分|秒|人|枚|冊|生|歳|回|番|円|本|杯|階|週間|か月|日間|時間|分間|秒間|前|後|中|内|外|用|的|化|性|感|側|方|場|所|室|館|店|部|会|祭|展|員|長|さん|ちゃん|くん|先輩|先生|たち|達|ら|目|頃|ごろ|ごと|たち)$/;
+  const NUM_RE = /^[一二三四五六七八九十百千万０-９0-9]+$/;
+  const OPEN_BRACKET_RE = /^[「『（(【\[]$/;
+  const CLAUSE_END_RE = /^[、。！？!?…]+$/;
+
+  function shortGloss(note) {
+    if (!note) return "";
+    return String(note)
+      .split(/[；;，,\/／（(]/)[0]
+      .trim()
+      .slice(0, 7);
+  }
+
+  function chunkRoleAndLabel(items) {
+    const body = items.filter((x) => x.p !== "标点");
+    if (!body.length) return { role: "interj", label: "" };
+    const nonStammer = body.filter(
+      (x, idx) =>
+        !(
+          x.p === "语气" &&
+          items[items.indexOf(x) + 1]?.t === "、"
+        ),
+    );
+    const active = nonStammer.length ? nonStammer : body;
+    const head = active[0];
+    const last = active[active.length - 1];
+    const lastParticle = [...active]
+      .reverse()
+      .find((x) => x.p === "助词" && !/^[ねよわなあぞさ]$/.test(x.t));
+    const hasPred = active.some(
+      (x) =>
+        ["动词", "意向", "形容"].includes(x.p) ||
+        /^(ます|ました|ません|ませんでした|ましょう|ましょうか|ませんか|です|でした|でしょう|だ|だっ|じゃない|ではありません|ている|ています|ていました|てる|でる|ちゃった|じゃった|んだ|んです)$/.test(
+          x.t,
+        ),
+    );
+    let role = "mod";
+    if (
+      active.every((x) => ["感叹", "语气", "连接", "表达"].includes(x.p)) &&
+      !hasPred
+    ) {
+      role = "interj";
+    } else if (
+      hasPred &&
+      !(
+        active.length === 1 &&
+        head.p === "形容" &&
+        !items.some((x) => CLAUSE_END_RE.test(x.t))
+      )
+    ) {
+      role = "pred";
+    } else if (lastParticle && /^(は|が|も|って)$/.test(lastParticle.t)) {
+      role = "topic";
+    } else if (
+      lastParticle &&
+      /^(を|に|で|へ|から|まで|と|より)$/.test(lastParticle.t)
+    ) {
+      role = "obj";
+    } else if (head.p === "感叹" || head.p === "连接" || head.p === "语气") {
+      role = "interj";
+    }
+
+    const core =
+      active.find(
+        (x) =>
+          x.note &&
+          !["标点", "助词", "助动", "语气"].includes(x.p) &&
+          x.note !== x.p,
+      ) ||
+      active.find((x) => x.note && x.note !== x.p) ||
+      head;
+    const coreText = shortGloss(core?.note && core.note !== core.p ? core.note : "");
+    const suffixes = [];
+    if (active.some((x) => x.b === "すぎる")) suffixes.push("过度");
+    if (active.some((x) => x.p === "意向" || /^ましょう/.test(x.t)))
+      suffixes.push("提议");
+    else if (active.some((x) => /^(ません|ませんでした|ない|なかっ|じゃない|ではありません|てない|でない)$/.test(x.t)))
+      suffixes.push("否定");
+    else if (active.some((x) => /^(ました|でした|た|だっ|ちゃった|じゃった|ていました|てた|でた)$/.test(x.t)))
+      suffixes.push("过去");
+    else if (active.some((x) => /^(ている|ています|でいる|でいます|てる|でる)$/.test(x.t)))
+      suffixes.push("状态");
+    else if (active.some((x) => x.t === "たい")) suffixes.push("想做");
+
+    if (role === "topic" && lastParticle) {
+      const map = { は: "话题", が: "主语", も: "也", って: "引用" };
+      if (map[lastParticle.t]) suffixes.push(map[lastParticle.t]);
+    } else if (role === "obj" && lastParticle) {
+      const map = {
+        を: "对象",
+        に: "时间/对象",
+        で: "场所/方式",
+        へ: "方向",
+        から: "起点/原因",
+        まで: "终点",
+        と: "并列/引用",
+        より: "比较",
+      };
+      if (map[lastParticle.t]) suffixes.push(map[lastParticle.t]);
+    } else if (lastParticle?.t === "の" && role !== "pred") {
+      suffixes.push("定语");
+    } else if (lastParticle && /^(から|ので)$/.test(lastParticle.t) && role === "pred") {
+      suffixes.push("原因");
+    } else if (lastParticle && /^(けど|けれど|のに|が)$/.test(lastParticle.t) && role === "pred") {
+      suffixes.push("转折");
+    } else if (last.t === "か" || items.some((x) => x.t === "？" || x.t === "?")) {
+      if (role === "pred" && !suffixes.includes("提议")) suffixes.push("疑问");
+    }
+
+    const uniq = [...new Set(suffixes)].slice(0, 2);
+    const label = coreText
+      ? uniq.length
+        ? `${coreText}·${uniq.join("·")}`
+        : coreText
+      : uniq.join("·") || head.p || "";
+    return { role, label };
+  }
+
+  function chunkTokens(tokens) {
+    const chunks = [];
+    let cur = null;
+    let pending = [];
+    let stammerMerge = false;
+    const flush = () => {
+      if (!cur) return;
+      const { role, label } = chunkRoleAndLabel(cur.tokens);
+      chunks.push({
+        start: cur.start,
+        end: cur.end,
+        text: cur.tokens.map((x) => x.t).join(""),
+        tokens: cur.tokens,
+        role,
+        label,
+      });
+      cur = null;
+    };
+    for (let i = 0; i < tokens.length; i++) {
+      const tok = { ...tokens[i], idx: tokens[i].idx ?? i };
+      if (tok.p === "标点" && OPEN_BRACKET_RE.test(tok.t)) {
+        flush();
+        pending.push(tok);
+        continue;
+      }
+      const isStammer =
+        tok.p === "语气" &&
+        tokens[i + 1]?.t === "、" &&
+        tokens[i + 2]?.t?.startsWith(tok.t);
+      if (isStammer) {
+        flush();
+        cur = {
+          start: pending.length ? pending[0].idx : tok.idx,
+          end: tok.idx,
+          tokens: [...pending, tok],
+          closed: false,
+        };
+        pending = [];
+        stammerMerge = true;
+        continue;
+      }
+      if (cur && stammerMerge) {
+        cur.tokens.push(tok);
+        cur.end = tok.idx;
+        if (tok.p !== "标点") stammerMerge = false;
+        continue;
+      }
+      const prev = cur?.tokens[cur.tokens.length - 1];
+      let attach = false;
+      if (cur) {
+        if (tok.p === "标点") {
+          attach = true;
+        } else if (!cur.closed) {
+          if (["助词", "助动", "语气"].includes(tok.p)) attach = true;
+          else if (tok.p === "表达" && FUNCTIONAL_EXPR.has(tok.t)) attach = true;
+          else if (
+            prev &&
+            (["动词", "意向"].includes(prev.p) ||
+              (prev.p === "助词" && /^(て|で)$/.test(prev.t))) &&
+            AUX_VERBS.has(tok.b)
+          ) {
+            attach = true;
+          } else if (
+            prev &&
+            prev.p === "名词" &&
+            ["动词", "意向"].includes(tok.p) &&
+            (tok.b === "する" || tok.b === "できる")
+          ) {
+            attach = true;
+          } else if (prev && prev.p === "前缀" && tok.p === "名词") {
+            attach = true;
+          } else if (
+            prev &&
+            prev.p === "名词" &&
+            tok.p === "名词" &&
+            (NUM_RE.test(prev.t) ||
+              NUM_RE.test(tok.t) ||
+              NOUN_SUFFIX_RE.test(tok.t))
+          ) {
+            attach = true;
+          }
+        }
+      }
+      if (attach) {
+        cur.tokens.push(tok);
+        cur.end = tok.idx;
+        if (tok.p === "标点" && CLAUSE_END_RE.test(tok.t)) cur.closed = true;
+      } else {
+        flush();
+        cur = {
+          start: pending.length ? pending[0].idx : tok.idx,
+          end: tok.idx,
+          tokens: [...pending, tok],
+          closed: tok.p === "标点" && CLAUSE_END_RE.test(tok.t),
+        };
+        pending = [];
+      }
+    }
+    if (pending.length) {
+      if (cur) {
+        cur.tokens.push(...pending);
+        cur.end = pending[pending.length - 1].idx;
+      } else {
+        cur = {
+          start: pending[0].idx,
+          end: pending[pending.length - 1].idx,
+          tokens: pending,
+          closed: true,
+        };
+      }
+    }
+    flush();
+    return chunks;
+  }
+
+  return { explain, speech, clean, readingWords, createTokenizer, chunkTokens };
 })();

@@ -143,3 +143,81 @@ assert.equal(walks, 0);
 lazy("これは未登録の文章ですね。");
 lazy("新しい文章ですか。");
 assert.equal(walks, 1);
+
+// Fallback phrase hits must always keep a string part-of-speech tag (never undefined).
+for (const tok of tokenize("すみません、未登録のテスト文でした。")) {
+  assert.equal(typeof tok.p, "string", `Fallback token ${tok.t} must have string POS`);
+}
+
+// All N4 v2 lines must be indexed with full morphology (no Intl.Segmenter shredding).
+const { COURSE_PACKS } = vm.runInNewContext(
+  ["words", "grammar", "plan", "context", "n5", "n4-pack"]
+    .map((name) => fs.readFileSync("data/" + name + ".js", "utf8"))
+    .join("\n") + "\n;({COURSE_PACKS})",
+);
+const n4Stories = COURSE_PACKS[1].stories;
+assert.ok(N5_INDEX.lines.length >= STORIES.length + n4Stories.length, "N4 stories missing from N5_INDEX.lines");
+for (const [offset, story] of n4Stories.entries()) {
+  const s = STORIES.length + offset;
+  for (const [j, [jp]] of story.lines.entries()) {
+    const tokens = N5_INDEX.lines[s][j].map((x) => N5_INDEX.tokens[x]);
+    assert.equal(
+      tokens.map((t) => t[0]).join(""),
+      jp.replace(/\{([^|]+)\|[^}]+\}/g, "$1").replaceAll(" ", ""),
+    );
+    for (const [t, b, p] of tokens) {
+      assert.equal(typeof t, "string");
+      assert.equal(typeof b, "string");
+      assert.equal(typeof p, "string");
+    }
+    tokens.forEach((_, k) => Hiyori.explain(tokens, k));
+  }
+}
+const mioriLine = tokenize("あっ、す、すみませんっ！しゃべりすぎました！");
+assert.ok(mioriLine.every((tok) => typeof tok.p === "string" && tok.p.length > 0));
+assert.ok(mioriLine.some((tok) => tok.t === "しゃべり" && tok.b === "しゃべる"), "しゃべり must not be split into しゃ + べり");
+console.log("All N4 v2 lines indexed");
+
+// Bunsetsu phrase chunking for interlinear sentence breakdown
+const chunkText = (jp) => [...Hiyori.chunkTokens(tokenize(jp)).map((c) => c.text)];
+assert.deepEqual(chunkText("あっ、す、すみませんっ！しゃべりすぎました！"), [
+  "あっ、",
+  "す、すみませんっ！",
+  "しゃべりすぎました！",
+]);
+assert.deepEqual(chunkText("ふふっ、もう高校二年生だね。"), [
+  "ふふっ、",
+  "もう",
+  "高校二年生だね。",
+]);
+assert.deepEqual(chunkText("鏡の前で練習しようよ！"), [
+  "鏡の",
+  "前で",
+  "練習しようよ！",
+]);
+assert.deepEqual(
+  chunkText("ねえ心羽、去年の文化祭のあと、「次は心羽が主人公のアニメを作ろう」って話したの、覚えてる？"),
+  [
+    "ねえ",
+    "心羽、",
+    "去年の",
+    "文化祭の",
+    "あと、",
+    "「次は",
+    "心羽が",
+    "主人公の",
+    "アニメを",
+    "作ろう」って",
+    "話したの、",
+    "覚えてる？",
+  ],
+);
+for (const story of [...STORIES, ...n4Stories]) {
+  for (const [jp] of story.lines) {
+    const plain = jp.replace(/\{([^|]+)\|[^}]+\}/g, "$1").replaceAll(" ", "");
+    const chunks = Hiyori.chunkTokens(tokenize(plain));
+    assert.ok(chunks.length >= 1, "At least one chunk: " + plain);
+    assert.equal(chunks.map((c) => c.text).join(""), plain, "Chunks must preserve full text: " + plain);
+  }
+}
+console.log("Bunsetsu phrase chunking OK");
