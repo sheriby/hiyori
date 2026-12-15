@@ -179,8 +179,15 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
-#app .story-head .read-controls {
+#app .story-head .story-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   margin-left: auto;
+  flex: none;
+}
+#app .story-head .read-controls {
+  margin-left: 0;
   gap: var(--gap-sm);
 }
 #app .story-head .btn {
@@ -385,41 +392,44 @@
   color: white;
   border-radius: 50%;
 }
-#app .reading-desk .glossary {
+#app .reading-desk .glossary,
+#app .reading-desk .detail-pane {
   border: 1px solid var(--line-dark, #eee);
 }
-#app .reading-desk .detail-pane {
-  inset: 0 0 50px;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-  padding: 4px 0 16px;
-  background: var(--surface, white);
-}
-#app .detail-pane .book-title {
-  padding: 0 2px 10px;
-  border-bottom: 1px solid var(--line-dark, #ececf1);
-  margin-bottom: 6px;
-}
-#app .detail-pane .detail-close {
-  margin-left: 4px;
-  padding: 0;
-}
-#app .detail-pane .detail-close-text {
-  display: none;
-}
-#app .detail-pane .detail-close-icon {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  background: var(--surface-raised, #f2f2f7);
-  color: var(--muted-dark, #696972);
-}
-#app .detail-pane .detail-close-icon .icon {
-  width: 15px;
-  height: 15px;
+@media (max-width: 820px) {
+  #app .reading-desk .detail-pane {
+    inset: 0 0 50px;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    padding: 4px 0 16px;
+    background: var(--surface, white);
+  }
+  #app .detail-pane .book-title {
+    padding: 0 2px 10px;
+    border-bottom: 1px solid var(--line-dark, #ececf1);
+    margin-bottom: 6px;
+  }
+  #app .detail-pane .detail-close {
+    margin-left: 4px;
+    padding: 0;
+  }
+  #app .detail-pane .detail-close-text {
+    display: none;
+  }
+  #app .detail-pane .detail-close-icon {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: var(--surface-raised, #f2f2f7);
+    color: var(--muted-dark, #696972);
+  }
+  #app .detail-pane .detail-close-icon .icon {
+    width: 15px;
+    height: 15px;
+  }
 }
 #app .listening .player-space {
   display: block;
@@ -862,12 +872,15 @@ body:is([data-page="quiz"], [data-page="train"]) #app.study {
   background-size: 300% 300%;
   background-repeat: no-repeat;
 }
-#app .chat-avatar.guest-avatar {
+#app .scene-lines .dialogline .chat-avatar.guest-avatar {
+  display: grid;
+  place-items: center;
   background: var(--accent-soft, #eaf2ff);
   color: var(--accent-text, #2258ab);
-  font-size: 12px;
+  font-size: 10.5px;
+  line-height: 1.15;
   font-weight: 600;
-  padding: 0;
+  padding: 2px;
   border-radius: 50%;
 }
 

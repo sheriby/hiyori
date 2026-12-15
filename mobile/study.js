@@ -119,7 +119,30 @@ export function layout() {
     icon("chev") +
     '</button><button aria-label="更多操作"><svg width="23" height="24" fill="currentColor" viewBox="0 0 24 24"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>';
   const [back, title, more] = controls.children;
-  back.onclick = () => find(".flowhead a.back").click();
+  back.onclick = () => {
+    const detail = find(".detail-pane:not([hidden])");
+    if (detail) {
+      detail.querySelector('[data-do="clear-line"]')?.click();
+      return;
+    }
+    const gloss = find(".glossary.expanded");
+    if (gloss) {
+      gloss.classList.remove("expanded");
+      return;
+    }
+    find(".flowhead a.back").click();
+  };
+  const storyHead = find(".story-head");
+  if (storyHead && !storyHead.querySelector(".story-actions")) {
+    const rc = storyHead.querySelector(".read-controls");
+    const rs = storyHead.querySelector(".read-switches");
+    if (rc && rs) {
+      const group = document.createElement("div");
+      group.className = "story-actions";
+      rc.before(group);
+      group.append(rc, rs);
+    }
+  }
   const sectionTitle = find(".application h2, .role-play h2");
   const label = find("[data-study-title]")?.dataset.studyTitle || (!find(".groupbar") ? step.lastChild.textContent
     : sectionTitle ? sectionTitle.textContent

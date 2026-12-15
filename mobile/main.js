@@ -9,6 +9,10 @@ App.addListener("backButton", ({ canGoBack }) => {
   );
   if (results) results.click();
   else if (modal) modal.close();
+  else if (document.querySelector(".detail-pane:not([hidden])"))
+    document.querySelector('.detail-pane [data-do="clear-line"]')?.click();
+  else if (document.querySelector(".glossary.expanded"))
+    document.querySelector(".glossary.expanded").classList.remove("expanded");
   else if (location.hash === "#home" || !location.hash) App.minimizeApp();
   else if (canGoBack) history.back();
   else location.hash = "home";
