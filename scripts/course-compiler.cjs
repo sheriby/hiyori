@@ -780,7 +780,9 @@ function parseThemes(themesText, expectedCount = null) {
     const num = Number(parts[i]);
     const body = parts[i + 1];
     const [headLine, ...rest] = body.split("\n");
-    const title = headLine.replace(/（第 \d+ 单元前）/, "").trim();
+    const unitMatch = headLine.match(/（第\s*(\d+)\s*单元前）/);
+    const unit = unitMatch ? Number(unitMatch[1]) - 1 : num - 1;
+    const title = headLine.replace(/（第\s*\d+\s*单元前）/, "").trim();
     const restText = rest.join("\n");
     const [contentRaw, quizRaw] = restText.split(/^### (?:\d\. )?专题 0?\d+ 即时速练[^\n]*\n/m);
     assert(quizRaw, `专题 0${num} 缺少即时速练`);
@@ -822,7 +824,7 @@ function parseThemes(themesText, expectedCount = null) {
 
     themes.push({
       id: "T" + String(num).padStart(2, "0"),
-      unit: num - 1,
+      unit,
       title,
       summary: introLines.join(" "),
       pages,
@@ -965,7 +967,7 @@ function compileLevel({ dir, manifest: manifestArg, extraV2Path, lessonsPlanPath
         goal: pl?.goal || secTitle,
         grammar: grammarIds,
         sceneNote: sceneMatch ? clean(sceneMatch[1]) : "",
-        themeRef: themeMatch ? { unit: unit < themes.length ? unit : null, note: clean(themeMatch[1]) } : null,
+        themeRef: themeMatch ? { unit: themes.some((t) => t.unit === unit) ? unit : null, note: clean(themeMatch[1]) } : null,
         topics,
         lines,
         rules,
@@ -978,7 +980,7 @@ function compileLevel({ dir, manifest: manifestArg, extraV2Path, lessonsPlanPath
     return {
       title: lessonTitle,
       unit,
-      themeUnit: unit < themes.length ? unit : null,
+      themeUnit: themes.some((t) => t.unit === unit) ? unit : null,
       dialogues,
       reading: parseReading(parts[4], id),
       speaking: parseSpeaking(parts[5], id),
