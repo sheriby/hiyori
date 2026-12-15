@@ -16,7 +16,7 @@ description: 为日和（Hiyori）N5、N4、N3、N2 日语课程、五十音与�
 |---|---|---|
 | 五十音 | `data/lessons.js`（`KANA_GROUPS`） | 核对假名、音拍、拗音/促音/长音听辨 |
 | **N5** | `data/words.js`（674 词）、`data/grammar.js`（81＋27 项） | [N5 版本与资料索引](references/n5.md) |
-| **N4** | 词表/语法基线：`data/n4.js`（`N4_WORDS` 630 词、`N4_GRAMMAR` 98 语法） | [N4 版本与资料索引](references/n4.md)（`docs/n4/v1/` 已定稿，待接入 App） |
+| **N4** | 词表/语法基线：`data/n4.js`（`N4_WORDS` 630 词、`N4_GRAMMAR` 98 语法） | [N4 版本与资料索引](references/n4.md)（`docs/n4/v2/` 已定稿，待接入 App） |
 | **N3 / N2** | 仅作词表/语法清单基线：`data/advanced.js`（N3: 1659 词/101 语法；N2: 1778 词/123 语法） | **现有课稿已废弃，全级从零重备**；见[跨级备课与模板指南](references/level-guide.md) |
 
 ## 2. 整级备课标准流程（N5 / N4 / N3 / N2 通用）
@@ -47,7 +47,7 @@ description: 为日和（Hiyori）N5、N4、N3、N2 日语课程、五十音与�
 ## 参考文献与工具
 
 - [N5 版本与资料索引](references/n5.md) — 区分现行 v2 与定稿 v3（星川アニメ部）
-- [N4 版本与资料索引](references/n4.md) — 定稿 v1（星川アニメ部・鐘の鳴る夏へ，630 词＋98 语法全闭环）
+- [N4 版本与资料索引](references/n4.md) — 定稿 v2（星川高校アニメ部・放課後、三分間の魔法。，630 词＋98 语法全闭环）
 - [跨级备课与模板指南](references/level-guide.md) — N5～N2 能力阶梯、六节制/专题模板、角色声线与数据映射
 - [备课防坑十二条铁律](references/pitfalls-and-rules.md) — 从 50 个真实阻塞缺陷（B1～B50）提炼的逐条红线与最小改法
 - [独立盲审与放行协议](references/review-protocol.md) — 替代外部审校的双闸门自审流程与盲审子代理 Prompt 模板
