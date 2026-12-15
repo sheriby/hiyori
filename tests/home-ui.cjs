@@ -125,15 +125,13 @@ const assert = require("node:assert/strict");
       "收藏",
     ]);
     await page.click('#nav a[href="#lessons"]');
-    await page.waitForSelector("#query");
+    await page.waitForSelector(".lessonmap");
     assert.equal(await page.locator("main .titleline").count(), 0);
-    await page.fill("#query", "zzzzzz");
-    assert.equal(await page.innerText(".library-tools .count"), "0 课");
-    await page.fill("#query", "");
+    assert.equal(await page.locator(".library-tools").count(), 0);
     assert.equal(await page.locator(".lessonmap .route-item").count(), 24);
     await page.click('#nav a[href="#practice"]');
     await page.waitForSelector(".daily-drill");
-    assert.equal(await page.locator(".drill-grid a").count(), 6);
+    assert.equal(await page.locator(".drill-grid a").count(), 7);
     await page.click('#nav a[href="#saved"]');
     await page.waitForSelector(".saved-tools");
     assert.equal(await page.locator(".saved-tools .count").count(), 0);

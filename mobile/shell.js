@@ -165,64 +165,6 @@ export function refresh() {
       if (k.startsWith("topic:") || k.startsWith("rule:")) sliderMemory.delete(k);
     }
   }
-  const filters = main.querySelector(".scopes");
-  if (filters) {
-    if (route === "practice" && ACTIVE_STAGES.length <= 1) {
-      filters.hidden = true;
-      const head = document.createElement("h3");
-      head.className = "practice-subhead";
-      head.textContent = "更多测验";
-      filters.after(head);
-    } else {
-    const scope = document.createElement("button");
-    scope.className = "scope-picker";
-    scope.innerHTML =
-      filters.querySelector("[aria-pressed=true]").textContent + icon("chev");
-    const input = main.querySelector("#query");
-    const searchActions = [];
-    if (input) {
-      const field = input.closest(".searchbox");
-      const label = "搜索" + main.querySelector(".tab.active").textContent;
-      input.placeholder = label;
-      input.setAttribute("aria-label", label);
-      field.hidden = !input.value;
-      const close = document.createElement("button");
-      close.type = "button";
-      close.textContent = "取消";
-      close.onclick = (e) => {
-        e.preventDefault();
-        input.value = "";
-        input.dispatchEvent(new Event("input", { bubbles: true }));
-        field.hidden = true;
-      };
-      field.append(close);
-      searchActions.push([
-        label,
-        () => {
-          field.hidden = false;
-          input.focus();
-        },
-        "search",
-      ]);
-    }
-    scope.onclick = () =>
-      showSheet(input ? "课程" : "等级", [
-        ["", searchActions],
-        [
-          "",
-          [...filters.children].map((el) => [
-            el.textContent,
-            el,
-            null,
-            el.matches("[aria-pressed=true]"),
-          ]),
-        ],
-      ]);
-    filters.after(scope);
-    if (route === "grammar")
-      filters.parentElement.querySelector(".primary")?.insertAdjacentHTML("afterbegin", icon("pen"));
-    }
-  }
   const daily = main.querySelector(".daily-drill");
   if (daily) {
     const count = daily.querySelector(".count");

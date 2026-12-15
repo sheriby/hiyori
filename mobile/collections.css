@@ -617,32 +617,6 @@ body:has(#app > .lex input:focus) #nav {
   display: block;
 }
 
-#app #results .library-tools {
-  gap: 9px;
-  margin: 0 0 16px;
-}
-#app #results .library-tools .count {
-  flex: 1;
-  min-width: 0;
-  text-wrap: balance;
-  line-height: 1.35;
-}
-#app #results .library-tools :is(.scope-picker, .btn) {
-  height: 40px;
-  white-space: nowrap;
-}
-#app #results .scope-picker {
-  background: var(--surface-raised, #e9edf5);
-  color: var(--subtle-text, #303954);
-  border-radius: 20px;
-  padding: 8px 13px;
-  font-size: var(--font-size-control);
-}
-#app #results .library-tools .btn {
-  margin-left: auto;
-  font-size: var(--font-size-control);
-  padding: 9px 14px;
-}
 body[data-page="words"] #results .panel {
   padding: 0;
   overflow: hidden;

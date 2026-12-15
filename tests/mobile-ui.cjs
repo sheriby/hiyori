@@ -78,27 +78,25 @@ const { lookup } = require("../scripts/voice-data.cjs");
     await page.locator("#app [data-lex=results]").tap();
     assert.equal(await search.inputValue(), "天気");
     await result.waitFor();
-    // Switching catalog tabs should not move the picker, action or first row.
+    // Switching catalog tabs should go straight from tabbar to clean content with no redundant toolbar row.
     for (const width of [320, 390]) {
       await page.setViewportSize({ width, height: 844 });
       let baseline;
-      for (const [route, href] of [["words", "#flash"], ["grammar", "#quiz/grammar"]]) {
+      for (const route of ["words", "grammar"]) {
         await page.evaluate(route => location.hash = route, route);
-        const toolbar = page.locator("#results .library-tools");
-        await toolbar.locator(`a[href="${href}"]`).waitFor();
-        assert.equal(await toolbar.locator("a").count(), 1);
-        const layout = await toolbar.evaluate(bar => {
-          const picker = bar.querySelector(".scope-picker");
-          const action = bar.querySelector("a");
-          const box = el => el.getBoundingClientRect();
-          return [box(picker).x, box(picker).y, box(picker).height,
-            box(action).right, box(action).y, box(action).height,
-            getComputedStyle(action).backgroundImage, box(bar.nextElementSibling).top];
-        });
-        baseline ??= layout;
-        assert.deepEqual(layout, baseline, route + " toolbar at " + width);
+        await page.locator("#results > *").first().waitFor();
+        assert.equal(await page.locator("#results .library-tools").count(), 0);
+        const top = await page.locator("#results").evaluate(el => Math.round(el.getBoundingClientRect().top));
+        baseline ??= top;
+        assert.equal(top, baseline, route + " top at " + width);
       }
     }
+    // Practice tab owns both word flashcards and grammar fill-in-the-blank.
+    await page.evaluate(() => location.hash = "practice");
+    await page.locator('.drill-grid a[href="#flash"]').waitFor();
+    await page.locator('.drill-grid a[href="#quiz/grammar"]').waitFor();
+    assert.equal(await page.locator(".scope-picker").count(), 0);
+    await page.evaluate(() => location.hash = "grammar");
     assert.equal(await page.locator(".lesson-number").first().innerText(), "01");
     const touch = await page.context().newCDPSession(page);
     async function swipe(x, y, dx, dy = 0) {
@@ -138,17 +136,12 @@ const { lookup } = require("../scripts/voice-data.cjs");
     await page.locator(".listrow").first().waitFor();
     assert.equal(await page.locator(".listrow .level-tag").count(), 0);
     await page.locator("#nav a[href='#lessons']").tap();
-    await page.locator(".scope-picker").waitFor();
-    assert.equal(await page.locator("#query").isVisible(), false);
-    await page.locator(".scope-picker").tap();
-    await menuItem("搜索课程").tap();
-    await page.fill("#query", "动漫社");
+    await page.locator(".lessonmap").waitFor();
+    assert.equal(await page.locator(".library-tools").count(), 0);
     const number = page.locator(".route-num").first();
     assert.equal((await number.innerText()).trim(), "01");
     const badge = await number.boundingBox();
     assert.equal(badge.width, badge.height);
-    await page.locator(".searchbox button").tap();
-    assert.equal(await page.locator("#query").isVisible(), false);
     await page.locator('[data-do="course-index:0"]').tap();
     await page.locator("#index-dialog a[href='#lesson/0']").tap();
     await page.locator(".scene-lines").waitFor();

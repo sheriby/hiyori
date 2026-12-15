@@ -48,13 +48,34 @@ header .bar .brand .logo {
 header .bar .brand .wordmark {
   width: 66px;
 }
-.account > :not(.dict-link),
+.account > :not(.dict-link):not(#course),
 body footer,
 body main + footer {
   display: none !important;
 }
 .bar .account {
   margin: 0;
+  gap: 8px;
+}
+.account #course {
+  height: 38px;
+  padding: 0 11px 0 13px;
+  border: 0;
+  border-radius: 19px;
+  background: var(--surface, white);
+  box-shadow: 0 1px 4px #17172309;
+  color: var(--text-dark, #151518);
+  font-size: 14px;
+  font-weight: 650;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.account #course .icon {
+  width: 14px;
+  height: 14px;
+  transform: rotate(90deg);
+  color: var(--muted-dark, #696972);
 }
 .account .dict-link,
 .profile-menu {

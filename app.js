@@ -2144,7 +2144,7 @@ function scoped(k, i) {
     const ctx = packForStage(s)?.contextual || (s === 0 ? N5_CONTEXTUAL : []);
     if (ctx.includes(i)) return false;
   }
-  return filter === "all" || levelOf(k, i) === filter;
+  return owners[k][i] === stage;
 }
 // Render during catalog creation so search results use the same numbering.
 const lessonBadge = (title, number, done) =>
@@ -2171,19 +2171,15 @@ function mountPages() {
   if (pages) pages.append($("#results [data-pages]"));
 }
 function catalogIds(kind) {
-  return filter === "all" ? range(owners[kind].length) : inStage(kind, STAGES.indexOf(filter));
+  return inStage(kind, stage);
 }
 function catalog(tools) {
-  const levelTag = (kind, i) => filter === "all"
-    ? `<span class="level-tag" data-level="${levelOf(kind, i)}">${levelOf(kind, i)}</span>`
-    : "";
+  const levelTag = () => "";
   let filtered = [],
     rows = "",
-    due = 0,
-    action = "";
+    due = 0;
   if (route === "words") {
     due = Object.values(db.review).filter((v) => v.due <= Date.now()).length;
-    action = link(icon("cards") + "开始背词", "flash", "btn primary");
     filtered = catalogIds("w");
     if (query) filtered = filtered.filter(i => WORDS[i].join("").includes(query));
     rows = '<div class="panel word-list" data-pages></div>';
@@ -2220,11 +2216,9 @@ function catalog(tools) {
       );
     });
     const visible = new Set(filtered);
-    const stages = filter === "all" ? range(STAGES.length) : [STAGES.indexOf(filter)];
-    rows = '<div class="lessonmap">' + stages.map(s => routeList(s, visible)).join("") + "</div>";
+    rows = '<div class="lessonmap">' + routeList(stage, visible) + "</div>";
   }
   if (route === "grammar") {
-    action = link("练习填空", "quiz/grammar", "btn primary");
     filtered = catalogIds("g");
     if (query) filtered = filtered.filter(i => GRAMMAR[i].join("").includes(query));
     rows = '<div class="catalog" data-pages></div>';
@@ -2240,15 +2234,7 @@ function catalog(tools) {
       "</small></a>",
     );
   }
-  const count = route === "lessons"
-    ? (query ? filtered.length + " 课" : filtered.filter(finished).length + " / " + filtered.length + " 课")
-    : filtered.length + " 项" + (due ? " · 待复习 " + due : "");
-  if (tools) tools.querySelector(".count").textContent = count;
-  const toolbar = tools ? "" :
-    '<div class="library-tools">' + filters() +
-    '<span class="count">' + count + "</span>" + search() + action + "</div>";
   return (
-    toolbar +
     (filtered.length ? rows : '<div class="empty">没有找到匹配的内容</div>') +
     (pages
       ? '<div class="actions center above">' +
@@ -3858,10 +3844,10 @@ function practice() {
     grammar = dueGrammar().length,
     wrong = Object.keys(db.mistakes).length;
   const groups = [
-    ["point", "book"],
-    ["kana", "grid"],
-    ["word", "cards"],
     ["grammar", "grammar"],
+    ["point", "book"],
+    ["word", "cards"],
+    ["kana", "grid"],
     ["read", "library"],
     ["listen", "headphones"],
   ];
@@ -3874,7 +3860,8 @@ function practice() {
     ${link(icon("play") + (db.daily[today()]?.completed ? "再次练习" : "开始练习"), "quiz/daily", "btn primary")}
     </div></section>
     ${drillLinks()}
-    <section class="block">${filters()}<div class="catalog drill-grid">
+    <section class="block"><h3 class="practice-subhead">更多练习</h3><div class="catalog drill-grid">
+    ${link(icon("cards") + "开始背词" + icon("chev"), "flash", "tile")}
     ${groups.map(([id, ic]) => link(icon(ic) + quizNames[id] + icon("chev"), "quiz/" + id, "tile")).join("")}
     </div></section>`;
 }
