@@ -2976,10 +2976,14 @@ function syncListening() {
     (showTrans ? `<div class="hint">${esc(zh)}</div>` : "");
 }
 function followLine(box, line, center = false) {
-  const area = box.getBoundingClientRect(),
+  const scroller =
+    box.scrollHeight > box.clientHeight + 1
+      ? box
+      : box.closest(".story-panel") || box;
+  const area = scroller.getBoundingClientRect(),
     row = line.getBoundingClientRect();
   if (center || row.top < area.top || row.bottom > area.bottom)
-    box.scrollTop +=
+    scroller.scrollTop +=
       row.top - area.top - Math.max(0, (area.height - row.height) / 2);
 }
 function reader(i, blind) {

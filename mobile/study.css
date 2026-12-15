@@ -151,18 +151,30 @@
   padding: 0;
   background: transparent;
   border-radius: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+#app .reading-desk .story-panel::-webkit-scrollbar {
+  display: none;
 }
 #app .story-head {
   display: flex;
   flex-wrap: nowrap;
+  align-items: center;
   gap: 6px;
   margin: 6px 0 8px;
 }
 #app .story-head h2 {
   min-width: 0;
-  font-size: clamp(17px, calc(8vw - 10px), 25px);
+  font-size: clamp(15px, 4.6vw, 20px);
   font-weight: 700;
   line-height: 1.45;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 #app .story-head .read-controls {
   margin-left: auto;
@@ -204,7 +216,9 @@
   border-radius: 0;
 }
 #app .story-panel .scene-lines {
-  padding: 0 1px;
+  flex: none;
+  overflow: visible;
+  padding: 0 1px 12px;
   scrollbar-width: none;
 }
 #app .scene-lines .dialogline:is(.turn-0, .turn-1) {
@@ -309,6 +323,11 @@
   line-height: 1.7;
 }
 #app .story-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin-top: auto;
+  background: var(--canvas, var(--surface, white));
   padding: 9px 0 0;
   border-top: 1px solid var(--line-dark, #ececf1);
 }
