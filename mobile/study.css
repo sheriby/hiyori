@@ -385,9 +385,41 @@
   color: white;
   border-radius: 50%;
 }
-#app .reading-desk .glossary,
-#app .reading-desk .detail-pane {
+#app .reading-desk .glossary {
   border: 1px solid var(--line-dark, #eee);
+}
+#app .reading-desk .detail-pane {
+  inset: 0 0 50px;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 4px 0 16px;
+  background: var(--surface, white);
+}
+#app .detail-pane .book-title {
+  padding: 0 2px 10px;
+  border-bottom: 1px solid var(--line-dark, #ececf1);
+  margin-bottom: 6px;
+}
+#app .detail-pane .detail-close {
+  margin-left: 4px;
+  padding: 0;
+}
+#app .detail-pane .detail-close-text {
+  display: none;
+}
+#app .detail-pane .detail-close-icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--surface-raised, #f2f2f7);
+  color: var(--muted-dark, #696972);
+}
+#app .detail-pane .detail-close-icon .icon {
+  width: 15px;
+  height: 15px;
 }
 #app .listening .player-space {
   display: block;

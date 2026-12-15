@@ -2760,7 +2760,7 @@ function chunkRubyHTML(jp, chunks) {
     return out;
   });
 }
-function inspectLine(j, k = -1, showAll = false) {
+function inspectLine(j, k = -1) {
   const list = app.querySelector(".scene-lines[data-scene]");
   if (!list?.children[j]) return;
   const s = +list.dataset.scene,
@@ -2772,7 +2772,7 @@ function inspectLine(j, k = -1, showAll = false) {
   const chunks = Hiyori.chunkTokens(parsed);
   let activeIdx = k >= 0 ? chunks.findIndex((c) => k >= c.start && k <= c.end) : 0;
   if (activeIdx < 0) activeIdx = 0;
-  chosenLine = { s, j, k: k >= 0 ? k : chunks[activeIdx]?.start ?? -1, showAll };
+  chosenLine = { s, j, k: k >= 0 ? k : chunks[activeIdx]?.start ?? -1 };
   gloss.hidden = true;
   panel.hidden = false;
   list
@@ -2793,33 +2793,28 @@ function inspectLine(j, k = -1, showAll = false) {
   const flowHTML = chunks
     .map(
       (c, ci) =>
-        `<button type="button" class="chunk role-${c.role}${ci === activeIdx && !showAll ? " active" : ""}" data-chunk="${ci}" role="tab" aria-selected="${ci === activeIdx && !showAll}"><span class="chunk-jp" lang="ja">${chunkHTML[ci]}</span><span class="chunk-bar" aria-hidden="true"></span><span class="chunk-tag">${esc(c.label)}</span></button>`,
+        `<button type="button" class="chunk role-${c.role}${ci === activeIdx ? " active" : ""}" data-chunk="${ci}" role="tab" aria-selected="${ci === activeIdx}"><span class="chunk-jp" lang="ja">${chunkHTML[ci]}</span><span class="chunk-bar" aria-hidden="true"></span><span class="chunk-tag">${esc(c.label)}</span></button>`,
     )
     .join("");
-  const activeTokens = showAll
-    ? parsed.map((tok, idx) => ({ ...tok, idx }))
-    : pickedChunk?.tokens || [];
+  const activeTokens = pickedChunk?.tokens || [];
   const rows = activeTokens
     .map(({ t, b, p, w, note, lesson, timing, change, idx }) => {
       if (p === "标点") return "";
       const meta =
         w != null && lesson != null && lesson >= 0 && owners.l[lesson] != null
-          ? `<small>${timing} · ${levelOf("w", w)} 第 ${localId("l", lesson) + 1} 课</small>`
+          ? `<small class="term-meta">${timing} · ${levelOf("w", w)} 第 ${localId("l", lesson) + 1} 课</small>`
           : w != null && timing
-            ? `<small>${timing} · ${levelOf("w", w)} 专题/拓展词</small>`
+            ? `<small class="term-meta">${timing} · ${levelOf("w", w)} 专题/拓展词</small>`
             : "";
       const desc = note && note !== p ? note : "";
-      return `<div class="term ${k === idx ? "accent" : ""}" data-term="${idx}"><div><b lang="ja">${wordLabel(t, b)}</b>${p ? `<small>${esc(p)}</small>` : ""}<button class="linkbtn" data-lookup="${esc(b)}" aria-label="查词 ${esc(b)}">${icon("search")}</button>${w != null ? aud("w" + w) + star("w" + w) : ""}</div>
- ${change ? `<small>${wordLabel(b)} → ${wordLabel(t, b)} · ${esc(change)}</small>` : ""}
+      return `<div class="term" data-term="${idx}"><div class="term-head"><b lang="ja">${wordLabel(t, b)}</b>${p ? `<small class="term-pos">${esc(p)}</small>` : ""}<span class="term-actions"><button class="linkbtn" data-lookup="${esc(b)}" aria-label="查词 ${esc(b)}">${icon("search")}</button>${w != null ? aud("w" + w) + star("w" + w) : ""}</span></div>
+ ${change ? `<small class="term-change">${wordLabel(b)} → ${wordLabel(t, b)} · ${esc(change)}</small>` : ""}
  ${desc ? `<p>${esc(desc)}</p>` : ""}${meta}</div>`;
     })
     .join("");
   const focus = [story.focus || []].flat().some((t) => plain(jp).includes(t));
-  const detailTitle = showAll
-    ? "全句词条"
-    : "分段详解 · " + (pickedChunk?.text || "");
-  panel.innerHTML = `<div class="book-title"><h3>句子解析 <small>${pad(j + 1)} / ${story.lines.length}</small></h3><button data-do="clear-line">词句速查</button></div>
- <div class="term-list"><div class="line-meaning">${star(clip)}${aud(clip, "重听本句")}${esc(zh)}</div>${focus ? '<div class="focus-note">' + esc(story.tip) + "</div>" : ""}<div class="chunk-flow" role="tablist" aria-label="句子分段">${flowHTML}</div><div class="chunk-detail"><div class="chunk-detail-head"><span>${esc(detailTitle)}</span>${chunks.length > 1 ? `<button type="button" class="chunk-toggle" data-chunk-all="${showAll ? 0 : 1}">${showAll ? "只看当前段" : "展开全句"}</button>` : ""}</div>${rows}</div></div>`;
+  panel.innerHTML = `<div class="book-title"><h3>句子解析 <small>${pad(j + 1)} / ${story.lines.length}</small></h3><div class="detail-actions">${aud(clip, "朗读本句")}${star(clip)}<button type="button" class="detail-close" data-do="clear-line" aria-label="关闭句子解析"><span class="detail-close-text">词句速查</span><span class="detail-close-icon" aria-hidden="true">${icon("close")}</span></button></div></div>
+ <div class="term-list"><div class="chunk-flow" role="tablist" aria-label="句子分段">${flowHTML}</div><div class="line-meaning">${esc(zh)}</div>${focus ? '<div class="focus-note">' + esc(story.tip) + "</div>" : ""}<div class="chunk-detail"><div class="chunk-detail-head"><span>分段详解 · ${esc(pickedChunk?.text || "")}</span></div>${rows}</div></div>`;
   followLine(list, line);
 }
 function clearLine() {
@@ -2837,12 +2832,7 @@ app.addEventListener("click", (e) => {
   if (chunkBtn && chosenLine) {
     const ci = +chunkBtn.dataset.chunk;
     const chunks = Hiyori.chunkTokens(parseLine(chosenLine.s, chosenLine.j));
-    if (chunks[ci]) inspectLine(chosenLine.j, chunks[ci].start, false);
-    return;
-  }
-  const allBtn = e.target.closest(".detail-pane [data-chunk-all]");
-  if (allBtn && chosenLine) {
-    inspectLine(chosenLine.j, chosenLine.k, allBtn.dataset.chunkAll === "1");
+    if (chunks[ci]) inspectLine(chosenLine.j, chunks[ci].start);
     return;
   }
   const line = e.target.closest(".scene-lines[data-scene] .dialogline");
@@ -4522,7 +4512,7 @@ function readerKeys(e) {
   } else if (code === "KeyS")
     target =
       find(
-        ".sentence-save button,.detail-pane:not([hidden]) .line-meaning [data-do^='star:']",
+        ".sentence-save button,.detail-pane:not([hidden]) .detail-actions [data-do^='star:']",
       ) ||
       (find(".word-card")
         ? find('.round[data-do^="star:w"]')

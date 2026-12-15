@@ -380,10 +380,11 @@ const Hiyori = (() => {
 
   function shortGloss(note) {
     if (!note) return "";
-    return String(note)
-      .split(/[；;，,\/／（(]/)[0]
-      .trim()
-      .slice(0, 7);
+    const first = String(note)
+      .split(/[；;，,、\/／（(]/)[0]
+      .trim();
+    if (!first || first.length > 8) return "";
+    return first;
   }
 
   function chunkRoleAndLabel(items) {
@@ -435,15 +436,17 @@ const Hiyori = (() => {
       role = "interj";
     }
 
-    const core =
-      active.find(
-        (x) =>
-          x.note &&
-          !["标点", "助词", "助动", "语气"].includes(x.p) &&
-          x.note !== x.p,
-      ) ||
-      active.find((x) => x.note && x.note !== x.p) ||
-      head;
+    const hasContent = active.some(
+      (x) => !["标点", "助词", "助动", "语气"].includes(x.p),
+    );
+    const core = hasContent
+      ? active.find(
+          (x) =>
+            x.note &&
+            !["标点", "助词", "助动", "语气"].includes(x.p) &&
+            x.note !== x.p,
+        )
+      : active.find((x) => x.note && x.note !== x.p);
     const coreText = shortGloss(core?.note && core.note !== core.p ? core.note : "");
     const suffixes = [];
     if (active.some((x) => x.b === "すぎる")) suffixes.push("过度");
@@ -482,7 +485,9 @@ const Hiyori = (() => {
       if (role === "pred" && !suffixes.includes("提议")) suffixes.push("疑问");
     }
 
-    const uniq = [...new Set(suffixes)].slice(0, 2);
+    const uniq = [...new Set(suffixes)]
+      .filter((s) => s !== coreText && !(coreText && coreText.includes(s)))
+      .slice(0, 2);
     const label = coreText
       ? uniq.length
         ? `${coreText}·${uniq.join("·")}`

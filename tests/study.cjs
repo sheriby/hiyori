@@ -220,4 +220,13 @@ for (const story of [...STORIES, ...n4Stories]) {
     assert.equal(chunks.map((c) => c.text).join(""), plain, "Chunks must preserve full text: " + plain);
   }
 }
+// Particles must never hijack chunk labels when content words have no vocab gloss.
+const guestChunks = Hiyori.chunkTokens([
+  { t: "来賓", b: "来賓", p: "名词", note: "名词" },
+  { t: "の", b: "の", p: "助词", note: "连接修饰语与名词，常表示所属" },
+  { t: "リスト", b: "リスト", p: "名词", note: "名词" },
+  { t: "も", b: "も", p: "助词", note: "也，追加同类信息" },
+]);
+assert.equal(guestChunks[0].label, "定语");
+assert.equal(guestChunks[1].label, "也");
 console.log("Bunsetsu phrase chunking OK");
