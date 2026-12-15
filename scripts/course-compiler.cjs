@@ -570,9 +570,10 @@ function extractThemeClips(blocks) {
       continue;
     }
     if (/^(?:日语|例子|时刻|分钟)$/.test(header[0])) {
+      const paired = /^(?:时刻|分钟)$/.test(header[0]);
       for (const row of b.rows.slice(1)) {
         const cell = row[0].replace(/（[^）]*）/g, "").trim();
-        if (cell && !/[／↔→〜]/.test(cell)) push(cell, row[2] || row[1] || "");
+        if (cell && !/[／↔→〜]/.test(cell)) push(cell, paired ? row[1] || "" : row[2] || row[1] || "");
         if (clips.length >= 10) break;
       }
       continue;

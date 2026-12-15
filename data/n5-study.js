@@ -277,6 +277,142 @@ const N5Study = (() => {
         .join("")}</div></div>`;
   }
 
+  const cleanPageTitle = (raw) =>
+    String(raw || "")
+      .replace(/^页\s*\d+[：:]\s*/, "")
+      .replace(/^\d+\.\s*/, "")
+      .trim();
+
+  function shortTopicTab(raw, idx) {
+    const clean = cleanPageTitle(raw).replace(/（[^）]*）/g, "").replace(/\([^)]*\)/g, "").trim();
+    const map = [
+      [/音拍/, "音拍规律"],
+      [/寒暄/, "6 句寒暄"],
+      [/数字\s*0.*班级/, "数字与班级"],
+      [/整点.*半点/, "整点与半点"],
+      [/数字\s*11.*分钟/, "数字与分钟"],
+      [/星期.*日期/, "星期与日期"],
+      [/相对时间轴/, "时间轴"],
+      [/称谓.*年龄/, "称谓与年龄"],
+      [/方位/, "方位与存在"],
+      [/形容词/, "两类形容词"],
+      [/百.*金额/, "百千万金额"],
+      [/量词/, "常用量词"],
+      [/授受/, "授受视角"],
+      [/三分类/, "动词三分类"],
+      [/て形.*た形/, "て形・た形"],
+      [/自动词/, "自他动词"],
+      [/ない形/, "ない形"],
+      [/劝止.*义务/, "劝止与义务"],
+      [/出行.*助词/, "出行助词"],
+      [/敬体.*普通形/, "敬体与简体"],
+      [/句中接续/, "简体接续"],
+      [/比较句/, "比较句"],
+    ];
+    for (const [re, label] of map) if (re.test(clean)) return label;
+    return clean.length <= 7 ? clean : "第 " + (idx + 1) + " 节";
+  }
+
+  function topicTable(rows) {
+    if (!rows || !rows.length) return "";
+    const hdr = rows[0].map((c) => String(c || "").trim());
+    const body = rows.slice(1);
+    const cols = hdr.length;
+
+    // 1. Repeated paired columns (e.g. 时刻 / 读音 / 时刻 / 读音 ...) -> clean 2/3-col tile grid
+    const pairCount = hdr.filter((h) => h === "读音").length;
+    if (cols >= 4 && cols % 2 === 0 && pairCount >= 2) {
+      const pairs = [];
+      for (let c = 0; c < cols; c += 2) {
+        for (const r of body) {
+          const main = String(r[c] || "").trim();
+          const sub = String(r[c + 1] || "").trim();
+          if (main || sub) pairs.push([main, sub]);
+        }
+      }
+      return (
+        '<div class="topic-pair-grid">' +
+        pairs
+          .map(
+            ([m, s]) =>
+              `<div class="topic-pair-tile"><div class="pair-main">${mixedText(m.replace(/<br>/g, " "))}</div><div class="pair-sub">${mixedText(s.replace(/<br>/g, " "))}</div></div>`,
+          )
+          .join("") +
+        "</div>"
+      );
+    }
+
+    // 2. Compact horizontal vocab matrix where row 0 itself is Japanese data (weekdays, months, dates, counters)
+    const isMetaHeader = /^(例子|日语|数字|时刻|分钟|维度|关系|方位组|类别|百位|动词|含义|句型|助词|词类|场景)$/.test(
+      hdr[0].replace(/（[^）]*）/g, "").trim(),
+    );
+    if (!isMetaHeader && cols >= 4 && body.length >= 1 && body.length <= 3) {
+      const tiles = [];
+      if (body.length === 3) {
+        // Two stacked (term-row, reading-row) pairs: e.g. Months 1-6 + 7-12, Dates 1-7 + 8-14, Counters 1-5 + 6-10
+        for (const [topRow, subRow] of [
+          [hdr, body[0]],
+          [body[1], body[2]],
+        ]) {
+          for (let c = 0; c < cols; c++) {
+            const top = String(topRow[c] || "").trim();
+            const sub = String(subRow[c] || "").trim();
+            if (top || sub) tiles.push([top, sub ? [sub] : []]);
+          }
+        }
+      } else {
+        for (let c = 0; c < cols; c++) {
+          const top = hdr[c];
+          const sub = body.map((r) => String(r[c] || "").trim()).filter(Boolean);
+          if (top || sub.length) tiles.push([top, sub]);
+        }
+      }
+      return (
+        '<div class="topic-chip-grid">' +
+        tiles
+          .map(
+            ([top, subs]) =>
+              `<div class="topic-chip-tile"><div class="chip-top">${mixedText(top.replace(/<br>/g, " "))}</div>${subs
+                .map((s, si) => `<div class="chip-sub${si > 0 ? " muted" : ""}">${mixedText(s.replace(/<br>/g, " "))}</div>`)
+                .join("")}</div>`,
+          )
+          .join("") +
+        "</div>"
+      );
+    }
+
+    // 3. 3-4 column explanatory tables -> unified stacked native learning rows (crisp on both mobile & desktop)
+    if (cols <= 4) {
+      const cleanHdr = hdr.map((h) => h.replace(/（[^）]*）/g, "").replace(/\*[^*]*\*/g, "").trim());
+      return (
+        `<div class="topic-table-wrap topic-prose-wrap" data-cols="${cols}"><table><thead><tr>` +
+        hdr.map((h) => "<th>" + mixedText(h.replace(/<br>/g, " ")) + "</th>").join("") +
+        "</tr></thead><tbody>" +
+        body
+          .map((row) => {
+            const sameSub = String(row[0] || "").trim() === String(row[1] || "").trim();
+            return (
+              "<tr>" +
+              row
+                .map(
+                  (cell, ci) =>
+                    `<td data-label="${esc(cleanHdr[ci] || "")}"${ci === 1 && sameSub ? ' class="dup-sub"' : ""}>` +
+                    mixedText(String(cell || "").replace(/<br>/g, " / ")) +
+                    "</td>",
+                )
+                .join("") +
+              "</tr>"
+            );
+          })
+          .join("") +
+        "</tbody></table></div>"
+      );
+    }
+
+    // 4. Wide 5+ column comparative matrices (timeline / conjugation chart)
+    return '<div class="topic-table-wrap topic-matrix-wrap">' + table(rows) + "</div>";
+  }
+
   function topic(idx) {
     const list = typeof N5_THEMES !== "undefined" ? N5_THEMES : [];
     const t = list[idx];
@@ -291,12 +427,13 @@ const N5Study = (() => {
       t.pages
         .map(
           (p, pIdx) =>
-            `<button data-do="topic-page:${pIdx}" data-no-lookup aria-pressed="${topicState.page === pIdx}">${esc(p.title.replace(/^页 \d+：/, "页 " + (pIdx + 1) + " · ").replace(/^\d+\.\s*/, ""))}</button>`,
+            `<button data-do="topic-page:${pIdx}" data-no-lookup aria-pressed="${topicState.page === pIdx}">${esc(shortTopicTab(p.title, pIdx))}</button>`,
         )
         .join("") +
-      `<button data-do="topic-page:${totalPages}" data-no-lookup aria-pressed="${isQuiz}">即时速练 (${t.quiz.length})</button></div>`;
+      `<button data-do="topic-page:${totalPages}" data-no-lookup aria-pressed="${isQuiz}">速练 (${t.quiz.length})</button></div>`;
 
     let contentHtml = "";
+    let hasClips = false;
     if (!isQuiz) {
       const p = t.pages[topicState.page];
       const blocksHtml = p.blocks
@@ -305,19 +442,20 @@ const N5Study = (() => {
           if (b.type === "callout") return '<p class="rule-note">' + mixedText(b.text) + "</p>";
           if (b.type === "list")
             return '<ul class="topic-list">' + b.items.map((it) => "<li>" + mixedText(it) + "</li>").join("") + "</ul>";
-          if (b.type === "table") return '<div class="topic-table-wrap">' + table(b.rows) + "</div>";
+          if (b.type === "table") return topicTable(b.rows);
           return "<p>" + mixedText(b.text) + "</p>";
         })
         .join("");
-      const clipsHtml = p.clips?.length
-        ? `<div class="topic-clips"><h3>本页跟读听音</h3><div class="topic-clip-grid">${p.clips
+      hasClips = !!(p.clips && p.clips.length);
+      const clipsHtml = hasClips
+        ? `<aside class="topic-clips"><h3>跟读听音</h3><div class="topic-clip-grid">${p.clips
             .map(
               (c) =>
                 `<div class="rule-example"><div lang="ja">${passageText(c.jp)}</div>${aud(c.id, "听读")}${c.zh ? "<small>" + mixedText(c.zh) + "</small>" : ""}</div>`,
             )
-            .join("")}</div></div>`
+            .join("")}</div></aside>`
         : "";
-      contentHtml = `<div class="topic-page-body"><h2>${esc(p.title)}</h2>${blocksHtml}${clipsHtml}</div>`;
+      contentHtml = `<div class="topic-page-body"><h2>${esc(cleanPageTitle(p.title))}</h2>${blocksHtml}</div>${clipsHtml}`;
     } else {
       const score = topicState.submitted
         ? t.quiz.filter((q, k) => topicState.answers[k] === q.answer).length
@@ -363,11 +501,14 @@ const N5Study = (() => {
           link("进入第 " + pad(t.unit + 1) + " 单元" + icon("arrow"), "flash/lesson/" + t.unit * 3, "btn primary")
         : "";
 
-    return `<div class="narrow lesson-sheet topic-sheet" data-study-title="专题 ${pad(idx + 1)}">
-      <div class="topic-header">
-        ${link(icon("chev") + "返回专题列表", "topics", "back")}
-        <div class="topic-title-line"><span class="tag">第 ${pad(t.unit + 1)} 单元前置 · ${HIYORI_META.n5Units[t.unit]}</span><h1>专题 ${pad(idx + 1)}：${esc(t.title)}</h1></div>
-        ${t.summary ? '<p class="hint">' + mixedText(t.summary) + "</p>" : ""}
+    return `<div class="narrow lesson-sheet topic-sheet${hasClips ? " has-clips" : ""}" data-study-title="专题 ${pad(idx + 1)}">
+      <div class="topic-topbar">
+        <a href="#topics" class="topic-back" aria-label="返回专题列表">${icon("chev")}</a>
+        <div class="topic-top-title">
+          <span class="topic-top-sub">第 ${pad(t.unit + 1)} 单元 · ${HIYORI_META.n5Units[t.unit]}</span>
+          <h1>专题 ${pad(idx + 1)}：${esc(t.title)}</h1>
+        </div>
+        <span class="topic-step" aria-label="当前页">${topicState.page + 1} / ${totalPages + 1}</span>
       </div>
       ${tabsHtml}
       <div class="sheet-body topic-body">${contentHtml}</div>

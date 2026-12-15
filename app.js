@@ -376,14 +376,25 @@ function passageText(jp, terms = [], withRuby = true, sceneTokens) {
 }
 // Keep Chinese instructions and translations outside the Japanese lookup targets.
 function mixedText(text) {
-  return String(text)
+  const clean = String(text)
     .replace(/`([^`]+)`/g, "$1")
-    .split(/([\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}ー々]+)/u)
-    .map((s, i) =>
-      i % 2 && (/[ぁ-ヿ]/u.test(s) || vocabMap.has(s))
-        ? passageText(s)
-        : esc(s),
-    )
+    .replace(/\*\*([^*]+)\*\*/g, "\u0001$1\u0002")
+    .replace(/(^|[\s（(「])\*([^*\s][^*]*?)\*(?=[\s）)」。，、；：]|$)/g, "$1$2");
+  return clean
+    .split(/(\u0001[^\u0002]+\u0002)/g)
+    .map((part) => {
+      const bold = part.startsWith("\u0001") && part.endsWith("\u0002");
+      const inner = bold ? part.slice(1, -1) : part;
+      const html = inner
+        .split(/([\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}ー々]+)/u)
+        .map((s, i) =>
+          i % 2 && (/[ぁ-ヿ]/u.test(s) || vocabMap.has(s))
+            ? passageText(s)
+            : esc(s),
+        )
+        .join("");
+      return bold ? "<strong>" + html + "</strong>" : html;
+    })
     .join("");
 }
 // Explicit labels preserve dictionary readings and conjugation bases. Also
