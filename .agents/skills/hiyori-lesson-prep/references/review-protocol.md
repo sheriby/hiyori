@@ -17,7 +17,7 @@ node .agents/skills/hiyori-lesson-prep/scripts/audit-curriculum.cjs --dir <课�
 可选常用参数：
 - `--lessons 1-3`：仅检查指定课号区间（适合单单元自检）。
 - `--words data/words.js`：核对全级原词矩阵 100% 闭环（零重复、零缺失）。
-- `--ruby`：调用仓库 `scripts/n5-ruby-v3.cjs`（若无则回退 `n5-ruby.cjs`）对本批次高频汉字词、量词、复合词与新角色名做注音预检。
+- `--ruby`：调用仓库 `scripts/n5-ruby-v3.cjs` 对本批次高频汉字词、量词、复合词与新角色名做注音预检。
 - `--compile`：**冻结与音频合成前必跑（闸门 A2）**——实际调用编译器验证 Schema，并全量扫描编译后的例句、专题词格、整卷/复习阅读材料与送录注音，拦截括号截断、反例提取、中文说明混入、斜杠合并词格与漏注/错注。
 - `--calendar 2026-05`：打印指定年月的真实日历星期表，防止编出 `5/3 土` 配 `5/20 日` 这类硬伤。
 
@@ -35,7 +35,7 @@ node .agents/skills/hiyori-lesson-prep/scripts/audit-curriculum.cjs --dir <课�
 
 ```markdown
 你现在担任 Hiyori <等级> 课程的**只读对抗式盲审员**（严禁修改任何文件）。
-请先阅读 `.agents/skills/hiyori-lesson-prep/references/pitfalls-and-rules.md`，再对 `<目录>` 的第 <X> 单元（专题 <T>、第 <L1>～<L3> 课、对应测验与 <Rx>）执行严格盲审。
+请先阅读 `docs/characters.md`（唯一官方人设与世界观圣经）与 `.agents/skills/hiyori-lesson-prep/references/pitfalls-and-rules.md`，再对 `<目录>` 的第 <X> 单元（专题 <T>、第 <L1>～<L3> 课、对应测验与 <Rx>）执行严格盲审。
 
 ### 执行步骤（必须按顺序执行）
 1. **真盲答**：
@@ -47,7 +47,7 @@ node .agents/skills/hiyori-lesson-prep/scripts/audit-curriculum.cjs --dir <课�
    - **先修双层门禁与落卡检查**：评分题面、正解、必要听辨词中是否混入未教词汇或语法？`words.md` 本单元登记的正式词号是否全部落成学生端独立词卡并在课文/例句中实际出现？
    - **日历・时间线・人物事实检查**：对照 `README.md` 事实表，核查星期与日期、相对时间、出发到达耗时、主角作息、陌生配角家庭信息是否 100% 自洽。
    - **防同构・防背正文・防泄题检查**：阅读/听力/复习能否靠背正文猜中？是否与前课或旧版任务结构高度同构？同卷其他题或例句是否泄露答案？
-   - **对话自然度与声线检查**：检查是否退回连续复读、动机生硬或违背人物礼貌度/声线气质。
+   - **人设 OOC、动漫社基因与漫才感检查**：对照 `docs/characters.md`，核查是否串台成美术部/放送部/朗诵会/老干部汇报演出、角色是否 OOC（如七濑变慈母、千寻变配乐工具人）、对话是否退化成“场记很萌但日文台词像礼貌教材问答”或违背人物礼貌度/声线气质。
 
 ### 输出要求
 1. 总体放行结论（🟢 冻结通过 / 🟡 局部微调后通过 / 🔴 暂不通过）。
