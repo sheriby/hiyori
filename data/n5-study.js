@@ -312,9 +312,29 @@ const N5Study = (() => {
     return clean.length <= 4 ? clean : "第" + (idx + 1) + "节";
   }
 
-  function topicNoteBlock(text) {
+  const audioKey = (raw) =>
+    String(raw || "")
+      .replace(/<br>/g, " ")
+      .replace(/\*+/g, "")
+      .replace(/`([^`]+)`/g, "$1")
+      .trim();
+
+  function tapBox(cls, key, innerHtml, audioMap) {
+    const id = audioMap && audioMap[audioKey(key)];
+    if (!id) return `<div class="${cls}">${innerHtml}</div>`;
+    return `<button type="button" class="${cls} tap-audio" data-do="audio:${id}" data-no-lookup aria-label="听读 ${esc(audioKey(key))}">${innerHtml}<span class="tap-spk" aria-hidden="true">${icon("speaker")}</span></button>`;
+  }
+
+  function splitTermKana(raw) {
+    const s = String(raw || "").replace(/<br>/g, " ").replace(/\*+/g, "").replace(/`([^`]+)`/g, "$1").trim();
+    const m = s.match(/^([^（(]+?)[（(]([ぁ-んァ-ヶー・]+)[）)](.*)$/);
+    if (m) return { main: m[1].trim(), kana: m[2].trim(), tail: m[3].replace(/^\*$/, "").trim() };
+    return { main: s, kana: "", tail: "" };
+  }
+
+  function topicNoteBlock(text, audioMap) {
     const raw = String(text || "").trim();
-    // Turn `0 ゼロ（れい）` · `1 いち` · ... into a clean number tile grid instead of wrapped prose
+    // Turn `0 ゼロ（れい）` · `1 いち` · ... into a tappable 4-column number tile grid
     if (raw.includes("·")) {
       const parts = raw
         .split(/\s*·\s*/)
@@ -326,23 +346,134 @@ const N5Study = (() => {
           parts
             .map((p) => {
               const [, num, kana] = p.match(/^(\d+)\s+(.+)$/) || [];
-              return `<div class="topic-chip-tile"><div class="chip-top">${esc(num)}</div><div class="chip-sub">${mixedText(kana)}</div></div>`;
+              return tapBox(
+                "topic-chip-tile",
+                num,
+                `<div class="chip-top">${esc(num)}</div><div class="chip-sub">${mixedText(kana)}</div>`,
+                audioMap,
+              );
             })
             .join("") +
           "</div>"
         );
       }
     }
-    return "<p>" + mixedText(raw) + "</p>";
+    return '<p class="topic-lead">' + mixedText(raw) + "</p>";
   }
 
-  function topicTable(rows) {
+  function topicListBlock(items, audioMap) {
+    const out = [];
+    for (const rawItem of items || []) {
+      const cleanItem = String(rawItem || "").replace(/\*+/g, "").trim();
+      const plain = cleanItem.replace(/`([^`]+)`/g, "$1");
+
+      // Pattern A: Formula + number-kana enumeration (e.g. "十几 ＝ じゅう ＋ 个位：11 じゅういち、12 じゅうに...")
+      const formulaMatch = plain.match(/^([^：:]+)[：:]\s*(.+)$/);
+      if (formulaMatch) {
+        const [, head, body] = formulaMatch;
+        const numPairs = [...body.matchAll(/(?:^|[、，\s])(\d+)\s+([ぁ-んァ-ヶー]+)/g)];
+        if (numPairs.length >= 2) {
+          out.push(
+            `<div class="topic-formula-card"><div class="formula-head">${mixedText(head)}</div><div class="topic-chip-grid topic-num-grid">${numPairs
+              .map(([, num, kana]) =>
+                tapBox(
+                  "topic-chip-tile",
+                  num,
+                  `<div class="chip-top">${esc(num)}</div><div class="chip-sub">${esc(kana)}</div>`,
+                  audioMap,
+                ),
+              )
+              .join("")}</div></div>`,
+          );
+          continue;
+        }
+        // Pattern B: "组合起来：１年２組 ＝ いちねんにくみ（先说年级，再说班级）。"
+        const eqMatch = body.match(/^([０-９0-9一-龯ぁ-んァ-ヶー]+)\s*[＝=]\s*([ぁ-んァ-ヶー]+)(.*)$/);
+        if (eqMatch) {
+          const [, term, kana, note] = eqMatch;
+          const cleanNote = note.replace(/^[（(]|[）)。]+$/g, "").replace(/[。]$/, "").trim();
+          out.push(
+            `<div class="topic-formula-card"><div class="formula-head">${mixedText(head)}</div>${tapBox(
+              "topic-pair-tile wide",
+              term,
+              `<div class="pair-main">${mixedText(term)}</div><div class="pair-sub">${esc(kana)}${cleanNote ? " · " + esc(cleanNote) : ""}</div>`,
+              audioMap,
+            )}</div>`,
+          );
+          continue;
+        }
+        // Pattern C: "半点示例：四時半（よじはん） 4:30 ／ ..." or "金额组合示例：四百五十円（...）、..." or "周长：一週間（...） 一周 ／ ..."
+        const entries = body
+          .replace(/[。]$/, "")
+          .split(/\s*[／/、]\s*/)
+          .map((e) => e.trim())
+          .filter(Boolean);
+        const parsed = entries
+          .map((e) => e.match(/^([０-９0-9一-龯ぁ-んァ-ヶー]+)[（(]([ぁ-んァ-ヶー]+)[）)](.*)$/))
+          .filter(Boolean);
+        if (parsed.length >= 1 && parsed.length === entries.length) {
+          const trailingNote = parsed[parsed.length - 1][3].match(/（([^）]+)）$/);
+          out.push(
+            `<div class="topic-formula-card"><div class="formula-head">${mixedText(head)}</div><div class="topic-chip-grid topic-sample-grid">${parsed
+              .map(([, term, kana, tail]) => {
+                const zh = tail.replace(/（[^）]*）$/g, "").trim();
+                return tapBox(
+                  "topic-chip-tile",
+                  term,
+                  `<div class="chip-top">${mixedText(term)}</div><div class="chip-sub">${esc(kana)}</div>${zh ? `<div class="chip-sub muted">${esc(zh)}</div>` : ""}`,
+                  audioMap,
+                );
+              })
+              .join("")}</div>${trailingNote ? `<div class="formula-note">${mixedText(trailingNote[1])}</div>` : ""}</div>`,
+          );
+          continue;
+        }
+        // Pattern D: Clean labeled rule item (e.g. "います：人和一般动物的存在...", "时刻 vs 时长：...")
+        out.push(
+          `<div class="topic-point-row"><div class="point-label">${mixedText(head)}</div><div class="point-body">${mixedText(body)}</div></div>`,
+        );
+        continue;
+      }
+
+      // Pattern E: Slash-separated vocab strip without prefix (e.g. "１年（いちねん） 一年级 ／ ２年（にねん） 二年级 ／ ３年（さんねん） 三年级")
+      const slashParts = plain
+        .replace(/（注意[：:][^）]+）$/, "")
+        .split(/\s*[／/]\s*/)
+        .map((e) => e.trim())
+        .filter(Boolean);
+      const slashNote = plain.match(/（(注意[：:][^）]+)）$/);
+      const slashParsed = slashParts
+        .map((e) => e.match(/^([０-９0-9一-龯ぁ-んァ-ヶー]+)[（(]([ぁ-んァ-ヶー]+)[）)](.*)$/))
+        .filter(Boolean);
+      if (slashParsed.length >= 2 && slashParsed.length === slashParts.length) {
+        out.push(
+          `<div class="topic-chip-grid topic-sample-grid">${slashParsed
+            .map(([, term, kana, tail]) => {
+              const zh = tail.trim();
+              return tapBox(
+                "topic-chip-tile",
+                term,
+                `<div class="chip-top">${mixedText(term)}</div><div class="chip-sub">${esc(kana)}</div>${zh ? `<div class="chip-sub muted">${esc(zh)}</div>` : ""}`,
+                audioMap,
+              );
+            })
+            .join("")}</div>${slashNote ? `<p class="formula-note">${mixedText(slashNote[1])}</p>` : ""}`,
+        );
+        continue;
+      }
+
+      out.push(`<div class="topic-point-row"><div class="point-body">${mixedText(cleanItem)}</div></div>`);
+    }
+    return `<div class="topic-list-cards">${out.join("")}</div>`;
+  }
+
+  function topicTable(rows, audioMap) {
     if (!rows || !rows.length) return "";
     const hdr = rows[0].map((c) => String(c || "").trim());
     const body = rows.slice(1);
     const cols = hdr.length;
 
-    // 1. Repeated paired columns (e.g. 时刻 / 读音 / 时刻 / 读音 ...) -> clean 2/3-col tile grid
+    // 1. Repeated paired columns (e.g. 时刻 / 读音, 分钟 / 读音, 百位 / 读音) -> tappable 2/3-col tile grid
     const pairCount = hdr.filter((h) => h === "读音").length;
     if (cols >= 4 && cols % 2 === 0 && pairCount >= 2) {
       const pairs = [];
@@ -356,23 +487,26 @@ const N5Study = (() => {
       return (
         '<div class="topic-pair-grid">' +
         pairs
-          .map(
-            ([m, s]) =>
-              `<div class="topic-pair-tile"><div class="pair-main">${mixedText(m.replace(/<br>/g, " "))}</div><div class="pair-sub">${mixedText(s.replace(/<br>/g, " "))}</div></div>`,
+          .map(([m, s]) =>
+            tapBox(
+              "topic-pair-tile",
+              m,
+              `<div class="pair-main">${mixedText(m.replace(/<br>/g, " "))}</div><div class="pair-sub">${mixedText(s.replace(/<br>/g, " "))}</div>`,
+              audioMap,
+            ),
           )
           .join("") +
         "</div>"
       );
     }
 
-    // 2. Compact horizontal vocab matrix where row 0 itself is Japanese data (weekdays, months, dates, counters)
+    // 2. Compact horizontal vocab matrix where row 0 itself is Japanese data (weekdays, months, dates, ages, counters)
     const isMetaHeader = /^(例子|日语|数字|时刻|分钟|维度|关系|方位组|类别|百位|动词|含义|句型|助词|词类|场景)$/.test(
       hdr[0].replace(/（[^）]*）/g, "").trim(),
     );
     if (!isMetaHeader && cols >= 4 && body.length >= 1 && body.length <= 3) {
       const tiles = [];
       if (body.length === 3) {
-        // Two stacked (term-row, reading-row) pairs: e.g. Months 1-6 + 7-12, Dates 1-7 + 8-14, Counters 1-5 + 6-10
         for (const [topRow, subRow] of [
           [hdr, body[0]],
           [body[1], body[2]],
@@ -393,18 +527,22 @@ const N5Study = (() => {
       return (
         '<div class="topic-chip-grid">' +
         tiles
-          .map(
-            ([top, subs]) =>
-              `<div class="topic-chip-tile"><div class="chip-top">${mixedText(top.replace(/<br>/g, " "))}</div>${subs
+          .map(([top, subs]) =>
+            tapBox(
+              "topic-chip-tile",
+              top,
+              `<div class="chip-top">${mixedText(top.replace(/<br>/g, " "))}</div>${subs
                 .map((s, si) => `<div class="chip-sub${si > 0 ? " muted" : ""}">${mixedText(s.replace(/<br>/g, " "))}</div>`)
-                .join("")}</div>`,
+                .join("")}`,
+              audioMap,
+            ),
           )
           .join("") +
         "</div>"
       );
     }
 
-    // 3. Dedicated clean card rows for Greeting tables (日语 | 读音 | 意思 | 场合) — zero robotic field labels
+    // 3. Dedicated clean tappable card rows for Greeting tables (日语 | 读音 | 意思 | 场合)
     if (cols === 4 && hdr[0] === "日语" && /意思/.test(hdr[2])) {
       return (
         '<div class="topic-greet-list">' +
@@ -415,21 +553,74 @@ const N5Study = (() => {
             const zh = String(row[2] || "").trim();
             const use = String(row[3] || "").trim();
             const diffRead = read && read !== jp;
-            return `<div class="topic-greet-row">
-              <div class="greet-top">
+            const id = audioMap && audioMap[audioKey(jp)];
+            const inner = `<div class="greet-top">
                 <span class="greet-jp">${mixedText(jp)}</span>
                 ${diffRead ? `<span class="greet-read">读 ${mixedText(read)}</span>` : ""}
                 <span class="greet-zh">${mixedText(zh)}</span>
+                ${id ? `<span class="greet-spk" aria-hidden="true">${icon("speaker")}</span>` : ""}
               </div>
-              ${use ? `<div class="greet-use">${mixedText(use)}</div>` : ""}
-            </div>`;
+              ${use ? `<div class="greet-use">${mixedText(use)}</div>` : ""}`;
+            return id
+              ? `<button type="button" class="topic-greet-row tap-row" data-do="audio:${id}" data-no-lookup aria-label="听读 ${esc(jp)}">${inner}</button>`
+              : `<div class="topic-greet-row">${inner}</div>`;
           })
           .join("") +
         "</div>"
       );
     }
 
-    // 4. 3-4 column explanatory tables -> unified stacked native learning rows (crisp on both mobile & desktop)
+    // 4. Relative timeline (维度 | 前两格 | 前一格 | 当前 | 后一格 | 后两格) -> 4 horizontal timeline cards with tappable audio chips
+    if (hdr[0] === "维度" && cols >= 5) {
+      const slotNames = hdr.slice(1);
+      return (
+        '<div class="topic-timeline-list">' +
+        body
+          .map((row) => {
+            const dim = String(row[0] || "").trim();
+            const cells = row
+              .slice(1)
+              .map((cell, ci) => ({ cell: String(cell || "").trim(), slot: slotNames[ci], isNow: /当前/.test(slotNames[ci]) }))
+              .filter((x) => x.cell && x.cell !== "—");
+            return `<div class="topic-timeline-card"><div class="tl-dim">${esc(dim)}</div><div class="tl-track">${cells
+              .map(({ cell, slot, isNow }) => {
+                const { main, kana } = splitTermKana(cell);
+                return tapBox(
+                  "tl-chip" + (isNow ? " is-now" : ""),
+                  cell,
+                  `<div class="tl-slot">${esc(slot)}</div><div class="tl-main">${mixedText(main)}</div>${kana ? `<div class="tl-kana">${esc(kana)}</div>` : ""}`,
+                  audioMap,
+                );
+              })
+              .join("")}</div></div>`;
+          })
+          .join("") +
+        "</div>"
+      );
+    }
+
+    // 5. Four-state Polite vs Plain conjugation chart (词类 | 现在肯定 | 现在否定 | 过去肯定 | 过去否定) -> clean 2x2 cards
+    if (hdr[0] === "词类" && cols === 5) {
+      const stateLabels = hdr.slice(1);
+      return (
+        '<div class="topic-quad-list">' +
+        body
+          .map((row) => {
+            const title = String(row[0] || "").trim();
+            const cells = row.slice(1).map((raw, ci) => {
+              const parts = String(raw || "").split(/<br>/i).map((s) => s.trim()).filter(Boolean);
+              const plainForm = parts[0] || "";
+              const politeForm = parts.slice(1).join(" ");
+              return `<div class="quad-cell"><div class="quad-label">${esc(stateLabels[ci])}</div><div class="quad-plain">${mixedText(plainForm)}</div>${politeForm ? `<div class="quad-polite">${mixedText(politeForm)}</div>` : ""}</div>`;
+            });
+            return `<div class="topic-quad-card"><div class="quad-head">${mixedText(title)}</div><div class="quad-grid">${cells.join("")}</div></div>`;
+          })
+          .join("") +
+        "</div>"
+      );
+    }
+
+    // 6. 3-4 column explanatory tables -> unified stacked native learning rows (with tap-to-play pills when audio exists)
     if (cols <= 4) {
       const cleanHdr = hdr.map((h) =>
         h
@@ -453,12 +644,20 @@ const N5Study = (() => {
             return (
               "<tr>" +
               row
-                .map(
-                  (cell, ci) =>
+                .map((cell, ci) => {
+                  const text = String(cell || "").replace(/<br>/g, " / ");
+                  const { main } = splitTermKana(text);
+                  const id = ci >= 1 && audioMap && audioMap[audioKey(main)];
+                  const playMini = id
+                    ? ` <button type="button" class="mini-spk" data-do="audio:${id}" data-no-lookup aria-label="听读 ${esc(main)}">${icon("speaker")}</button>`
+                    : "";
+                  return (
                     `<td${cleanHdr[ci] ? ` data-label="${esc(cleanHdr[ci])}"` : ""}${ci === 1 && sameSub ? ' class="dup-sub"' : ""}>` +
-                    mixedText(String(cell || "").replace(/<br>/g, " / ")) +
-                    "</td>",
-                )
+                    mixedText(text) +
+                    playMini +
+                    "</td>"
+                  );
+                })
                 .join("") +
               "</tr>"
             );
@@ -468,7 +667,7 @@ const N5Study = (() => {
       );
     }
 
-    // 4. Wide 5+ column comparative matrices (timeline / conjugation chart)
+    // Fallback wide matrix
     return '<div class="topic-table-wrap topic-matrix-wrap">' + table(rows) + "</div>";
   }
 
@@ -495,14 +694,26 @@ const N5Study = (() => {
     let hasClips = false;
     if (!isQuiz) {
       const p = t.pages[topicState.page];
-      const blocksHtml = p.blocks
+      const audioMap = p.audioMap || {};
+      // Merge consecutive callouts into a single clean tip box so we don't stack 3-4 grey boxes
+      const mergedBlocks = [];
+      for (const b of p.blocks) {
+        if (b.type === "callout" && mergedBlocks.length && mergedBlocks[mergedBlocks.length - 1].type === "callout") {
+          mergedBlocks[mergedBlocks.length - 1].lines.push(b.text);
+        } else if (b.type === "callout") {
+          mergedBlocks.push({ type: "callout", lines: [b.text] });
+        } else {
+          mergedBlocks.push(b);
+        }
+      }
+      const blocksHtml = mergedBlocks
         .map((b) => {
           if (b.type === "heading") return "<h3>" + mixedText(b.text) + "</h3>";
-          if (b.type === "callout") return '<p class="rule-note">' + mixedText(b.text) + "</p>";
-          if (b.type === "list")
-            return '<ul class="topic-list">' + b.items.map((it) => "<li>" + mixedText(it) + "</li>").join("") + "</ul>";
-          if (b.type === "table") return topicTable(b.rows);
-          return topicNoteBlock(b.text);
+          if (b.type === "callout")
+            return '<div class="rule-note topic-callout">' + b.lines.map((l) => "<p>" + mixedText(l) + "</p>").join("") + "</div>";
+          if (b.type === "list") return topicListBlock(b.items, audioMap);
+          if (b.type === "table") return topicTable(b.rows, audioMap);
+          return topicNoteBlock(b.text, audioMap);
         })
         .join("");
       hasClips = !!(p.clips && p.clips.length);

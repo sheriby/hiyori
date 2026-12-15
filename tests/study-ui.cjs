@@ -82,17 +82,18 @@ const { chromium } = require("playwright");
         "separate sheet groups");
       await page.keyboard.press("Escape");
     }
-    check(await page.evaluate(() => {
-      const box = document.querySelector(".scene-lines");
+    check(await page.evaluate((isMobile) => {
+      const lines = document.querySelector(".scene-lines");
+      const box = isMobile ? document.querySelector(".story-panel") : lines;
       box.style.cssText = "height:300px;flex:none;max-height:300px";
-      const row = box.children[3];
+      const row = lines.children[3];
       box.scrollTop = row.getBoundingClientRect().top - box.getBoundingClientRect().top - 10;
       activeClip = row.querySelector('[data-do^="audio:"]').dataset.do.slice(6);
       activeAudio = storyClips(0).join(",");
       updatePlayback();
       const mid = el => el.getBoundingClientRect().top + el.clientHeight / 2;
       return Math.abs(mid(row) - mid(box)) < 3;
-    }), "center visible sentence");
+    }, mobile), "center visible sentence");
     if (mobile) {
       await visit(await page.evaluate(() => stepUrl(0, 2)), ".rule-slider");
       for (const index of [0, 1, 2]) {
