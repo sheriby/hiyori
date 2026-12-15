@@ -25,6 +25,7 @@ function recordings({ themes, lessons, reviews } = compile()) {
   (themes || []).forEach((theme, t) => {
     theme.pages.forEach((page, p) => {
       (page.clips || []).forEach(([jp], k) => add(`th${t}-${p}-${k}`, jp));
+      (page.audioItems || []).forEach(([, kana], k) => add(`th${t}-${p}-a${k}`, kana));
     });
   });
   lessons.forEach((lesson, i) => {

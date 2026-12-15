@@ -158,6 +158,7 @@ function buildRuntime() {
         jp: annotate(jp),
         zh,
       })),
+      audioMap: Object.fromEntries((page.audioItems || []).map(([key], k) => [key, `th${t}-${p}-a${k}`])),
     })),
   }));
 

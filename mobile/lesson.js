@@ -11,6 +11,7 @@ export function lessonFiles(i, prefs = voices) {
     if (i % 3 === 0 && typeof N5_THEMES !== "undefined" && N5_THEMES[i / 3]) {
       for (const page of N5_THEMES[i / 3].pages) {
         for (const clip of page.clips || []) ids.push(clip.id);
+        for (const id of Object.values(page.audioMap || {})) ids.push(id);
       }
     }
     for(const word of N5_CONTEXTUAL)if(N5_GLOSS_LESSON[word]===i)ids.push("w"+word);

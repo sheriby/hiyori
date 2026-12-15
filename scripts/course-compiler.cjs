@@ -590,6 +590,143 @@ function extractThemeClips(blocks) {
   return clips.slice(0, 10);
 }
 
+function cleanKanaSpeech(raw) {
+  const s = String(raw || "")
+    .replace(/<br>/g, " ")
+    .replace(/\*+/g, "")
+    .replace(/`([^`]+)`/g, "$1")
+    .trim();
+  const head = s.split(/[／/]/)[0].replace(/[（(][^）)]*[）)]/g, "").trim();
+  // If the text before parens is already pure kana (e.g. "ゼロ（れい）", "よじ（不读 よんじ）"), use it directly
+  const leadKana = head.match(/^[ぁ-んァ-ヶー]+/);
+  if (leadKana) return leadKana[0];
+  // Otherwise use kana inside Japanese parentheses (e.g. "一昨日（おととい）" -> "おととい")
+  const paren = s.match(/[（(]([ぁ-んァ-ヶー・]+)[）)]/);
+  if (paren) return paren[1].replace(/・/g, "");
+  return "";
+}
+
+function extractThemeAudioItems(blocks) {
+  const items = [];
+  const seen = new Set();
+  const add = (key, kana) => {
+    const k = String(key || "").replace(/<br>/g, " ").replace(/\*+/g, "").replace(/`([^`]+)`/g, "$1").trim();
+    const sp = String(kana || "").trim();
+    if (!k || !sp || seen.has(k) || !/^[ぁ-んァ-ヶー]+$/.test(sp)) return;
+    if (/^(?:十几|几十|几十几|特例|い形特例|区分)$/.test(k) || /わたしに/.test(sp)) return;
+    seen.add(k);
+    items.push([k, sp]);
+  };
+
+  for (const b of blocks) {
+    if (b.type === "note") {
+      const raw = String(b.text || "").trim();
+      if (raw.includes("·")) {
+        const parts = raw.split(/\s*·\s*/).map((p) => p.replace(/^`|`$/g, "").trim());
+        if (parts.length >= 4 && parts.every((p) => /^\d+\s+/.test(p))) {
+          for (const p of parts) {
+            const [, num, rest] = p.match(/^(\d+)\s+(.+)$/) || [];
+            add(num, cleanKanaSpeech(rest));
+          }
+        }
+      }
+      continue;
+    }
+
+    if (b.type === "list") {
+      for (const item of b.items || []) {
+        const cleanItem = String(item).replace(/\*+/g, "").replace(/`([^`]+)`/g, "$1");
+        // Pattern 1: "11 じゅういち、12 じゅうに..."
+        for (const m of cleanItem.matchAll(/(?:^|[：:、，\s])(\d+)\s+([ぁ-んァ-ヶー]+)/g)) {
+          add(m[1], m[2]);
+        }
+        // Pattern 2: "１年（いちねん）", "四時半（よじはん）", "一回（いっかい）", "四百五十円（よんひゃくごじゅうえん）"
+        for (const m of cleanItem.matchAll(/([０-９0-9一-龯ぁ-んァ-ヶー]+)[（(]([ぁ-んァ-ヶー]+)[）)]/g)) {
+          if (!/^[a-zA-Z]+$/.test(m[1])) add(m[1], m[2]);
+        }
+        // Pattern 3: "１年２組 ＝ いちねんにくみ"
+        for (const m of cleanItem.matchAll(/([０-９0-9一-龯ぁ-んァ-ヶー]+)\s*[＝=]\s*([ぁ-んァ-ヶー]+)/g)) {
+          add(m[1], m[2]);
+        }
+      }
+      continue;
+    }
+
+    if (b.type !== "table" || b.rows.length < 2) continue;
+    const hdr = b.rows[0].map((c) => String(c || "").trim());
+    const body = b.rows.slice(1);
+    const cols = hdr.length;
+
+    // 1. Paired vocab tables (时刻 / 读音, 分钟 / 读音, 百位 / 读音)
+    const pairCount = hdr.filter((h) => h === "读音").length;
+    if (cols >= 4 && cols % 2 === 0 && pairCount >= 2) {
+      for (let c = 0; c < cols; c += 2) {
+        for (const r of body) {
+          const main = String(r[c] || "").trim();
+          const sub = String(r[c + 1] || "").trim();
+          if (main && sub) add(main, cleanKanaSpeech(sub));
+        }
+      }
+      continue;
+    }
+
+    // 2. Compact chip matrices (Weekdays, Months, Dates, Ages, Counters)
+    const isMetaHeader = /^(例子|日语|数字|时刻|分钟|维度|关系|方位组|类别|百位|动词|含义|句型|助词|词类|场景)$/.test(
+      hdr[0].replace(/（[^）]*）/g, "").trim(),
+    );
+    if (!isMetaHeader && cols >= 4 && body.length >= 1 && body.length <= 3) {
+      if (body.length === 3) {
+        for (const [topRow, subRow] of [
+          [hdr, body[0]],
+          [body[1], body[2]],
+        ]) {
+          for (let c = 0; c < cols; c++) {
+            add(topRow[c], cleanKanaSpeech(subRow[c]));
+          }
+        }
+      } else {
+        for (let c = 0; c < cols; c++) {
+          add(hdr[c], cleanKanaSpeech(body[0][c]));
+        }
+      }
+      continue;
+    }
+
+    // 3. Greeting rows (日语 | 实际读音提示 | 意思 | 使用对象与场合)
+    if (cols === 4 && hdr[0] === "日语") {
+      for (const r of body) {
+        const jp = String(r[0] || "").trim();
+        if (jp && !jp.startsWith("〜")) add(jp, cleanKanaSpeech(r[1] || jp));
+      }
+      continue;
+    }
+
+    // 4. Relative timeline (维度 | 前两格 | 前一格 | 当前 | 后一格 | 后两格)
+    if (hdr[0] === "维度" && cols >= 5) {
+      for (const r of body) {
+        for (let c = 1; c < cols; c++) {
+          const cell = String(r[c] || "").trim();
+          if (!cell || cell === "—") continue;
+          const kana = cleanKanaSpeech(cell);
+          if (kana) add(cell, kana);
+        }
+      }
+      continue;
+    }
+
+    // 5. General cells with explicit kana in parentheses (e.g., 4/7/9 table, Family table, Spatial words)
+    for (const r of body) {
+      for (const cell of r) {
+        const cleanCell = String(cell || "").replace(/<br>/g, " ").replace(/\*+/g, "").trim();
+        for (const m of cleanCell.matchAll(/([０-９0-9一-龯ぁ-んァ-ヶー]+)[（(]([ぁ-んァ-ヶー]+)[）)]/g)) {
+          add(m[1], m[2]);
+        }
+      }
+    }
+  }
+  return items;
+}
+
 function parseThemes(themesText) {
   const parts = themesText.split(/^## 专题 0(\d) 明细：/m).slice(1);
   assert.equal(parts.length, 14, "themes.md 应包含 7 个专题");
@@ -621,7 +758,8 @@ function parseThemes(themesText) {
       const [pTitle, ...pRest] = pp.trim().split("\n");
       const blocks = parseThemeBlocks(pRest.join("\n"));
       const clips = extractThemeClips(blocks);
-      return { title: clean(pTitle), blocks, clips };
+      const audioItems = extractThemeAudioItems(blocks);
+      return { title: clean(pTitle), blocks, clips, audioItems };
     });
 
     const [qTableRaw, ansRaw] = quizRaw.split(/^#### 速练答案[^\n]*\n/m);
