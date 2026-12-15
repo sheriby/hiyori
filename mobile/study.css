@@ -194,10 +194,12 @@
   background: none;
   padding: 0 0 10px;
   color: var(--muted-dark, #74747b);
-  font-size: var(--font-size-control);
+  font-size: 13px;
   margin: 0;
-  white-space: normal;
-  line-height: 1.6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.5;
   border-bottom: 1px solid var(--line-dark, #eee);
   border-radius: 0;
 }
