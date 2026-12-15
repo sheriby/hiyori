@@ -346,6 +346,7 @@ function main() {
         if (fs.existsSync(lFile)) {
           const lTxt = fs.readFileSync(lFile, "utf8");
           const rawItems = cardListText
+            .replace(/^[^：:]+[：:]/, "")
             .split("＋")[0]
             .split("、")
             .map(s => s.replace(/[（(][^）)]*[）)]/g, "").replace(/\*[^*]*\*/g, "").trim())
