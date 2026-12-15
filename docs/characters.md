@@ -36,7 +36,7 @@
 
 ## 三、常驻主角团设定（外观 × 声线 × 反差萌 × 红线）
 
-> **书写与注音约定**：N5 阶段主角名用片假名（`コハネ / ユズハ / ナナセ`）帮助零基础练假名；**自 N4 第 1 课起**全面切入正宗日文汉字名（`心羽 / 柚葉 / 七瀬 / 千尋`）并配显式注音，底层角色 ID 与声线完全解耦且两季统一。
+> **书写与注音约定**：N5 阶段主角名用片假名（`コハネ / ユズハ / ナナセ`）帮助零基础练假名；**自 N4 第 1 课起**全面切入正宗日文汉字名（`心羽 / 柚葉 / 七瀬 / 美織`）并配显式注音，底层角色 ID 与声线完全解耦且两季统一。
 
 ---
 
@@ -55,7 +55,7 @@
     1. **灵魂画手**：画猫像土豆、画人物头身比必崩，偏偏还超有自信地拿去给大家看；
     2. **熬夜追番惯犯**：嘴上发誓“今天十点前睡”，结果一开新番看到半夜，次日打着哈欠硬装早起达人，三秒被七濑拆穿；
     3. **中二脑洞＋钱包黑洞**：写动画剧本动不动跑偏成“星川高校大危机！魔王降临！”被全员按回日常；逛漫画店一见到限定周边就手滑买空零花钱；
-    4. **一被反撩就秒怂**：平时大大咧咧，一旦被柚叶笑着调戏（比如“下次做心羽当主角的动画吧”）或被千寻星星眼崇拜，瞬间脸红结巴。
+    4. **一被反撩就秒怂**：平时大大咧咧，一旦被柚叶笑着调戏（比如“下次做心羽当主角的动画吧”）或被美织星星眼崇拜，瞬间脸红结巴。
 - **说话习惯与台词质感**：
   - 感叹词高频：`えっ！？`、`ちょっと待ってよ！`、`いや、これは取材だから！`、`わあ、すごい！`
   - 样本（N5 敬体）：`いいえ、昨夜は見ていません！……あ、一昨日は二時まで見ましたけど！`
@@ -113,15 +113,15 @@
 
 ---
 
-### 4. 千寻（`chihiro`｜N5 第 24 课台下彩蛋 → N4 正式入部：`{千尋|ちひろ}`）
+### 4. 美织（`miori`｜N5 第 24 课台下彩蛋 → N4 正式入部：`{美織|みおり}`）
 
 - **定位**：高一新生学妹（1 年 1 班） · **手绘逐帧动画（動画 / 补间）＆ 上色担当 · 社恐隐藏作画大佬**。
 - **VOICEVOX 声线**：`小夜/SAYO・ノーマル（ID 46）` —— 轻声细语、软绵拘谨，极度契合“平时缩成一团、被戳中宅点突然高速早口输出”的反差萌。
-- **外观基准（待生成 `assets/avatar-chihiro.jpg` 与 N4 封面严格按此绘制）**：
-  - **配色区隔**：心羽（暖橘茶）× 柚叶（甜粉棕）× 七濑（深绀蓝紫）→ **千寻锁定清透冷柔和色系（浅银灰蓝 / 薄荷灰）**，四人同框发色、发型、配饰 100% 一眼区分！
-  - **发色与发型**：略带蓬松空气感的**浅灰蓝色（柔和银蓝）齐肩中短发 / 半扎侧小束**，略微偏长的柔顺刘海轻拂眉眼，自带“想躲在头发后面”的社恐保护感。
-  - **标志配饰**：**左耳侧别着一枚小小的银色胶片/像素小方块发卡**（呼应她对逐帧动画的痴迷）。
-  - **瞳色与神态**：清澈偏大的**薄荷绿 / 浅青色双眸**；常态微垂眼睑、脸颊浅红、紧张抿唇，常把素描本抱在胸前；一旦进入“作画厨早口模式”，瞳孔立刻亮起高光星星。
+- **外观基准（已锁定 [`assets/avatar-miori.jpg`](../assets/avatar-miori.jpg)）**：
+  - **配色区隔**：心羽（暖橘茶）× 柚叶（甜粉棕）× 七濑（深绀蓝紫）→ **美织锁定清透冷柔和色系（浅银灰蓝 / 薄荷灰）**，四人同框发色、发型、配饰 100% 一眼区分！
+  - **发色与发型**：略带蓬松空气感的**浅银灰蓝色齐肩中短发**，略微偏长的柔顺细碎刘海轻拂眉眼，自带“想躲在头发后面”的社恐保护感。
+  - **标志配饰**：**右耳侧（画面右侧）别着一枚精致的银色胶片格造型发卡**（呼应她对逐帧动画的痴迷，且与心羽/七濑的左侧发卡错位区分）。
+  - **瞳色与神态**：清澈偏大的**薄荷绿 / 浅青色双眸**；常态是标志性的**微八字困眉（困り眉）＋水汪汪略带闪躲的抬眼偷看＋微张拘谨小嘴＋害羞脸红**，仿佛刚鼓起勇气敲开部室门要轻声说「あ、あの……」，幼态娇小极具高一小学妹保护欲；一旦进入“作画厨早口模式”，瞳孔立刻亮起高光星星。
   - **服装**：星川高校白色水手服＋藏青白双线水手领，**常外搭一件略大一号、袖口微微盖过手背的浅米灰色针织开衫**（强化“缩进袖子里”的可爱社恐气质）。
 - **表层人设 × 反差萌（已定案 A）**：
   - **表层**：极度慢热社恐，敲部室门前会在走廊深呼吸五分钟，说话声音像蚊子哼，被心羽热情搭话会吓得往柚叶身后躲，叫「先輩」时还会紧张咬舌头。
@@ -133,7 +133,7 @@
   - 常态：`あ、あの……すみません、わ、わたしなんかが……`
   - 宅女开关触发：`あ、あのシーン、実は秒間十二コマで髪の揺れを描いてて、特に振り向く瞬間のためとツメが最高で……！あっ、す、すみませんっ！しゃべりすぎました！！`
 - **不可变事实**：一年一班；三口之家（父母、独生女）；对心羽、柚叶、七濑一律称呼「先輩」并用敬体（唯独早口暴走时会一瞬间忘掉敬体，下一秒惊恐鞠躬补救）。
-- **OOC 红线**：**彻底删除原 v1 的“画册排版＋配乐 BGM＋朗读会”设定**！千寻是纯血作画/动画厨，绝不做配乐朗读工具人。
+- **OOC 红线**：**彻底删除原 v1 的“画册排版＋配乐 BGM＋朗读会”设定**！美织是纯血作画/动画厨，绝不做配乐朗读工具人。
 
 ---
 
@@ -162,9 +162,9 @@
 |---|---|---|
 | **心羽 × 柚叶**（双女主核心） | 脑洞乱飞装傻 × 微笑兜底＋天然腹黑调戏 | 心羽兴冲冲提出离谱中二设定，柚叶温柔点头“好呀，那主角就用你早上炸毛的发型吧”；两人一起在书店打工端咖啡差点撞成一团，互帮互助贴贴感拉满。 |
 | **七濑 × 心羽**（毒舌学姐 × 元气笨蛋） | 精准拆台 × 社死辩解 | 心羽把限定周边混进社团预算表、或熬夜追番早上强装精力充沛，七濑一边啃布丁一边一刀戳穿。 |
-| **柚叶 × 千寻**（画师狂魔 × 作画大佬） | 安静但极度硬核的“画师结界” | 两人凑在画板前轻声细语讨论线条、帧数和阴影，聊到完全听不见旁边外行心羽在喊“喂我也想插嘴啊！”。 |
-| **心羽 × 千寻**（新手学姐 × 社恐小迷妹） | 想摆前辈架子三秒破功 × 星星眼盲目崇拜 | 心羽想在学妹面前装帅气前辈结果自己拿错剧本/画崩草图，千寻却认真记笔记“不愧是心羽学姐，好有冲击力的抽象画风！”让心羽不知该哭该笑。 |
-| **七濑 × 千寻**（摸鱼社长 × 隐藏怪物） | 随手抛草图 × 新人掏出神级逐帧动图 | 七濑随口交代试画三秒转头动画，千寻怯生生交出丝滑神作，把喝茶的七濑惊到差点呛着：“今年的新人是个怪物吧……” |
+| **柚叶 × 美织**（画师狂魔 × 作画大佬） | 安静但极度硬核的“画师结界” | 两人凑在画板前轻声细语讨论线条、帧数和阴影，聊到完全听不见旁边外行心羽在喊“喂我也想插嘴啊！”。 |
+| **心羽 × 美织**（新手学姐 × 社恐小迷妹） | 想摆前辈架子三秒破功 × 星星眼盲目崇拜 | 心羽想在学妹面前装帅气前辈结果自己拿错剧本/画崩草图，美织却认真记笔记“不愧是心羽学姐，好有冲击力的抽象画风！”让心羽不知该哭该笑。 |
+| **七濑 × 美织**（摸鱼社长 × 隐藏怪物） | 随手抛草图 × 新人掏出神级逐帧动图 | 七濑随口交代试画三秒转头动画，美织怯生生交出丝滑神作，把喝茶的七濑惊到差点呛着：“今年的新人是个怪物吧……” |
 
 ---
 
@@ -172,7 +172,7 @@
 
 每写完一节对话（尤其是 N5 润色版与 N4 全新 v2），必须逐项核对：
 1. **反差与吐槽到位**：每节对话至少有 **1 处** 体现角色个性反差、装傻或吐槽回弹（N5 前期语法少时，靠短句反差、语气词、停顿与前辈补刀实现；N4 起全面放开漫才节奏）。
-2. **台词自证性格**：把中文场记遮住只看日文台词，依然能听出“这句是心羽说的、这句是七濑吐槽的、这句是千寻紧张结巴的”。
+2. **台词自证性格**：把中文场记遮住只看日文台词，依然能听出“这句是心羽说的、这句是七濑吐槽的、这句是美织紧张结巴的”。
 3. **动漫社基因在线**：主线 24 课里绝不出现与动漫社无关的朗诵会/风景写生汇报；所有日常危机（预算不够、截稿日逼近、合宿玩疯、配音笑场、器材出岔）全部长在**做动画、画社刊、逛漫画店、搞文化祭**的真实土壤里。
 
 ---
@@ -183,6 +183,6 @@
 - **心羽（`avatar-kohane.jpg` 基准）**：`Kohane, sunny energetic schoolgirl with short honey orange light chestnut bob with flipped-out ends, airy bangs, ONE tiny golden five-point star hairpin on viewer left temple, big sparkling honey amber eyes, bright joyful open smile, slight head tilt. White sailor blouse with navy sailor collar edged in two fine white stripes and navy ribbon bow at neck.`（纯浅天蓝背景）
 - **柚叶（`avatar-yuzuha.jpg` 双马尾定稿基准）**：`Yuzuha, gentle shy schoolgirl artist, soft dusty pink milk tea brown hair in two low wavy ponytails tied just below each ear with matching thin pale coral pink ribbon bows, soft bangs, rosy brown eyes, sweet tender smile. White sailor blouse with navy sailor collar edged in two fine white stripes and navy ribbon bow at neck.`（纯浅樱粉背景）
 - **七濑学姐（`avatar-nanase.jpg` 基准）**：`Nanase, confident reliable older schoolgirl club president, long straight midnight navy-black hair falling freely, side swept fringe with a slim silver barrette on viewer left, refined blue eyes, brisk friendly confident smile, small silver star badge pinned to chest. White sailor blouse with navy sailor collar edged in two fine white stripes and navy ribbon bow at neck.`（纯浅薄荷蓝背景）
-- **千寻（待生成 `avatar-chihiro.jpg` 基准）**：`Chihiro, shy introverted first-year schoolgirl animator, fluffy shoulder-length pale silver-blue / soft misty grey-blue hair with slightly long gentle bangs, ONE tiny silver film-frame or pixel hairclip on viewer right temple, large clear mint-green eyes, bashful lightly blushing expression, wearing an oversized soft cream-grey knit cardigan over white sailor blouse with navy sailor collar edged in two fine white stripes and navy ribbon bow at neck.`（纯浅薄荷灰白背景，与前三人暖橘/甜粉/深蓝完全区隔）
+- **美织（`avatar-miori.jpg` 基准）**：`Miori, very shy socially-anxious first-year schoolgirl kouhai animator, petite youthful face, fluffy shoulder-length pale silver-blue / soft misty grey-blue hair with slightly long dense wispy bangs, ONE tiny silver film-frame hairclip on viewer right temple, large clear watery mint-green eyes with timid upward glance, gentle worried eyebrows (komari-mayu), tiny flustered slightly open mouth, noticeable soft rosy cheek blush, wearing an oversized pale cream-grey knit cardigan over white sailor blouse with navy sailor collar edged in two fine white stripes.`（纯浅薄荷灰白背景，与前三人暖橘/甜粉/深蓝完全区隔）
 - **星野老师（`avatar-hoshino.jpg` 基准）**：`Hoshino, mature warm female teacher, dark brown shoulder-length hair gathered into a loose low bun behind her neck, brown eyes, calm caring smile, ivory knit cardigan over pale blue collared shirt.`（纯浅暖杏米背景）
 - **木下店长（`avatar-kinoshita.jpg` 基准）**：`Kinoshita, kind steady Japanese male manga bookstore owner about forty years old, short dark hair, unmistakable ROUND thin dark frame glasses, eyes closed in happy upside-down arcs, warm friendly smile, clean shaven, white shirt with dark navy apron.`（纯浅灰蓝背景）
