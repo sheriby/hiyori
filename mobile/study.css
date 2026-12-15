@@ -219,7 +219,7 @@
 #app .story-panel .scene-lines {
   flex: none;
   overflow: visible;
-  padding: 0 1px 12px;
+  padding: 0 1px;
   scrollbar-width: none;
 }
 #app .scene-lines .dialogline:is(.turn-0, .turn-1) {
@@ -229,10 +229,16 @@
   gap: 10px;
   width: fit-content;
   max-width: 96%;
-  margin: 13px 0;
+  margin: 12px 0;
   padding: 0;
   background: none;
   box-shadow: none;
+}
+#app .scene-lines .dialogline:is(.turn-0, .turn-1):first-child {
+  margin-top: 10px;
+}
+#app .scene-lines .dialogline:is(.turn-0, .turn-1):last-child {
+  margin-bottom: 4px;
 }
 #app .scene-lines .dialogline.same-speaker {
   margin-top: -5px;
