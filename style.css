@@ -692,8 +692,29 @@ footer {
   font-size: var(--font-size-control);
 }
 .linkbtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   padding: 4px;
+  line-height: 1;
   color: var(--accent-text, #335e9b);
+}
+button.linkbtn:has(> .icon:only-child) {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  line-height: 1;
+  vertical-align: middle;
+  border-radius: 50%;
+}
+button.linkbtn:has(> .icon:only-child) > .icon {
+  display: block;
+}
+button.linkbtn:has(> .icon:only-child):hover {
+  background: var(--accent-soft, #e5efff);
 }
 .linkbtn.on {
   color: var(--accent-text, #2e6bd8);
@@ -3364,7 +3385,8 @@ html:has(#voice-dialog[open]) {
   align-items: center;
   gap: 8px;
 }
-.detail-actions button.linkbtn {
+.detail-actions button.linkbtn,
+.detail-actions button.linkbtn:has(> .icon:only-child) {
   display: inline-grid;
   place-items: center;
   flex: none;
@@ -3569,6 +3591,16 @@ html:has(#voice-dialog[open]) {
   align-items: center;
   gap: 2px;
 }
+.term-actions button.linkbtn {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+}
+.term-actions button.linkbtn .icon {
+  width: 17px;
+  height: 17px;
+  display: block;
+}
 .term-change,
 .term-meta {
   display: block;
@@ -3581,9 +3613,6 @@ html:has(#voice-dialog[open]) {
   color: var(--subtle-text, #405879);
   line-height: 1.55;
   margin: 4px 0 2px;
-}
-.term .linkbtn {
-  padding: 4px;
 }
 .hover-kana [data-token]:not(:hover):not(.picked) rt {
   visibility: hidden;
