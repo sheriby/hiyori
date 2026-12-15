@@ -3362,10 +3362,30 @@ html:has(#voice-dialog[open]) {
 .detail-actions {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: 8px;
 }
-.detail-actions .linkbtn {
-  padding: 5px;
+.detail-actions button.linkbtn {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  margin: 0;
+  border-radius: 50%;
+  background: var(--surface-raised, #f2f2f7);
+  color: var(--subtle-text, #4a5568);
+}
+.detail-actions button.linkbtn .icon {
+  width: 16px;
+  height: 16px;
+  display: block;
+  color: currentColor;
+}
+.detail-actions button.linkbtn:hover,
+.detail-actions button.linkbtn.playing,
+.detail-actions button.linkbtn.on {
+  background: var(--accent-soft, #e5efff);
   color: var(--accent-text, #007aff);
 }
 .detail-close {
@@ -3373,7 +3393,7 @@ html:has(#voice-dialog[open]) {
   align-items: center;
   font-size: 13px;
   color: var(--accent-text, #007aff);
-  margin-left: 6px;
+  margin-left: 2px;
 }
 .detail-close-icon {
   display: none;
