@@ -10,7 +10,7 @@
 
 [English](README.md) · [安卓指南](ANDROID.md) · [资料来源](data/NOTICE.md)
 
-Hiyori 是一款面向中文母语者的本地日语学习应用。当前版本专注打磨 **[N5《星川アニメ部》第三版](docs/n5/v3/README.md)**——从五十音与 7 个独立前置专题起步，包含 8 个单元、24 课、144 节及 8 套独立单元复习（N4 / N3 / N2 正在按同一套标准重新备课，待完成后接入）。
+Hiyori 是一款面向中文母语者的本地日语学习应用。当前版本涵盖 **[N5《星川アニメ部》第三版](docs/n5/v3/README.md)** 与 **[N4《放課後、三分間の魔法。》第二版](docs/n4/v2/README.md)**——从五十音与各 7 个独立前置专题起步，每级包含 8 个单元、24 课、144 节及 8 套独立单元复习，可在顶栏（桌面端）或设置菜单（安卓端）自由切换等级（N3 / N2 正在按同一套标准重新备课，待完成后接入）。
 
 **N5 开箱即用** · 默认声线和离线词典随项目提供。无需账号，学习进度保存在本机。
 
@@ -76,4 +76,4 @@ npm start
 
 - 课程和词典使用了 OpenJLPT、Tomoshi、JMdict 等资料，授权与署名见[资料来源](data/NOTICE.md)。
 - VOICEVOX:四国めたん · VOICEVOX:雨晴はう · VOICEVOX:春日部つむぎ
-- [插画记录](assets/illustrations.md) · [N5 美术记录](assets/n5-v3-art.md) · [角色设定](docs/characters.md)
+- [插画记录](assets/illustrations.md) · [N5 美术记录](assets/n5-v3-art.md) · [N4 美术记录](assets/n4-v2-art.md) · [角色设定](docs/characters.md)

@@ -91,8 +91,9 @@ const assert = require("node:assert/strict");
     await page.waitForSelector(".option");
     assert.ok(page.url().endsWith("#quiz/word/0"));
     await page.click(".brand");
-    // Single active stage (N5): #course switcher is hidden and roadmap shows 8 N5 units + 7 pre-topics.
-    assert.equal(await page.locator("#course").isHidden(), true);
+    // Active stages (N5 + N4): #course switcher is visible and N5 roadmap shows 8 units + 7 pre-topics.
+    assert.equal(await page.locator("#course").isVisible(), true);
+    assert.equal((await page.innerText("#course")).trim(), "N5");
     await page.click(".home-progress .section-link");
     await page.waitForSelector(".lessonmap");
     assert.equal(await page.locator(".unitgroup").count(), 8);

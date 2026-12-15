@@ -76,8 +76,8 @@ function index(value: unknown, length: number) {
 }
 function validStar(id: string, limits: Catalogue) {
   if (/^x[0-9]+$/.test(id)) return true;
-  const line = /^[slp](\d+)-(\d+)$/.exec(id);
-  if (line) return index(+line[2], limits.lines[id[0]][+line[1]]);
+  const line = /^((?:n\d+-)?[slp])(\d+)-(\d+)$/.exec(id);
+  if (line) return index(+line[3], limits.lines[line[1]]?.[+line[2]]);
   return /^[wgl]\d+$/.test(id) && index(+id.slice(1), limits[id[0] as "w"|"g"|"l"]);
 }
 function validQuiz(q: unknown) {

@@ -8,19 +8,20 @@ export function lessonFiles(i, prefs = voices) {
     ...courseWords(i).map((w) => "w" + w),
     ...courseGrammar(i).map((g) => "g" + g),
     ...sceneIds(i),
-    ...PLAN[i].flatMap((_, n) => passageClips(passageId(i, n))),
+    ...(eps.length ? [] : PLAN[i].flatMap((_, n) => passageClips(passageId(i, n)))),
     ...eps.flatMap((ep, j) => ep.lines.map((_, lineIdx) => `${prefix}s${local * 6 + j}-${lineIdx}`)),
   ];
   if (pack && eps.length) {
     const unitIdx = Math.floor(local / 3);
-    if (local % 3 === 0 && pack.themes?.[unitIdx]) {
-      for (const page of pack.themes[unitIdx].pages) {
+    const theme = pack.themes?.find((t) => t.unit === unitIdx);
+    if (local % 3 === 0 && theme) {
+      for (const page of theme.pages) {
         for (const clip of page.clips || []) ids.push(clip.id);
         for (const id of Object.values(page.audioMap || {})) ids.push(id);
       }
     }
     for (const word of pack.contextual || []) {
-      if (pack.glossLesson?.[word] === local) ids.push("w" + word);
+      if (pack.glossLesson?.[word] === i) ids.push("w" + word);
     }
     for (let n = 0; n < 6; n++) {
       if (n < 4) {

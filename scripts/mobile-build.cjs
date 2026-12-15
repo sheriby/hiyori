@@ -18,6 +18,7 @@ for (const file of [
   "assets/avatar-kohane.jpg",
   "assets/avatar-yuzuha.jpg",
   "assets/avatar-nanase.jpg",
+  "assets/avatar-miori.jpg",
   "assets/avatar-hoshino.jpg",
   "assets/avatar-kinoshita.jpg",
   "assets/mark-cat.svg",
@@ -29,6 +30,7 @@ for (const file of [
   ...coverSheets,
   "assets/illustrations.md",
   "assets/n5-v3-art.md",
+  "assets/n4-v2-art.md",
 ])
   fs.cpSync(file, out + "/" + file, {
     recursive: true,
@@ -123,5 +125,7 @@ if (android) {
 #app .album.n5-cover { background-size: cover; }
 ` + Array.from({ length: 27 }, (_, i) =>
     `#app .album[data-cover="${i}"] { background-image: url("../assets/cover-${i}.jpg"); }`
+  ).join("\n") + "\n" + Array.from({ length: 27 }, (_, i) =>
+    `#app .album[data-cover="s1-${i}"] { background-image: url("../assets/cover-s1-${i}.jpg"); }`
   ).join("\n"));
 }

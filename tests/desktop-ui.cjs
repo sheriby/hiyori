@@ -34,7 +34,7 @@ const { chromium } = require("playwright");
     await page.waitForSelector(".lessonmap");
     await visit("words", ".word-list");
     assert.equal(await page.locator(".word-list .level-tag").count(), 0);
-    assert.equal(await page.locator(".scopes.single-stage").isHidden(), true);
+    assert.deepEqual(await page.locator(".scopes button").allTextContents(), ["全部等级", "N5", "N4"]);
     await page.evaluate(() => db.stars = ["w0", "s0-1", "g0", "l0"]);
     await visit("saved", ".saved-filters");
     await page.click('.saved-filters button[value="s"]');

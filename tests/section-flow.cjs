@@ -79,7 +79,7 @@ module.exports = async function sectionFlow(browser, mobile) {
   });
   await page.waitForSelector(".word-card");
   assert.deepEqual(await page.evaluate(() => passed(0)), [0]);
-  for (const i of [1, 24, 42, 60]) {
+  for (const i of [1, 24, 48, 66]) {
     await page.goto(url + "#flash/lesson/" + i);
     await page.waitForSelector(".word-card");
     await page.evaluate(i => {
@@ -87,8 +87,12 @@ module.exports = async function sectionFlow(browser, mobile) {
       render(false);
     }, i);
     await click("section-grammar");
-    if (i===1) await page.locator(".rule-slider button").last().click();
-    else assert.equal(await page.locator(".rule .panel-head").count(),
+    const isPack = await page.evaluate(i => episodes(i).length > 0, i);
+    if (isPack) {
+      if (await page.locator(".rule-slider button").count())
+        await page.locator(".rule-slider button").last().click();
+      assert.equal(await page.locator(".rule-main").count(), 1);
+    } else assert.equal(await page.locator(".rule .panel-head").count(),
       await page.evaluate(i => PLAN[i][0][1].length, i));
     await click("section-listen");
     assert.ok(await page.evaluate(i => JSON.stringify(listening.ids) ===

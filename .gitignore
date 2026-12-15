@@ -29,3 +29,4 @@ key.properties
 /data/core.js
 /data/levels.js
 /data/n5.js
+/data/*-pack.js

@@ -68,6 +68,13 @@ const range = (n) => Array.from({ length: n }, (_, i) => i),
 // Stable, cumulative indexes keep earlier bookmarks and lesson numbers intact.
 const STAGES = ["N5", "N4", "N3", "N2"];
 const loadedLevels = new Set([0]);
+const packMounted = new Set();
+function coursePacks() {
+  return typeof COURSE_PACKS !== "undefined" ? COURSE_PACKS : {};
+}
+function packForStage(s) {
+  return coursePacks()[s] || null;
+}
 const spellings = N5_WORDS.map(row => row[0]);
 const lessonLengths = N5_LESSONS.map(row => row[3].length);
 const offsets = [{ w: 0, g: 0, l: 0, c: 0, voice: 0 }];
@@ -82,15 +89,32 @@ for (const [index, level] of levelData.entries()) {
   const s = index + 1;
   const off = { voice: [1000, 2000, 5000][index] };
   offsets.push(off);
+  const pack = packForStage(s);
+  const authored = !!(pack && pack.catalog);
+  if (authored) packMounted.add(s);
   spellings.push(...level.spellings);
-  lessonLengths.push(...level.lines);
-  const sizes = { w: level.spellings.length, g: level.grammar, l: level.lines.length, c: level.gaps };
+  lessonLengths.push(...(authored ? pack.catalog.map(row => row[3].length) : level.lines));
+  const sizes = {
+    w: level.spellings.length,
+    g: level.grammar,
+    l: authored ? pack.catalog.length : level.lines.length,
+    c: level.gaps,
+  };
   for (const [key, size] of Object.entries(sizes)) {
     off[key] = tables[key].length;
     owners[key].push(...Array(size).fill(s));
-    tables[key].push(...Array(size).fill(null));
+    if (authored && key === "l") {
+      tables.l.push(...pack.catalog.map(([zh, jp, gi, ...rest]) => [zh, jp, off.g + gi, ...rest]));
+    } else {
+      tables[key].push(...Array(size).fill(null));
+    }
   }
-  for (const key of ["cues", "listen"]) tables[key].push(...Array(sizes.l).fill(null));
+  if (authored) {
+    tables.cues.push(...pack.cues);
+    tables.listen.push(...pack.listen);
+  } else {
+    for (const key of ["cues", "listen"]) tables[key].push(...Array(sizes.l).fill(null));
+  }
 }
 function loadLevel(s) {
   const level = levelData[s - 1];
@@ -101,10 +125,12 @@ function loadLevel(s) {
   };
   fill("w", off.w, words.map((row, i) => [level.spellings[i], ...row]));
   fill("g", off.g, grammar);
-  fill("l", off.l, lessons.map(([zh, jp, gi, ...rest]) => [zh, jp, off.g + gi, ...rest]));
   fill("c", off.c, gaps.map(([stem, opts, gi]) => [stem, opts, gi + off.g]));
-  fill("cues", off.l, cues);
-  fill("listen", off.l, listen);
+  if (!packMounted.has(s)) {
+    fill("l", off.l, lessons.map(([zh, jp, gi, ...rest]) => [zh, jp, off.g + gi, ...rest]));
+    fill("cues", off.l, cues);
+    fill("listen", off.l, listen);
+  }
   loadedLevels.add(s);
 }
 function releaseLevels(current) {
@@ -115,8 +141,10 @@ function releaseLevels(current) {
     tables.w.fill(null, off.w, off.w + level.spellings.length);
     tables.g.fill(null, off.g, off.g + level.grammar);
     tables.c.fill(null, off.c, off.c + level.gaps);
-    for (const key of ["l", "cues", "listen"])
-      tables[key].fill(null, off.l, off.l + level.lines.length);
+    if (!packMounted.has(s)) {
+      for (const key of ["l", "cues", "listen"])
+        tables[key].fill(null, off.l, off.l + level.lines.length);
+    }
     loadedLevels.delete(s);
   }
 }
@@ -142,14 +170,62 @@ const extraIds = ADDITIONS.map(([s, w, r, zh], i) => {
   extraVoices.set(id, 8000 + i);
   return id;
 });
+for (const s of packMounted) {
+  const pack = packForStage(s);
+  const off = offsets[s];
+  const oldLen = levelData[s - 1].lines.length;
+  const baseW = pack.baseWordCount ?? levelData[s - 1].spellings.length;
+  const packExtraIds = (pack.extraWords || []).map(({ slot, row }) => {
+    const id = WORDS.length;
+    spellings.push(row[0]);
+    WORDS.push(row);
+    owners.w.push(s);
+    extraVoices.set(id, slot);
+    return id;
+  });
+  const toGlobalW = (w) => (w < baseW ? off.w + w : packExtraIds[w - baseW]);
+  const toGlobalG = (g) => (g == null ? null : off.g + g);
+  pack.contextual = (pack.contextual || []).map(toGlobalW);
+  if (pack.glossLesson) {
+    pack.glossLesson = Object.fromEntries(
+      Object.entries(pack.glossLesson).map(([k, v]) => [toGlobalW(+k), off.l + v]),
+    );
+  }
+  for (const story of pack.stories || []) {
+    for (const line of story.lines || []) {
+      if (line[2] && Object.keys(line[2]).length) {
+        line[2] = Object.fromEntries(
+          Object.entries(line[2]).map(([k, v]) => [toGlobalW(+k), v]),
+        );
+      }
+    }
+    if (story.grammar) story.grammar = story.grammar.map(toGlobalG);
+    for (const rule of story.rules || []) {
+      if (rule.g != null) rule.g = toGlobalG(rule.g);
+    }
+  }
+  if (pack.plan) {
+    const mappedPlan = pack.plan.map((groups) =>
+      groups.map(([ws, gs]) => [ws.map(toGlobalW), gs.map(toGlobalG)]),
+    );
+    PLAN.splice(off.l, oldLen, ...mappedPlan);
+    const delta = mappedPlan.length - oldLen;
+    for (const rows of [
+      typeof FOCUS !== "undefined" ? FOCUS : null,
+      typeof PAIRS !== "undefined" ? PAIRS : null,
+      typeof RECALL !== "undefined" ? RECALL : null,
+    ]) {
+      if (rows) rows.splice(off.l, oldLen, ...Array(mappedPlan.length).fill(null));
+    }
+    if (delta && typeof RECALL !== "undefined") {
+      for (const row of RECALL) {
+        if (row && row[0] >= off.l + oldLen) row[0] += delta;
+      }
+    }
+  }
+}
 const ACTIVE_STAGES = typeof HIYORI_META !== "undefined" ? HIYORI_META.activeStages : ["N5"];
-const stages = typeof HIYORI_META !== "undefined" ? HIYORI_META.stageTitles : ["星川动漫社", "生活会话", "校园短片", "动画工作室"];
-function coursePacks() {
-  return typeof COURSE_PACKS !== "undefined" ? COURSE_PACKS : {};
-}
-function packForStage(s) {
-  return coursePacks()[s] || null;
-}
+const stages = typeof HIYORI_META !== "undefined" ? HIYORI_META.stageTitles : ["星川动漫社", "放学后三分钟", "校园短片", "动画工作室"];
 function packForLesson(i) {
   const s = owners.l[i];
   return s == null ? null : packForStage(s);
@@ -201,11 +277,16 @@ const kindOf = {
   line: "l",
   focus: "l",
 };
+const storyLines = { s: STORIES.map(scene => scene.lines.length) };
+for (const p of Object.values(coursePacks())) {
+  if (p?.prefix && p.stories?.length)
+    storyLines[p.prefix + "s"] = p.stories.map(scene => scene.lines.length);
+}
 const progressLimits = {
   w: WORDS.length, g: GRAMMAR.length, l: LESSONS.length,
   sections: PLAN.map((rows, i) => Math.max(rows.length, episodes(i).length)),
   lines: {
-    s: STORIES.map(scene => scene.lines.length),
+    ...storyLines,
     p: PASSAGES.map(rows => rows.length),
     l: lessonLengths,
   },
@@ -312,8 +393,17 @@ function groupHead(i, n, tools = "") {
     "</div>"
   );
 }
-const passageId = (i, n) =>
-  PLAN.slice(0, i).reduce((count, a) => count + a.length, 0) + n;
+const stagePassageBase = [0];
+for (let s = 1; s < STAGES.length; s++) {
+  const prevLessons = s === 1 ? N5_LESSONS.length : levelData[s - 2].lines.length;
+  const prevGroups = [4, 4, 6, 7][s - 1];
+  stagePassageBase[s] = stagePassageBase[s - 1] + prevLessons * prevGroups;
+}
+const passageId = (i, n) => {
+  const s = owners.l[i];
+  const groups = [4, 4, 6, 7][s];
+  return stagePassageBase[s] + localId("l", i) * groups + n;
+};
 const passageClips = (k) => PASSAGES[k].map((_, j) => "p" + k + "-" + j);
 const isDialogue = (k) => PASSAGES[k].every(([jp]) => jp.startsWith("「"));
 const extensionWords = new Map(STORIES.flatMap(s => (s.extensions || []).map(w => [w.id,w])));
@@ -326,6 +416,26 @@ function extensionExample(entry) {
   return `<div class="usage extension-example">
     <div lang="ja">${passageText(jp,[WORDS[entry.id][0]])}${aud("extra-"+entry.id,"播放用例")}</div>
     <small>${esc(zh)}</small><p>${mixedText(entry.usage)}</p></div>`;
+}
+function sectionExample(i, n, id) {
+  const scenes = episodes(i);
+  if (scenes.length) {
+    const scene = scenes[n];
+    const j = scene?.lines?.findIndex((row) => row[2]?.[id]) ?? -1;
+    if (j >= 0) {
+      const [jp, zh] = scene.lines[j];
+      return (
+        '<div class="usage"><div lang="ja">' +
+        passageText(jp) +
+        aud(storyClipId(6 * i + n, j), "重听原句") +
+        "</div><small>" +
+        esc(zh) +
+        "</small></div>"
+      );
+    }
+    return storyExample(id);
+  }
+  return passageExample(passageId(i, n), id);
 }
 function passageExample(k, id) {
   const entry = MAIN_SCENES[k]?.extensions?.find(w => w.id === id);
@@ -684,7 +794,7 @@ function groupPage(i) {
     '%"></i></div><div class="panel above">';
   const id = ids[b.pos];
   return header + label + wordCard(id, b.flip, "learn", () =>
-    passageExample(passageId(i, n), id) || wordScene(id, i) || exampleFor(id, gs),
+    sectionExample(i, n, id) || wordScene(id, i) || exampleFor(id, gs),
     episodes(i)[n]?.extensions?.find(w => w.id === id),
   ) + "</div></div>";
 }
@@ -992,12 +1102,13 @@ function routeList(s, visible) {
       const ids = inStage("l", s).slice(n * 3, n * 3 + 3).filter(i => visible.has(i));
       if (!ids.length) return "";
       const pack = packForStage(s);
-      const theme = pack?.themes?.[n] || null;
+      const themeIdx = pack?.themes ? pack.themes.findIndex((t) => t.unit === n) : -1;
+      const theme = themeIdx >= 0 ? pack.themes[themeIdx] : null;
       const themeKey = theme ? theme.storageId || theme.id : "";
-      const themeHref = s === 0 ? "topic/" + n : "topic/" + STAGES[s] + "/" + n;
+      const themeHref = s === 0 ? "topic/" + themeIdx : "topic/" + STAGES[s] + "/" + themeIdx;
       const themeCard = theme
         ? link(
-            `<span>${doneTopics.has(themeKey) ? icon("check") : icon("book")}<span class="topic-entry-text">专题 ${pad(n + 1)}：${esc(theme.title)}</span></span><span class="push"></span>${doneTopics.has(themeKey) ? "<small>已学 · 回看</small>" : ""}${icon("chev")}`,
+            `<span>${doneTopics.has(themeKey) ? icon("check") : icon("book")}<span class="topic-entry-text">专题 ${pad(themeIdx + 1)}：${esc(theme.title)}</span></span><span class="push"></span>${doneTopics.has(themeKey) ? "<small>已学 · 回看</small>" : ""}${icon("chev")}`,
             themeHref,
             "unit-topic",
           )
@@ -1007,8 +1118,9 @@ function routeList(s, visible) {
         STAGES[s] +
         " · " +
         pad(n + 1) +
-        "</small>" +
-        name +
+        '</small><span class="unit-title">' +
+        esc(name) +
+        "</span>" +
         link(
           "单元复习",
           "quiz/unit/" + (offsets[s].l + n * 3),
@@ -1241,7 +1353,10 @@ function packRecording(clip) {
   if (match) {
     const [, type, k, j] = match;
     if (type === "p" && MAIN_SCENES[k]) clip = "s" + (Math.floor(k / 4) * 6 + (k % 4)) + "-" + j;
-    if (type === "l" && N5_LESSONS[k]) clip = "s" + (k * 6) + "-" + j;
+    if (type === "l") {
+      const lp = packForLesson(+k);
+      if (lp) clip = (lp.prefix || "") + "s" + (packLocalLesson(+k) * 6) + "-" + j;
+    }
   }
   for (const p of Object.values(coursePacks())) {
     if (p?.audio?.[clip]) return p.audio[clip];
@@ -1748,12 +1863,16 @@ function toggleAudio(
     audio.play().catch(fail);
     if (!preview && /^[pls]/.test(id)) {
       clearTimeout(warmTimer);
-      const track =
-        listening
-          ? listening.ids
-          : ids.length === 1 && id.startsWith("s")
-            ? storyClips(+id.slice(1).split("-")[0])
-            : ids;
+      let track = ids;
+      if (listening) track = listening.ids;
+      else if (ids.length === 1) {
+        const sm = /^((?:n\d+-)?)s(\d+)-/.exec(id);
+        if (sm) {
+          const p = Object.values(coursePacks()).find((pk) => (pk.prefix || "") === sm[1]);
+          const st = p?.stories?.[+sm[2]];
+          if (st) track = st.lines.map((_, j) => sm[1] + "s" + sm[2] + "-" + j);
+        }
+      }
       const pos = track?.indexOf(id) ?? -1;
       if (pos >= 0 && track.length > 1) warmClips(track.slice(pos + 1));
     }
@@ -1766,7 +1885,9 @@ const previewClips = (i) =>
 const sceneIds = (i) => LESSONS[i][3].map((_, j) => "l" + i + "-" + j);
 const lessonWords = [
   ...N5_LESSONS.map((_,i)=>courseWords(i)),
-  ...n4LessonMeta.map(([, ids]) => ids.map((id) => id + offsets[1].w)),
+  ...(packMounted.has(1)
+    ? inStage("l", 1).map((i) => courseWords(i))
+    : n4LessonMeta.map(([, ids]) => ids.map((id) => id + offsets[1].w))),
   ...LINKED.map((ids) => ids.map((i) => (i >= 4741 ? extraIds[i - 4741] : i))),
 ];
 const firstWords = [...new Set(lessonWords.flat())];
@@ -1931,7 +2052,7 @@ function home() {
   return `<div class="dashboard">
     <div class="home-main">
       <section class="hero"><div class="hero-copy">
-        <div class="eyebrow"><span class="tag">${icon("book")}${unitName(i)} · ${chapters[stage][Math.floor(localId("l", i) / 3)]}</span></div>
+        <div class="eyebrow"><span class="tag">${icon("book")}<span>${unitName(i)} · ${chapters[stage][Math.floor(localId("l", i) / 3)]}</span></span></div>
         <h1 lang="ja" class="${plain(unit[1]).length > 8 ? "long" : ""}">${passageText(unit[1])}</h1>
         <p class="hero-sub">${unit[0]}</p>
         <div class="lesson-completion"><span>已完成 ${n} / ${total} 节</span><div class="progressbar"><i style="width:${(n / total) * 100}%"></i></div></div>
@@ -2225,7 +2346,24 @@ function episodes(i) {
   const local = packLocalLesson(i);
   return pack.stories.slice(6 * local, 6 * local + 6);
 }
-const storyClips = (n) => STORIES[n].lines.map((_, j) => `s${n}-${j}`);
+function storyRef(n) {
+  const i = Math.floor(n / 6), sec = n % 6;
+  const pack = packForLesson(i);
+  if (!pack?.stories?.length) return null;
+  const local = packLocalLesson(i);
+  const localStory = 6 * local + sec;
+  const story = pack.stories[localStory];
+  if (!story) return null;
+  return { pack, i, sec, local, localStory, prefix: pack.prefix || "", story };
+}
+function storyClipId(n, j) {
+  const ref = storyRef(n);
+  return ref ? ref.prefix + "s" + ref.localStory + "-" + j : "s" + n + "-" + j;
+}
+function storyClips(n) {
+  const ref = storyRef(n);
+  return ref ? ref.story.lines.map((_, j) => ref.prefix + "s" + ref.localStory + "-" + j) : [];
+}
 const storyNames = ["心羽", "柚叶"];
 function speakerLabel(story, j) {
   if (story.reading) return pad(j + 1);
@@ -2370,7 +2508,7 @@ function spokenPair(i) {
 }
 function openStudyTool(tool, n) {
   stopSound();
-  const scene = STORIES[n],
+  const scene = storyRef(n)?.story,
     title = { spoken: "口语对照", reply: "接话练习", tips: "学习提示" }[tool];
   const content =
     tool === "spoken"
@@ -2392,26 +2530,31 @@ studyDialog.onclick = (e) => {
   if (e.target === studyDialog) studyDialog.close();
 };
 function replyPractice(n) {
-  const prompt = STORIES[n].reply;
+  const scene = storyRef(n)?.story;
+  const prompt = scene?.reply;
   if (!prompt) return "";
   const display = (jp) => "<span>" + passageText(jp, [], showRuby) + "</span>";
   const [j, task] = prompt,
-    lines = STORIES[n].lines;
-  const role = STORIES[n].roles?.[j + 1] || storyNames[(j + 1) % 2];
+    lines = scene.lines;
+  const role = scene.roles?.[j + 1] || storyNames[(j + 1) % 2];
   return `<div class="scene-reply">
-    <p>${esc(STORIES[n].cue ? "你是" + role + "，" + STORIES[n].cue : task)}</p><p lang="ja">${display(lines[j][0])}${aud("s" + n + "-" + j, "听对方说")}</p>
-    <details><summary>参考回答</summary><p lang="ja">${display(lines[j + 1][0])}${aud("s" + n + "-" + (j + 1), "听参考回答")}</p><small>${esc(lines[j + 1][1])}</small></details></div>`;
+    <p>${esc(scene.cue ? "你是" + role + "，" + scene.cue : task)}</p><p lang="ja">${display(lines[j][0])}${aud(storyClipId(n, j), "听对方说")}</p>
+    <details><summary>参考回答</summary><p lang="ja">${display(lines[j + 1][0])}${aud(storyClipId(n, j + 1), "听参考回答")}</p><small>${esc(lines[j + 1][1])}</small></details></div>`;
 }
 let storyIndex;
 function storyWords() {
   if (storyIndex) return storyIndex;
   storyIndex = new Map();
-  STORIES.forEach(({ lines }, s) =>
-    lines.forEach(([, , hits], j) => {
-      for (const id of Object.keys(hits || {}))
-        if (!storyIndex.has(+id)) storyIndex.set(+id, [s, j]);
-    }),
-  );
+  for (const pack of Object.values(coursePacks())) {
+    if (!pack?.stories?.length) continue;
+    const baseS = (offsets[pack.stage]?.l || 0) * 6;
+    pack.stories.forEach(({ lines }, localS) =>
+      lines.forEach(([, , hits], j) => {
+        for (const id of Object.keys(hits || {}))
+          if (!storyIndex.has(+id)) storyIndex.set(+id, [baseS + localS, j]);
+      }),
+    );
+  }
   return storyIndex;
 }
 function storyExample(id) {
@@ -2419,17 +2562,18 @@ function storyExample(id) {
   return source ? storyFeedback({ source }) : "";
 }
 function storyGloss(n) {
-  const { lines } = STORIES[n];
+  const story = storyRef(n).story;
+  const { lines } = story;
   const ids = new Set(
     lines.flatMap(([, , hits]) => Object.keys(hits || {}).map(Number)),
   );
-  if (!STORIES[n].tasks && n >= 6)
+  if (!story.tasks && n >= 6)
     for (const w of courseWords(Math.floor(n / 6))) {
       const word = WORDS[w][0];
       if (word.length >= 2 && lines.some(([jp]) => plain(jp).includes(word)))
         ids.add(w);
     }
-  if (!STORIES[n].tasks && n >= 6 && ids.size < 6) {
+  if (!story.tasks && n >= 6 && ids.size < 6) {
     for (const [w] of storyWords()) {
       const word = WORDS[w][0];
       if (word.length >= 2 && lines.some(([jp]) => plain(jp).includes(word)))
@@ -2519,10 +2663,11 @@ const extrasMap = new Map(
 );
 let chosenLine = null;
 function parseLine(s, j) {
-  const tokens = STORIES[s].tasks
-    ? studyTokens(plain(STORIES[s].lines[j][0])).map(({t,b,p}) => [t,b,p])
+  const story = storyRef(s).story;
+  const tokens = story.tasks || s >= N5_INDEX.lines.length
+    ? studyTokens(plain(story.lines[j][0])).map(({t,b,p}) => [t,b,p])
     : N5_INDEX.lines[s][j].map((key) => N5_INDEX.tokens[key]);
-  const hits = STORIES[s].lines[j][2] || {};
+  const hits = story.lines[j][2] || {};
   return tokens.map(([t, b, p], k) => {
     const note = Hiyori.explain(tokens, k);
     const id = Object.keys(hits).find((w) => hits[w] === t);
@@ -2572,7 +2717,7 @@ function parseLine(s, j) {
   });
 }
 function sentenceHTML(s, j) {
-  const story = STORIES[s];
+  const story = storyRef(s).story;
   return passageText(
     story.lines[j][0],
     [story.focus || []].flat(),
@@ -2586,7 +2731,7 @@ function inspectLine(j, k = -1) {
   const list = app.querySelector(".scene-lines[data-scene]");
   if (!list?.children[j]) return;
   const s = +list.dataset.scene,
-    story = STORIES[s],
+    story = storyRef(s).story,
     line = list.children[j],
     panel = app.querySelector(".detail-pane"),
     gloss = app.querySelector(".glossary");
@@ -2601,7 +2746,7 @@ function inspectLine(j, k = -1) {
     .querySelectorAll('[data-token="' + k + '"]')
     .forEach((x) => x.classList.add("picked"));
   const [jp, zh] = story.lines[j],
-    clip = "s" + s + "-" + j;
+    clip = storyClipId(s, j);
   const rows = parseLine(s, j)
     .map(({ t, b, p, w, note, lesson, timing, change }, idx) => {
       if (p === "标点") return "";
@@ -2648,7 +2793,7 @@ app.addEventListener("click", (e) => {
 function storyReader(n, sectionAction = "") {
   const i = Math.floor(n / 6),
     local = n % 6;
-  const story = STORIES[n],
+  const story = storyRef(n).story,
     ids = storyClips(n);
 
   const nav = sectionAction ? "" : storyNav(i, local, false);
@@ -2657,7 +2802,7 @@ function storyReader(n, sectionAction = "") {
     (local ? link("上一篇", route + "/" + i + "/" + (local - 1)) : "") +
       (local < 5
         ? link(
-            esc(STORIES[n + 1].label) + icon("arrow"),
+            "<span>" + esc(storyRef(n + 1).story.label) + "</span>" + icon("arrow"),
             route + "/" + i + "/" + (local + 1),
             "btn primary",
           )
@@ -2874,8 +3019,8 @@ function storyFeedback(q) {
   if (q.transcript) return q.transcript.map(([jp,zh]) =>
     `<div class="usage"><div lang="ja">${passageText(jp)}</div><small>${esc(zh)}</small></div>`).join("");
   const [s, j] = q.source,
-    [jp, zh] = STORIES[s].lines[j];
-  return `<div class="usage"><div lang="ja">${passageText(jp)}${aud("s" + s + "-" + j, "重听原句")}</div><small>${zh}</small></div>`;
+    [jp, zh] = storyRef(s).story.lines[j];
+  return `<div class="usage"><div lang="ja">${passageText(jp)}${aud(storyClipId(s, j), "重听原句")}</div><small>${zh}</small></div>`;
 }
 
 function listenExtras(panel, j) {
@@ -2932,7 +3077,7 @@ app.addEventListener("submit", (e) => {
 function listeningPlayer(i, n, session) {
   const local = n;
   n += i * 6;
-  const story = STORIES[n];
+  const story = storyRef(n)?.story;
   const k = session && !story ? passageId(i, local) : null;
   const lines = story?.lines ?? (k != null ? PASSAGES[k] : LESSONS[i][3]);
   const start = session ? session.sentence : +location.hash.split("/")[3];
@@ -2952,7 +3097,7 @@ function listeningPlayer(i, n, session) {
     ? `<div class="actions section-next">${btn("回看精讲", "section-grammar")}${btn((reply ? "接话练习" : "本节测验") + icon("arrow"), reply ? "section-reply" : "start-section", "primary")}</div>`
     : story && local < 5
       ? link(
-          esc(STORIES[n + 1].label) + icon("arrow"),
+          "<span>" + esc(storyRef(n + 1).story.label) + "</span>" + icon("arrow"),
           "listen/" + i + "/" + (local + 1),
           "btn primary",
         )
@@ -3112,7 +3257,7 @@ function reader(i, blind) {
 function wordScene(id, preferred) {
   const entry = extensionFor(id,preferred);
   if (entry) return extensionExample(entry);
-  if (owners.w[id] === 0 && storyWords().has(id)) return storyExample(id);
+  if (packForStage(owners.w[id])?.stories && storyWords().has(id)) return storyExample(id);
   const i = lessonWords[preferred]?.includes(id)
     ? preferred
     : lessonWords.findIndex((row) => row.includes(id));
@@ -4102,11 +4247,16 @@ function savedPage() {
         const [jp, zh] = key[0] === "p" ? PASSAGES[i][j] : LESSONS[i][3][j];
         return `<div class="listrow"><div><strong>${passageText(jp)}</strong><small class="reading">${esc(zh)}</small></div><span class="push"></span>${aud(key)}${star(key)}</div>`;
       }
-      if (key.startsWith("s")) {
-        const [s, j] = key.slice(1).split("-").map(Number);
-        const item = STORIES[s]?.lines[j];
+      const storyMatch = /^((?:n\d+-)?)s(\d+)-(\d+)$/.exec(key);
+      if (storyMatch) {
+        const [, pref, sStr, jStr] = storyMatch;
+        const s = +sStr, j = +jStr;
+        const pack = Object.values(coursePacks()).find((p) => (p.prefix || "") === pref);
+        const st = pack?.stories?.[s];
+        const item = st?.lines[j];
         if (!item) return "";
-        return `<div class="listrow">${link('<small class="tiny">N5 · ' + pad(Math.floor(s / 6) + 1) + " · " + STORIES[s].label + "</small><strong>" + passageText(item[0], [], false) + '</strong><small class="reading">' + esc(item[1]) + "</small>", "listen/" + Math.floor(s / 6) + "/" + (s % 6) + "/" + j, "")}<span class="push"></span>${aud(key)}${star(key)}</div>`;
+        const globalLesson = (offsets[pack.stage]?.l || 0) + Math.floor(s / 6);
+        return `<div class="listrow">${link('<small class="tiny">' + pack.level + ' · ' + pad(Math.floor(s / 6) + 1) + " · " + st.label + "</small><strong>" + passageText(item[0], [], false) + '</strong><small class="reading">' + esc(item[1]) + "</small>", "listen/" + globalLesson + "/" + (s % 6) + "/" + j, "")}<span class="push"></span>${aud(key)}${star(key)}</div>`;
       }
       const t = key[0],
         i = Number(key.slice(1)),
@@ -4663,6 +4813,7 @@ document.addEventListener("click", (e) => {
         ![
           "home",
           "lessons",
+          "topics",
           "grammar",
           "words",
           "practice",

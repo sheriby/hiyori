@@ -1605,6 +1605,16 @@ button.linkbtn[data-do^="audio:"].playing {
 .unitgroup h3 small {
   color: var(--blue);
   font: 600 13px var(--mono);
+  flex: none;
+  white-space: nowrap;
+}
+.unitgroup h3 .unit-title {
+  min-width: 0;
+  line-height: 1.35;
+}
+.unitgroup h3 .unit-review {
+  flex: none;
+  white-space: nowrap;
 }
 .unitgroup {
   padding: 16px 22px;

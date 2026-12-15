@@ -87,11 +87,12 @@ const StudyPack = (() => {
     const local = localIndex(i);
     const prefix = pack?.prefix || "";
     const unit = Math.floor(local / 3);
-    const theme = pack?.themes?.[unit];
-    const topicHref = pack && pack.stage > 0 ? `topic/${pack.level}/${unit}` : "topic/" + unit;
+    const themeIdx = pack?.themes ? pack.themes.findIndex((t) => t.unit === unit) : -1;
+    const theme = themeIdx >= 0 ? pack.themes[themeIdx] : null;
+    const topicHref = pack && pack.stage > 0 ? `topic/${pack.level}/${themeIdx}` : "topic/" + themeIdx;
     const themeLink =
       k === 0 && theme
-        ? `<div class="theme-backlink">${link("回看专题 " + pad(unit + 1) + " · " + theme.title + icon("chev"), topicHref, "section-link")}</div>`
+        ? `<div class="theme-backlink">${link("回看专题 " + pad(themeIdx + 1) + " · " + theme.title + icon("chev"), topicHref, "section-link")}</div>`
         : "";
     const warmup = pack?.warmup || [];
     const body = `<section class="lesson-rule">
@@ -360,6 +361,19 @@ const StudyPack = (() => {
       [/敬体.*普通形/, "敬体简体"],
       [/句中接续/, "简体接续"],
       [/比较句/, "比较句"],
+      [/意向形/, "意向形"],
+      [/补助动词/, "て补助动词"],
+      [/可能形/, "可能形"],
+      [/条件四兄弟/, "条件四兄弟"],
+      [/时间边界/, "时间边界"],
+      [/恩惠流向/, "授受流向"],
+      [/ていく.*てくる/, "ていく・くる"],
+      [/そうだ/, "そうだ"],
+      [/ようだ.*らしい/, "推测阶梯"],
+      [/被动.*使役/, "被动使役"],
+      [/命令形/, "命令禁止"],
+      [/尊敬语.*自谦语/, "尊谦对照"],
+      [/内外关系/, "内外敬语"],
     ];
     for (const [re, label] of map) if (re.test(clean)) return label;
     return clean.length <= 4 ? clean : "第" + (idx + 1) + "节";

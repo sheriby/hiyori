@@ -22,7 +22,7 @@ function parseArgs(argv) {
     if (argv[i] === "--dir") dir = argv[++i];
     else if (argv[i] === "--level") {
       const lv = String(argv[++i] || "n5").toLowerCase();
-      dir = lv === "n5" ? "docs/n5/v3" : `docs/${lv}/v1`;
+      dir = meta.levelSources?.[lv.toUpperCase()] || (lv === "n5" ? "docs/n5/v3" : `docs/${lv}/v1`);
     } else if (argv[i].startsWith("--force-words=")) {
       force = argv[i].slice(14).split(",").filter(Boolean);
     }

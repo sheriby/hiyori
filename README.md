@@ -10,7 +10,7 @@
 
 [简体中文](README_CN.md) · [Android guide](ANDROID.md) · [Data credits](data/NOTICE.md)
 
-Hiyori is a local-first Japanese learning app for Chinese speakers. This release focuses on **[N5 "Hoshikawa Anime Club" v3](docs/n5/v3/README.md)** — starting from kana and 7 standalone pre-unit topic guides, spanning 8 units, 24 lessons, 144 sections, and 8 standalone unit reviews (N4, N3, and N2 are being re-authored on the same standard and are hidden from the UI until ready).
+Hiyori is a local-first Japanese learning app for Chinese speakers. This release ships **[N5 "Hoshikawa Anime Club" v3](docs/n5/v3/README.md)** and **[N4 "Three Minutes of Magic After School" v2](docs/n4/v2/README.md)** — starting from kana and 7 standalone pre-unit topic guides per level, each spanning 8 units, 24 lessons, 144 sections, and 8 standalone unit reviews, with a stage switcher in the desktop header and Android menu (N3 and N2 are being re-authored on the same standard and stay hidden until ready).
 
 **N5 works out of the box.** The default voices and offline dictionary are included. No account is required.
 
@@ -76,4 +76,4 @@ Original source code is licensed under [Apache-2.0](LICENSE). Course data, dicti
 
 - Course and dictionary data include material from OpenJLPT, Tomoshi and JMdict. See [data notices](data/NOTICE.md) for attribution and licenses.
 - VOICEVOX:四国めたん · VOICEVOX:雨晴はう · VOICEVOX:春日部つむぎ
-- [Illustrations](assets/illustrations.md) · [N5 v3 art notes](assets/n5-v3-art.md) · [Characters](docs/characters.md)
+- [Illustrations](assets/illustrations.md) · [N5 v3 art notes](assets/n5-v3-art.md) · [N4 v2 art notes](assets/n4-v2-art.md) · [Characters](docs/characters.md)

@@ -267,6 +267,12 @@ function buildLevelPack(dir) {
   );
   const warmup = themes[0]?.pages[0]?.blocks.find((b) => b.type === "table")?.rows.slice(1) || [];
 
+  const extraBase = 10000 + stage * 1000;
+  const packExtraWords = extra.map(({ id, jp, kana, zh }) => ({
+    slot: extraBase + Number(id.slice(1)) - 1,
+    row: [jp, kana, zh],
+  }));
+
   const pack = {
     level: manifest.level,
     stage,
@@ -285,6 +291,16 @@ function buildLevelPack(dir) {
     contextual,
     glossLesson,
     warmup,
+    ...(stage > 0
+      ? {
+          baseWordCount: words.length,
+          extraWords: packExtraWords,
+          plan,
+          catalog,
+          cues,
+          listen,
+        }
+      : {}),
   };
 
   return {

@@ -55,7 +55,7 @@ const assert = require("node:assert/strict");
     assert.deepEqual(result.saved, [true, true, true]);
     await page.reload();
     assert.deepEqual(await page.evaluate(() => JSON.parse(JSON.stringify(db.review[1]))), JSON.parse(result.row));
-    assert.equal(await page.evaluate(() => Object.keys(db.skills.hear).length), 4936);
+    assert.equal(await page.evaluate(() => Object.keys(db.skills.hear).length), 4950);
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

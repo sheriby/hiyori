@@ -163,6 +163,7 @@ export function layout() {
       const id = pack.covers.lessons[typeof packLocalLesson === "function" ? packLocalLesson(lesson) : lesson];
       cover.classList.add("n5-cover");
       if (ANDROID_ART && pack.stage === 0 && id < 27) cover.dataset.cover = id;
+      else if (ANDROID_ART && pack.stage === 1 && id < 27) cover.dataset.cover = "s1-" + id;
       else cover.style.cssText = coverStyle(id, pack.covers);
     } else if (art) {
       cover.classList.add("illustrated");

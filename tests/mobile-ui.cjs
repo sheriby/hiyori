@@ -48,7 +48,7 @@ const { lookup } = require("../scripts/voice-data.cjs");
     const files = await page.evaluate(() =>
       LESSONS.map((_, i) => manifest.lessonFiles(i)),
     );
-    assert.equal(files.length, 78);
+    assert.equal(files.length, 84);
     for (const clips of files)
       for (const file of clips)
         assert.ok(lookup(file.split("/").pop().slice(0, -4)), file);
@@ -436,7 +436,7 @@ const { lookup } = require("../scripts/voice-data.cjs");
     assert.equal(covers.size, 24);
     await require("./section-flow.cjs")(browser, true);
     assert.deepEqual(errors, []);
-    console.log("Mobile layout, lookup and 78 audio manifests OK");
+    console.log("Mobile layout, lookup and 84 audio manifests OK");
   } finally {
     await browser.close();
   }

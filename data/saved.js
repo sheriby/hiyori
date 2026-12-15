@@ -12,7 +12,7 @@ const savedFilters = (() => {
     const counts = new Map([["", rows.length]]);
     for (const row of rows) {
       const key = row.querySelector('[data-do^="star:"]').dataset.do.split(":")[1];
-      const group = key[0] === "x" ? "w" : key[0];
+      const group = key[0] === "x" ? "w" : /^n\d+-s/.test(key) ? "s" : key[0];
       row.dataset.group = group;
       const level = row.querySelector(".tiny");
       if (level && group !== "s") {
