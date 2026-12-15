@@ -912,13 +912,13 @@ function parseWordsMatrix(wordsText, extraSeedText = null, expectedSections = 96
     const cols = m[2].split("|").map((s) => s.trim());
     // Standard 4-col matrix: [课节, title/cards, words(W/X), gloss/notes(, optional grammar G/A)]
     const dataCols = cols.slice(1);
-    const wordsCol = dataCols.find((c) => /[WX]\d{3}/.test(c)) || "";
+    const wordsCol = dataCols.find((c) => /[WX]\d{3,4}/.test(c)) || "";
     const wordsIdx = dataCols.indexOf(wordsCol);
     const glossCol = wordsIdx >= 0 && dataCols[wordsIdx + 1] ? dataCols[wordsIdx + 1] : "";
     const grammarCol = dataCols.find((c) => /\b[GA]\d+\b/.test(c)) || "";
     sections.set(key, {
-      words: wordsCol.match(/[WX]\d{3}/g) || [],
-      gloss: glossCol.match(/[WX]\d{3}/g) || [],
+      words: wordsCol.match(/[WX]\d{3,4}/g) || [],
+      gloss: glossCol.match(/[WX]\d{3,4}/g) || [],
       grammar: grammarCol.match(/[GA]\d+/g) || [],
     });
   }

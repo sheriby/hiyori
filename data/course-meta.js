@@ -1,8 +1,9 @@
 // Single source of truth for active stages, cast/avatar/voice bindings, and cover atlases.
 // Shared by the browser app, mobile shell, Node build pipeline, and test suite.
 const HIYORI_META = (() => {
-  const activeStages = ["N5", "N4"];
-  const stageTitles = ["星川动漫社", "放学后三分钟", "校园短片", "动画工作室"];
+  const activeStages = ["N5", "N4", "N3", "N2"];
+  const releasedStages = ["N5"];
+  const stageTitles = ["星川动漫社", "放学后三分钟", "全国大会八分钟", "制作委员会新篇"];
   const voiceDefaults = { reader: 2, a: 8, b: 10, speed: 1, volume: 100 };
 
   const cast = {
@@ -139,12 +140,39 @@ const HIYORI_META = (() => {
     委员: 14,
     係: 14,
     司会: "a",
+    大輝: 11,
+    美咲: 14,
+    健太: 11,
+    陽向: 11,
+    結衣: 14,
+    彩花: 14,
+    蓮: 11,
+    芽衣: 14,
+    陸: 11,
+    翔太: 11,
+    琴音: 14,
+    顾问老师: 20,
+    工作室前辈: 11,
+    合作工作室前辈: 11,
+    工作室负责人: 13,
+    参观来宾: 11,
+    同人展运营人员: 14,
+    活动主办方工作人员: 11,
+    影院工作人员: 14,
+    大学前辈: 2,
+    大学社团学妹: 46,
+    同龄好友: "b",
+    同龄搭档: "b",
+    焦急的同级好友: "b",
+    来关心进度的同班好友: "b",
+    后辈: 46,
+    大学学长: 11,
   };
 
   function normalizeSpeaker(raw) {
     return String(raw || "")
       .replace(/（[^）]*）/g, "")
-      .replace(/・(?:普通形|敬体|简体|礼貌体|敬语|校门口|会场|舞台)$/g, "")
+      .replace(/・(?:普通形|敬体|简体|礼貌体|敬语|校门口|会场|舞台|礼貌请求鼓励)$/g, "")
       .replace(/・[^・]+$/g, (m, offset, str) => {
         // Keep multi-character cast combos intact when explicitly aliased
         return roleAliases[str.trim()] ? m : "";
@@ -152,11 +180,22 @@ const HIYORI_META = (() => {
       .trim();
   }
 
+  function resolveKnownCast(text) {
+    const s = String(text || "");
+    if (/心羽/.test(s)) return "kohane";
+    if (/柚[叶葉]/.test(s)) return "yuzuha";
+    if (/七[濑瀬]/.test(s)) return "nanase";
+    if (/美[织織]/.test(s)) return "miori";
+    if (/星野/.test(s)) return "teacher_f";
+    if (/木下/.test(s)) return "shopkeeper";
+    return null;
+  }
+
   function avatarFor(raw) {
     const exact = roleAliases[String(raw || "").trim()];
     if (exact) return cast[exact].avatar;
     const norm = normalizeSpeaker(raw);
-    const id = roleAliases[norm];
+    const id = roleAliases[norm] || resolveKnownCast(raw);
     return id ? cast[id].avatar : null;
   }
 
@@ -165,12 +204,19 @@ const HIYORI_META = (() => {
     if (!trimmed) return "reader";
     if (roleAliases[trimmed]) return cast[roleAliases[trimmed]].voice;
     if (guestVoices[trimmed] != null) return guestVoices[trimmed];
-    // Handle patterns like "乙（心羽）" or "来宾・校门口"
+    // Handle patterns like "乙（心羽）" or "来宾・校门口" or "大学前辈・七瀬"
     const paren = trimmed.match(/（([^）]+)）/);
     if (paren && roleAliases[paren[1]]) return cast[roleAliases[paren[1]]].voice;
+    const parts = trimmed.split("・").map((p) => p.trim()).filter(Boolean);
+    for (let i = parts.length - 1; i >= 0; i--) {
+      if (roleAliases[parts[i]]) return cast[roleAliases[parts[i]]].voice;
+      if (guestVoices[parts[i]] != null) return guestVoices[parts[i]];
+    }
     const norm = normalizeSpeaker(trimmed);
     if (roleAliases[norm]) return cast[roleAliases[norm]].voice;
     if (guestVoices[norm] != null) return guestVoices[norm];
+    const castFallback = resolveKnownCast(trimmed);
+    if (castFallback) return cast[castFallback].voice;
     return null;
   }
 
@@ -273,23 +319,64 @@ const HIYORI_META = (() => {
     "放学后，三分钟的魔法。",
   ];
 
+  const n3Covers = {
+    sheets: n4Covers.sheets,
+    lessons: Array.from({ length: 18 }, (_, i) => i),
+    topic: 24,
+    review: 25,
+    emblem: 26,
+  };
+
+  const n3Units = [
+    "新部長与全国大会企划",
+    "分镜博弈与海边重取材",
+    "美织的主原画与夏日冲刺",
+    "多角色配音与试映风暴",
+    "截稿前夜与高三进路",
+    "全国大会大银幕与交棒",
+  ];
+
+  const n2Covers = {
+    sheets: n4Covers.sheets,
+    lessons: Array.from({ length: 18 }, (_, i) => i),
+    topic: 24,
+    review: 25,
+    emblem: 26,
+  };
+
+  const n2Units = [
+    "制作委员会重启与一封来信",
+    "企划提案与见习初体验",
+    "同人动画展与美织合流",
+    "影评冲击与演出突破",
+    "突发危机与终版母带交付",
+    "独立剧场首映与新地平线",
+  ];
+
   const coversByStage = {
     0: n5Covers,
     1: n4Covers,
+    2: n3Covers,
+    3: n2Covers,
   };
 
   const unitsByStage = {
     0: n5Units,
     1: n4Units,
+    2: n3Units,
+    3: n2Units,
   };
 
   const levelSources = {
     N5: "docs/n5/v3",
     N4: "docs/n4/v2",
+    N3: "docs/n3/v1",
+    N2: "docs/n2/v1",
   };
 
   return {
     activeStages,
+    releasedStages,
     stageTitles,
     voiceDefaults,
     cast,
@@ -301,6 +388,10 @@ const HIYORI_META = (() => {
     n4Covers,
     n4Units,
     n4LessonTitles,
+    n3Covers,
+    n3Units,
+    n2Covers,
+    n2Units,
     coversByStage,
     unitsByStage,
     levelSources,

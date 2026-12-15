@@ -429,7 +429,12 @@ export const lessonWords = [
   ...(packMounted.has(1)
     ? inStage("l", 1).map((i) => courseWords(i))
     : (typeof n4LessonMeta !== "undefined" ? n4LessonMeta : []).map(([, ids]) => ids.map((id) => id + offsets[1].w))),
-  ...(typeof LINKED !== "undefined" ? LINKED : []).map((ids) => ids.map((i) => (i >= 4741 ? extraIds[i - 4741] : i))),
+  ...(packMounted.has(2)
+    ? inStage("l", 2).map((i) => courseWords(i))
+    : (typeof LINKED !== "undefined" ? LINKED.slice(0, 18) : []).map((ids) => ids.map((i) => (i >= 4741 ? extraIds[i - 4741] : i)))),
+  ...(packMounted.has(3)
+    ? inStage("l", 3).map((i) => courseWords(i))
+    : (typeof LINKED !== "undefined" ? LINKED.slice(18) : []).map((ids) => ids.map((i) => (i >= 4741 ? extraIds[i - 4741] : i)))),
 ];
 export const firstWords = [...new Set(lessonWords.flat())];
 

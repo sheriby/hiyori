@@ -334,7 +334,7 @@ function main() {
       const cardListText = m[3];
       const idCol = m[4];
 
-      for (const id of idCol.match(/[WX]\d{3}/g) || []) {
+      for (const id of idCol.match(/[WX]\d{3,4}/g) || []) {
         const map = id[0] === "W" ? seenW : seenX;
         if (map.has(id)) errors.push(`[MATRIX-DUP] words.md 重复占号 ${id}: ${map.get(id)} 与 ${sec}`);
         else map.set(id, sec);
@@ -377,7 +377,7 @@ function main() {
       const allMentionedW = new Set([...seenW.keys()]);
       const closurePart = wordsMd.split("完整覆盖与去向矩阵")[1] || "";
       const cleanedClosure = closurePart.split("## 接入 App")[0].replace(/\*\([^)]*\)\*/g, "");
-      for (const id of cleanedClosure.match(/W\d{3}/g) || []) allMentionedW.add(id);
+      for (const id of cleanedClosure.match(/W\d{3,4}/g) || []) allMentionedW.add(id);
 
       const missing = [];
       for (let i = 0; i < rawWords.length; i++) {

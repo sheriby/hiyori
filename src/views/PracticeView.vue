@@ -8,10 +8,11 @@ import {
   dueGrammar,
   platform,
   progressVersion,
+  stageRef,
   uiState,
 } from "../stores/progressStore.js";
 import { skillsDue } from "../services/drills.js";
-import { quizNames } from "../services/quizEngine.js";
+import { dailyKey, quizNames, stageMistakes } from "../services/quizEngine.js";
 
 const isMobile = computed(() => {
   void uiState.renderTick;
@@ -23,8 +24,8 @@ const dailyData = computed(() => {
   void uiState.renderTick;
   const words = dueCards().length;
   const grammar = dueGrammar().length;
-  const wrong = Object.keys(db.mistakes).length;
-  const completed = !!db.daily[today()]?.completed;
+  const wrong = stageMistakes(stageRef.value).length;
+  const completed = !!db.daily[dailyKey(stageRef.value)]?.completed;
   const reviewLinks = [
     ...(words ? [{ href: "#flash/due", title: "到期词卡", count: words, icon: "cards" }] : []),
     ...(grammar ? [{ href: "#quiz/revisit", title: "到期语法", count: grammar, icon: "grammar" }] : []),
@@ -65,18 +66,22 @@ const drillData = computed(() => {
   };
 });
 
-const practiceGroups = [
-  ["grammar", "grammar"],
-  ["point", "book"],
-  ["word", "cards"],
-  ["kana", "grid"],
-  ["read", "library"],
-  ["listen", "headphones"],
-].map(([id, ic]) => ({
-  id,
-  name: quizNames[id],
-  icon: ic,
-}));
+const practiceGroups = computed(() => {
+  void progressVersion.value;
+  void uiState.renderTick;
+  return [
+    ["grammar", "grammar"],
+    ["point", "book"],
+    ["word", "cards"],
+    ...(stageRef.value === 0 ? [["kana", "grid"]] : []),
+    ["read", "library"],
+    ["listen", "headphones"],
+  ].map(([id, ic]) => ({
+    id,
+    name: quizNames[id],
+    icon: ic,
+  }));
+});
 </script>
 
 <template>
@@ -114,7 +119,7 @@ const practiceGroups = [
     </div>
   </section>
 
-  <section class="panel above">
+  <section v-if="stageRef === 0" class="panel above">
     <div class="panel-head">
       <h2>N5 专项练习</h2>
       <a v-if="drillData.due" class="section-link" href="#train/due">

@@ -15,8 +15,8 @@ tagger = fugashi.GenericTagger(mecab_args)
 stories = json.loads(subprocess.check_output(["node", "-e", """
 const fs=require("fs"),vm=require("vm");
 const files=["words","grammar","context","plan","n5"];
-if (fs.existsSync("data/n4-pack.js")) files.push("n4-pack");
-console.log(JSON.stringify(vm.runInNewContext(files.map(x=>fs.readFileSync("data/"+x+".js","utf8")).join("\\n")+"\\n[...STORIES,...(typeof COURSE_PACKS!=='undefined'&&COURSE_PACKS[1]?.stories||[])]")));
+for (const p of ["n4-pack","n3-pack","n2-pack"]) if (fs.existsSync("data/"+p+".js")) files.push(p);
+console.log(JSON.stringify(vm.runInNewContext(files.map(x=>fs.readFileSync("data/"+x+".js","utf8")).join("\\n")+"\\n[...STORIES,...(typeof COURSE_PACKS!=='undefined'?[1,2,3].flatMap(s=>COURSE_PACKS[s]?.stories||[]):[])]")));
 """]))
 # Keep functional endings and high-frequency phrases together.
 chunks = """おはようございます ありがとうございます ありがとうございました こんにちは こんばんは お願いします どういたしまして すみません いただきます ごちそうさま よろしく はじめまして さようなら ごめんなさい もしもし ううん うん えっ ねえ あれ ほら えっと ふふっ にゃあ ごうごう うがい いつ そうですね もう一度 いっしょ お兄さん お姉さん お父さん お母さん お祖父さん おばあさん お風呂 みなさん 皆さん わたし 日本語 星川 図書館 映画館 放送室 放送 録音 一番星 一人 二人 三人 一つ 二つ 二十日 二十歳 毎朝 毎日 家族 お酒 お茶 お皿 お祭り 電話 名前 何時 何か 誰か どこか どちら どっち どれ どの どこ ここ そこ あそこ どなた どのくらい という ている でいる ていません てくれる てもいい てもらう てください ないでください てはいけません ではありません なければなりません なくてもいい たことがある だことがある てから た後で 前に ましょうか ましょう ませんか ませんでした ません ました です でした でしょう んだって んだ んです だって じゃん ちゃった じゃった てる でる じゃない てない でない てた でた てみよう ながら たり ぐらい くらい ごろ のに より ずつ ちゃん さん""".split()
@@ -70,7 +70,7 @@ rows=[ [encode(line[0]) for line in scene["lines"]] for scene in stories]
 course = json.loads(subprocess.check_output(["node", "-e", r"""
 const fs=require("fs"),vm=require("vm");
 const files=["words","grammar","n4","advanced","context","plan","n5","passages","drills"];
-if (fs.existsSync("data/n4-pack.js")) files.push("n4-pack");
+for (const p of ["n4-pack","n3-pack","n2-pack"]) if (fs.existsSync("data/"+p+".js")) files.push(p);
 const code=files.map(x=>fs.readFileSync("data/"+x+".js","utf8")).join("\n");
 const rows=vm.runInNewContext(code+`
 ;(()=>{

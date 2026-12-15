@@ -465,6 +465,11 @@ export function toggleAudio(
     };
     if (typeof draftAudio !== "undefined" && draftAudio.play(id, rate, audio))
       return;
+    if (isPreviewClip(id)) {
+      stopSound();
+      if (!automatic) toast("该预览课程暂未内置配音");
+      return;
+    }
     const url = voiceSource(id, speaker);
     let src = platform.source(url);
     if (src instanceof Promise) {

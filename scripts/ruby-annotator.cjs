@@ -98,25 +98,43 @@ const VARIANTS = {
   入: [[/^れ/, "い"]],
   遅: [[/^れ/, "おく"]],
   少: [[/^な/, "すく"]],
-  出: [[/^[さしすせそ]/, "だ"]],
+  出: [
+    [/^[さしすせ]/, "だ"],
+    [/^([るてたよなれ]|られ|させ)/, "で"],
+  ],
   足: [[/^り/, "た"]],
   消: [[/^え/, "き"]],
-  上: [[/^げ/, "あ"]],
-  下: [[/^さ/, "くだ"]],
+  上: [[/^(が[らりるれろっ]|げ)/, "あ"]],
+  下: [
+    [/^さ/, "くだ"],
+    [/^(が[らりるれろっ]|げ)/, "さ"],
+  ],
   楽: [[/^し/, "たの"]],
   嫌: [[/^い/, "きら"]],
   鳴: [[/^い|^き|^く/, "な"]],
   熱: [[/^い|^く|^かっ/, "あつ"]],
   空: [[/^い[てた]|^き|^く|^か/, "あ"]],
   終: [[/^わ/, "お"]],
+  光: [[/^[らりるれろっ]/, "ひか"]],
+  温: [[/^(た|か)/, "あたた"]],
+  表: [[/^[わすしさせそ]/, "あらわ"]],
+  済: [[/^[まみむめもん]/, "す"]],
+  重: [
+    [/^ね/, "かさ"],
+    [/^(い|く|かっ|さ)/, "おも"],
+  ],
+  細: [
+    [/^か/, "こま"],
+    [/^(い|く|かっ|め)/, "ほそ"],
+  ],
 };
 
 function createAnnotator({ level = "N5", extraWords = [], overrides = {} } = {}) {
   const sources = LEVEL_WORD_SOURCES[level] || LEVEL_WORD_SOURCES.N5;
   const wordRows = [];
-  for (const [file, varName] of sources) {
+  for (const [srcIdx, [file, varName]] of sources.entries()) {
     const arr = vm.runInNewContext(load(file) + ";" + varName);
-    for (const row of arr) wordRows.push([row[0], row[1]]);
+    for (const row of arr) wordRows.push([row[0], row[1], srcIdx]);
   }
   const n5ExtraSeedPath = path.join(root, "docs/n5/v3/extra-seed.md");
   if (fs.existsSync(n5ExtraSeedPath)) {
@@ -125,19 +143,54 @@ function createAnnotator({ level = "N5", extraWords = [], overrides = {} } = {})
       .split("\n")
       .filter((r) => r.startsWith("| X"))
       .map((r) => r.split(" | ").slice(2, 4))) {
-      wordRows.push(row);
+      wordRows.push([row[0], row[1], 0]);
     }
   }
   for (const ew of extraWords) {
-    if (Array.isArray(ew)) wordRows.push(ew);
-    else if (ew && ew.jp && ew.kana) wordRows.push([ew.jp, ew.kana]);
+    if (Array.isArray(ew)) wordRows.push([ew[0], ew[1], 99]);
+    else if (ew && ew.jp && ew.kana) wordRows.push([ew.jp, ew.kana, 99]);
   }
 
   const forms = new Map();
-  for (const [jp, kana] of wordRows) {
-    const m = String(jp || "").match(/^([一-龯々]+)([ぁ-ん]*)$/u);
-    if (m && String(kana || "").endsWith(m[2])) {
-      forms.set(m[1], kana.slice(0, kana.length - m[2].length));
+  if (level === "N5") {
+    for (const [jp, kana] of wordRows) {
+      const m = String(jp || "").match(/^([一-龯々]+)([ぁ-ん]*)$/u);
+      if (m && String(kana || "").endsWith(m[2])) {
+        forms.set(m[1], kana.slice(0, kana.length - m[2].length));
+      }
+    }
+  } else {
+    // For N4/N3/N2:
+    // 1. Seed verified JMdict+MeCab multi-char lexicon first (highest accuracy for compounds & inflections).
+    const lexPath = path.join(__dirname, "ruby-lexicon.json");
+    if (fs.existsSync(lexPath)) {
+      const lex = JSON.parse(fs.readFileSync(lexPath, "utf8"));
+      for (const [k, v] of Object.entries(lex)) {
+        if (k && v) forms.set(k, v);
+      }
+    }
+    // 2. Register full kanji+okurigana surfaces & multi-kanji words from course vocab;
+    //    for single-kanji keys, ONLY seed pure-kanji nouns (never okurigana verb/adj stems like 温->ぬる, 上->あ, 出->だ).
+    for (const [jpRaw, kanaRaw, srcIdx] of wordRows) {
+      const jp = String(jpRaw || "");
+      const kana = String(kanaRaw || "");
+      if (!jp || !kana) continue;
+      if (/[一-龯々]/.test(jp) && jp.length >= 2 && (!forms.has(jp) || srcIdx === 99)) {
+        forms.set(jp, kana);
+      }
+      const m = jp.match(/^([一-龯々]+)([ぁ-ん]*)$/u);
+      if (m && kana.endsWith(m[2])) {
+        const stem = m[1];
+        const stemKana = kana.slice(0, kana.length - m[2].length);
+        if (!stemKana) continue;
+        if (stem.length >= 2) {
+          if (!forms.has(stem) || srcIdx === 99) forms.set(stem, stemKana);
+        } else if (m[2].length === 0 && !forms.has(stem)) {
+          // Seed pure-kanji standalone 1-char nouns (no okurigana verbs/adjs) across N5..level;
+          // annotate() guards against matching adjacent to another kanji.
+          forms.set(stem, stemKana);
+        }
+      }
     }
   }
 
@@ -156,9 +209,42 @@ function createAnnotator({ level = "N5", extraWords = [], overrides = {} } = {})
   addCounters(forms, "分", { def: "ふん", 1: "いっぷん", 3: "さんぷん", 4: "よんぷん", 6: "ろっぷん", 8: "はっぷん", 10: "じゅっぷん" });
   addCounters(forms, "時間", { def: "じかん", 4: "よじかん", 7: "しちじかん", 9: "くじかん", 10: "じゅうじかん" });
 
+  // For N4/N3/N2: avoid overriding multi-char lexicon entries with single-kanji stem guesses
+  // (like 表:ひょう, 済:すみ, 上:あ, 温:ぬる), while still keeping N5 bit-for-bit identical.
+  const SKIP_SINGLE_NON_N5 = new Set([
+    "表", "済", "展", "別", "気", "子", "用", "機", "発", "未", "覧", "受", "増", "描", "変",
+    "決", "喜", "確", "助", "破", "直", "伝", "他", "祝", "香", "比", "誘", "合", "願", "釣",
+    "屋", "停", "換", "選", "置", "来", "分", "遅", "閉", "開", "入", "着", "降", "少", "止",
+    "一", "二", "三", "行", "辛", "嫌", "話", "方",
+  ]);
   for (const pair of SHARED_READINGS.split(/\s+/)) {
     const [k, v] = pair.split(":");
-    if (k && v) forms.set(k, v);
+    if (!k || !v) continue;
+    if (level !== "N5" && k.length === 1 && SKIP_SINGLE_NON_N5.has(k)) continue;
+    if (level !== "N5" && k === "十分") continue;
+    forms.set(k, v);
+  }
+  if (level !== "N5") {
+    forms.delete("開く");
+    forms.delete("開ける");
+    forms.set("上", "うえ");
+    forms.set("下", "した");
+    forms.set("中", "なか");
+    forms.set("前", "まえ");
+    forms.set("後", "あと");
+    forms.set("火", "ひ");
+    forms.set("光", "ひかり");
+    forms.set("私", "わたし");
+    forms.set("出", "で");
+    forms.set("土", "つち");
+    forms.set("木", "き");
+    forms.set("水", "みず");
+    forms.set("金", "かね");
+    forms.set("見", "み");
+    forms.set("来", "き");
+    forms.set("書", "か");
+    forms.set("開", "あ");
+    forms.set("十分", "じゅうぶん");
   }
   for (const [k, v] of Object.entries(overrides || {})) {
     forms.set(k, v);
@@ -171,11 +257,51 @@ function createAnnotator({ level = "N5", extraWords = [], overrides = {} } = {})
     return String(text || "").replace(matcher, (word, pos) => {
       const prev = text.slice(0, pos);
       const tail = text.slice(pos + word.length);
+      // For N4/N3/N2: NEVER split an unknown multi-kanji compound by annotating a bare 1-kanji
+      // character adjacent to another kanji (prevents 不{足|あし}, {書|か}{店|みせ}, {高|たか}{三|みっ}).
+      if (
+        level !== "N5" &&
+        word.length === 1 &&
+        /[一-龯々]/.test(word) &&
+        !(word === "開" && /^[きくいけこか]/.test(tail)) &&
+        (/[一-龯々]$/u.test(prev) || /^[一-龯々]/u.test(tail))
+      ) {
+        return word;
+      }
       let kana = VARIANTS[word]?.find(([regex]) => regex.test(tail))?.[1] || forms.get(word);
+      if (level !== "N5" && word === "十分") {
+        kana =
+          /[0-9０-９一二三四五六七八九十]時$/.test(prev) ||
+          /^(?:間|前|後|ほど|くらい|ぐらい|程度|以内|おき|遅れ|前後|弱|強|ばかり)/.test(tail)
+            ? "じゅっぷん"
+            : "じゅうぶん";
+      }
       if (word === "降" && /^り/.test(tail)) {
         kana = /(?:雨|雪)[^。！？]*$/.test(prev) ? "ふ" : "お";
       }
-      if (word === "開" && /(?:(?:会|展|会議|カフェ|コーナー|コンサート|ノート|本|」)を(?:いつ)?|曜日に|で|通り|どおり)$/.test(prev) && /^[きくいけこか]/.test(tail)) kana = "ひら";
+      if (word === "開") {
+        if (level === "N5") {
+          if (/(?:(?:会|展|会議|カフェ|コーナー|コンサート|ノート|本|」)を(?:いつ)?|曜日に|で|通り|どおり)$/.test(prev) && /^[きくいけこか]/.test(tail)) kana = "ひら";
+        } else {
+          const nearPrev = prev.slice(-16);
+          if (/^け/.test(tail)) {
+            kana = /道[がは](?:必ず)?$/.test(prev) ? "ひら" : "あ";
+          } else if (/^かれ/.test(tail)) {
+            kana = "ひら";
+          } else if (
+            /^い(?:てい|てる|てま)/.test(tail) ||
+            /^かな/.test(tail) ||
+            /(?:時から|時まで|はい、)$/.test(prev) ||
+            /(?:窓|ドア|カバン|缶|袋|雨戸|引き出し|扉|蓋|口|幕が|支店が)/.test(nearPrev)
+          ) {
+            kana = "あ";
+          } else if (/^[きくいこか]/.test(tail)) {
+            kana = "ひら";
+          } else {
+            kana = "あ";
+          }
+        }
+      }
       if (word === "間" && tail.startsWith("に合")) kana = "ま";
       if (text[pos - 1] === "お" && tail.startsWith("さん")) {
         kana = ({ 父: "とう", 母: "かあ", 兄: "にい", 姉: "ねえ", 祖父: "じい", 祖母: "ばあ" })[word] || kana;
@@ -195,12 +321,47 @@ function createAnnotator({ level = "N5", extraWords = [], overrides = {} } = {})
           kana = "ぶん";
         }
       }
-      if ((prev.endsWith("（") || prev.endsWith("(")) && (tail.startsWith("）") || tail.startsWith(")"))) {
+      if (level !== "N5" && word === "光" && tail.startsWith("って") && prev.endsWith("の")) {
+        kana = "ひかり";
+      }
+      if (level !== "N5" && word === "出" && tail.startsWith("そう")) {
+        kana = /(?:を|も)$/.test(prev) ? "だ" : "で";
+      }
+      if (level !== "N5" && word === "末" && prev.endsWith("の")) {
+        kana = "すえ";
+      }
+      if (level !== "N5" && word.length === 1 && /[0-9０-９]$/.test(prev)) {
+        const digitCounter = {
+          名: "めい", 月: "がつ", 時: "じ", 年: "ねん", 円: "えん", 人: "にん",
+          枚: "まい", 冊: "さつ", 回: "かい", 階: "かい", 番: "ばん", 点: "てん",
+          部: "ぶ", 台: "だい", 秒: "びょう", 歳: "さい", 本: "ほん", 杯: "はい",
+          席: "せき", 割: "わり", 行: "ぎょう", 件: "けん", 度: "ど", 週: "しゅう",
+          組: "くみ", 章: "しょう", 課: "か", 節: "せつ", 話: "わ", 巻: "かん",
+          号: "ごう", 位: "い", 着: "ちゃく",
+        };
+        if (digitCounter[word]) kana = digitCounter[word];
+      }
+      if (
+        (prev.endsWith("（") || prev.endsWith("(") || prev.endsWith("・")) &&
+        (tail.startsWith("）") || tail.startsWith(")") || tail.startsWith("・") || /^[\s　]/.test(tail))
+      ) {
         kana = ({ 月: "げつ", 火: "か", 水: "すい", 木: "もく", 金: "きん", 土: "ど", 日: "にち" })[word] || kana;
       }
       if (word === "後" && /(?:分|週間)$/.test(prev)) kana = "ご";
       if (word === "間" && /(?:分|日)$/.test(prev)) kana = "かん";
       if (word === "着" && /(?:時|分|前|駅|口)$/.test(prev)) kana = "ちゃく";
+      // For N4/N3/N2: if a full kanji+kana surface matched (e.g. 大きな -> おおきな, 当センター -> とうセンター, パン屋 -> パンや),
+      // keep furigana strictly on the kanji stem.
+      if (level !== "N5") {
+        const surfM = word.match(/^([一-龯々]+)([ぁ-んァ-ヶー]+)$/u);
+        if (surfM && kana.endsWith(surfM[2]) && kana.length > surfM[2].length) {
+          return "{" + surfM[1] + "|" + kana.slice(0, kana.length - surfM[2].length) + "}" + surfM[2];
+        }
+        const leadM = word.match(/^([ぁ-んァ-ヶー]+)([一-龯々]+)$/u);
+        if (leadM && kana.startsWith(leadM[1]) && kana.length > leadM[1].length) {
+          return leadM[1] + "{" + leadM[2] + "|" + kana.slice(leadM[1].length) + "}";
+        }
+      }
       return "{" + word + "|" + kana + "}";
     });
   }

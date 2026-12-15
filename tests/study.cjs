@@ -230,9 +230,30 @@ const guestChunks = Hiyori.chunkTokens([
 assert.equal(guestChunks[0].label, "定语");
 assert.equal(guestChunks[1].label, "也");
 const { validateDir } = require("../scripts/validate-breakdowns.cjs");
-for (const dir of ["docs/n5/v3", "docs/n4/v2"]) {
+for (const [dir, expectedLessons] of [
+  ["docs/n5/v3", 24],
+  ["docs/n4/v2", 24],
+  ["docs/n3/v1", 18],
+  ["docs/n2/v1", 18],
+]) {
   const res = validateDir(dir, null, true);
   assert.equal(res.errors.length, 0, `${dir} authored breakdowns errors: ${res.errors.slice(0, 3).join("; ")}`);
-  assert.equal(res.checkedLessons, 24, `${dir} must cover all 24 lessons`);
+  assert.equal(res.checkedLessons, expectedLessons, `${dir} must cover all ${expectedLessons} lessons`);
+}
+for (const [packFile, stageIdx, label] of [
+  ["data/n3-pack.js", 2, "N3 v1"],
+  ["data/n2-pack.js", 3, "N2 v1"],
+]) {
+  const packStories = vm.runInNewContext(
+    fs.readFileSync(packFile, "utf8") + `\nCOURSE_PACKS[${stageIdx}].stories`,
+  );
+  for (const story of packStories) {
+    for (const [jp] of story.lines) {
+      const plain = jp.replace(/\{([^|]+)\|[^}]+\}/g, "$1").replaceAll(" ", "");
+      const tokens = tokenize(plain);
+      assert.equal(tokens.map((t) => t.t).join(""), plain, `${label} line missing from token index: ${plain}`);
+    }
+  }
+  console.log(`All ${label} lines indexed`);
 }
 console.log("Bunsetsu phrase chunking and authored breakdowns OK");

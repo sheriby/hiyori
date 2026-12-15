@@ -258,6 +258,14 @@ export function unitQuiz(i) {
   return shuffled(qs);
 }
 
+export function stageMistakes(stage = stageRef.value) {
+  return Object.values(db.mistakes).filter((m) =>
+    m.type === "kana"
+      ? stage === 0
+      : !kindOf[m.type] || owners[kindOf[m.type]]?.[m.i] === stage,
+  );
+}
+
 export function startQuiz(type, specific) {
   const sizes = {
     kana: kana.flat().length,
@@ -282,18 +290,20 @@ export function startQuiz(type, specific) {
       });
   } else if (type === "unit" && LESSONS[specific]) qs = unitQuiz(+specific);
   else if (type === "wrong") {
-    qs = shuffled(Object.values(db.mistakes))
+    qs = shuffled(stageMistakes(stageRef.value))
       .slice(0, 10)
       .map((q) => ({ ...q, opts: shuffled(q.opts) }));
   } else if (type === "daily") {
-    let n = indexDay();
+    let n = indexDay() + stageRef.value * 97;
     const r = () =>
       (n = (Math.imul(1664525, n) + 1013904223) >>> 0) / 4294967296;
-    let plan = db.daily[today()];
+    const dKey = dailyKey(stageRef.value);
+    let plan = db.daily[dKey];
     if (!plan?.questions || (plan.stage !== stageRef.value && !plan.completed)) {
       const pick = (items) => items[Math.floor(r() * items.length)],
-        cur = nextUnit();
-      const pool = [...new Set([...db.done, cur])];
+        cur = nextUnit(stageRef.value);
+      const stageDone = db.done.filter((i) => owners.l[i] === stageRef.value);
+      const pool = [...new Set([...stageDone, cur])];
       const older = pool.filter((i) => i !== cur);
       const past = older.length ? pick(older) : cur;
       const due = dueWords();
@@ -313,12 +323,12 @@ export function startQuiz(type, specific) {
         mkQ("read", cur, r),
         mkQ("listen", past, r),
       ];
-      const misses = Object.values(db.mistakes).filter(
+      const misses = stageMistakes(stageRef.value).filter(
         (m) => !questions.some((q) => q.id === m.id),
       );
       if (misses.length) questions[2] = pick(misses);
       plan = { stage: stageRef.value, questions, completed: !!plan?.completed };
-      db.daily[today()] = plan;
+      db.daily[dKey] = plan;
       save();
     }
     qs = plan.questions;
@@ -360,7 +370,17 @@ export function startQuiz(type, specific) {
       ];
     }
   }
-  uiState.quiz = { type, qs, idx: 0, answers: [], date: today() };
+  uiState.quiz = {
+    type,
+    qs,
+    idx: 0,
+    answers: [],
+    date: type === "daily" ? dailyKey(stageRef.value) : today(),
+  };
+}
+
+export function dailyKey(s = stageRef.value) {
+  return s ? today() + "-s" + s : today();
 }
 
 export function quizPage() {
@@ -411,7 +431,7 @@ export function quizPage() {
               "btn primary",
             )
         : "") +
-      (Object.keys(db.mistakes).length
+      (stageMistakes(stageRef.value).length
         ? btn("重练错题", "wrong", "primary")
         : "") +
       ((arg === "listen" || arg === "read") && part !== "" && LESSONS[+part]
@@ -454,7 +474,7 @@ export function quizPage() {
       (arg === "focus" && part !== ""
         ? link("继续盲听", stepUrl(+part, 3), "btn primary")
         : "") +
-      (arg === "kana" ? link("去学第一课", stepUrl(0), "btn primary") : "") +
+      (arg === "kana" ? link("去学第一课", stepUrl(offsets[stageRef.value]?.l || 0), "btn primary") : "") +
       (arg === "read" && part !== "" ? "" : link("返回练习", "practice")) +
       "</div></div></div>"
     );

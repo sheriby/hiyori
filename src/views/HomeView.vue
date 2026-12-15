@@ -11,6 +11,7 @@ import {
   today,
   wordLabel,
 } from "../utils/text.js";
+import { dailyKey, stageMistakes } from "../services/quizEngine.js";
 import {
   chapters,
   GRAMMAR,
@@ -111,7 +112,7 @@ const reviewTasks = computed(() => {
   const words = dueCards().length;
   const grammar = dueGrammar().length;
   const skills = skillsDue().length;
-  const wrong = Object.keys(db.mistakes).length;
+  const wrong = stageMistakes(stageRef.value).length;
   return [
     {
       ic: "cards",
@@ -155,7 +156,7 @@ const reviewTasks = computed(() => {
     {
       ic: "pen",
       name: "每日巩固",
-      count: db.daily[today()]?.completed ? "已完成" : "5 道题",
+      count: db.daily[dailyKey(stageRef.value)]?.completed ? "已完成" : "5 道题",
       url: "quiz/daily",
     },
   ];
@@ -165,7 +166,10 @@ const dailyPhrase = computed(() => {
   void progressVersion.value;
   void uiState.renderTick;
   const s = stageRef.value;
-  const di = indexDay() % (offsets[s].g + inStage("g", s).length);
+  const stageGrammar = inStage("g", s);
+  const di = stageGrammar.length
+    ? stageGrammar[indexDay() % stageGrammar.length]
+    : indexDay() % GRAMMAR.length;
   const g = GRAMMAR[di];
   return {
     id: di,

@@ -55,7 +55,9 @@ const assert = require("node:assert/strict");
     assert.deepEqual(result.saved, [true, true, true]);
     await page.reload();
     assert.deepEqual(await page.evaluate(() => JSON.parse(JSON.stringify(db.review[1]))), JSON.parse(result.row));
-    assert.equal(await page.evaluate(() => Object.keys(db.skills.hear).length), 4950);
+    const wordTotal = await page.evaluate(() => WORDS.length);
+    assert.ok(wordTotal >= 4970, "Expected >= 4970 words across N5-N2, got " + wordTotal);
+    assert.equal(await page.evaluate(() => Object.keys(db.skills.hear).length), wordTotal);
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

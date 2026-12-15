@@ -28,6 +28,14 @@ dialog.onclose = () => {
 let cancel = false;
 function show() {
   rows.replaceChildren();
+  const previewStage = typeof isPreviewStage === "function" ? isPreviewStage(stage) : stage > 0;
+  const pairBox = dialog.querySelector(".pair");
+  if (pairBox) pairBox.hidden = previewStage;
+  if (previewStage) {
+    status.textContent = `${STAGES[stage]} 当前为预览阶段，暂未内置或开放离线音频包；可切回 N5 下载正式语音包。`;
+    return;
+  }
+  status.textContent = "";
   const groups = inStage("l", stage).map((id, j) => [
     STAGES[stage] + " · " + pad(j + 1) + " " + LESSONS[id][0],
     lessonFiles(id),
@@ -142,6 +150,9 @@ document.addEventListener("click", async (e) => {
   const session = listening;
   if ((await plugin.status()).active) return window.mobileAudio.stop();
   if (!session || listening !== session) return;
+  if (typeof isPreviewClip === "function" && listening.ids.some((id) => isPreviewClip(id))) {
+    return toast("该预览课程暂未内置配音");
+  }
   const clips = listening.ids.map(
     (id) => voiceSource(id, voiceFor(id)).split("?")[0],
   );
