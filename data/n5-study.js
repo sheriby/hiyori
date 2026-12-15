@@ -1,7 +1,34 @@
+// Level-agnostic study surface for authored CoursePacks (N5 / N4 / N3 / N2).
 // Browsing a lesson does not advance the study bookmark.
-const N5Study = (() => {
+const StudyPack = (() => {
   const pointUrl = (i, n) => stepUrl(i, 2) + "/" + n;
   let preview, current, topicState;
+
+  function getPack(stageIdx = 0) {
+    if (typeof COURSE_PACKS !== "undefined" && COURSE_PACKS[stageIdx]) return COURSE_PACKS[stageIdx];
+    if (stageIdx === 0 && typeof N5_THEMES !== "undefined") {
+      return {
+        level: "N5",
+        stage: 0,
+        prefix: "",
+        units: typeof HIYORI_META !== "undefined" ? HIYORI_META.n5Units : [],
+        covers: typeof HIYORI_META !== "undefined" ? HIYORI_META.n5Covers : null,
+        themes: N5_THEMES,
+        warmup: typeof N5_WARMUP !== "undefined" ? N5_WARMUP : [],
+      };
+    }
+    return null;
+  }
+  function lessonPack(i) {
+    if (typeof packForLesson === "function") return packForLesson(i);
+    return getPack(0);
+  }
+  function localIndex(i) {
+    return typeof packLocalLesson === "function" ? packLocalLesson(i) : i;
+  }
+  function lessonOffsetOf(stageIdx) {
+    return typeof offsets !== "undefined" && offsets[stageIdx] ? offsets[stageIdx].l : 0;
+  }
 
   function section() {
     return route === "point" ? Number(location.hash.split("/")[3] || 0) : Number(part || 0);
@@ -55,28 +82,34 @@ const N5Study = (() => {
     const explanation = intro.length ? intro.join("　") : lead;
     const topics = k === 0 ? s.topics || [] : [];
     const source = s.lines[rule.source];
-    const unit = Math.floor(i / 3);
+    const pack = lessonPack(i);
+    const local = localIndex(i);
+    const prefix = pack?.prefix || "";
+    const unit = Math.floor(local / 3);
+    const theme = pack?.themes?.[unit];
+    const topicHref = pack && pack.stage > 0 ? `topic/${pack.level}/${unit}` : "topic/" + unit;
     const themeLink =
-      k === 0 && typeof N5_THEMES !== "undefined" && N5_THEMES[unit]
-        ? `<div class="theme-backlink">${link("回看专题 " + pad(unit + 1) + " · " + N5_THEMES[unit].title + icon("chev"), "topic/" + unit, "section-link")}</div>`
+      k === 0 && theme
+        ? `<div class="theme-backlink">${link("回看专题 " + pad(unit + 1) + " · " + theme.title + icon("chev"), topicHref, "section-link")}</div>`
         : "";
+    const warmup = pack?.warmup || [];
     const body = `<section class="lesson-rule">
       <div class="rule-main"><div class="panel-head"><h2>${mixedText(heading)}</h2>${rule.g == null ? "" : star("g" + rule.g)}</div>
       ${themeLink}
-      ${!i && !n && !k && N5_WARMUP.length ? "<details><summary>发音入门速查</summary>" + table([["例子", "拆拍慢读", "提醒"], ...N5_WARMUP]) + "</details>" : ""}
+      ${!local && !n && !k && warmup.length ? "<details><summary>发音入门速查</summary>" + table([["例子", "拆拍慢读", "提醒"], ...warmup]) + "</details>" : ""}
       ${explanation ? "<p>" + mixedText(explanation) + "</p>" : ""}${table(rule.table)}
       ${[...notes, ...topics].map((t) => '<p class="rule-note">' + mixedText(t) + "</p>").join("")}
       ${
         source
           ? `<div class="rule-source"><div class="rule-example"><div lang="ja">${passageText(source[0], [rule.phrase])}</div>
-        ${aud("s" + (6 * i + n) + "-" + rule.source, "重听课文")}<small>${esc(source[1])}</small></div></div>`
+        ${aud(prefix + "s" + (6 * local + n) + "-" + rule.source, "重听课文")}<small>${esc(source[1])}</small></div></div>`
           : ""
       }
       </div><div class="rule-examples">${rule.examples
         .map(
           ([jp, zh], j) =>
             `<div class="rule-example"><div lang="ja">${passageText(jp)}</div>
-        ${aud("e" + (6 * i + n) + "-" + k + "-" + j, "朗读例句")}${zh ? "<small>" + esc(zh) + "</small>" : ""}</div>`,
+        ${aud(prefix + "e" + (6 * local + n) + "-" + k + "-" + j, "朗读例句")}${zh ? "<small>" + esc(zh) + "</small>" : ""}</div>`,
         )
         .join("")}</div></section>`;
     const back = session ? btn("回到课文", "section-reading") : link("回到课文", "lesson/" + i + "/" + n);
@@ -205,9 +238,12 @@ const N5Study = (() => {
     const j = step * 2;
     const pick = state.picks[step];
     const answered = pick != null;
+    const pack = lessonPack(i);
+    const local = localIndex(i);
+    const prefix = pack?.prefix || "";
     const avatar = typeof HIYORI_META !== "undefined" ? HIYORI_META.avatarFor(q.role) : null;
     const line = (k, name, showAvatar) =>
-      `<div class="turn-prompt">${showAvatar && avatar ? `<img class="turn-avatar" src="${avatar}" alt="${esc(name)}">` : ""}<div class="turn-body"><div class="turn-head"><strong>${esc(name)}</strong>${aud("s" + (6 * i + n) + "-" + k, "听" + name)}</div><div class="turn-text" lang="ja">${passageText(s.lines[k][0])}</div></div></div>`;
+      `<div class="turn-prompt">${showAvatar && avatar ? `<img class="turn-avatar" src="${avatar}" alt="${esc(name)}">` : ""}<div class="turn-body"><div class="turn-head"><strong>${esc(name)}</strong>${aud(prefix + "s" + (6 * local + n) + "-" + k, "听" + name)}</div><div class="turn-text" lang="ja">${passageText(s.lines[k][0])}</div></div></div>`;
 
     const isIntro = !state.open && !answered;
     let body = "";
@@ -257,28 +293,35 @@ const N5Study = (() => {
     return page("口语接话", body, actions, "", isIntro ? "speak-intro" : "");
   }
 
-  // Independent Pre-Topic overview (#topics) & interactive study/quiz page (#topic/:id)
-  function topicsList() {
-    const list = typeof N5_THEMES !== "undefined" ? N5_THEMES : [];
+  // Independent Pre-Topic overview (#topics) & interactive study/quiz page (#topic/:id or #topic/:level/:id)
+  function topicsList(stageIdx = typeof stage !== "undefined" ? stage : 0) {
+    const pack = getPack(stageIdx) || getPack(0);
+    const list = pack?.themes || [];
     const doneSet = new Set(db.topics || []);
+    const levelLabel = pack?.level || "N5";
+    const coverHtml = pack?.covers
+      ? `<i aria-hidden="true" class="lesson-cover topic-cover" style="${coverStyle(pack.covers.topic, pack.covers)}"></i>`
+      : "";
     return `<div class="topic-overview">
       <div class="topic-hero">
-        <i aria-hidden="true" class="lesson-cover topic-cover" style="${coverStyle(HIYORI_META.n5Covers.topic)}"></i>
+        ${coverHtml}
         <div>
-          <h2>N5 单元前置专题</h2>
+          <h2>${esc(levelLabel)} 单元前置专题</h2>
           <p>每单元开始前，先学基础规则并完成速练。</p>
         </div>
       </div>
       <div class="topic-grid">${list
         .map((t, idx) => {
-          const done = doneSet.has(t.id);
+          const done = doneSet.has(t.storageId || t.id);
+          const href = pack && pack.stage > 0 ? `topic/${pack.level}/${idx}` : "topic/" + idx;
+          const unitName = pack?.units?.[t.unit] || "";
           return link(
             `<span class="route-num">${done ? icon("check") : pad(idx + 1)}</span>
-            <span><small>第 ${pad(t.unit + 1)} 单元前 · ${HIYORI_META.n5Units[t.unit]}</small>
+            <span><small>第 ${pad(t.unit + 1)} 单元前${unitName ? " · " + esc(unitName) : ""}</small>
             <strong>${esc(t.title)}</strong>
             <small>${t.pages.length} 个短页 · ${t.quiz.length} 题即时速练${done ? " · 已完成" : ""}</small></span>
             <span class="push"></span>${icon("chev")}`,
-            "topic/" + idx,
+            href,
             "panel route-item topic-card" + (done ? " done" : ""),
           );
         })
@@ -760,12 +803,14 @@ const N5Study = (() => {
     return '<div class="topic-table-wrap topic-matrix-wrap">' + table(rows) + "</div>";
   }
 
-  function topic(idx) {
-    const list = typeof N5_THEMES !== "undefined" ? N5_THEMES : [];
+  function topic(idx, stageIdx = typeof stage !== "undefined" ? stage : 0) {
+    const pack = getPack(stageIdx) || getPack(0);
+    const list = pack?.themes || [];
     const t = list[idx];
-    if (!t) return topicsList();
-    if (!topicState || topicState.idx !== idx) {
-      topicState = { idx, page: 0, answers: [], submitted: false };
+    if (!t) return topicsList(stageIdx);
+    const sIdx = pack?.stage ?? 0;
+    if (!topicState || topicState.idx !== idx || topicState.stage !== sIdx) {
+      topicState = { stage: sIdx, idx, page: 0, answers: [], submitted: false };
     }
     const totalPages = t.pages.length;
     const isQuiz = topicState.page >= totalPages;
@@ -874,14 +919,15 @@ const N5Study = (() => {
         )
       : topicState.submitted
         ? btn("重刷速练", "topic-reset") +
-          link("进入第 " + pad(t.unit + 1) + " 单元" + icon("arrow"), "flash/lesson/" + t.unit * 3, "btn primary")
+          link("进入第 " + pad(t.unit + 1) + " 单元" + icon("arrow"), "flash/lesson/" + (lessonOffsetOf(sIdx) + t.unit * 3), "btn primary")
         : "";
 
+    const unitName = pack?.units?.[t.unit] || "";
     return `<div class="narrow lesson-sheet topic-sheet${hasClips ? " has-clips" : ""}" data-study-title="专题 ${pad(idx + 1)}">
       <div class="topic-topbar">
         <a href="#topics" class="topic-back" aria-label="返回专题列表">${icon("chev")}</a>
         <div class="topic-top-title">
-          <span class="topic-top-sub">专题 ${pad(idx + 1)} · 第 ${pad(t.unit + 1)} 单元 · ${HIYORI_META.n5Units[t.unit]}</span>
+          <span class="topic-top-sub">专题 ${pad(idx + 1)} · 第 ${pad(t.unit + 1)} 单元${unitName ? " · " + esc(unitName) : ""}</span>
           <h1>${esc(t.title)}</h1>
         </div>
         <span class="topic-step" aria-label="当前页">${topicState.page + 1} / ${totalPages + 1}</span>
@@ -900,7 +946,7 @@ const N5Study = (() => {
     } else if (action === "topic-pick") {
       const [qIdx, oIdx] = String(raw).split("-").map(Number);
       topicState.answers[qIdx] = oIdx;
-      const t = N5_THEMES[topicState.idx];
+      const t = getPack(topicState.stage)?.themes?.[topicState.idx];
       document.querySelectorAll(`[data-do^="topic-pick:${qIdx}-"]`).forEach((el) => {
         el.setAttribute("aria-pressed", String(el.dataset.do === `topic-pick:${qIdx}-${oIdx}`));
       });
@@ -910,15 +956,16 @@ const N5Study = (() => {
       }
       return;
     } else if (action === "topic-submit") {
-      const t = N5_THEMES[topicState.idx];
-      if (!t.quiz.every((_, k) => topicState.answers[k] != null)) {
+      const t = getPack(topicState.stage)?.themes?.[topicState.idx];
+      if (!t || !t.quiz.every((_, k) => topicState.answers[k] != null)) {
         toast("请先完成全部 6 道速练题");
         return;
       }
       topicState.submitted = true;
       db.topics ??= [];
-      if (!db.topics.includes(t.id)) {
-        db.topics.push(t.id);
+      const key = t.storageId || t.id;
+      if (!db.topics.includes(key)) {
+        db.topics.push(key);
         activity();
         save();
       }
@@ -993,3 +1040,4 @@ const N5Study = (() => {
     },
   };
 })();
+const N5Study = StudyPack;

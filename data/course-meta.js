@@ -180,6 +180,14 @@ const HIYORI_META = (() => {
     579: ["曲がる", "まがる", "转弯"],
   };
 
+  const coversByStage = {
+    0: n5Covers,
+  };
+
+  const unitsByStage = {
+    0: n5Units,
+  };
+
   return {
     activeStages,
     stageTitles,
@@ -190,6 +198,8 @@ const HIYORI_META = (() => {
     n5Units,
     n5LessonTitles,
     n5WordOverrides,
+    coversByStage,
+    unitsByStage,
     avatarFor,
     voiceKeyFor,
     normalizeSpeaker,

@@ -1,9 +1,14 @@
 // Explicit allow list: never bundle the Mac synthesis engine or personal caches.
 const fs = require("node:fs");
 const esbuild = require("esbuild");
+const meta = require("../data/course-meta.js");
 require("./build-core.cjs");
 const out = "dist";
 const android = process.argv.includes("--android");
+const activeStageIndices = meta.activeStages.map((lv) => ["N5", "N4", "N3", "N2"].indexOf(lv)).filter((i) => i >= 0);
+const coverSheets = android
+  ? []
+  : activeStageIndices.flatMap((s) => (meta.coversByStage?.[s]?.sheets || []).map((f) => "assets/" + f));
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out + "/assets", { recursive: true });
 for (const file of [
@@ -22,7 +27,7 @@ for (const file of [
   "assets/radio.svg",
   "assets/checklist.svg",
   "assets/saved-book.svg",
-  ...(android ? [] : ["assets/n5-v3-01-09.jpg", "assets/n5-v3-10-18.jpg", "assets/n5-v3-19-27.jpg"]),
+  ...coverSheets,
   "assets/illustrations.md",
   "assets/n5-v3-art.md",
 ])
@@ -69,7 +74,14 @@ fs.copyFileSync("node_modules/sql.js/LICENSE", out + "/sql-js-license.txt");
 
 // Keep local synthesis caches out of distributable builds.
 const { speechBytes } = require("./audio-bytes.cjs");
-const bundled = require("../assets/n5-audio.json");
+const bundled = [
+  ...new Set(
+    meta.activeStages.flatMap((lv) => {
+      const p = `assets/${lv.toLowerCase()}-audio.json`;
+      return fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, "utf8")) : [];
+    }),
+  ),
+];
 for (const path of bundled) {
   fs.mkdirSync(out + "/" + path.slice(0, path.lastIndexOf("/")), { recursive: true });
   fs.writeFileSync(out + "/" + path, speechBytes(fs.readFileSync(path)));

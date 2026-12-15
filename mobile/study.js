@@ -158,11 +158,12 @@ export function layout() {
     cover.className = "album";
     const lesson = flowState().i;
     const art = lesson % 5;
-    if (owners.l[lesson] === 0) {
-      const id=n5Art[lesson];
+    const pack = typeof packForLesson === "function" ? packForLesson(lesson) : null;
+    if (pack?.covers) {
+      const id = pack.covers.lessons[typeof packLocalLesson === "function" ? packLocalLesson(lesson) : lesson];
       cover.classList.add("n5-cover");
-      if(ANDROID_ART && id<27) cover.dataset.cover=id;
-      else cover.style.cssText=coverStyle(id);
+      if (ANDROID_ART && pack.stage === 0 && id < 27) cover.dataset.cover = id;
+      else cover.style.cssText = coverStyle(id, pack.covers);
     } else if (art) {
       cover.classList.add("illustrated");
       cover.style.backgroundPosition = ["", "right top", "left bottom", "left top", "right bottom"][art];

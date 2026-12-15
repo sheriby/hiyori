@@ -143,9 +143,23 @@ const extraIds = ADDITIONS.map(([s, w, r, zh], i) => {
 });
 const ACTIVE_STAGES = typeof HIYORI_META !== "undefined" ? HIYORI_META.activeStages : ["N5"];
 const stages = typeof HIYORI_META !== "undefined" ? HIYORI_META.stageTitles : ["星川动漫社", "生活会话", "校园短片", "动画工作室"];
+function coursePacks() {
+  return typeof COURSE_PACKS !== "undefined" ? COURSE_PACKS : {};
+}
+function packForStage(s) {
+  return coursePacks()[s] || null;
+}
+function packForLesson(i) {
+  const s = owners.l[i];
+  return s == null ? null : packForStage(s);
+}
+function packLocalLesson(i) {
+  const s = owners.l[i];
+  return s == null ? i : i - (offsets[s]?.l || 0);
+}
 const chapters = [
-  N5_UNITS,
-  [
+  packForStage(0)?.units || N5_UNITS,
+  packForStage(1)?.units || [
     "身边的变化",
     "与朋友相约",
     "日常的心意",
@@ -153,8 +167,8 @@ const chapters = [
     "活动与消费",
     "听懂与表达",
   ],
-  ["夏日企划", "寻找镜头", "拍摄现场", "声音与剪辑", "完成作品", "放映之夜"],
-  ["走进工作室", "从原作到动画", "制作难题", "团队协作", "听见观众", "再出发"],
+  packForStage(2)?.units || ["夏日企划", "寻找镜头", "拍摄现场", "声音与剪辑", "完成作品", "放映之夜"],
+  packForStage(3)?.units || ["走进工作室", "从原作到动画", "制作难题", "团队协作", "听见观众", "再出发"],
 ];
 const localId = (k, i) => i - offsets[owners[k][i]][k];
 const levelOf = (k, i) => STAGES[owners[k][i]];
@@ -221,8 +235,10 @@ function selectStage(s) {
 const stageIds = new Map();
 function inStage(k, s) {
   const key = k + s;
-  if (!stageIds.has(key))
-    stageIds.set(key, range(owners[k].length).filter(i => owners[k][i] === s && (k!=="w" || !N5_CONTEXTUAL.includes(i))));
+  if (!stageIds.has(key)) {
+    const ctx = packForStage(s)?.contextual || (s === 0 ? N5_CONTEXTUAL : []);
+    stageIds.set(key, range(owners[k].length).filter(i => owners[k][i] === s && (k !== "w" || !ctx.includes(i))));
+  }
   return stageIds.get(key);
 }
 const dueWords = () => Review.due(db.review);
@@ -730,21 +746,40 @@ function exampleFor(id, gs) {
     "</small></div>"
   );
 }
-function n5Questions(i,n) {
-  const unit=n===5, exam=n===4, id=unit?Math.floor(i/3):i;
-  const paper=unit?N5_REVIEWS[id]:exam?N5_PAPERS[id]:null;
-  const tasks=paper?paper.questions:episodes(i)[n].tasks;
-  const from=unit?6:9;
-  return tasks.map((q,k)=>{
-    const code=(id*6+n)*20+k;
-    const reading=paper && k>=from && k<from+(unit?2:3);
-    const oral=unit?k===10:exam?k>=16&&k<=18:k===7;
-    const kind=q.turns?"听力":reading?"阅读理解":oral?"口语接话":paper&&k===tasks.length-1?"专题":k<(exam?4:3)?"词汇":"语法";
-    return {id:"n5-"+code,type:"story",i,kind,media:null,clip:q.turns?.map((_,j)=>"t"+code+"-"+j).join(",")||null,
-      stem:q.ask,askZh:q.askZh,opts:shuffled(q.options),original:q.options,ans:q.options[q.answer],why:q.why,
-      blocks:reading?paper.blocks:null,oral,transcript:q.turns?.map(({jp})=>[jp,""])||[]};
+function packQuestions(i, n) {
+  const pack = packForLesson(i);
+  const local = packLocalLesson(i);
+  const unit = n === 5, exam = n === 4, id = unit ? Math.floor(local / 3) : local;
+  const paper = unit ? pack?.reviews?.[id] : exam ? pack?.papers?.[id] : null;
+  const tasks = paper ? paper.questions : episodes(i)[n].tasks;
+  const from = unit ? 6 : 9;
+  const prefix = pack?.prefix || "";
+  const idPrefix = (pack?.level || "n5").toLowerCase();
+  return tasks.map((q, k) => {
+    const code = (id * 6 + n) * 20 + k;
+    const reading = paper && k >= from && k < from + (unit ? 2 : 3);
+    const oral = unit ? k === 10 : exam ? k >= 16 && k <= 18 : k === 7;
+    const kind = q.turns ? "听力" : reading ? "阅读理解" : oral ? "口语接话" : paper && k === tasks.length - 1 ? "专题" : k < (exam ? 4 : 3) ? "词汇" : "语法";
+    return {
+      id: idPrefix + "-" + code,
+      type: "story",
+      i,
+      kind,
+      media: null,
+      clip: q.turns?.map((_, j) => prefix + "t" + code + "-" + j).join(",") || null,
+      stem: q.ask,
+      askZh: q.askZh,
+      opts: shuffled(q.options),
+      original: q.options,
+      ans: q.options[q.answer],
+      why: q.why,
+      blocks: reading ? paper.blocks : null,
+      oral,
+      transcript: q.turns?.map(({ jp }) => [jp, ""]) || [],
+    };
   });
 }
+const n5Questions = packQuestions;
 function answerExplanation(q) {
   const why=q.why || "";
   return q.original ? why.replace(/[A-D]/g,c=>{
@@ -955,11 +990,14 @@ function routeList(s, visible) {
     .map((name, n) => {
       const ids = inStage("l", s).slice(n * 3, n * 3 + 3).filter(i => visible.has(i));
       if (!ids.length) return "";
-      const theme = s === 0 && typeof N5_THEMES !== "undefined" ? N5_THEMES[n] : null;
+      const pack = packForStage(s);
+      const theme = pack?.themes?.[n] || null;
+      const themeKey = theme ? theme.storageId || theme.id : "";
+      const themeHref = s === 0 ? "topic/" + n : "topic/" + STAGES[s] + "/" + n;
       const themeCard = theme
         ? link(
-            `<span>${doneTopics.has(theme.id) ? icon("check") : icon("book")} 专题 ${pad(n + 1)}：${esc(theme.title)}</span><span class="push"></span>${doneTopics.has(theme.id) ? "<small>已学 · 回看</small>" : ""}${icon("chev")}`,
-            "topic/" + n,
+            `<span>${doneTopics.has(themeKey) ? icon("check") : icon("book")} 专题 ${pad(n + 1)}：${esc(theme.title)}</span><span class="push"></span>${doneTopics.has(themeKey) ? "<small>已学 · 回看</small>" : ""}${icon("chev")}`,
+            themeHref,
             "unit-topic",
           )
         : "";
@@ -1197,15 +1235,19 @@ function speakerRole(lesson, line) {
     return "b";
   return line % 2 === 0 ? "a" : "b";
 }
-function n5Recording(clip) {
+function packRecording(clip) {
   const match = /^([pl])(\d+)-(\d+)$/.exec(clip);
   if (match) {
-    const [,type,k,j]=match;
-    if (type==="p" && MAIN_SCENES[k]) clip="s"+(Math.floor(k/4)*6+(k%4))+"-"+j;
-    if (type==="l" && N5_LESSONS[k]) clip="s"+(k*6)+"-"+j;
+    const [, type, k, j] = match;
+    if (type === "p" && MAIN_SCENES[k]) clip = "s" + (Math.floor(k / 4) * 6 + (k % 4)) + "-" + j;
+    if (type === "l" && N5_LESSONS[k]) clip = "s" + (k * 6) + "-" + j;
   }
-  return N5_AUDIO[clip];
+  for (const p of Object.values(coursePacks())) {
+    if (p?.audio?.[clip]) return p.audio[clip];
+  }
+  return typeof N5_AUDIO !== "undefined" ? N5_AUDIO[clip] : undefined;
 }
+const n5Recording = packRecording;
 function voiceFor(clip, prefs = voices) {
   const recording = n5Recording(clip);
   if(recording) return prefs[recording[1]] ?? recording[1];
@@ -1951,7 +1993,7 @@ function resourcePage() {
     (route === "kana"
       ? kanaPage()
       : route === "topics"
-        ? N5Study.topicsList()
+        ? N5Study.topicsList(stage)
         : '<div id="results">' + catalog() + "</div>")
   );
 }
@@ -1975,7 +2017,11 @@ function filters() {
   );
 }
 function scoped(k, i) {
-  if(k==="w" && N5_CONTEXTUAL.includes(i)) return false;
+  if (k === "w") {
+    const s = owners.w[i];
+    const ctx = packForStage(s)?.contextual || (s === 0 ? N5_CONTEXTUAL : []);
+    if (ctx.includes(i)) return false;
+  }
   return filter === "all" || levelOf(k, i) === filter;
 }
 // Render during catalog creation so search results use the same numbering.
@@ -1984,16 +2030,20 @@ const lessonBadge = (title, number, done) =>
     ${number}${done ? icon("check") : ""}
   </span>`;
 
-// Three seamless 3x3 cover atlases from HIYORI_META: 24 lessons + topic + review + emblem.
+// Seamless 3x3 cover atlases driven by each level pack's covers config.
 const n5Art = HIYORI_META.n5Covers.lessons;
-function coverStyle(id){
+function coverStyle(id, covers = HIYORI_META.n5Covers) {
   const cell = id % 9;
-  const sheet = HIYORI_META.n5Covers.sheets[Math.floor(id / 9)] || HIYORI_META.n5Covers.sheets[0];
-  return `background-image:url(assets/${sheet});background-size:300% 300%;background-position:${cell%3*50}% ${Math.floor(cell/3)*50}%`;
+  const sheets = covers?.sheets || HIYORI_META.n5Covers.sheets;
+  const sheet = sheets[Math.floor(id / 9)] || sheets[0];
+  return `background-image:url(assets/${sheet});background-size:300% 300%;background-position:${(cell % 3) * 50}% ${Math.floor(cell / 3) * 50}%`;
 }
 function lessonCover(i) {
-  if (platform.mobile || owners.l[i] !== 0) return "";
-  return `<i aria-hidden="true" class="lesson-cover" style="${coverStyle(n5Art[i])}"></i>`;
+  if (platform.mobile) return "";
+  const covers = packForLesson(i)?.covers;
+  if (!covers) return "";
+  const id = covers.lessons[packLocalLesson(i)];
+  return id == null ? "" : `<i aria-hidden="true" class="lesson-cover" style="${coverStyle(id, covers)}"></i>`;
 }
 function mountPages() {
   if (pages) pages.append($("#results [data-pages]"));
@@ -2174,9 +2224,12 @@ function listeningCue(i) {
     "</p></details>"
   );
 }
-// Each N5 lesson shares a single set of lines between study, listening and review.
+// Each authored level pack shares a single set of 6 episodes per lesson between study, listening and review.
 function episodes(i) {
-  return STORIES.slice(6 * i, 6 * i + 6);
+  const pack = packForLesson(i);
+  if (!pack?.stories?.length) return [];
+  const local = packLocalLesson(i);
+  return pack.stories.slice(6 * local, 6 * local + 6);
 }
 const storyClips = (n) => STORIES[n].lines.map((_, j) => `s${n}-${j}`);
 const storyNames = ["心羽", "柚叶"];
@@ -4387,7 +4440,10 @@ function render(reset = true) {
   else if (route === "home") view = home();
   else if (["kana", "topics", "words", "lessons", "grammar"].includes(route))
     view = resourcePage();
-  else if (route === "topic") view = N5Study.topic(+arg || 0);
+  else if (route === "topic") {
+    const explicitStage = STAGES.indexOf(arg);
+    view = explicitStage >= 0 ? N5Study.topic(+part || 0, explicitStage) : N5Study.topic(+arg || 0, stage);
+  }
   else if (route === "train") view = drillPage();
   else if (route === "practice") view = practice();
   else if (route === "quiz") view = quizPage();
