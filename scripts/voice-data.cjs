@@ -48,7 +48,7 @@ function courseClips() {
     "({N5_WORDS,N5_GRAMMAR,N4_WORDS,N4_GRAMMAR,N4_LESSONS,N3_WORDS,N3_GRAMMAR,N3_LESSONS,N2_WORDS,N2_GRAMMAR,N2_LESSONS,KANA_GROUPS,ADDITIONS,N5_DAILY})",
   );
   const result = new Map();
-  const forceKanaRe = /[０-９0-9一二三四五六七八九十百千万日月時分人本枚冊杯歳席票番円階]|^(?:何|行|空|開|降|熱|辛|弾|着|方)$|明日|今朝|昨日|山崎|星野|木下|人気|大勢|上手|下手|風呂|上映会|交換会|来賓|館長|東口|西口|南口|北口|案内|舞台/;
+  const forceKanaRe = /[０-９0-9一二三四五六七八九十百千万日月時分人本枚冊杯歳席票番円階]|^(?:何|行|空|開|降|熱|辛|弾|着|方)$|明日|今朝|昨日|山崎|星野|木下|山本|木村|鈴木|森|人気|大勢|上手|下手|風呂|上映会|交換会|同好会|来賓|館長|部長|発表|遠足|料金|東口|西口|南口|北口|案内|舞台/;
   function sentence(key, jp) {
     const raw = jp.replace(/\{([^|{}]+)\|[^{}]+\}/g, "$1").replace(/[「」]/g, "");
     const kana = jp.replace(/\{[^|{}]+\|([^{}]+)\}/g, "$1").replace(/[「」]/g, "");

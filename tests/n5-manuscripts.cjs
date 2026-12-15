@@ -15,8 +15,8 @@ for (const [i, theme] of themes.entries()) {
   assert.ok(theme.pages.some((p) => p.clips.length > 0), `${theme.id} 应包含可听音示例`);
 }
 
-// 152 stable X-ID entries (X001..X152)
-assert.equal(extra.length, 152);
+// 153 stable X-ID entries (X001..X153)
+assert.equal(extra.length, 153);
 extra.forEach((row, i) => {
   assert.equal(row.id, "X" + String(i + 1).padStart(3, "0"));
   assert.ok(row.jp && row.kana && row.zh);
@@ -66,4 +66,4 @@ const allTests = [
 ].flatMap((p) => p.questions);
 assert.equal(allTests.length, 1350);
 assert.equal(allTests.filter((q) => q.turns).length, 208);
-console.log("n5-manuscripts v3 OK: 7 themes, 24 lessons, 8 reviews, 152 X words, 1350 quiz items");
+console.log("n5-manuscripts v3 OK: 7 themes, 24 lessons, 8 reviews, 153 X words, 1350 quiz items");

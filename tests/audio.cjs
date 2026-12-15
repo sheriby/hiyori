@@ -10,7 +10,7 @@ assert.equal(cacheClip("x1234567"), "x1234567_level1");
 assert.equal(clips.filter(path => /\/k[012]-/.test(path)).length, 104);
 assert.deepEqual([...new Set(clips.filter(f => /\/[wglds]\d/.test(f))
   .map(f => f.split("/")[2]))].sort(), ["10", "11", "13", "14", "2", "20", "8"]);
-assert.equal(clips.filter(f => /\/2\/w\d/.test(f)).length, 703);
+assert.equal(clips.filter(f => /\/2\/w\d/.test(f)).length, 704);
 assert.equal(new Set(clips).size, clips.length);
 
 // B8 regression: extra word clips must follow stable X-ID slots, not physical row order.
