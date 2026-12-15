@@ -36,10 +36,10 @@ for (const rel of files) {
 }
 assert.ok(usedActors.has(46), "N4 audio must include Miori voice ID 46");
 
-// 3. Mount real N5 + N4 packs into app.js table initialization + StudyPack
+// 3. Mount real N5 + N4 packs into courseStore + StudyPack
 const readData = (name) => fs.readFileSync(path.join(root, "data", name + ".js"), "utf8");
-const appSrc = fs.readFileSync(path.join(root, "app.js"), "utf8");
-const initCode = appSrc.slice(appSrc.indexOf("const STAGES"), appSrc.indexOf("const progressKey"));
+const { courseStoreCode } = require("./helpers/load-course-store.cjs");
+const initCode = courseStoreCode();
 
 const sandbox = {
   route: "point",
@@ -80,7 +80,7 @@ for (const name of ["words", "grammar", "levels", "context", "plan", "n5", "n4-p
 }
 vm.runInContext(
   initCode +
-    "\nfunction episodes(i){const p=packForLesson(i);if(!p?.stories?.length)return [];const loc=packLocalLesson(i);return p.stories.slice(6*loc,6*loc+6);}\n" +
+    "\n" +
     readData("n5-study") +
     "\n;globalThis.__out = { COURSE_PACKS, StudyPack, WORDS, GRAMMAR, LESSONS, PLAN, offsets, owners, extraVoices, packMounted };",
   sandbox,

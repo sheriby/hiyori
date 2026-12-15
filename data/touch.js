@@ -1,6 +1,11 @@
-(() => {
-  const main = document.querySelector("main");
-  if (!matchMedia("(pointer: coarse), (max-width: 760px)").matches) return;
+window.initHiyoriTouch = (() => {
+  let bound = false;
+  function setup() {
+    if (bound) return;
+    const main = document.querySelector("main");
+    if (!main) return;
+    bound = true;
+    if (!matchMedia("(pointer: coarse), (max-width: 760px)").matches) return;
   let gesture;
   const canAnimate = matchMedia("(prefers-reduced-motion: no-preference)");
   function reset() {
@@ -149,4 +154,7 @@
   // Direct lesson links can render before this script loads.
   syncReader();
   new MutationObserver(syncReader).observe(main, { childList: true });
+  }
+  if (document.querySelector("main")) setup();
+  return setup;
 })();

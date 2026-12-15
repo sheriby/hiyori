@@ -2,11 +2,11 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
 const read = name => fs.readFileSync("data/" + name + ".js", "utf8");
-const source = fs.readFileSync("app.js", "utf8");
-const init = source.slice(source.indexOf("const STAGES"), source.indexOf("const progressKey"));
+const { courseStoreCode } = require("./helpers/load-course-store.cjs");
+const init = courseStoreCode();
 const inventory = vm.runInNewContext(
   ["words", "grammar", "context", "plan", "n5"].map(read).join("\n") +
-  "\n" + require("../scripts/level-data.cjs")() + init + "\n({ WORDS, GRAMMAR, LESSONS, CLOZE, CUES, LISTEN, offsets, loadedLevels, spellings, releaseLevels })",
+  "\n" + require("../scripts/level-data.cjs")() + "\n" + init + "\n({ WORDS, GRAMMAR, LESSONS, CLOZE, CUES, LISTEN, offsets, loadedLevels, spellings, releaseLevels })",
 );
 const json = value => JSON.parse(JSON.stringify(value));
 const { WORDS, GRAMMAR, LESSONS, CLOZE, CUES, LISTEN, offsets, loadedLevels, spellings } = inventory;

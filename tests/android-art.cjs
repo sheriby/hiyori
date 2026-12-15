@@ -1,6 +1,8 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-const css = fs.readFileSync("dist/data/mobile.css", "utf8");
+const html = fs.readFileSync("dist/index.html", "utf8");
+assert.ok(html.includes('href="data/android-art.css"'), "dist/index.html must include android-art.css");
+const css = fs.readFileSync("dist/data/android-art.css", "utf8");
 for (const name of [
   "coast-phone",
   ...Array.from({ length: 27 }, (_, i) => "cover-" + i),

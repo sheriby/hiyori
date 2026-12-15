@@ -1,0 +1,111 @@
+// Verify Vue 3 + Vite modular engineering architecture (no monolithic app.js).
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const root = path.resolve(__dirname, "..");
+
+// 1. Monolithic app.js must be retired
+assert.equal(
+  fs.existsSync(path.join(root, "app.js")),
+  false,
+  "Monolithic app.js must be removed after Vue 3 + Vite refactor",
+);
+
+// 2. Required Vue 3 + Vite entry, stores, services, components, and views must exist
+const requiredFiles = [
+  "vite.config.mjs",
+  "src/main.js",
+  "src/App.vue",
+  "src/bridge.js",
+  "src/utils/icons.js",
+  "src/utils/text.js",
+  "src/stores/courseStore.js",
+  "src/stores/progressStore.js",
+  "src/stores/audioStore.js",
+  "src/services/pagination.js",
+  "src/services/breakdown.js",
+  "src/services/studyFlow.js",
+  "src/services/readerViews.js",
+  "src/services/flashcards.js",
+  "src/services/drills.js",
+  "src/services/quizEngine.js",
+  "src/services/renderer.js",
+  "src/services/actions.js",
+  "src/components/AppIcon.vue",
+  "src/components/AppHeader.vue",
+  "src/components/StageDialog.vue",
+  "src/components/ThemeDialog.vue",
+  "src/components/AppToast.vue",
+  "src/components/SentenceBreakdown.vue",
+  "src/views/HomeView.vue",
+  "src/views/CatalogView.vue",
+  "src/views/PracticeView.vue",
+  "src/views/SavedView.vue",
+  "src/views/DictionaryView.vue",
+  "src/views/SourcesView.vue",
+];
+
+for (const rel of requiredFiles) {
+  assert.ok(
+    fs.existsSync(path.join(root, rel)),
+    "Missing modular source file: " + rel,
+  );
+}
+
+// 3. Enforce reasonable module size discipline (no new 1500+ line monoliths)
+for (const rel of requiredFiles) {
+  const lines = fs.readFileSync(path.join(root, rel), "utf8").split("\n").length;
+  assert.ok(
+    lines < 1000,
+    `${rel} has ${lines} lines; keep modular files concise (< 1000 lines)`,
+  );
+}
+
+// 4. index.html must mount Vue entry and never reference app.js or raw <select>
+const indexHtml = fs.readFileSync(path.join(root, "index.html"), "utf8");
+assert.ok(indexHtml.includes('src="/src/main.js"'), "index.html must load /src/main.js");
+assert.ok(!indexHtml.includes("app.js"), "index.html must not reference retired app.js");
+assert.ok(!/<select[ >]/i.test(indexHtml), "index.html must not use native <select>");
+
+// 5. Verify no Vue SFC uses native <select>
+for (const rel of requiredFiles.filter((f) => f.endsWith(".vue"))) {
+  const src = fs.readFileSync(path.join(root, rel), "utf8");
+  assert.ok(!/<select[ >]/i.test(src), `${rel} must not use native <select>`);
+}
+
+// 6. Verify Vue-owned DOM ownership boundaries (no legacy DOM hijacking on Vue roots)
+const progressSrc = fs.readFileSync(path.join(root, "src/stores/progressStore.js"), "utf8");
+assert.ok(!progressSrc.includes('$("#course")'), "progressStore must not mutate Vue-owned #course DOM");
+assert.ok(!progressSrc.includes('$("#toast")'), "progressStore must not mutate Vue-owned #toast DOM");
+
+const shellSrc = fs.readFileSync(path.join(root, "mobile/shell.js"), "utf8");
+assert.ok(!shellSrc.includes(".daily-drill"), "mobile/shell.js must not mutate Vue-owned PracticeView DOM");
+assert.ok(!shellSrc.includes(".hero"), "mobile/shell.js must not mutate Vue-owned HomeView DOM");
+
+const breakdownSrc = fs.readFileSync(path.join(root, "src/components/SentenceBreakdown.vue"), "utf8");
+assert.ok(breakdownSrc.includes('v-html="mixedText('), "SentenceBreakdown.vue must render mixed Japanese notes via v-html=mixedText(...) to stay safe with MutationObserver");
+
+// 7. Verify critical legacy bridge exports required by data/*.js and mobile/*.js
+const bridgeSrc = fs.readFileSync(path.join(root, "src/bridge.js"), "utf8");
+for (const symbol of [
+  "selectPattern",
+  "patternIndex",
+  "rememberSection",
+  "finishSection",
+  "mkQ",
+  "sceneIds",
+  "spellings",
+  "wordSection",
+  "answerExplanation",
+  "drillWord",
+  "preferences",
+  "showVoices",
+  "draftVoices",
+]) {
+  assert.ok(bridgeSrc.includes(symbol), `src/bridge.js must bridge ${symbol}`);
+}
+
+console.log(
+  `Vue 3 + Vite architecture OK: ${requiredFiles.length} modular files verified, app.js monolith retired, Vue DOM boundaries guarded`,
+);

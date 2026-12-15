@@ -263,7 +263,7 @@ const Lexicon = (() => {
           }
         }
       }
-      if (!word || !control) return;
+      if (!word || !control || control.matches(".detail-pane .chunk")) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       if (control.getAttribute("aria-disabled") !== "true")
@@ -451,10 +451,13 @@ const Lexicon = (() => {
   });
   function setupSearch() {
     const link = el(document, ".dict-link");
-    const shortcut = /Mac/.test(navigator.platform) ? "⌘ K" : "Ctrl K";
-    link.innerHTML =
-      icon("search") + "<span>日中查词</span><kbd>" + shortcut + "</kbd>";
-    link.title = "日中词典 · " + shortcut;
+    if (!link) return;
+    if (!link.dataset.vueManaged) {
+      const shortcut = /Mac/.test(navigator.platform) ? "⌘ K" : "Ctrl K";
+      link.innerHTML =
+        icon("search") + "<span>日中查词</span><kbd>" + shortcut + "</kbd>";
+      link.title = "日中词典 · " + shortcut;
+    }
     link.onclick = (e) => {
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       e.preventDefault();

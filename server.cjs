@@ -6,7 +6,7 @@ const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
 const bundled = new Set(
-  (meta.activeStages || ["N5"]).flatMap((stage) => {
+  (meta.releasedStages || ["N5"]).flatMap((stage) => {
     const p = path.join(__dirname, `assets/${stage.toLowerCase()}-audio.json`);
     return fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, "utf8")) : [];
   }),
@@ -23,13 +23,14 @@ const host = option("--host", "127.0.0.1");
 const pin = args.includes("--audio-only")
   ? String(require("node:crypto").randomInt(10000000, 100000000))
   : "";
-if (!pin) require("./scripts/build-core.cjs");
+if (!pin) require("./scripts/build-web.cjs");
 const types = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".svg": "image/svg+xml",
   ".jpg": "image/jpeg",
+  ".png": "image/png",
   ".mp3": "audio/mpeg",
   ".md": "text/plain; charset=utf-8",
 };
@@ -69,8 +70,10 @@ http
       return;
     }
     const name = pathname === "/" ? "index.html" : pathname.slice(1);
+    const isViteBundle = name === "index.html" || /^app\/[\w.-]+$/.test(name);
     if (
-      !["index.html", "app.js", "style.css"].includes(name) &&
+      !isViteBundle &&
+      !["style.css"].includes(name) &&
       !/^(assets|data)\/[\w.-]+$/.test(name) &&
       !(
         styles.has(name.split("/")[2]) &&
@@ -82,22 +85,21 @@ http
       res.writeHead(404).end();
       return;
     }
-    let file = path.join(__dirname, name);
+    let file = isViteBundle
+      ? path.join(__dirname, "dist-web", name)
+      : path.join(__dirname, name);
     if (name.startsWith("assets/voices/")) {
       const actor = name.split("/")[2],
         clip = path.basename(name, ".mp3");
       const target = cacheClip(clip);
       const dir = path.join(__dirname, ".voicevox/cache", actor);
       const cached = path.join(dir, target + ".mp3");
-      // Distributed word files already have corrected levels. Only cached
-      // synthesis needs a new key, unlike revised sentence intonation.
       if (!fs.existsSync(file) || (target.endsWith("_rise1") && !bundled.has(name))) {
         if (!fs.existsSync(cached)) await prepareWord(name);
         if (fs.existsSync(cached)) file = cached;
         else if (!fs.existsSync(file)) file = path.join(dir, clip + ".mp3");
       }
     }
-    // Range and HEAD responses describe the same trimmed bytes as a full GET.
     function send(err, data) {
       if (err || (!Buffer.isBuffer(data) && !data.isFile())) {
         res.writeHead(404).end();

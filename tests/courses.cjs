@@ -145,7 +145,7 @@ data.ADDITIONS.forEach(([level, ...fieldsForWord], i) => {
 });
 assert.ok(
   !/<select[ >]/i.test(
-    ["index.html", "app.js"]
+    ["index.html", "src/App.vue", "src/components/AppHeader.vue", "src/components/StageDialog.vue"]
       .map((f) => fs.readFileSync(path.join(root, f), "utf8"))
       .join(""),
   ),
@@ -179,18 +179,14 @@ console.log(
 
 // Check the same global IDs and level boundaries the browser uses, including
 // supplemental vocabulary and lesson grammar that appears in multiple scenes.
-const source = fs.readFileSync(path.join(root, "app.js"), "utf8");
+const { courseStoreCode } = require("./helpers/load-course-store.cjs");
 
 const inventory = vm.runInNewContext(
   code +
     "\n" +
-
     require("../scripts/level-data.cjs")() +
     "\n" +
-    source.slice(
-      source.indexOf("const STAGES"),
-      source.indexOf("const progressKey"),
-    ) +
+    courseStoreCode() +
     "\n({PLAN,GRAMMAR,WORDS,LESSONS,owners})",
 );
 const allW = new Set(),

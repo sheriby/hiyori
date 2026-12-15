@@ -1,0 +1,152 @@
+<script setup>
+import { computed } from "vue";
+import AppIcon from "../components/AppIcon.vue";
+import { today } from "../utils/text.js";
+import {
+  db,
+  dueCards,
+  dueGrammar,
+  platform,
+  progressVersion,
+  uiState,
+} from "../stores/progressStore.js";
+import { skillsDue } from "../services/drills.js";
+import { quizNames } from "../services/quizEngine.js";
+
+const isMobile = computed(() => {
+  void uiState.renderTick;
+  return platform.mobile;
+});
+
+const dailyData = computed(() => {
+  void progressVersion.value;
+  void uiState.renderTick;
+  const words = dueCards().length;
+  const grammar = dueGrammar().length;
+  const wrong = Object.keys(db.mistakes).length;
+  const completed = !!db.daily[today()]?.completed;
+  const reviewLinks = [
+    ...(words ? [{ href: "#flash/due", title: "到期词卡", count: words, icon: "cards" }] : []),
+    ...(grammar ? [{ href: "#quiz/revisit", title: "到期语法", count: grammar, icon: "grammar" }] : []),
+    ...(wrong ? [{ href: "#quiz/wrong", title: "错题重练", count: wrong, icon: "bookmark" }] : []),
+  ];
+  return {
+    words,
+    grammar,
+    wrong,
+    completed,
+    reviewLinks,
+    countLabel: isMobile.value
+      ? (completed ? "今日已完成" : "今日待复习") + " · 5 道题"
+      : "5 道题",
+  };
+});
+
+const drillData = computed(() => {
+  void progressVersion.value;
+  void uiState.renderTick;
+  const due = skillsDue().length;
+  const symbols = {
+    hear: "headphones",
+    recall: "cards",
+    particle: "pen",
+    order: "library",
+    verb: "grammar",
+  };
+  return {
+    due,
+    items: Object.entries(Drills.modes)
+      .filter(([k]) => k !== "due")
+      .map(([k, v]) => ({
+        key: k,
+        label: v,
+        icon: symbols[k],
+      })),
+  };
+});
+
+const practiceGroups = [
+  ["grammar", "grammar"],
+  ["point", "book"],
+  ["word", "cards"],
+  ["kana", "grid"],
+  ["read", "library"],
+  ["listen", "headphones"],
+].map(([id, ic]) => ({
+  id,
+  name: quizNames[id],
+  icon: ic,
+}));
+</script>
+
+<template>
+  <section class="panel daily-drill">
+    <h2>每日巩固</h2>
+    <span class="count">{{ dailyData.countLabel }}</span>
+    <div class="actions">
+      <template v-if="!isMobile">
+        <a v-if="dailyData.words" class="btn" href="#flash/due">
+          到期词卡 · {{ dailyData.words }}
+        </a>
+        <a v-if="dailyData.grammar" class="btn" href="#quiz/revisit">
+          到期语法 · {{ dailyData.grammar }}
+        </a>
+        <a v-if="dailyData.wrong" class="btn" href="#quiz/wrong">
+          错题重练 · {{ dailyData.wrong }}
+        </a>
+      </template>
+      <a class="btn primary" href="#quiz/daily">
+        <AppIcon name="play" />{{ dailyData.completed ? "再次练习" : "开始练习" }}
+      </a>
+    </div>
+    <div v-if="isMobile && dailyData.reviewLinks.length" class="practice-review">
+      <a
+        v-for="item in dailyData.reviewLinks"
+        :key="item.href"
+        class="btn"
+        :href="item.href"
+      >
+        <AppIcon :name="item.icon" />
+        <span>{{ item.title }}</span>
+        <b>{{ item.count }}</b>
+        <AppIcon name="chev" />
+      </a>
+    </div>
+  </section>
+
+  <section class="panel above">
+    <div class="panel-head">
+      <h2>N5 专项练习</h2>
+      <a v-if="drillData.due" class="section-link" href="#train/due">
+        到期训练 · {{ drillData.due }}
+      </a>
+    </div>
+    <div class="actions">
+      <a
+        v-for="item in drillData.items"
+        :key="item.key"
+        class="btn"
+        :href="'#train/' + item.key"
+      >
+        <AppIcon :name="item.icon" />{{ item.label }}<AppIcon v-if="!isMobile" name="chev" />
+      </a>
+    </div>
+  </section>
+
+  <section class="block">
+    <h3 class="practice-subhead">更多练习</h3>
+    <div class="catalog drill-grid">
+      <a class="tile" href="#flash">
+        <AppIcon name="cards" />开始背词<AppIcon name="chev" />
+      </a>
+      <a
+        v-for="g in practiceGroups"
+        :key="g.id"
+        class="tile"
+        :href="'#quiz/' + g.id"
+      >
+        <AppIcon :name="g.icon" />{{ g.name }}<AppIcon name="chev" />
+      </a>
+    </div>
+  </section>
+</template>

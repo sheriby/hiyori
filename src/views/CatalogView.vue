@@ -1,0 +1,477 @@
+<script setup>
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import AppIcon from "../components/AppIcon.vue";
+import {
+  ext,
+  mixedText,
+  pad,
+  passageText,
+  plain,
+  wordLabel,
+} from "../utils/text.js";
+import {
+  chapters,
+  courseGrammar,
+  courseWords,
+  episodes,
+  GRAMMAR,
+  inStage,
+  kana,
+  LESSONS,
+  levelOf,
+  localId,
+  offsets,
+  packForStage,
+  sections,
+  STAGES,
+  WORDS,
+} from "../stores/courseStore.js";
+import {
+  db,
+  finished,
+  nextUnit,
+  passed,
+  progressVersion,
+  stageRef,
+  uiState,
+} from "../stores/progressStore.js";
+import { updatePlayback } from "../stores/audioStore.js";
+
+const tabs = [
+  ["lessons", "课程"],
+  ["topics", "专题"],
+  ["kana", "五十音"],
+  ["words", "词汇"],
+  ["grammar", "语法"],
+];
+
+const PAGE_SIZE = 40;
+const visibleLimit = ref(PAGE_SIZE);
+const sentinelRef = ref(null);
+let observer = null;
+
+const topicsHtml = computed(() => {
+  void progressVersion.value;
+  void uiState.renderTick;
+  if (uiState.route !== "topics") return "";
+  return N5Study.topicsList(stageRef.value);
+});
+
+const lessonUnits = computed(() => {
+  void progressVersion.value;
+  void uiState.renderTick;
+  if (uiState.route !== "lessons") return [];
+  const s = stageRef.value;
+  const q = uiState.query;
+  let ids = inStage("l", s);
+  if (q) {
+    ids = ids.filter((i) => {
+      const [title, titleJa, , lines] = LESSONS[i];
+      return [
+        title,
+        titleJa,
+        ...lines.flat(),
+        ...(episodes(i).length
+          ? episodes(i).flatMap((scene) => [
+              scene.label,
+              scene.title,
+              ...scene.lines.flatMap(([jp, zh]) => [jp, zh]),
+            ])
+          : []),
+      ].some((line) => plain(line).includes(q) || line.includes(q));
+    });
+  }
+  const visible = new Set(ids);
+  const active = nextUnit(s);
+  const doneTopics = new Set(db.topics || []);
+  const pack = packForStage(s);
+
+  return chapters[s]
+    .map((name, n) => {
+      const unitLessons = inStage("l", s)
+        .slice(n * 3, n * 3 + 3)
+        .filter((i) => visible.has(i));
+      if (!unitLessons.length) return null;
+      const themeIdx = pack?.themes
+        ? pack.themes.findIndex((t) => t.unit === n)
+        : -1;
+      const theme = themeIdx >= 0 ? pack.themes[themeIdx] : null;
+      const themeKey = theme ? theme.storageId || theme.id : "";
+      const themeDone = theme ? doneTopics.has(themeKey) : false;
+      const themeHref =
+        s === 0
+          ? "#topic/" + themeIdx
+          : "#topic/" + STAGES[s] + "/" + themeIdx;
+      return {
+        n,
+        stageName: STAGES[s],
+        num: pad(n + 1),
+        name,
+        reviewHref: "#quiz/unit/" + (offsets[s].l + n * 3),
+        theme: theme
+          ? {
+              num: pad(themeIdx + 1),
+              title: theme.title,
+              done: themeDone,
+              href: themeHref,
+            }
+          : null,
+        lessons: unitLessons.map((i) => {
+          const done = finished(i);
+          const current = i === active && !done;
+          return {
+            i,
+            num: pad(localId("l", i) + 1),
+            title: LESSONS[i][0],
+            done,
+            current,
+            passedCount: passed(i).length,
+            sectionCount: sections[i].length,
+            wordCount: courseWords(i).length,
+            grammarCount: courseGrammar(i).length,
+          };
+        }),
+      };
+    })
+    .filter(Boolean);
+});
+
+const filteredWordIds = computed(() => {
+  void uiState.renderTick;
+  if (uiState.route !== "words") return [];
+  const s = stageRef.value;
+  const q = uiState.query;
+  const ids = inStage("w", s);
+  return q ? ids.filter((i) => WORDS[i].join("").includes(q)) : ids;
+});
+
+const visibleWords = computed(() => {
+  void progressVersion.value;
+  return filteredWordIds.value.slice(0, visibleLimit.value).map((i) => ({
+    id: i,
+    wordHtml: wordLabel(WORDS[i][0], WORDS[i][0], WORDS[i][1]),
+    readingHtml: wordLabel(WORDS[i][1], WORDS[i][0], WORDS[i][1]),
+    gloss: WORDS[i][2],
+    starred: db.stars.includes("w" + i),
+  }));
+});
+
+const filteredGrammarIds = computed(() => {
+  void uiState.renderTick;
+  if (uiState.route !== "grammar") return [];
+  const s = stageRef.value;
+  const q = uiState.query;
+  const ids = inStage("g", s);
+  return q ? ids.filter((i) => GRAMMAR[i].join("").includes(q)) : ids;
+});
+
+const visibleGrammar = computed(() => {
+  return filteredGrammarIds.value.slice(0, visibleLimit.value).map((i) => ({
+    id: i,
+    ariaLabel: levelOf("g", i) + " 语法",
+    num: pad(localId("g", i) + 1),
+    patternHtml: passageText(GRAMMAR[i][0]),
+    descHtml: mixedText(GRAMMAR[i][1]),
+  }));
+});
+
+const hasMore = computed(() => {
+  if (uiState.route === "words")
+    return visibleLimit.value < filteredWordIds.value.length;
+  if (uiState.route === "grammar")
+    return visibleLimit.value < filteredGrammarIds.value.length;
+  return false;
+});
+
+const kanaCells = computed(() => {
+  void progressVersion.value;
+  void uiState.renderTick;
+  if (uiState.route !== "kana") return [];
+  const kGroup = uiState.kGroup;
+  const kType = uiState.kType;
+  return kana[kGroup].map((k, j) => {
+    const column =
+      kGroup === 0 ? { 36: 1, 37: 3, 38: 5, 43: 1, 44: 5, 45: 1 }[j] : null;
+    return {
+      ...k,
+      style: column ? { gridColumn: column } : undefined,
+      heard: db.heard.includes(k.id + "-" + kType),
+      labelHtml: wordLabel(kType ? k.k : k.h),
+    };
+  });
+});
+
+const kanaGroups = computed(() =>
+  typeof KANA_GROUPS !== "undefined" ? KANA_GROUPS : [],
+);
+const kanaExternalHtml = computed(() =>
+  ext(
+    "日本国际交流基金 · 假名书写与发音",
+    "https://a1.marugotoweb.jp/en/" +
+      (uiState.kType ? "katakana" : "hiragana") +
+      ".php",
+  ),
+);
+const kitteLabel = wordLabel("切手");
+
+function loadMore() {
+  visibleLimit.value += PAGE_SIZE;
+  nextTick(updatePlayback);
+}
+
+function setupObserver() {
+  observer?.disconnect();
+  observer = null;
+  if (!sentinelRef.value || !hasMore.value) return;
+  observer = new IntersectionObserver(
+    (entries) => {
+      if (entries.some((e) => e.isIntersecting) && hasMore.value) {
+        loadMore();
+      }
+    },
+    { rootMargin: "240px" },
+  );
+  observer.observe(sentinelRef.value);
+}
+
+watch(
+  () => [uiState.route, stageRef.value, uiState.query],
+  () => {
+    visibleLimit.value = PAGE_SIZE;
+    nextTick(() => {
+      updatePlayback();
+      setupObserver();
+    });
+  },
+);
+
+watch(hasMore, () => {
+  nextTick(setupObserver);
+});
+
+onMounted(() => {
+  nextTick(() => {
+    updatePlayback();
+    setupObserver();
+  });
+});
+
+onBeforeUnmount(() => {
+  observer?.disconnect();
+  observer = null;
+});
+</script>
+
+<template>
+  <div class="library-bar">
+    <div class="tabbar">
+      <a
+        v-for="[url, label] in tabs"
+        :key="url"
+        class="tab"
+        :class="{ active: uiState.route === url }"
+        :href="'#' + url"
+      >
+        {{ label }}
+      </a>
+    </div>
+  </div>
+
+  <!-- Kana view -->
+  <div v-if="uiState.route === 'kana'" class="panel">
+    <div class="library-bar">
+      <div class="filters">
+        <button
+          v-for="(label, idx) in ['平假名', '片假名']"
+          :key="label"
+          type="button"
+          :data-do="'kt:' + idx"
+          class="tab"
+          :class="{ active: uiState.kType === idx }"
+        >
+          {{ label }}
+        </button>
+      </div>
+      <a
+        class="btn primary"
+        :href="'#quiz/kana/' + uiState.kGroup + '-' + uiState.kType"
+      >
+        认读测验
+      </a>
+    </div>
+    <div class="filters">
+      <button
+        v-for="([name], idx) in kanaGroups"
+        :key="name"
+        type="button"
+        :data-do="'kg:' + idx"
+        class="tab"
+        :class="{ active: uiState.kGroup === idx }"
+      >
+        {{ name }}
+      </button>
+    </div>
+    <div class="kanagrid" :class="{ compound: uiState.kGroup === 2 }">
+      <button
+        v-for="k in kanaCells"
+        :key="k.id"
+        type="button"
+        :style="k.style"
+        class="kanacell"
+        :class="{ heard: k.heard }"
+        :data-do="'kana:' + k.id"
+        lang="ja"
+      >
+        <span style="display: contents" v-html="k.labelHtml"></span>
+        <small>{{ k.r }}</small>
+      </button>
+    </div>
+    <details class="phonetics">
+      <summary>长音和促音</summary>
+      <p>
+        长音多占一拍。おばさん 是阿姨，おばあさん 是奶奶。片假名常用「ー」拉长，如
+        コーヒー。
+      </p>
+      <div class="actions">
+        <button class="btn" data-do="audio:w125">
+          おばさん <AppIcon name="speaker" />
+        </button>
+        <button class="btn" data-do="audio:w124">
+          おばあさん <AppIcon name="speaker" />
+        </button>
+        <button class="btn" data-do="audio:w233">
+          コーヒー <AppIcon name="speaker" />
+        </button>
+      </div>
+      <p>
+        小写的「っ」表示促音，先停一拍再发下一个音。<span
+          style="display: contents"
+          v-html="kitteLabel"
+        ></span
+        >（きって）读作 ki、停一拍、te。
+      </p>
+      <button class="btn" data-do="audio:w185">
+        きって <AppIcon name="speaker" />
+      </button>
+    </details>
+    <div class="source-links" v-html="kanaExternalHtml"></div>
+  </div>
+
+  <!-- Topics list view -->
+  <div v-else-if="uiState.route === 'topics'" id="results" v-html="topicsHtml"></div>
+
+  <!-- Lessons / Words / Grammar catalog view -->
+  <div v-else id="results">
+    <div v-if="uiState.route === 'lessons'" class="lessonmap">
+      <template v-if="lessonUnits.length">
+        <section
+          v-for="u in lessonUnits"
+          :key="u.stageName + '-' + u.n"
+          class="panel unitgroup"
+        >
+          <h3>
+            <small>{{ u.stageName }} · {{ u.num }}</small>
+            <span class="unit-title">{{ u.name }}</span>
+            <a class="section-link unit-review" :href="u.reviewHref">单元复习</a>
+          </h3>
+          <a v-if="u.theme" class="unit-topic" :href="u.theme.href">
+            <span>
+              <AppIcon :name="u.theme.done ? 'check' : 'book'" />
+              <span class="topic-entry-text">
+                专题 {{ u.theme.num }}：{{ u.theme.title }}
+              </span>
+            </span>
+            <span class="push"></span>
+            <small v-if="u.theme.done">已学 · 回看</small>
+            <AppIcon name="chev" />
+          </a>
+          <button
+            v-for="item in u.lessons"
+            :key="item.i"
+            type="button"
+            class="route-item"
+            :class="{ current: item.current }"
+            :data-do="'course-index:' + item.i"
+            aria-haspopup="dialog"
+          >
+            <span class="route-num">
+              <AppIcon v-if="item.done" name="check" />
+              <template v-else>{{ item.num }}</template>
+            </span>
+            <span>
+              <strong>{{ item.title }}</strong>
+              <small>
+                {{ item.passedCount }}/{{ item.sectionCount }} 节 ·
+                {{ item.wordCount }} 词 · {{ item.grammarCount }} 项语法
+              </small>
+            </span>
+            <span class="push"></span>
+            <span class="tiny">{{
+              item.done ? "复习" : item.current ? "当前" : ""
+            }}</span>
+            <AppIcon name="chev" />
+          </button>
+        </section>
+      </template>
+      <div v-else class="empty">没有找到匹配的内容</div>
+    </div>
+
+    <template v-else-if="uiState.route === 'words'">
+      <div v-if="visibleWords.length" class="panel word-list" data-pages>
+        <div class="catalog-page">
+          <div v-for="w in visibleWords" :key="w.id" class="listrow">
+            <div>
+              <div class="word" lang="ja" v-html="w.wordHtml"></div>
+              <span class="reading" v-html="w.readingHtml"></span>
+            </div>
+            <span class="gloss">{{ w.gloss }}</span>
+            <span class="push"></span>
+            <button
+              class="linkbtn"
+              :data-do="'audio:w' + w.id"
+              aria-label="播放发音"
+            >
+              <AppIcon name="speaker" />
+            </button>
+            <button
+              class="linkbtn"
+              :class="{ on: w.starred }"
+              :data-do="'star:w' + w.id"
+              :aria-label="w.starred ? '取消收藏' : '收藏'"
+              :aria-pressed="String(w.starred)"
+            >
+              <AppIcon name="bookmark" />
+            </button>
+          </div>
+        </div>
+      </div>
+      <div v-else class="empty">没有找到匹配的内容</div>
+      <div v-if="hasMore" ref="sentinelRef" class="actions center above">
+        <button class="btn" data-do="more" @click="loadMore">加载更多</button>
+      </div>
+    </template>
+
+    <template v-else-if="uiState.route === 'grammar'">
+      <div v-if="visibleGrammar.length" class="catalog" data-pages>
+        <div class="catalog-page">
+          <a
+            v-for="g in visibleGrammar"
+            :key="g.id"
+            class="tile"
+            :href="'#point/' + g.id"
+          >
+            <span class="chip">
+              <span class="lesson-number" :aria-label="g.ariaLabel">{{ g.num }}</span>
+            </span>
+            <h3 lang="ja" v-html="g.patternHtml"></h3>
+            <small v-html="g.descHtml"></small>
+          </a>
+        </div>
+      </div>
+      <div v-else class="empty">没有找到匹配的内容</div>
+      <div v-if="hasMore" ref="sentinelRef" class="actions center above">
+        <button class="btn" data-do="more" @click="loadMore">加载更多</button>
+      </div>
+    </template>
+  </div>
+</template>

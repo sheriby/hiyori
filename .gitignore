@@ -12,8 +12,10 @@ assets/voices/*/w[2356]???.mp3
 # Decompressed local search index
 lexicon/cache-*
 
-# Capacitor web bundle
+# Capacitor web bundle & Vite builds
 dist/
+dist-web/
+dist-mobile-vite/
 
 # Local credentials and Android signing material
 .env

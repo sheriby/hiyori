@@ -1,0 +1,446 @@
+<script setup>
+import { computed } from "vue";
+import AppIcon from "../components/AppIcon.vue";
+import {
+  day,
+  indexDay,
+  mixedText,
+  passageText,
+  plain,
+  range,
+  today,
+  wordLabel,
+} from "../utils/text.js";
+import {
+  chapters,
+  GRAMMAR,
+  inStage,
+  isPreviewStage,
+  LESSONS,
+  localId,
+  offsets,
+  owners,
+  sections,
+  STAGES,
+  unitName,
+  WORDS,
+} from "../stores/courseStore.js";
+import {
+  db,
+  dueCards,
+  dueGrammar,
+  finished,
+  nextGroup,
+  nextStep,
+  nextUnit,
+  passed,
+  platform,
+  progressVersion,
+  stageRef,
+  studyTimes,
+  uiState,
+} from "../stores/progressStore.js";
+import { applicationTitle, flowLabels, stepUrl } from "../services/studyFlow.js";
+import { skillsDue } from "../services/drills.js";
+
+function sectionLabel(i) {
+  const n = nextGroup(i);
+  const session = db.groups[i]?.sessions[n];
+  const { words, scene } = sections[i][n];
+  const phase =
+    session?.phase === "comprehension"
+      ? "阅读理解"
+      : session?.quiz
+        ? "测验"
+        : session?.phase === "reply"
+          ? "接话"
+          : scene && session?.phase === "grammar"
+            ? applicationTitle(scene)
+            : session?.phase === "listen"
+              ? "盲听"
+              : session?.phase === "grammar"
+                ? "精讲"
+                : scene || session?.pos >= words.length
+                  ? "课文"
+                  : "单词";
+  return "继续第 " + (n + 1) + " 节 · " + phase;
+}
+
+const isMobile = computed(() => {
+  void uiState.renderTick;
+  return platform.mobile;
+});
+
+const heroData = computed(() => {
+  void progressVersion.value;
+  void uiState.renderTick;
+  const s = stageRef.value;
+  const i = nextUnit(s);
+  const step = nextStep(i);
+  const unit = LESSONS[i];
+  const done = finished(i);
+  const n = passed(i).length;
+  const total = sections[i].length;
+  const label = done
+    ? "重新学习"
+    : step === 0
+      ? db.history[s]?.i === i || n || db.groups[i]?.active != null
+        ? sectionLabel(i)
+        : "开始学习"
+      : "继续" + flowLabels[step];
+  return {
+    i,
+    step,
+    tag: `${unitName(i)} · ${chapters[s][Math.floor(localId("l", i) / 3)]}`,
+    titleHtml: passageText(unit[1]),
+    isLong: plain(unit[1]).length > 8,
+    sub: unit[0],
+    passedCount: n,
+    totalCount: total,
+    pct: total ? (n / total) * 100 : 0,
+    label,
+    href: "#" + stepUrl(i, step),
+    preview: isPreviewStage(s),
+  };
+});
+
+const reviewTasks = computed(() => {
+  void progressVersion.value;
+  void uiState.renderTick;
+  const s = stageRef.value;
+  const words = dueCards().length;
+  const grammar = dueGrammar().length;
+  const skills = skillsDue().length;
+  const wrong = Object.keys(db.mistakes).length;
+  return [
+    {
+      ic: "cards",
+      name: "词汇复习",
+      count: words ? words + " 个到期" : "背一组新词",
+      url: words ? "flash/due" : "flash",
+    },
+    {
+      ic: "grammar",
+      name: "语法复习",
+      count: grammar ? grammar + " 项到期" : "语法练习",
+      url: grammar ? "quiz/revisit" : "quiz/grammar",
+    },
+    ...(skills || s === 0
+      ? [
+          {
+            ic: "headphones",
+            name: "听写与回忆",
+            count: skills ? skills + " 项到期" : "听写练习",
+            url: skills ? "train/due" : "train/hear",
+          },
+        ]
+      : [
+          {
+            ic: "headphones",
+            name: "听力练习",
+            count: "听音选义",
+            url: "quiz/listen",
+          },
+        ]),
+    ...(wrong
+      ? [
+          {
+            ic: "bookmark",
+            name: "错题重练",
+            count: wrong + " 道待练",
+            url: "quiz/wrong",
+          },
+        ]
+      : []),
+    {
+      ic: "pen",
+      name: "每日巩固",
+      count: db.daily[today()]?.completed ? "已完成" : "5 道题",
+      url: "quiz/daily",
+    },
+  ];
+});
+
+const dailyPhrase = computed(() => {
+  void progressVersion.value;
+  void uiState.renderTick;
+  const s = stageRef.value;
+  const di = indexDay() % (offsets[s].g + inStage("g", s).length);
+  const g = GRAMMAR[di];
+  return {
+    id: di,
+    jpHtml: passageText(g[3]),
+    zh: g[2],
+  };
+});
+
+const activityData = computed(() => {
+  void progressVersion.value;
+  void uiState.renderTick;
+  const now = new Date();
+  const key = day(now);
+  const { cells, streak } = Insights.calendar(db.days, studyTimes, +now, day);
+  const minutes = (ms) =>
+    ms < 60000 ? "不足 1 分钟" : Math.floor(ms / 60000) + " 分钟";
+  return {
+    streak,
+    todayText: studyTimes[key] ? minutes(studyTimes[key]) : "—",
+    cells: cells.map((c) => ({
+      ...c,
+      isToday: c.date === key,
+      title: c.future
+        ? ""
+        : c.date + " · " + (c.ms ? minutes(c.ms) : c.level ? "已学习" : "无记录"),
+    })),
+    heatScale: range(5),
+  };
+});
+
+const progressRows = computed(() => {
+  void progressVersion.value;
+  void uiState.renderTick;
+  const s = stageRef.value;
+  const units = inStage("l", s);
+  const makeRow = (name, url, counts, isUnit = false) => {
+    const { total, mastered, learning, touched } = counts;
+    const detail = isUnit
+      ? "已完成 " + mastered + " 课"
+      : `已掌握 ${mastered} · 学习中 ${learning} · 已接触 ${touched}`;
+    return {
+      name,
+      url,
+      mastered,
+      total,
+      detail,
+      widths: [mastered, learning, touched].map((n) =>
+        total ? (100 * n) / total + "%" : "0%",
+      ),
+    };
+  };
+  return {
+    stageName: STAGES[s],
+    rows: [
+      makeRow("单词", "words", Insights.progress(inStage("w", s), db.review)),
+      makeRow(
+        "语法",
+        "grammar",
+        Insights.progress(
+          inStage("g", s),
+          db.grammarReview,
+          new Set(db.points),
+        ),
+      ),
+      makeRow(
+        "课程",
+        "lessons",
+        {
+          mastered: units.filter(finished).length,
+          total: units.length,
+          learning: 0,
+          touched: 0,
+        },
+        true,
+      ),
+    ],
+  };
+});
+
+const weakItems = computed(() => {
+  void progressVersion.value;
+  void uiState.renderTick;
+  const s = stageRef.value;
+  return Object.entries(db.weak || {})
+    .filter(([key]) => owners[key[0]]?.[+key.slice(1)] === s)
+    .sort((a, b) => b[1].misses - a[1].misses)
+    .slice(0, 6)
+    .map(([key, stat]) => {
+      const id = +key.slice(1);
+      const isWord = key[0] === "w";
+      return {
+        key,
+        href: "#quiz/" + (isWord ? "word/" : "point/") + id,
+        nameHtml: isWord
+          ? wordLabel(WORDS[id][0], WORDS[id][0], WORDS[id][1])
+          : mixedText(GRAMMAR[id][0]),
+        misses: stat.misses,
+      };
+    });
+});
+</script>
+
+<template>
+  <div class="dashboard">
+    <div class="home-main">
+      <section class="hero">
+        <div class="hero-copy">
+          <div class="eyebrow">
+            <span class="tag">
+              <AppIcon name="book" />
+              <span>{{ heroData.tag }}</span>
+            </span>
+            <span v-if="isMobile && activityData.streak > 0" class="home-streak">
+              连续 {{ activityData.streak }} 天
+            </span>
+          </div>
+          <h1
+            lang="ja"
+            :class="{ long: heroData.isLong }"
+            v-html="heroData.titleHtml"
+          ></h1>
+          <p class="hero-sub">{{ heroData.sub }}</p>
+          <div class="lesson-completion">
+            <span v-if="isMobile">
+              {{ heroData.label }}　·　{{ heroData.passedCount }} / {{ heroData.totalCount }} 节
+            </span>
+            <span v-else>
+              已完成 {{ heroData.passedCount }} / {{ heroData.totalCount }} 节
+            </span>
+            <div class="progressbar">
+              <i :style="{ width: heroData.pct + '%' }"></i>
+            </div>
+          </div>
+          <div class="actions">
+            <a
+              class="btn primary"
+              :href="heroData.href"
+              :aria-label="isMobile ? heroData.label : undefined"
+            >
+              <AppIcon name="play" /><template v-if="!isMobile">{{ heroData.label }}</template>
+            </a>
+            <button
+              class="btn softplay"
+              data-do="scene-audio"
+              :aria-label="isMobile ? '试听' : undefined"
+            >
+              <AppIcon name="headphones" /><template v-if="!isMobile"> 试听</template>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel home-review">
+        <div class="home-heading">
+          <h2>今日复习</h2>
+          <a class="section-link" href="#practice">
+            全部练习<AppIcon name="chev" />
+          </a>
+        </div>
+        <a
+          v-for="task in reviewTasks"
+          :key="task.url"
+          class="home-task"
+          :href="'#' + task.url"
+        >
+          <span class="task-icon" :class="task.ic"><AppIcon :name="task.ic" /></span>
+          <strong>{{ task.name }}</strong>
+          <span>{{ task.count }}</span>
+          <AppIcon name="chev" />
+        </a>
+      </section>
+    </div>
+
+    <section class="daily-phrase">
+      <h2>每日一句</h2>
+      <div class="daily-copy">
+        <a
+          class="quotejp"
+          :href="'#point/' + dailyPhrase.id"
+          v-html="dailyPhrase.jpHtml"
+        ></a>
+        <p>{{ dailyPhrase.zh }}</p>
+      </div>
+      <button
+        class="linkbtn"
+        :data-do="'audio:g' + dailyPhrase.id"
+        aria-label="播放每日一句"
+      >
+        <AppIcon name="speaker" />
+      </button>
+    </section>
+
+    <div class="home-stats">
+      <section class="panel home-activity">
+        <div class="home-heading">
+          <h2>学习记录</h2>
+          <span>近 16 周</span>
+        </div>
+        <div class="activity-summary">
+          <dl>
+            <div>
+              <dt>连续学习</dt>
+              <dd>{{ activityData.streak }} 天</dd>
+            </div>
+            <div>
+              <dt>今日学习</dt>
+              <dd>{{ activityData.todayText }}</dd>
+            </div>
+          </dl>
+          <div class="heat-block">
+            <div class="heatmap">
+              <template v-for="(cell, idx) in activityData.cells" :key="idx">
+                <i v-if="cell.future"></i>
+                <i
+                  v-else
+                  :data-heat="cell.level"
+                  :title="cell.title"
+                  :aria-label="cell.title"
+                  :aria-current="cell.isToday ? 'date' : undefined"
+                ></i>
+              </template>
+            </div>
+            <div class="heat-key">
+              少<i
+                v-for="n in activityData.heatScale"
+                :key="n"
+                :data-heat="n"
+              ></i
+              >多
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel home-progress">
+        <div class="home-heading">
+          <h2>{{ progressRows.stageName }} 学习进度</h2>
+          <a class="section-link" href="#lessons">
+            全部课程<AppIcon name="chev" />
+          </a>
+        </div>
+        <a
+          v-for="r in progressRows.rows"
+          :key="r.url"
+          class="stage-row"
+          :href="'#' + r.url"
+        >
+          <span :title="r.detail">{{ r.name }}</span>
+          <span
+            class="stage-meter"
+            :title="r.detail"
+            :aria-label="r.detail"
+          >
+            <i v-for="(w, wi) in r.widths" :key="wi" :style="{ width: w }"></i>
+          </span>
+          <span><b>{{ r.mastered }}</b> / {{ r.total }}</span>
+        </a>
+        <div class="meter-key">
+          <span>已掌握</span><span>学习中</span><span>已接触</span>
+        </div>
+      </section>
+    </div>
+
+    <section v-if="weakItems.length" class="panel home-weak">
+      <h2>重点巩固</h2>
+      <a
+        v-for="item in weakItems"
+        :key="item.key"
+        class="weak-link"
+        :href="item.href"
+      >
+        <span style="display: contents" v-html="item.nameHtml"></span>
+        <small>{{ item.misses }} 次失误</small>
+        <AppIcon name="chev" />
+      </a>
+    </section>
+  </div>
+</template>
