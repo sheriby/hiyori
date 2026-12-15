@@ -442,16 +442,25 @@ function main() {
   // 6. Optional CoursePackage compile, schema & compiled-artifact verification (Gate A2)
   if (args.compile) {
     const compilerPath = path.resolve(process.cwd(), "scripts/course-compiler.cjs");
-    const rubyV3Path = path.resolve(process.cwd(), "scripts/n5-ruby-v3.cjs");
+    const annotatorPath = path.resolve(process.cwd(), "scripts/ruby-annotator.cjs");
     if (fs.existsSync(compilerPath)) {
       try {
-        const { compileLevel } = require(compilerPath);
-        const pkg = compileLevel({
-          dir,
-          extraV2Path: path.resolve(process.cwd(), "docs/n5/v2/extra.md"),
-          lessonsPlanPath: path.resolve(process.cwd(), "docs/n5/v2/lessons.md"),
-        });
-        const ruby = fs.existsSync(rubyV3Path) ? require(rubyV3Path) : null;
+        const { compileLevel, loadManifest } = require(compilerPath);
+        const manifest = loadManifest(dir);
+        const pkg = manifest
+          ? compileLevel({ dir, manifest })
+          : compileLevel({
+              dir,
+              extraV2Path: path.resolve(process.cwd(), "docs/n5/v2/extra.md"),
+              lessonsPlanPath: path.resolve(process.cwd(), "docs/n5/v2/lessons.md"),
+            });
+        const ruby = fs.existsSync(annotatorPath)
+          ? require(annotatorPath).createAnnotator({
+              level: manifest?.level || "N5",
+              extraWords: pkg.extra,
+              overrides: manifest?.rubyOverrides || {},
+            })
+          : null;
         const compiledSuspectRe = /\{消\|け\}え|\{五\|ご\}つ|\{六\|ろく\}つ|\{何時\|なんじ\}\{間\|あいだ\}|\{道\|みち\}具|\{前\|まえ\}\{着\|き\}|\{窓\|まど\}\{口\|くち\}|\{足\|た\}で|\{会\|あ\}(?![ういっわえお])|\{分\|わ\}(?![かけ])/;
         const checkJp = (tag, jp) => {
           if (/[（(]$/.test(jp)) errors.push(`[COMPILE] ${tag} 示范句被括号截断: ${jp}`);

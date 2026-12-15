@@ -1,4 +1,8 @@
+const fs = require("node:fs");
 const path = require("node:path");
+const { emitLevelRuntime } = require("./level-runtime.cjs");
+const meta = require("../data/course-meta.js");
+
 require("esbuild").buildSync({
   absWorkingDir: path.resolve(__dirname, ".."),
   entryPoints: ["core/index.ts"],
@@ -7,11 +11,17 @@ require("esbuild").buildSync({
   globalName: "HiyoriCore",
   target: "chrome105",
 });
-require("node:fs").writeFileSync(
+fs.writeFileSync(
   path.resolve(__dirname, "../data/levels.js"),
   require("./level-data.cjs")(),
 );
-require("node:fs").writeFileSync(
-  path.resolve(__dirname, "../data/n5.js"),
-  require("./n5-runtime.cjs")(),
-);
+
+const sources = meta.levelSources || { N5: "docs/n5/v3" };
+for (const [level, dir] of Object.entries(sources)) {
+  const key = level.toLowerCase();
+  const outName = key === "n5" ? "data/n5.js" : `data/${key}-pack.js`;
+  fs.writeFileSync(
+    path.resolve(__dirname, "..", outName),
+    emitLevelRuntime(dir),
+  );
+}

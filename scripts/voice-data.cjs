@@ -35,6 +35,20 @@ function cacheClip(clip) {
     return clip + "_level1";
   return revised.has(clip) ? clip + "_rise1" : clip;
 }
+const forceKanaRe = /[０-９0-9一二三四五六七八九十百千万日月時分人本枚冊杯歳席票番円階]|^(?:何|行|空|開|降|熱|辛|弾|着|方)$|明日|今朝|昨日|山崎|星野|木下|山本|木村|鈴木|森|人気|大勢|上手|下手|風呂|上映会|交換会|同好会|来賓|館長|部長|発表|遠足|料金|東口|西口|南口|北口|案内|舞台/;
+
+function annotatedPair(jp) {
+  const mixed = jp
+    .replace(/\{([^|{}]+)\|([^{}]+)\}/g, (_, word, kana) =>
+      forceKanaRe.test(word) ? kana : word,
+    )
+    .replace(/[「」]/g, "");
+  const kana = jp.replace(/\{[^|{}]+\|([^{}]+)\}/g, "$1").replace(/[「」]/g, "");
+  const spoken = speechText(mixed);
+  const spokenKana = speechText(kana);
+  return { pair: [spoken, spokenKana], revised: spoken !== mixed };
+}
+
 function courseClips() {
   const course = load(
     [
@@ -48,7 +62,6 @@ function courseClips() {
     "({N5_WORDS,N5_GRAMMAR,N4_WORDS,N4_GRAMMAR,N4_LESSONS,N3_WORDS,N3_GRAMMAR,N3_LESSONS,N2_WORDS,N2_GRAMMAR,N2_LESSONS,KANA_GROUPS,ADDITIONS,N5_DAILY})",
   );
   const result = new Map();
-  const forceKanaRe = /[０-９0-9一二三四五六七八九十百千万日月時分人本枚冊杯歳席票番円階]|^(?:何|行|空|開|降|熱|辛|弾|着|方)$|明日|今朝|昨日|山崎|星野|木下|山本|木村|鈴木|森|人気|大勢|上手|下手|風呂|上映会|交換会|同好会|来賓|館長|部長|発表|遠足|料金|東口|西口|南口|北口|案内|舞台/;
   function sentence(key, jp) {
     const raw = jp.replace(/\{([^|{}]+)\|[^{}]+\}/g, "$1").replace(/[「」]/g, "");
     const kana = jp.replace(/\{[^|{}]+\|([^{}]+)\}/g, "$1").replace(/[「」]/g, "");
@@ -58,19 +71,13 @@ function courseClips() {
     result.set(key, [spoken, spokenKana]);
   }
   function annotatedSentence(key, jp) {
-    const mixed = jp
-      .replace(/\{([^|{}]+)\|([^{}]+)\}/g, (_, word, kana) =>
-        forceKanaRe.test(word) ? kana : word,
-      )
-      .replace(/[「」]/g, "");
-    const kana = jp.replace(/\{[^|{}]+\|([^{}]+)\}/g, "$1").replace(/[「」]/g, "");
-    const spoken = speechText(mixed);
-    const spokenKana = speechText(kana);
-    if (spoken !== mixed) revised.add(key);
-    result.set(key, [spoken, spokenKana]);
+    const { pair, revised: isRev } = annotatedPair(jp);
+    if (isRev) revised.add(key);
+    result.set(key, pair);
   }
   sentence("demo", "こんにちは！今日は一緒に、図書館で勉強しませんか？");
-  const { n5WordOverrides } = require("../data/course-meta.js");
+  const meta = require("../data/course-meta.js");
+  const { n5WordOverrides } = meta;
   for (const [level, offset] of Object.entries({
     N5: 0,
     N4: 1000,
@@ -96,26 +103,47 @@ function courseClips() {
       sentence("k" + i + "-" + j, h),
     ),
   );
-  // Only N4–N2 use p-files. N5 shares recordings with its own scenes.
+  // Only N4–N2 legacy passages use p-files. Authored level packs use hash-keyed s-clips.
   const passages=vm.runInNewContext("const STORIES=[];"+fs.readFileSync(
     path.join(__dirname,"../data/passages.js"),"utf8")+"\nPASSAGES");
   passages.forEach((rows, i) =>
     rows.forEach(([jp], j) => sentence("p" + (72+i) + "-" + j, jp)),
   );
-  const records = require("./n5-recordings.cjs").recordings();
-  for (const [key, jp] of records.clips) {
-    annotatedSentence(key, jp);
+  const { compileLevel, loadManifest } = require("./course-compiler.cjs");
+  const { createAnnotator } = require("./ruby-annotator.cjs");
+  const { recordingsForLevel } = require("./level-recordings.cjs");
+  const sources = meta.levelSources || { N5: "docs/n5/v3" };
+  for (const [lvl, relDir] of Object.entries(sources)) {
+    const absDir = path.resolve(__dirname, "..", relDir);
+    const manifest = loadManifest(absDir);
+    if (!manifest) continue;
+    const pkg = compileLevel({ dir: absDir, manifest });
+    const { annotate } = createAnnotator({
+      level: manifest.level,
+      extraWords: pkg.extra,
+      overrides: manifest.rubyOverrides || {},
+    });
+    const recs = recordingsForLevel(pkg, { prefix: manifest.prefix || "", annotate });
+    for (const [key, jp] of recs.clips) annotatedSentence(key, jp);
+    if (manifest.stage === 0) {
+      // Map N5 extra words by their stable X-ID slot to match scripts/level-runtime.cjs and app.js.
+      pkg.extra.forEach(({ id, jp, kana }) =>
+        result.set("w" + (8000 + course.ADDITIONS.length + Number(id.slice(1)) - 1), [jp, kana]),
+      );
+    } else {
+      const extraBase = 10000 + manifest.stage * 1000;
+      pkg.extra.forEach(({ id, jp, kana }) =>
+        result.set("w" + (extraBase + Number(id.slice(1)) - 1), [jp, kana]),
+      );
+    }
   }
-  // Map extra words by their stable X-ID slot to match scripts/n5-runtime.cjs and app.js.
-  require("./n5-manuscripts.cjs").compile().extra.forEach(({ id, jp, kana }) =>
-    result.set("w" + (8000 + course.ADDITIONS.length + Number(id.slice(1)) - 1), [jp, kana]),
-  );
   course.N5_DAILY.forEach(([jp], i) => sentence("d" + i, jp));
   return result;
 }
 module.exports = {
   styles,
   speechText,
+  annotatedPair,
   cacheClip,
   lookup(clip) {
     if (/^x[0-9]{7}$/.test(clip))

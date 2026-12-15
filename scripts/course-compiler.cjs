@@ -809,13 +809,13 @@ function parseThemes(themesText, expectedCount = null) {
 
     const [qTableRaw, ansRaw] = quizRaw.split(/^#### 速练答案[^\n]*\n/m);
     const qRows = parseTableRows(qTableRaw).filter(([no]) => /^0\d$/.test(no));
-    const ansMatches = [...ansRaw.matchAll(/^(\d)\.\s+\*\*([ABC])（([^）]+)）\*\*[：:](.+)$/gm)];
+    const ansMatches = [...ansRaw.matchAll(/^(\d)\.\s+\*\*([ABCD])（([^）]+)）\*\*[：:](.+)$/gm)];
     assert.equal(qRows.length, 6, `专题 0${num} 速练应为 6 题`);
     assert.equal(ansMatches.length, 6, `专题 0${num} 速练答案应为 6 题`);
 
     const quiz = qRows.map(([, ask, ...opts], idx) => {
       const options = opts.map(stripTicks);
-      const answer = "ABC".indexOf(ansMatches[idx][2]);
+      const answer = "ABCD".indexOf(ansMatches[idx][2]);
       assert(answer >= 0 && answer < options.length, `专题 0${num} 速练 ${idx + 1} 正解越界`);
       return { ask: clean(ask), options, answer, why: clean(ansMatches[idx][4]) };
     });

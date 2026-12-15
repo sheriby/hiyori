@@ -5,7 +5,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 const { spawn } = require("node:child_process");
 const meta = require("../data/course-meta.js");
-const { lookup, styles, cacheClip } = require("./voice-data.cjs");
+const { lookup, styles, cacheClip, annotatedPair } = require("./voice-data.cjs");
 const { compileLevel, loadManifest } = require("./course-compiler.cjs");
 const { createAnnotator } = require("./ruby-annotator.cjs");
 const { recordingsForLevel } = require("./level-recordings.cjs");
@@ -59,6 +59,10 @@ function requiredBundledFiles(dir) {
     overrides: manifest.rubyOverrides || {},
   });
 
+  const localClips = new Map();
+  const levelWordOffsets = { N5: 0, N4: 1000, N3: 2000, N2: 5000 };
+  const wordOffset = levelWordOffsets[manifest.level] ?? 0;
+
   if (manifest.stage === 0) {
     const usedIds = new Set();
     for (const l of pkg.lessons) {
@@ -72,14 +76,37 @@ function requiredBundledFiles(dir) {
         : 8000 + ctx.ADDITIONS.length + Number(id.slice(1)) - 1;
       files.add(`assets/voices/${reader}/w${slot}.mp3`);
     }
+  } else {
+    const usedIds = new Set();
+    for (const l of pkg.lessons) {
+      for (const d of l.dialogues) {
+        for (const id of [...d.words, ...d.gloss]) usedIds.add(id);
+      }
+    }
+    const extraById = new Map(pkg.extra.map((e) => [e.id, e]));
+    const extraBase = 10000 + manifest.stage * 1000;
+    for (const id of usedIds) {
+      if (id.startsWith("W")) {
+        const slot = wordOffset + Number(id.slice(1));
+        files.add(`assets/voices/${reader}/w${slot}.mp3`);
+      } else if (extraById.has(id)) {
+        const e = extraById.get(id);
+        const slot = extraBase + Number(id.slice(1)) - 1;
+        localClips.set("w" + slot, [e.jp, e.kana]);
+        files.add(`assets/voices/${reader}/w${slot}.mp3`);
+      }
+    }
   }
 
-  const { map } = recordingsForLevel(pkg, { prefix: manifest.prefix || "", annotate });
+  const { map, clips } = recordingsForLevel(pkg, { prefix: manifest.prefix || "", annotate });
+  for (const [key, jp] of clips) {
+    localClips.set(key, annotatedPair(jp).pair);
+  }
   for (const [key, voice] of Object.values(map)) {
     const actor = meta.voiceDefaults[voice] ?? voice;
     files.add(`assets/voices/${actor}/${key}.mp3`);
   }
-  return { files: [...files].sort(), audioManifestPath, stage: manifest.stage };
+  return { files: [...files].sort(), audioManifestPath, stage: manifest.stage, localClips };
 }
 
 function runWorker(jobs, workerId, onProgress) {
@@ -122,7 +149,7 @@ function runWorker(jobs, workerId, onProgress) {
 
 async function main() {
   const { dir, forceSet } = parseArgs(process.argv.slice(2));
-  const { files: required, audioManifestPath, stage } = requiredBundledFiles(dir);
+  const { files: required, audioManifestPath, stage, localClips } = requiredBundledFiles(dir);
   const requiredSet = new Set(required);
   const jobs = [];
 
@@ -132,7 +159,7 @@ async function main() {
     const clip = filename.replace(/\.mp3$/, "");
     const forced = forceSet.has(clip);
     if (!forced && fs.existsSync(abs)) continue;
-    const pair = lookup(clip);
+    const pair = localClips.get(clip) || lookup(clip);
     if (!pair) throw new Error("Missing lookup for " + rel);
     const pack = styles.get(actor);
     if (pack == null) throw new Error("Unknown voice actor " + actor);
@@ -192,7 +219,11 @@ async function main() {
   console.log(`Done! Bundled clips: ${required.length}, pruned old clips: ${pruned}`);
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+if (require.main === module) {
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}
+
+module.exports = { requiredBundledFiles };

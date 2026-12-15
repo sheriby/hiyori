@@ -1,10 +1,16 @@
 const { speechBytes } = require("./scripts/audio-bytes.cjs");
 const prepareWord = require("./scripts/word-voice.cjs");
 const { styles, cacheClip } = require("./scripts/voice-data.cjs");
-const bundled = new Set(require("./assets/n5-audio.json"));
+const meta = require("./data/course-meta.js");
 const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
+const bundled = new Set(
+  (meta.activeStages || ["N5"]).flatMap((stage) => {
+    const p = path.join(__dirname, `assets/${stage.toLowerCase()}-audio.json`);
+    return fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, "utf8")) : [];
+  }),
+);
 const args = process.argv.slice(2);
 const option = (name, fallback) =>
   args.includes(name) &&

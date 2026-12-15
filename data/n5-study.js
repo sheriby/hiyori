@@ -21,6 +21,7 @@ const StudyPack = (() => {
   }
   function lessonPack(i) {
     if (typeof packForLesson === "function") return packForLesson(i);
+    if (typeof stageOf === "function") return getPack(stageOf(i));
     return getPack(0);
   }
   function localIndex(i) {
@@ -96,7 +97,7 @@ const StudyPack = (() => {
     const body = `<section class="lesson-rule">
       <div class="rule-main"><div class="panel-head"><h2>${mixedText(heading)}</h2>${rule.g == null ? "" : star("g" + rule.g)}</div>
       ${themeLink}
-      ${!local && !n && !k && warmup.length ? "<details><summary>发音入门速查</summary>" + table([["例子", "拆拍慢读", "提醒"], ...warmup]) + "</details>" : ""}
+      ${!pack?.stage && !local && !n && !k && warmup.length ? "<details><summary>发音入门速查</summary>" + table([["例子", "拆拍慢读", "提醒"], ...warmup]) + "</details>" : ""}
       ${explanation ? "<p>" + mixedText(explanation) + "</p>" : ""}${table(rule.table)}
       ${[...notes, ...topics].map((t) => '<p class="rule-note">' + mixedText(t) + "</p>").join("")}
       ${
@@ -261,7 +262,7 @@ const StudyPack = (() => {
                 ? " incorrect"
                 : " is-dimmed";
           const marked = q.optionsAnnotated?.[k] ? ruby(q.optionsAnnotated[k]) : esc(label);
-          return `<button data-do="sheet-speak:${k}" class="choice${cls}" ${answered ? "disabled" : ""} aria-pressed="${pick === k}"><b>${"ABC"[k]}</b><span lang="ja" data-no-lookup>${marked}</span></button>`;
+          return `<button data-do="sheet-speak:${k}" class="choice${cls}" ${answered ? "disabled" : ""} aria-pressed="${pick === k}"><b>${"ABCD"[k]}</b><span lang="ja" data-no-lookup>${marked}</span></button>`;
         })
         .join("")}</div>`;
       const feedback = answered
@@ -897,7 +898,7 @@ const StudyPack = (() => {
                       : oIdx === pick
                         ? " incorrect"
                         : "";
-                  return `<button data-do="topic-pick:${qIdx}-${oIdx}" class="choice${cls}" ${topicState.submitted ? "disabled" : ""} aria-pressed="${pick === oIdx}"><b>${"ABC"[oIdx]}</b><span data-no-lookup>${esc(opt)}</span></button>`;
+                  return `<button data-do="topic-pick:${qIdx}-${oIdx}" class="choice${cls}" ${topicState.submitted ? "disabled" : ""} aria-pressed="${pick === oIdx}"><b>${"ABCD"[oIdx]}</b><span data-no-lookup>${esc(opt)}</span></button>`;
                 })
                 .join("")}</div>
               ${topicState.submitted ? `<p class="reading-detail"><b>解析：</b>${mixedText(q.why)}</p>` : ""}</section>`;

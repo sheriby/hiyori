@@ -188,6 +188,10 @@ const HIYORI_META = (() => {
     0: n5Units,
   };
 
+  const levelSources = {
+    N5: "docs/n5/v3",
+  };
+
   return {
     activeStages,
     stageTitles,
@@ -200,6 +204,7 @@ const HIYORI_META = (() => {
     n5WordOverrides,
     coversByStage,
     unitsByStage,
+    levelSources,
     avatarFor,
     voiceKeyFor,
     normalizeSpeaker,
