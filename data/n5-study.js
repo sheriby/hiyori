@@ -285,31 +285,55 @@ const N5Study = (() => {
   function shortTopicTab(raw, idx) {
     const clean = cleanPageTitle(raw).replace(/（[^）]*）/g, "").replace(/\([^)]*\)/g, "").trim();
     const map = [
-      [/音拍/, "音拍规律"],
-      [/寒暄/, "6 句寒暄"],
-      [/数字\s*0.*班级/, "数字与班级"],
-      [/整点.*半点/, "整点与半点"],
-      [/数字\s*11.*分钟/, "数字与分钟"],
-      [/星期.*日期/, "星期与日期"],
+      [/音拍/, "音拍"],
+      [/寒暄/, "寒暄"],
+      [/数字\s*0.*班级/, "数字"],
+      [/整点.*半点/, "时刻"],
+      [/数字\s*11.*分钟/, "数字分钟"],
+      [/星期.*日期/, "星期日期"],
       [/相对时间轴/, "时间轴"],
-      [/称谓.*年龄/, "称谓与年龄"],
-      [/方位/, "方位与存在"],
-      [/形容词/, "两类形容词"],
-      [/百.*金额/, "百千万金额"],
+      [/称谓.*年龄/, "称谓年龄"],
+      [/方位/, "方位存在"],
+      [/形容词/, "形容词"],
+      [/百.*金额/, "百千万"],
       [/量词/, "常用量词"],
       [/授受/, "授受视角"],
-      [/三分类/, "动词三分类"],
-      [/て形.*た形/, "て形・た形"],
+      [/三分类/, "三分类"],
+      [/て形.*た形/, "て・た形"],
       [/自动词/, "自他动词"],
       [/ない形/, "ない形"],
-      [/劝止.*义务/, "劝止与义务"],
+      [/劝止.*义务/, "劝止义务"],
       [/出行.*助词/, "出行助词"],
-      [/敬体.*普通形/, "敬体与简体"],
+      [/敬体.*普通形/, "敬体简体"],
       [/句中接续/, "简体接续"],
       [/比较句/, "比较句"],
     ];
     for (const [re, label] of map) if (re.test(clean)) return label;
-    return clean.length <= 7 ? clean : "第 " + (idx + 1) + " 节";
+    return clean.length <= 4 ? clean : "第" + (idx + 1) + "节";
+  }
+
+  function topicNoteBlock(text) {
+    const raw = String(text || "").trim();
+    // Turn `0 ゼロ（れい）` · `1 いち` · ... into a clean number tile grid instead of wrapped prose
+    if (raw.includes("·")) {
+      const parts = raw
+        .split(/\s*·\s*/)
+        .map((p) => p.replace(/^`|`$/g, "").trim())
+        .filter(Boolean);
+      if (parts.length >= 4 && parts.every((p) => /^\d+\s+/.test(p))) {
+        return (
+          '<div class="topic-chip-grid topic-num-grid">' +
+          parts
+            .map((p) => {
+              const [, num, kana] = p.match(/^(\d+)\s+(.+)$/) || [];
+              return `<div class="topic-chip-tile"><div class="chip-top">${esc(num)}</div><div class="chip-sub">${mixedText(kana)}</div></div>`;
+            })
+            .join("") +
+          "</div>"
+        );
+      }
+    }
+    return "<p>" + mixedText(raw) + "</p>";
   }
 
   function topicTable(rows) {
@@ -380,9 +404,45 @@ const N5Study = (() => {
       );
     }
 
-    // 3. 3-4 column explanatory tables -> unified stacked native learning rows (crisp on both mobile & desktop)
+    // 3. Dedicated clean card rows for Greeting tables (日语 | 读音 | 意思 | 场合) — zero robotic field labels
+    if (cols === 4 && hdr[0] === "日语" && /意思/.test(hdr[2])) {
+      return (
+        '<div class="topic-greet-list">' +
+        body
+          .map((row) => {
+            const jp = String(row[0] || "").trim();
+            const read = String(row[1] || "").trim();
+            const zh = String(row[2] || "").trim();
+            const use = String(row[3] || "").trim();
+            const diffRead = read && read !== jp;
+            return `<div class="topic-greet-row">
+              <div class="greet-top">
+                <span class="greet-jp">${mixedText(jp)}</span>
+                ${diffRead ? `<span class="greet-read">读 ${mixedText(read)}</span>` : ""}
+                <span class="greet-zh">${mixedText(zh)}</span>
+              </div>
+              ${use ? `<div class="greet-use">${mixedText(use)}</div>` : ""}
+            </div>`;
+          })
+          .join("") +
+        "</div>"
+      );
+    }
+
+    // 4. 3-4 column explanatory tables -> unified stacked native learning rows (crisp on both mobile & desktop)
     if (cols <= 4) {
-      const cleanHdr = hdr.map((h) => h.replace(/（[^）]*）/g, "").replace(/\*[^*]*\*/g, "").trim());
+      const cleanHdr = hdr.map((h) =>
+        h
+          .replace(/（[^）]*）/g, "")
+          .replace(/\*[^*]*\*/g, "")
+          .replace(/^(含义|意思)$/, "")
+          .replace(/^代表示例|示例$/, "例")
+          .replace(/^使用对象与场合$/, "")
+          .replace(/^易混区分|易错提醒$/, "注意")
+          .replace(/^本课接续要点$/, "接续")
+          .replace(/^主语与助词骨架$/, "骨架")
+          .trim(),
+      );
       return (
         `<div class="topic-table-wrap topic-prose-wrap" data-cols="${cols}"><table><thead><tr>` +
         hdr.map((h) => "<th>" + mixedText(h.replace(/<br>/g, " ")) + "</th>").join("") +
@@ -395,7 +455,7 @@ const N5Study = (() => {
               row
                 .map(
                   (cell, ci) =>
-                    `<td data-label="${esc(cleanHdr[ci] || "")}"${ci === 1 && sameSub ? ' class="dup-sub"' : ""}>` +
+                    `<td${cleanHdr[ci] ? ` data-label="${esc(cleanHdr[ci])}"` : ""}${ci === 1 && sameSub ? ' class="dup-sub"' : ""}>` +
                     mixedText(String(cell || "").replace(/<br>/g, " / ")) +
                     "</td>",
                 )
@@ -429,7 +489,7 @@ const N5Study = (() => {
             `<button data-do="topic-page:${pIdx}" data-no-lookup aria-pressed="${topicState.page === pIdx}">${esc(shortTopicTab(p.title, pIdx))}</button>`,
         )
         .join("") +
-      `<button data-do="topic-page:${totalPages}" data-no-lookup aria-pressed="${isQuiz}">速练 (${t.quiz.length})</button></div>`;
+      `<button data-do="topic-page:${totalPages}" data-no-lookup aria-pressed="${isQuiz}">速练</button></div>`;
 
     let contentHtml = "";
     let hasClips = false;
@@ -442,7 +502,7 @@ const N5Study = (() => {
           if (b.type === "list")
             return '<ul class="topic-list">' + b.items.map((it) => "<li>" + mixedText(it) + "</li>").join("") + "</ul>";
           if (b.type === "table") return topicTable(b.rows);
-          return "<p>" + mixedText(b.text) + "</p>";
+          return topicNoteBlock(b.text);
         })
         .join("");
       hasClips = !!(p.clips && p.clips.length);

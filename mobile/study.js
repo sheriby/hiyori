@@ -33,26 +33,13 @@ function tools() {
   ]);
 }
 function showChat() {
-  const lines = many(".scene-lines .dialogline:is(.turn-0, .turn-1)");
-  const speakers = new Set(lines.map((l) => l.querySelector(".speaker")?.textContent).filter(Boolean));
-  const multiSpeaker = speakers.size >= 3;
   let prev = "";
-  for (const line of lines) {
+  for (const line of many(".scene-lines .dialogline:is(.turn-0, .turn-1)")) {
     const speaker = line.querySelector(".speaker");
     const play = line.querySelector("button[data-do^='audio:']");
     if (!speaker || !play) continue;
     const name = speaker.textContent;
-    const same = name === prev;
-    if (same) line.classList.add("same-speaker");
-    if (multiSpeaker && line.classList.contains("turn-0") && !same) {
-      const bubble = line.querySelector(":scope > div");
-      if (bubble && !bubble.querySelector(".chat-name")) {
-        const tag = document.createElement("div");
-        tag.className = "chat-name";
-        tag.textContent = name;
-        bubble.prepend(tag);
-      }
-    }
+    if (name === prev) line.classList.add("same-speaker");
     prev = name;
     const avatar = HIYORI_META.avatarFor(name);
     if (!avatar) {

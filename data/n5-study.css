@@ -344,20 +344,20 @@
   white-space: nowrap;
 }
 
-/* Crisp compact segmented tabs */
+/* Crisp compact segmented tabs — all 4-5 tabs always fit cleanly without clipping */
 .topic-sheet .topic-tabs {
   width: 100%;
-  overflow-x: auto;
-  scrollbar-width: none;
-  gap: 4px;
+  display: flex;
+  gap: 3px;
   margin: 0 0 12px;
 }
-.topic-sheet .topic-tabs::-webkit-scrollbar { display: none; }
 .topic-sheet .topic-tabs button {
-  flex: 1 0 auto;
+  flex: 1 1 0;
+  min-width: 0;
   white-space: nowrap;
-  padding: 8px 12px;
+  padding: 8px 4px;
   font-size: 13.5px;
+  text-align: center;
 }
 
 /* Topic body layout */
@@ -403,11 +403,22 @@
 .topic-pair-tile .pair-main { font-size: 15.5px; font-weight: 600; line-height: 1.4; color: var(--ink, #1d2b40); }
 .topic-pair-tile .pair-sub { font-size: 13px; color: var(--sheet-blue); line-height: 1.45; }
 
-/* Compact chip tiles (Weekdays, Months, Dates, Counters) */
+/* Compact chip tiles (Weekdays, Months, Dates, Counters, Numbers 0-10) */
 .topic-chip-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
   gap: 8px;
+}
+.topic-num-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.topic-num-grid .chip-top {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.topic-num-grid .chip-sub {
+  font-size: 11.5px;
+  white-space: nowrap;
 }
 .topic-chip-tile {
   padding: 10px 8px;
@@ -420,6 +431,47 @@
 .topic-chip-tile .chip-top { font-size: 15px; font-weight: 700; line-height: 1.35; color: var(--ink, #1d2b40); }
 .topic-chip-tile .chip-sub { font-size: 12.5px; color: var(--sheet-blue); line-height: 1.35; }
 .topic-chip-tile .chip-sub.muted { color: var(--muted); }
+
+/* Natural greeting rows — zero robotic field labels */
+.topic-greet-list { display: grid; }
+.topic-greet-row {
+  padding: 13px 0;
+  border-bottom: 1px solid var(--sheet-line);
+  display: grid;
+  gap: 5px;
+}
+.topic-greet-row:first-child { padding-top: 4px; }
+.topic-greet-row:last-child { border-bottom: 0; }
+.topic-greet-row .greet-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 10px;
+}
+.topic-greet-row .greet-jp {
+  font-size: 16.5px;
+  font-weight: 700;
+  color: var(--ink, #1d2b40);
+}
+.topic-greet-row .greet-read {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--sheet-blue);
+  background: var(--sheet-note);
+  padding: 1px 8px;
+  border-radius: 999px;
+}
+.topic-greet-row .greet-zh {
+  margin-left: auto;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--sheet-blue);
+}
+.topic-greet-row .greet-use {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--muted);
+}
 
 /* Unified stacked learning rows for 3-4 column explanatory tables (crisp on both mobile & desktop) */
 .topic-sheet .topic-prose-wrap thead { display: none; }
@@ -463,12 +515,16 @@
   line-height: 1.65;
   color: var(--muted);
 }
-.topic-sheet .topic-prose-wrap[data-cols="4"] td:nth-child(n + 3)::before {
-  content: attr(data-label) " · ";
-  font-size: 12px;
+.topic-sheet .topic-prose-wrap[data-cols="4"] td[data-label]:nth-child(n + 3)::before {
+  content: attr(data-label);
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 11.5px;
   font-weight: 600;
-  color: var(--sheet-blue);
-  opacity: 0.85;
+  background: var(--sheet-neutral);
+  color: var(--muted);
 }
 
 /* Wide 5+ column comparative matrices */
@@ -506,7 +562,8 @@
   }
   .topic-sheet .topic-top-title h1 { font-size: 19px; }
   .topic-sheet .topic-tabs { width: auto; align-self: flex-start; margin-bottom: 14px; }
-  .topic-sheet .topic-tabs button { flex: 0 0 auto; padding: 7px 14px; font-size: 14px; }
+  .topic-sheet .topic-tabs button { flex: 0 0 auto; padding: 7px 16px; font-size: 14px; }
+  .topic-num-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .topic-sheet .topic-body {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
