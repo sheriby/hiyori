@@ -153,11 +153,11 @@ Kohane, sunny energetic schoolgirl with short honey orange light chestnut bob wi
 Yuzuha, gentle shy schoolgirl artist, medium length soft dusty pink milk tea brown hair gathered into ONE LOW side ponytail resting on viewer right shoulder tied below the ear with thin pale coral pink ribbon bow, soft bangs, rosy brown eyes, sweet tender smile.
 Nanase, confident reliable older schoolgirl club president, long straight midnight navy-black hair falling freely, side swept fringe with a slim silver barrette on viewer left, refined blue eyes, brisk friendly confident smile, small silver star badge pinned to chest.
 Top left: Summer seaside park under leafy tree, front three-quarter view of Kohane, Yuzuha and Nanase sitting together on bench sketching with sketchbooks, blue sea and white gulls behind. Show all three faces and accessories.
-Top middle: early autumn afternoon club room, Kohane and Yuzuha leaning together laughing discussing festival screening plan notebook, mugs on desk.
+Top middle: Kohane and Yuzuha laughing over an illustrated festival planning sketchbook and floral mugs in the sunlit clubroom. Colorful manga, art folders and a pinned seaside sketch behind them.
 Top right: spacious sunlit school gym with neat rows of chairs facing large white projection screen, sky and trees through high windows.
 Middle left: wooden table flat lay of exactly THREE blue pens, colorful tape rolls, notebook, bright yellow gift bag and floral invitation envelope with heart seal.
-Center: golden sunset clubroom, white shirt and navy blazer on hangers, folded handkerchief, clipboard with blank ruled guest list and microphone.
-Middle right: Kohane alone smiling exuberantly giving speech holding microphone on school festival gym stage with colorful paper garlands, warm projection beams. Clear golden star in orange bob.
+Center: golden sunset clubroom, art books and manga on shelves, white shirt and navy blazer on hangers, blue hydrangeas, folded plaid handkerchief, blank horizontally ruled clipboard, four-panel manga booklets and compact black projector.
+Middle right: Kohane in a navy blazer and white shirt presenting an open four-panel manga booklet and gesturing toward the projected seaside bridge and white clock tower on the festival stage. Matching booklets on the podium.
 Bottom left: overhead sunny study desk, pastel index cards, little alarm clock, blank calendar grid card, watercolor brushes.
 Bottom middle: sunny seaside community square, manga stack and yellow canvas tote on wooden table outdoors, strings of festive pennants fluttering.
 Bottom right: close up open club keepsake box on pale blue linen containing shiny gold star pin, pencil, film strip and mini manga books.
@@ -248,7 +248,7 @@ Precision edit of this square YUZUSOFT anime illustration. Change ONLY Yuzuha's 
 ### 第 24 课
 
 ```text
-Edit image 1. Lock Kohane's identity to image 2, keep the same joyous open smile, sparkling amber eyes, short flipped honey-orange bob, single gold five-point star clip on viewer LEFT, microphone, welcoming gesture, paper flowers, curtains and warm stage beams. Replace sailor outfit with a white collared shirt and long-sleeved dark navy school blazer. Move her slightly left to clearly show image 3 as a hand-painted animation projected behind her on the right, white green-domed clock tower and arched stone bridge over turquoise sea. On a lectern corner in lower right foreground show a small stack of freshly printed original four-panel manga club magazines, only cartoon characters and stars on cover. Single square full-bleed illustration. Precisely match the reference YUZUSOFT 柚子社 visual novel event CG, delicate colored lines, polished luminous cel shading and airy detailed watercolor background. Absolutely zero writing anywhere, including tiny details. No Japanese, letters, digits, pseudo-text, labels, speech bubbles, logos, watermarks or outer borders. Plain solid book spines, picture-only covers, blank devices and dials, clock hands only.
+Edit image 1. Lock Kohane's identity to image 2, keep the same joyous open smile, sparkling amber eyes, short flipped honey-orange bob, single gold five-point star clip on viewer LEFT, open four-panel manga booklet in her right hand, welcoming left-hand gesture, paper flowers, curtains and warm stage beams. Replace sailor outfit with a white collared shirt and long-sleeved dark navy school blazer. Move her slightly left to clearly show image 3 as a hand-painted animation projected behind her on the right, white green-domed clock tower and arched stone bridge over turquoise sea. On a lectern corner in lower right foreground show a small stack of freshly printed original four-panel manga club magazines, only cartoon characters and stars on cover. Single square full-bleed illustration. Precisely match the reference YUZUSOFT 柚子社 visual novel event CG, delicate colored lines, polished luminous cel shading and airy detailed watercolor background. Absolutely zero writing anywhere, including tiny details. No Japanese, letters, digits, pseudo-text, labels, speech bubbles, logos, watermarks or outer borders. Plain solid book spines, picture-only covers, blank devices and dials, clock hands only.
 ```
 
 ### 第 04 课
@@ -269,4 +269,30 @@ Edit the reference sunny school anime club shelf. Keep dappled light, ivy, shiny
 Edit image 1. Keep morning light, small retro radio, steaming floral coffee cup, lamp and manga shelves. Move the folded picture newspaper behind the cup, grayscale photos only. Foreground centerpiece is an open sketchbook with four clear hand-sketched comic panels, two per page, showing the same smiling short dark-haired shopkeeper in round glasses and apron baking bread then shelving books. Beside it a small steaming bread roll and an anime soundtrack CD case with silver disc peeking out, cover reproducing image 2's seaside white clock tower and arched stone bridge. Single square full-bleed illustration. Precisely match the reference YUZUSOFT 柚子社 visual novel event CG, delicate colored lines, polished luminous cel shading and airy detailed watercolor background. Absolutely zero writing anywhere, including tiny details. No Japanese, letters, digits, pseudo-text, labels, speech bubbles, logos, watermarks or outer borders. Plain solid book spines, picture-only covers, blank devices and dials, clock hands only.
 
 Precise local cleanup only. Preserve this exact square illustration including every panel, pose, CD, colors and composition. Erase ALL print-like marks from newspaper including folded edge, leaving one single large grayscale landscape photograph surrounded by wide completely blank white paper. Remove ALL marks from yellow book spine and radio. Completely plain solid-color spines. No text, fake text, digits, logos or borders anywhere.
+```
+
+## 第 20、23、24 课动漫社封面定稿
+
+使用内置 imagegen，以各自的原格为图 1，第 24 课另用[心羽头像](avatar-kohane.jpg)作为图 2。每条提示词末尾追加下方共用要求。第 20 课仅回贴书架局部，保留柚叶定稿的低双马尾。第 23、24 课按原位回贴，保留与其他格共用的 JPEG 编码块。
+
+```text
+Single square full bleed. Match the exact YUZUSOFT 柚子社 Japanese visual novel event CG style, luminous airy seaside anime colors, delicate colored linework, crisp lighting and detailed watercolor backgrounds. Absolutely NO microphones of any kind, stands, cables, tape reels, tape decks or broadcast equipment. Zero text, letters, numbers, pseudo-writing, labels, speech bubbles, signatures, logos, borders or watermarks anywhere.
+```
+
+### 第 20 课 計画を決めよう
+
+```text
+Edit only the upper middle bookshelf behind the girls in this exact square image. Replace the entire silver twin reel machine between their heads with neat colorful solid manga spines, art folders and a small pinned sunny seaside landscape sketch. Keep the precise framing and shelf geometry. Preserve absolutely everything else, especially Kohane on left with single gold star, Yuzuha on right with low ponytails and coral ribbons, their joyful poses and closed-eye smiles, sailor uniforms, floral mugs and open illustrated event planning sketchbook with artwork oriented toward the girls.
+```
+
+### 第 23 课 前日の確認
+
+```text
+Edit this square empty clubroom still life preserving the exact composition and warm golden sunset light. Replace the reel machine in the top left shelf with colorful anime art books, manga volumes and sketchbooks with solid spines. Keep the white collared shirt and navy blazer on wooden hangers, sunset window and blue hydrangeas in glass vase. Keep folded blue-white plaid handkerchief on left of wooden desk and center a blank checklist clipboard with ONLY clean horizontal rules. Clear away the entire microphone and cable at right. In their place on right of desk show a neat stack of colorful original four-panel manga club booklets with cute anime faces in four picture-only panels beside a compact black portable digital projector with a glass lens.
+```
+
+### 第 24 课 文化祭の日
+
+```text
+Completely redraw the festival stage illustration in image 1. Match Kohane to portrait 2. Keep the composition, warm crimson curtain on left, festive paper flowers and pastel triangular bunting overhead, glowing light. Kohane alone, joyful radiant open smile, sparkling honey amber eyes, short honey-orange light chestnut bob with flipped-out ends, ONE tiny gold five-point star hairpin at viewer left temple, neat dark navy school blazer over white collared shirt. Replace the entire microphone and stand with an unobstructed view of her blazer and a colorful open manga booklet held up proudly in her RIGHT hand (viewer left), front facing with four vivid pictorial panels of cute original anime characters. Her LEFT hand gestures excitedly toward the large glowing projection screen behind her on viewer right showing the sunny seaside stone arch bridge and white clock tower over turquoise sea, clock hands only. Stack matching four-panel club booklets neatly on wooden podium at bottom right.
 ```
