@@ -1,0 +1,363 @@
+// Generic level runtime builder: compiles any level directory containing manifest.json
+// into a canonical COURSE_PACKS[stage] runtime payload (and N5 backward-compat globals for stage 0).
+const fs = require("node:fs");
+const vm = require("node:vm");
+const path = require("node:path");
+const { compileLevel, loadManifest } = require("./course-compiler.cjs");
+const { createAnnotator } = require("./ruby-annotator.cjs");
+const { recordingsForLevel } = require("./level-recordings.cjs");
+
+const root = path.resolve(__dirname, "..");
+const readData = (id) => fs.readFileSync(path.join(root, "data", id + ".js"), "utf8");
+
+function buildLevelPack(dir) {
+  const absDir = path.isAbsolute(dir) ? dir : path.join(root, dir);
+  const manifest = loadManifest(absDir);
+  if (!manifest) throw new Error(`Missing manifest.json in ${absDir}`);
+
+  const { themes, lessons, reviews, extra } = compileLevel({ dir: absDir, manifest });
+  const { annotate } = createAnnotator({
+    level: manifest.level,
+    extraWords: extra,
+    overrides: manifest.rubyOverrides || {},
+  });
+
+  const prefix = manifest.prefix || "";
+  const stage = manifest.stage ?? 0;
+  const wordFile = manifest.wordBase?.file || "data/words.js";
+  const wordVar = manifest.wordBase?.var || `${manifest.level}_WORDS`;
+  const words = vm.runInNewContext(fs.readFileSync(path.join(root, wordFile), "utf8") + ";" + wordVar);
+
+  const wordOverrides = manifest.wordOverrides || {};
+  for (const [id, row] of Object.entries(wordOverrides)) {
+    words[Number(id)] = row;
+  }
+
+  // Compute global word index mapping: for N5 (stage 0) keep legacy base + ADDITIONS offset;
+  // for standalone higher levels map W000.. relative to level base and X001.. to extra slot base.
+  let wordOffset = 0;
+  let extraStart = words.length;
+  if (stage === 0) {
+    const [additions, base] = vm.runInNewContext(
+      readData("words") +
+        readData("context") +
+        require("./level-data.cjs")() +
+        ";[ADDITIONS,N5_WORDS.length+levelData.reduce((n,l)=>n+l.spellings.length,0)]",
+    );
+    extraStart = base + additions.filter((row) => row[0] >= 0).length;
+  }
+  const idx = (id) =>
+    id.startsWith("W")
+      ? wordOffset + Number(id.slice(1))
+      : extraStart + Number(id.slice(1)) - 1;
+
+  const lexicon = Object.fromEntries(words.map((w, i) => [wordOffset + i, w]));
+  const extras = [];
+  for (const { id, jp, kana, zh } of extra) {
+    const row = [jp, kana, zh];
+    lexicon[idx(id)] = row;
+    extras[idx(id) - extraStart] = [stage, ...row];
+  }
+
+  const recordings = recordingsForLevel({ themes, lessons, reviews }, { prefix, annotate }).map;
+  const supplements = [];
+  const labels = new Map();
+  const baseGrammarCount = manifest.grammarSeed?.baseCount ?? 0;
+  if (manifest.grammarSeed?.supplements) {
+    const gPath = path.join(root, manifest.grammarSeed.supplements);
+    if (fs.existsSync(gPath)) {
+      const grammarDoc = fs.readFileSync(gPath, "utf8");
+      for (const m of grammarDoc.matchAll(/^\| A(\d+) \| (.+?) \| \d+\./gm)) {
+        labels.set(+m[1], m[2]);
+      }
+    }
+  }
+  const grammarId = (g) => {
+    if (g == null) return null;
+    return Number(g.slice(1)) + (g.startsWith("A") ? Math.max(0, baseGrammarCount - 1) : 0);
+  };
+
+  const introduced = new Set();
+  const stories = [];
+  const plan = [];
+  const catalog = [];
+  const cues = [];
+  const listen = [];
+  const sceneIntros = manifest.sceneIntros || {};
+  const first = (q) => [
+    q.ask,
+    [q.options[q.answer], ...q.options.filter((_, j) => j !== q.answer)],
+    q.why,
+  ];
+
+  // Annotate themes & bind level-prefixed clip IDs
+  const compiledThemes = themes.map((theme, t) => ({
+    ...theme,
+    stage,
+    storageId: stage === 0 ? theme.id : `${manifest.level}:${theme.id}`,
+    pages: theme.pages.map((page, p) => ({
+      title: page.title,
+      blocks: page.blocks,
+      clips: (page.clips || []).map(([jp, zh], k) => ({
+        id: `${prefix}th${t}-${p}-${k}`,
+        jp: annotate(jp),
+        zh,
+      })),
+      audioMap: Object.fromEntries(
+        (page.audioItems || []).map(([key], k) => [key, `${prefix}th${t}-${p}-a${k}`]),
+      ),
+    })),
+  }));
+
+  for (const [i, l] of lessons.entries()) {
+    const groups = [];
+    for (const s of l.dialogues) {
+      const items = s.words.map(idx);
+      const grammar = s.grammar.map(grammarId);
+      groups.push([items, grammar]);
+      const candidates = new Set([
+        ...items,
+        ...s.gloss.map(idx),
+        ...[...introduced].filter((w) => lexicon[w]?.[0]?.length >= 2),
+      ]);
+      items.forEach((w) => introduced.add(w));
+      const lines = s.lines.map(([, jp, zh]) => {
+        const hits = {};
+        for (const id of candidates) {
+          const term = lexicon[id]?.[0];
+          if (term && jp.includes(term)) hits[id] = term;
+        }
+        return [annotate(jp), zh, hits];
+      });
+      const roles = s.lines.map(([role]) => role);
+      const rules = s.rules.map((rule, k) => {
+        const g = grammarId(s.grammar[k] ?? (k >= s.grammar.length ? s.grammar.at(-1) : null));
+        const examples = rule.examples.map(([jp, zh]) => [annotate(jp), zh]);
+        if (baseGrammarCount && g >= baseGrammarCount) {
+          recordings["g" + g] ??= recordings[prefix + "e" + stories.length + "-" + k + "-0"];
+          const exZh =
+            examples[0]?.[1] ||
+            s.lines.find(
+              ([, dJp]) =>
+                examples[0]?.[0] && dJp.includes(examples[0][0].replace(/\{([^|]+)\|[^}]+\}/g, "$1")),
+            )?.[2] ||
+            s.lines[0][2];
+          supplements[g - baseGrammarCount] ??= [
+            labels.get(g - baseGrammarCount + 1) || rule.tab,
+            rule.notes[0] || rule.tab,
+            exZh,
+            examples[0]?.[0] || annotate(s.lines[0][1]),
+          ];
+        }
+        const phrases = Array.from(rule.notes.join(" ").matchAll(/「([^」]+)」/g), (m) =>
+          m[1].replace(/[。？！]$/, ""),
+        );
+        const phrase = phrases.find(
+          (t) => t?.length > 1 && s.lines.some(([, jp]) => jp.includes(t)),
+        );
+        const source = phrase ? s.lines.findIndex(([, jp]) => jp.includes(phrase)) : -1;
+        return { ...rule, g, examples, source, phrase };
+      });
+      if (baseGrammarCount) {
+        for (const g of grammar) {
+          if (g >= baseGrammarCount && !supplements[g - baseGrammarCount]) {
+            const fallbackRule = rules[0];
+            recordings["g" + g] ??= recordings[prefix + "e" + stories.length + "-0-0"];
+            supplements[g - baseGrammarCount] = [
+              labels.get(g - baseGrammarCount + 1) || fallbackRule.tab,
+              fallbackRule.notes[0] || fallbackRule.tab,
+              fallbackRule.examples[0]?.[1] || s.lines[0][2],
+              fallbackRule.examples[0]?.[0] || annotate(s.lines[0][1]),
+            ];
+          }
+        }
+      }
+      const sceneKey = `${String(i + 1).padStart(2, "0")}.${groups.length}`;
+      const shortIntro = sceneIntros[sceneKey] || s.sceneNote;
+      const hasProtagonist = roles.some((name) => name.includes("心羽"));
+      stories.push({
+        title: annotate(s.title),
+        label: s.title,
+        lines,
+        roles,
+        turns: hasProtagonist
+          ? roles.map((name) => (name.includes("心羽") ? 1 : 0))
+          : roles.map((name) => (name === roles[0] ? 0 : 1)),
+        focus: [...new Set(rules.map((r) => r.phrase).filter(Boolean))],
+        tip: shortIntro,
+        note: shortIntro,
+        sceneNote: s.sceneNote,
+        themeRef: s.themeRef,
+        rules,
+        topics: s.topics,
+        goal: s.goal,
+        grammar,
+        tasks: s.questions,
+      });
+    }
+
+    // Section 5: Reading
+    const lines = [];
+    const sources = [];
+    for (const block of l.reading.blocks) {
+      sources.push({ start: lines.length, headings: block.headings });
+      for (const sentence of block.lines) lines.push([annotate(sentence), "", {}]);
+    }
+    stories.push({
+      title: annotate(l.reading.title),
+      label: l.reading.title,
+      reading: true,
+      taskTitle: "阅读理解",
+      lines,
+      sources,
+      gloss: l.reading.gloss,
+      translation: l.reading.translation,
+      focus: [],
+      tasks: l.reading.questions,
+    });
+
+    // Section 6: 3-step speaking
+    const prompts = l.speaking.turns.flatMap((t) => [
+      [annotate(t.ask), "", {}],
+      [annotate(t.answerText), t.alt || t.tip || "", {}],
+    ]);
+    stories.push({
+      title: annotate(l.speaking.title),
+      label: l.speaking.title,
+      taskTitle: "口语接话",
+      focus: [],
+      lines: prompts,
+      roles: l.speaking.turns.flatMap((t) => [t.role, t.role === "心羽" ? "柚叶" : "心羽"]),
+      tasks: l.speaking.turns.map((t) => ({
+        ...t,
+        optionsAnnotated: t.options.map((o) => annotate(o)),
+        drillAnswerAnnotated: t.drillAnswer ? annotate(t.drillAnswer) : "",
+      })),
+    });
+
+    const opening = stories[6 * i];
+    plan.push(groups);
+    catalog.push([
+      manifest.lessonTitles?.[i] || l.title,
+      l.title,
+      groups.flatMap((row) => row[1])[0] ?? 0,
+      opening.lines.map(([jp, zh]) => [jp, zh]),
+      ...first(l.reading.questions[0]),
+    ]);
+    cues.push([0, opening.rules[0].tab, opening.rules[0].notes[0] || opening.rules[0].tab]);
+    listen.push(first(l.exam.questions[Math.min(12, l.exam.questions.length - 1)]));
+  }
+
+  const annotatedReviews = reviews.map((r) => ({
+    ...r,
+    blocks: r.blocks.map((b) => ({ ...b, lines: b.lines.map((line) => annotate(line)) })),
+  }));
+  const annotatedPapers = lessons.map((l) => ({
+    ...l.exam,
+    blocks: l.exam.blocks.map((b) => ({ ...b, lines: b.lines.map((line) => annotate(line)) })),
+  }));
+
+  const contextual = [
+    ...words.map((_, i) => wordOffset + i),
+    ...extra.map((e) => idx(e.id)),
+  ].filter((w) => !introduced.has(w));
+
+  const glossLesson = Object.fromEntries(
+    lessons.flatMap((l, i) => l.dialogues.flatMap((d) => d.gloss.map((w) => [idx(w), i]))),
+  );
+  const warmup = themes[0]?.pages[0]?.blocks.find((b) => b.type === "table")?.rows.slice(1) || [];
+
+  const pack = {
+    level: manifest.level,
+    stage,
+    version: manifest.version || "v1",
+    prefix,
+    title: manifest.title || manifest.level,
+    lessonCount: lessons.length,
+    units: manifest.units || [],
+    lessonTitles: manifest.lessonTitles || lessons.map((l) => l.title),
+    covers: manifest.covers || null,
+    themes: compiledThemes,
+    stories,
+    papers: annotatedPapers,
+    reviews: annotatedReviews,
+    audio: recordings,
+    contextual,
+    glossLesson,
+    warmup,
+  };
+
+  return {
+    manifest,
+    pack,
+    plan,
+    catalog,
+    cues,
+    listen,
+    supplements,
+    extras,
+    wordOverrides,
+  };
+}
+
+function emitLevelRuntime(dir) {
+  const { manifest, pack, plan, catalog, cues, listen, supplements, extras, wordOverrides } =
+    buildLevelPack(dir);
+
+  if (manifest.stage === 0) {
+    // Stage 0 (N5): emit backward-compatible N5 globals + universal COURSE_PACKS[0]
+    const common = readData("lessons");
+    const wordOverridesCode = Object.entries(wordOverrides)
+      .map(([id, row]) => `N5_WORDS[${id}]=${JSON.stringify(row)};`)
+      .join("");
+    const assignments = {
+      N5_GLOSS_LESSON: pack.glossLesson,
+      N5_CONTEXTUAL: pack.contextual,
+      N5_AUDIO: pack.audio,
+      N5_THEMES: pack.themes,
+      N5_UNITS: pack.units,
+      N5_LESSONS: catalog,
+      STORIES: pack.stories,
+      N5_SPOKEN: [],
+      FIRST_GLOSS: pack.stories.map(() => []),
+      STORY_GLOSS: [],
+      N5_PAPERS: pack.papers,
+      N5_REVIEWS: pack.reviews,
+      N5_WARMUP: pack.warmup,
+    };
+    const registerPack =
+      `var COURSE_PACKS = typeof COURSE_PACKS !== "undefined" ? COURSE_PACKS : {};\n` +
+      `COURSE_PACKS[0] = {` +
+      `level:${JSON.stringify(pack.level)},stage:0,version:${JSON.stringify(pack.version)},prefix:${JSON.stringify(pack.prefix)},` +
+      `title:${JSON.stringify(pack.title)},lessonCount:${pack.lessonCount},units:N5_UNITS,lessonTitles:${JSON.stringify(pack.lessonTitles)},` +
+      `covers:${JSON.stringify(pack.covers)},themes:N5_THEMES,stories:STORIES,papers:N5_PAPERS,reviews:N5_REVIEWS,` +
+      `audio:N5_AUDIO,contextual:N5_CONTEXTUAL,glossLesson:N5_GLOSS_LESSON,warmup:N5_WARMUP` +
+      `};`;
+
+    return [
+      common,
+      wordOverridesCode,
+      ...Object.entries(assignments).map(([key, value]) => "const " + key + "=" + JSON.stringify(value) + ";"),
+      registerPack,
+      "N5_GRAMMAR.push(..." + JSON.stringify(supplements) + ");",
+      "for (const groups of PLAN.slice(18)) for (const row of groups) row[1]=row[1].map(g=>g+" + supplements.length + ");",
+      "ADDITIONS.push(..." + JSON.stringify(extras) + ");",
+      ...Object.entries({ PLAN: plan, N5_CUES: cues, N5_LISTEN: listen }).map(
+        ([key, rows]) => key + ".splice(0,18,..." + JSON.stringify(rows) + ");",
+      ),
+      "for(const rows of [FOCUS,PAIRS,RECALL]) rows.splice(0,18,...Array(24).fill(null));",
+      "for(const [i,row] of RECALL.entries()) if(row){" +
+        "if(row[0]>=18) row[0]+=6; else {" +
+        "const g=[57,62,78,3,42,57,42,30,42,32,43,38,15,19,32,39,48,39][i-24]??39;" +
+        "row[0]=PLAN.findIndex(groups=>groups.some(([,gs])=>gs.includes(g))); row[2]=0; row[3]=g; }};",
+    ].join("\n");
+  }
+
+  // Stage > 0 (N4 / N3 / N2): clean self-registering pack bundle
+  return (
+    `var COURSE_PACKS = typeof COURSE_PACKS !== "undefined" ? COURSE_PACKS : {};\n` +
+    `COURSE_PACKS[${manifest.stage}] = ${JSON.stringify(pack)};\n`
+  );
+}
+
+module.exports = { buildLevelPack, emitLevelRuntime };

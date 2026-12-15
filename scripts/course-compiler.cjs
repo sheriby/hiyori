@@ -233,8 +233,12 @@ function parseReading(readingPart, lessonId) {
   const { blocks, gloss } = parseMaterials(articleRaw);
   assert(blocks.length > 0, `${lessonId}.5 阅读材料为空`);
 
-  const qMatches = [...qsRaw.matchAll(/^(\d)\.\s+(.+)$/gm)];
-  assert.equal(qMatches.length, 3, `${lessonId}.5 阅读题数量应为 3`);
+  const tableRows = parseTableRows(qsRaw).filter(([no]) => /^0?\d$/.test(no));
+  const qMatches = tableRows.length === 3 ? null : [...qsRaw.matchAll(/^(\d)\.\s+(.+)$/gm)];
+  assert(
+    tableRows.length === 3 || (qMatches && qMatches.length === 3),
+    `${lessonId}.5 阅读题数量应为 3`,
+  );
 
   const kBlocks = keysRaw
     .split(/^> \*\*解锁译文/m)[0]
@@ -246,11 +250,21 @@ function parseReading(readingPart, lessonId) {
   const transMatch = keysRaw.match(/^> \*\*解锁译文[^：]*\*\*：(.+)$/m);
   const translation = transMatch ? clean(transMatch[1]) : "";
 
-  const questions = qMatches.map((m, idx) => {
-    const line = m[2].trim();
-    const parts = line.split(/[　 ]+(?=[ABCD] )/);
-    const promptRaw = parts[0].trim();
-    const options = parts.slice(1).map((opt) => stripTicks(opt.replace(/^[ABCD]\s+/, "")));
+  const parsedQs = tableRows.length === 3
+    ? tableRows.map(([, ask, ...opts]) => ({
+        promptRaw: ask.trim(),
+        options: opts.map(stripTicks).filter(Boolean),
+      }))
+    : qMatches.map((m) => {
+        const line = m[2].trim();
+        const parts = line.split(/[　 ]+(?=[ABCD] )/);
+        return {
+          promptRaw: parts[0].trim(),
+          options: parts.slice(1).map((opt) => stripTicks(opt.replace(/^[ABCD]\s+/, ""))),
+        };
+      });
+
+  const questions = parsedQs.map(({ promptRaw, options }, idx) => {
     assert(options.length >= 3 && options.length <= 4, `${lessonId}.5 Q${idx + 1} 选项数异常`);
 
     const kb = kBlocks[idx];
@@ -755,17 +769,20 @@ function extractThemeAudioItems(blocks) {
   return items;
 }
 
-function parseThemes(themesText) {
-  const parts = themesText.split(/^## 专题 0(\d) 明细：/m).slice(1);
-  assert.equal(parts.length, 14, "themes.md 应包含 7 个专题");
+function parseThemes(themesText, expectedCount = null) {
+  if (!themesText || !themesText.trim()) return [];
+  const parts = themesText.split(/^## 专题 0?(\d+) 明细：/m).slice(1);
+  if (expectedCount != null) {
+    assert.equal(parts.length, expectedCount * 2, `themes.md 应包含 ${expectedCount} 个专题`);
+  }
   const themes = [];
   for (let i = 0; i < parts.length; i += 2) {
     const num = Number(parts[i]);
     const body = parts[i + 1];
     const [headLine, ...rest] = body.split("\n");
-    const title = headLine.replace(/（第 \d 单元前）/, "").trim();
+    const title = headLine.replace(/（第 \d+ 单元前）/, "").trim();
     const restText = rest.join("\n");
-    const [contentRaw, quizRaw] = restText.split(/^### (?:\d\. )?专题 0\d 即时速练[^\n]*\n/m);
+    const [contentRaw, quizRaw] = restText.split(/^### (?:\d\. )?专题 0?\d+ 即时速练[^\n]*\n/m);
     assert(quizRaw, `专题 0${num} 缺少即时速练`);
 
     const introLines = [];
@@ -815,56 +832,91 @@ function parseThemes(themesText) {
   return themes;
 }
 
-function parseWordsMatrix(wordsText, extraV2Text) {
-  // Preserve immutable X001..X142 slots from extra.md + append X143..X152 from v3 words.md
+function parseWordsMatrix(wordsText, extraSeedText = null, expectedSections = 96) {
   const extraMap = new Map();
-  for (const row of parseTableRows(extraV2Text)) {
-    if (/^X\d{3}$/.test(row[0])) {
-      extraMap.set(row[0], { id: row[0], jp: row[2], kana: row[3], zh: row[4] });
+  if (extraSeedText) {
+    // Preserve immutable X001..X142 slots from legacy seed + append X143+ from words.md
+    for (const row of parseTableRows(extraSeedText)) {
+      if (/^X\d{3}$/.test(row[0])) {
+        extraMap.set(row[0], { id: row[0], jp: row[2], kana: row[3], zh: row[4] });
+      }
     }
-  }
-  for (const m of wordsText.matchAll(
-    /^\| `(X1[4-9]\d|X[2-9]\d{2})` \| ([^|]+) \| ([^|]+) \| ([^|]+) \| ([^|]+) \|/gm,
-  )) {
-    extraMap.set(m[1], { id: m[1], jp: m[3].trim(), kana: m[4].trim(), zh: m[5].trim() });
+    for (const m of wordsText.matchAll(
+      /^\| `(X1[4-9]\d|X[2-9]\d{2})` \| ([^|]+) \| ([^|]+) \| ([^|]+) \| ([^|]+) \|/gm,
+    )) {
+      extraMap.set(m[1], { id: m[1], jp: m[3].trim(), kana: m[4].trim(), zh: m[5].trim() });
+    }
+  } else {
+    // Standalone level (N4/N3/N2): read all X001..X999 directly from this level's words.md
+    for (const m of wordsText.matchAll(
+      /^\| `?((?:X)\d{3})`? \| ([^|]+) \| ([^|]+) \| ([^|]+) \| ([^|]+) \|/gm,
+    )) {
+      extraMap.set(m[1], { id: m[1], jp: m[3].trim(), kana: m[4].trim(), zh: m[5].trim() });
+    }
   }
   const extra = [...extraMap.values()].sort(
     (a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1)),
   );
 
   const sections = new Map();
-  for (const m of wordsText.matchAll(
-    /^\| \*\*(\d\d\.\d)\*\* \| ([^|]+) \| ([^|]+) \| ([^|]+) \|$/gm,
-  )) {
+  for (const raw of wordsText.split("\n")) {
+    const m = raw.match(/^\| \*\*(\d\d\.\d)\*\* \| (.+) \|$/);
+    if (!m) continue;
     const key = m[1];
-    const words = m[3].match(/[WX]\d{3}/g) || [];
-    const gloss = m[4].match(/[WX]\d{3}/g) || [];
-    sections.set(key, { words, gloss });
+    const cols = m[2].split("|").map((s) => s.trim());
+    // Standard 4-col matrix: [课节, title/cards, words(W/X), gloss/notes(, optional grammar G/A)]
+    const dataCols = cols.slice(1);
+    const wordsCol = dataCols.find((c) => /[WX]\d{3}/.test(c)) || "";
+    const wordsIdx = dataCols.indexOf(wordsCol);
+    const glossCol = wordsIdx >= 0 && dataCols[wordsIdx + 1] ? dataCols[wordsIdx + 1] : "";
+    const grammarCol = dataCols.find((c) => /\b[GA]\d+\b/.test(c)) || "";
+    sections.set(key, {
+      words: wordsCol.match(/[WX]\d{3}/g) || [],
+      gloss: glossCol.match(/[WX]\d{3}/g) || [],
+      grammar: grammarCol.match(/[GA]\d+/g) || [],
+    });
   }
-  assert.equal(sections.size, 96, "words.md 应包含 96 个课节词表行");
+  assert.equal(sections.size, expectedSections, `words.md 应包含 ${expectedSections} 个课节词表行，实际 ${sections.size}`);
   return { extra, sections };
 }
 
-function compileLevel({ dir, extraV2Path, lessonsPlanPath, lessonCount = 24, reviewCount = 8 }) {
+function loadManifest(dir) {
+  const manifestPath = path.join(dir, "manifest.json");
+  if (!fs.existsSync(manifestPath)) return null;
+  return JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+}
+
+function compileLevel({ dir, manifest: manifestArg, extraV2Path, lessonsPlanPath, lessonCount, reviewCount, themeCount }) {
+  const rootDir = path.resolve(__dirname, "..");
+  const manifest = manifestArg || loadManifest(dir) || {};
+  const totalLessons = lessonCount ?? manifest.lessonCount ?? 24;
+  const totalReviews = reviewCount ?? manifest.reviewCount ?? Math.floor(totalLessons / 3);
+  const expectedThemes = themeCount ?? manifest.themeCount ?? null;
+  const resolveSeed = (p) => (p ? (path.isAbsolute(p) ? p : path.join(rootDir, p)) : null);
+  const extraSeedPath = extraV2Path !== undefined ? extraV2Path : resolveSeed(manifest.extraSeed);
+  const planPath = lessonsPlanPath !== undefined ? lessonsPlanPath : resolveSeed(manifest.grammarSeed?.plan);
+
   const read = (file) => fs.readFileSync(path.join(dir, file), "utf8");
-  const themes = parseThemes(read("themes.md"));
+  const themesFile = path.join(dir, "themes.md");
+  const themes = fs.existsSync(themesFile) ? parseThemes(read("themes.md"), expectedThemes) : [];
   const { extra, sections: wordMatrix } = parseWordsMatrix(
     read("words.md"),
-    fs.readFileSync(extraV2Path, "utf8"),
+    extraSeedPath && fs.existsSync(extraSeedPath) ? fs.readFileSync(extraSeedPath, "utf8") : null,
+    totalLessons * 4,
   );
 
-  // Reuse stable G00–G80 / A1–A27 syllabus IDs per section from lessons plan
-  const planRows = parseTableRows(fs.readFileSync(lessonsPlanPath, "utf8")).filter(([k]) =>
-    /^\d\d\.\d /.test(k),
-  );
-  const plan = new Map(
-    planRows.map(([key, goal, forms]) => [
-      key.split(" ")[0],
-      { goal, grammar: forms.match(/[GA]\d+/g) || [] },
-    ]),
-  );
+  // Optional legacy syllabus plan table (used by N5 v3 to keep G00-G80/A1-A27 IDs aligned)
+  const plan = new Map();
+  if (planPath && fs.existsSync(planPath)) {
+    const planRows = parseTableRows(fs.readFileSync(planPath, "utf8")).filter(([k]) =>
+      /^\d\d\.\d /.test(k),
+    );
+    for (const [key, goal, forms] of planRows) {
+      plan.set(key.split(" ")[0], { goal, grammar: forms.match(/[GA]\d+/g) || [] });
+    }
+  }
 
-  const lessons = Array.from({ length: lessonCount }, (_, i) => {
+  const lessons = Array.from({ length: totalLessons }, (_, i) => {
     const id = String(i + 1).padStart(2, "0");
     const md = read(`${id}.md`);
     const quizMd = read(`${id}-quiz.md`);
@@ -889,6 +941,7 @@ function compileLevel({ dir, extraV2Path, lessonsPlanPath, lessonCount = 24, rev
 
       const sceneMatch = part.match(/^>?\s*\*\*场记\*\*[　 ：:]+(.+)$/m);
       const themeMatch = part.match(/^>?\s*\*\*回看专题\*\*[　 ：:]+(.+)$/m);
+      const grammarMatch = part.match(/^>?\s*\*\*语法编号\*\*[　 ：:]+(.+)$/m);
       const topics = [];
       for (const line of body.split("\n")) {
         const t = line.trim();
@@ -899,14 +952,20 @@ function compileLevel({ dir, extraV2Path, lessonsPlanPath, lessonCount = 24, rev
 
       const wm = wordMatrix.get(key);
       assert(wm, `${key} 缺少词表映射`);
-      const pl = plan.get(key) || { goal: secTitle, grammar: [] };
+      const pl = plan.get(key);
+      const grammarIds =
+        pl?.grammar?.length
+          ? pl.grammar
+          : grammarMatch
+            ? grammarMatch[1].match(/[GA]\d+/g) || []
+            : wm.grammar || [];
 
       return {
         title: secTitle,
-        goal: pl.goal,
-        grammar: pl.grammar,
+        goal: pl?.goal || secTitle,
+        grammar: grammarIds,
         sceneNote: sceneMatch ? clean(sceneMatch[1]) : "",
-        themeRef: themeMatch ? { unit: unit < 7 ? unit : null, note: clean(themeMatch[1]) } : null,
+        themeRef: themeMatch ? { unit: unit < themes.length ? unit : null, note: clean(themeMatch[1]) } : null,
         topics,
         lines,
         rules,
@@ -919,7 +978,7 @@ function compileLevel({ dir, extraV2Path, lessonsPlanPath, lessonCount = 24, rev
     return {
       title: lessonTitle,
       unit,
-      themeUnit: unit < 7 ? unit : null,
+      themeUnit: unit < themes.length ? unit : null,
       dialogues,
       reading: parseReading(parts[4], id),
       speaking: parseSpeaking(parts[5], id),
@@ -927,7 +986,7 @@ function compileLevel({ dir, extraV2Path, lessonsPlanPath, lessonCount = 24, rev
     };
   });
 
-  const reviews = Array.from({ length: reviewCount }, (_, i) => {
+  const reviews = Array.from({ length: totalReviews }, (_, i) => {
     const id = "R" + (i + 1);
     return parseReview(id, read(`${id}.md`));
   });
@@ -939,4 +998,4 @@ function compileLevel({ dir, extraV2Path, lessonsPlanPath, lessonCount = 24, rev
   return pkg;
 }
 
-module.exports = { compileLevel, parseThemes, parseQuiz, parseReview };
+module.exports = { compileLevel, loadManifest, parseThemes, parseQuiz, parseReview };
