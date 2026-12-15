@@ -11,7 +11,8 @@ window.mobileAudio = { source };
 let busy = false;
 const dialog = document.createElement("dialog");
 dialog.id = "downloads";
-dialog.innerHTML = `<div class="voice-title"><h2>离线课程</h2><button aria-label="关闭" class="voice-close">×</button></div>
+const closeSvg = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5 17.5 17.5M17.5 6.5 6.5 17.5"/></svg>';
+dialog.innerHTML = `<div class="voice-title"><h2>离线课程</h2><button type="button" aria-label="关闭" class="voice-close">${closeSvg}</button></div>
 <div id="reminder"></div>
 <div class="pair"><input aria-label="Mac 局域网地址" placeholder="Mac 局域网 IP" autocomplete="off"><input aria-label="配对码" placeholder="配对码" maxlength="8" inputmode="numeric" autocomplete="off"></div>
 <p role="status"></p><div class="packages"></div>`;

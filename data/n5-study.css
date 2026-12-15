@@ -297,15 +297,23 @@
 .topic-hero {
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 16px 18px;
+  gap: 14px;
+  padding: 14px 16px;
   border-radius: 18px;
   background: var(--surface, white);
   border: 1px solid var(--line, #e6eaf1);
 }
-.topic-hero h2 { margin: 0 0 6px; font-size: 19px; }
-.topic-hero p { margin: 0; font-size: 14px; color: var(--muted); line-height: 1.6; }
-.topic-cover { width: 72px; height: 72px; border-radius: 14px; flex-shrink: 0; display: block; }
+.topic-hero > div { min-width: 0; }
+.topic-hero h2 { margin: 0 0 4px; font-size: 18px; line-height: 1.3; }
+.topic-hero p { margin: 0; font-size: 13.5px; color: var(--muted); line-height: 1.45; }
+.topic-cover {
+  width: 64px;
+  height: 64px;
+  border-radius: 14px;
+  flex-shrink: 0;
+  display: block;
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--ink, #171719) 10%, transparent);
+}
 .topic-grid { display: grid; gap: 10px; }
 .topic-card { text-decoration: none; color: inherit; }
 
@@ -920,8 +928,8 @@
 }
 
 @media (max-width: 720px) {
-  .topic-hero { padding: 14px; gap: 12px; }
-  .topic-cover { width: 56px; height: 56px; }
+  .topic-hero { padding: 14px 16px; gap: 14px; border: 0; }
+  .topic-cover { width: 58px; height: 58px; border-radius: 13px; }
   .topic-sheet .topic-page-body h2 { font-size: 18px; }
 }
 

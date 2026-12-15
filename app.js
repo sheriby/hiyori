@@ -25,6 +25,7 @@ const paths = {
   speaker:
     '<path d="M3 9h4l5-4v14l-5-4H3zm13-1a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>',
   check: '<path d="m4 12 5 5L20 6"/>',
+  close: '<path d="M6.5 6.5 17.5 17.5M17.5 6.5 6.5 17.5"/>',
   search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>',
   route:
     '<circle cx="5" cy="5" r="2"/><circle cx="19" cy="19" r="2"/><path d="M8 5h7a4 4 0 0 1 0 8H9a3 3 0 0 0 0 6h7"/>',
@@ -694,7 +695,7 @@ function groupIndex(i) {
     passed(i).length +
     " / " +
     sections[i].length +
-    ' 节</h2><button type="button" class="voice-close" data-do="close-index" aria-label="关闭">×</button></div><div class="index-list">' +
+    ' 节</h2><button type="button" class="voice-close" data-do="close-index" aria-label="关闭">' + icon("close") + '</button></div><div class="index-list">' +
     sections[i]
       .map(
         ({ words: ws, grammar: gs, scene }, j) =>
@@ -1213,7 +1214,7 @@ const themeButton = $("#theme-button");
 themeButton.innerHTML = icon("appearance");
 themeButton.onclick = () => {
   const dialog = $("#theme-dialog");
-  dialog.innerHTML = '<div class="voice-title"><h2>外观</h2><button class="voice-close" aria-label="关闭">×</button></div>';
+  dialog.innerHTML = '<div class="voice-title"><h2>外观</h2><button class="voice-close" aria-label="关闭">' + icon("close") + '</button></div>';
   dialog.querySelector("button").onclick = () => dialog.close();
   for (const choice of HiyoriCore.theme.choices()) {
     const button = document.createElement("button");
@@ -1332,7 +1333,7 @@ function showVoices() {
   selectCast();
   voiceDialog.innerHTML = `<form id="voice-form">
     <div class="voice-title"><div><span>VOICEVOX</span><h2>声线试听</h2></div>
-    <button type="button" class="voice-close" data-do="close-voices" aria-label="关闭">×</button></div>
+    <button type="button" class="voice-close" data-do="close-voices" aria-label="关闭">${icon("close")}</button></div>
     <div class="voice-roles">${Object.entries(roles)
       .map(
         ([key, label]) => `
@@ -1954,7 +1955,7 @@ function courseIndex(i) {
       stepUrl(i) + "/" + n, "route-item section-entry" + (n === current ? " current" : ""));
   }).join("");
   return `<div class="voice-title"><h2>${esc(LESSONS[i][0])}</h2>
-    <button type="button" class="voice-close" data-do="close-index" aria-label="关闭">×</button></div>
+    <button type="button" class="voice-close" data-do="close-index" aria-label="关闭">${icon("close")}</button></div>
     <div class="index-list course-index">
       <div class="course-shortcuts">${link("整课单词","flash/course/"+i)}
       ${link("课文",stepUrl(i,1))}${link("整课测验",stepUrl(i,4))}</div>
@@ -2136,11 +2137,6 @@ function catalog(tools) {
   );
 }
 function kanaPage() {
-  const pronunciation = [
-    "先从「あいうえお」开始，每个音占一拍。を 作助词时读 o，ん 单独占一拍。",
-    "右上角的两点表示浊音，如 か → が。小圆圈表示半浊音，如 は → ぱ。",
-    "小写的 ゃ、ゅ、ょ 和前面的假名合读一拍。きゃ 读 kya，きや 则是 ki、ya 两拍。",
-  ];
   const card = (k, j) => {
     let pos = "";
     if (kGroup === 0) {
@@ -2188,9 +2184,7 @@ function kanaPage() {
         n +
         "</button>",
     ).join("") +
-    '</div><p class="hint">' +
-    pronunciation[kGroup] +
-    '</p><div class="kanagrid ' +
+    '</div><div class="kanagrid ' +
     (kGroup === 2 ? "compound" : "") +
     '">' +
     kana[kGroup].map(card).join("") +
@@ -2386,7 +2380,7 @@ function openStudyTool(tool, n) {
         : `<div class="scene-tips"><p>${esc(scene.note)}</p><p>${esc(scene.tip)}</p>
       ${n === 0 ? '<div class="source-links">' + ext("《彩》问候练习", sourceUrl + "/assets/data/starter/pdf/X_L01.pdf") + ext("基金会原声", sourceUrl + "/starter/audio/lesson1.html") + "</div>" : ""}</div>`;
   studyDialog.innerHTML = `<div class="tool-window" data-book>
-    <div class="voice-title"><h2 id="tool-name">${title}</h2><button class="voice-close" aria-label="关闭" data-do="dismiss-tool">×</button></div>
+    <div class="voice-title"><h2 id="tool-name">${title}</h2><button class="voice-close" aria-label="关闭" data-do="dismiss-tool">${icon("close")}</button></div>
     ${content}</div>`;
   studyDialog.showModal();
 }
@@ -4287,7 +4281,7 @@ function readerKeys(e) {
     return;
   if (e.key === "?") {
     studyDialog.innerHTML =
-      '<div class="tool-window"><div class="voice-title"><h2 id="tool-name">键盘快捷键</h2><button class="voice-close" data-do="dismiss-tool">×</button></div><div class="scene-tips"><p>空格　播放或停止　　　Enter　继续</p><p>← →　切换句子或词卡　　1–4　选择答案</p><p>F　释义或原文　　R　假名　　T　译文</p><p>S　收藏　　Esc　返回　　⌘ K　查词　　?　快捷键</p></div></div>';
+      '<div class="tool-window"><div class="voice-title"><h2 id="tool-name">键盘快捷键</h2><button class="voice-close" data-do="dismiss-tool">' + icon("close") + '</button></div><div class="scene-tips"><p>空格　播放或停止　　　Enter　继续</p><p>← →　切换句子或词卡　　1–4　选择答案</p><p>F　释义或原文　　R　假名　　T　译文</p><p>S　收藏　　Esc　返回　　⌘ K　查词　　?　快捷键</p></div></div>';
     studyDialog.showModal();
     return;
   }
@@ -5080,7 +5074,7 @@ $("#course").addEventListener("click", () => {
   stopSound();
   const d = $("#stage-dialog");
   d.innerHTML =
-    '<div class="voice-title"><h2>学习阶段</h2><button type="button" class="voice-close" aria-label="关闭">×</button></div>' +
+    '<div class="voice-title"><h2>学习阶段</h2><button type="button" class="voice-close" aria-label="关闭">' + icon("close") + '</button></div>' +
     stageBar() +
     link("查看全部课程" + icon("chev"), "lessons", "section-link");
   d.querySelector(".voice-close").onclick = () => d.close();

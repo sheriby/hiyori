@@ -420,12 +420,22 @@ body dialog::backdrop {
 .sheet-title button {
   position: absolute;
   right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  line-height: 0;
   border-radius: 50%;
-  background: var(--surface-raised, #e5e5ea);
+  background: color-mix(in srgb, var(--ink, #171719) 9%, transparent);
   color: var(--muted-dark, #64646a);
-  font-size: 22px;
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
+}
+.sheet-title button .icon {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.3;
 }
 .sheet-content h3 {
   font-size: var(--font-size-control);
@@ -456,18 +466,18 @@ body dialog::backdrop {
 .sheet-content section button + button {
   border-top: 1px solid var(--line-dark, #eee);
 }
-.sheet-content button .icon {
+.sheet-content section button .icon {
   color: var(--accent-text, #007aff);
   width: 21px;
   height: 21px;
 }
-.sheet-content button .icon:last-child {
+.sheet-content section button .icon:last-child {
   margin-left: auto;
   color: var(--muted-dark, #b5b5bc);
   width: 16px;
 }
-.sheet-content button.current,
-.sheet-content button.current .icon {
+.sheet-content section button.current,
+.sheet-content section button.current .icon {
   color: var(--accent-text, #007aff);
 }
 body #app:not(.study):has(.lex input:focus) {

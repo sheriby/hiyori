@@ -308,7 +308,7 @@ const StudyPack = (() => {
         ${coverHtml}
         <div>
           <h2>${esc(levelLabel)} 单元前置专题</h2>
-          <p>每单元开始前，先学基础规则并完成速练。</p>
+          <p>每单元前先学基础规则与速练</p>
         </div>
       </div>
       <div class="topic-grid">${list

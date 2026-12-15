@@ -282,6 +282,9 @@
   border-radius: 14px;
   background: var(--surface, white);
 }
+#app .panel:has(> .kanagrid) .kanagrid {
+  margin-top: 12px;
+}
 #app .panel .kanacell.heard {
   background: var(--positive-soft, #e6f7ef);
 }
@@ -349,12 +352,21 @@ body .voice-title > div > span {
 body .voice-close,
 #lex-dialog .lex-close {
   border-radius: 50%;
-  background: var(--surface-raised, #f1f1f5);
+  background: color-mix(in srgb, var(--ink, #171719) 8%, transparent);
   color: var(--muted-dark, #64646d);
   display: grid;
-  place-content: center;
-  width: 34px;
-  height: 34px;
+  place-items: center;
+  padding: 0;
+  line-height: 0;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+}
+body .voice-close .icon,
+#lex-dialog .lex-close .icon {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.3;
 }
 #lex-dialog .lex {
   border: 0;

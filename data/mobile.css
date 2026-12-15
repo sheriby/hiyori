@@ -247,12 +247,22 @@
   background: var(--line-dark, #d6dbe4);
 }
 .gloss-sheet .gloss-dismiss {
-  width: 34px;
-  height: 34px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  line-height: 0;
   border-radius: 50%;
-  background: var(--surface-raised, #f2f3f7);
-  color: var(--muted);
-  font-size: 22px;
+  background: color-mix(in srgb, var(--ink, #171719) 8%, transparent);
+  color: var(--muted-dark, #64646a);
+  flex-shrink: 0;
+}
+.gloss-sheet .gloss-dismiss .icon {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.3;
+  color: inherit;
 }
 .gloss-sheet .page-turn { display: none; }
 .gloss-sheet .gloss-list {

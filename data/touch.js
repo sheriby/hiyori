@@ -90,9 +90,10 @@
     sheet.className = "gloss-sheet";
     sheet.setAttribute("aria-label", "词句速查");
     const close = document.createElement("button");
+    close.type = "button";
     close.className = "gloss-dismiss";
     close.setAttribute("aria-label", "收起速查");
-    close.textContent = "×";
+    close.innerHTML = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5 17.5 17.5M17.5 6.5 6.5 17.5"/></svg>';
     title.append(close);
     gloss.before(sheet);
     sheet.append(gloss);
@@ -107,7 +108,7 @@
       sheet.replaceWith(gloss);
     };
     sheet.onclick = e => {
-      if (e.target === sheet || e.target === close || e.target.closest('[data-do^="locate:"]'))
+      if (e.target === sheet || close.contains(e.target) || e.target.closest('[data-do^="locate:"]'))
         sheet.close();
     };
     let startY;

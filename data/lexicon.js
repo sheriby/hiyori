@@ -38,7 +38,7 @@ const Lexicon = (() => {
   }
   function mount(root, query = "", id, reading) {
     clearTimeout(root.timer);
-    root.innerHTML = `<div class="lex-top"><label>${icon("search")}<input type="search" maxlength="64" autocomplete="off" spellcheck="false" aria-label="日中查词" placeholder="日语、中文、罗马音"></label>${panel.contains(root) ? '<a href="#dictionary" data-lex="expand">词典</a><button data-lex="close" aria-label="关闭">×</button>' : "<small>日中词典</small>"}</div><div class="lex-grid"><div class="lex-list"></div><article class="lex-detail"></article></div>`;
+    root.innerHTML = `<div class="lex-top"><label>${icon("search")}<input type="search" maxlength="64" autocomplete="off" spellcheck="false" aria-label="日中查词" placeholder="日语、中文、罗马音"></label>${panel.contains(root) ? `<a href="#dictionary" data-lex="expand">词典</a><button type="button" class="lex-close" data-lex="close" aria-label="关闭">${icon("close")}</button>` : "<small>日中词典</small>"}</div><div class="lex-grid"><div class="lex-list"></div><article class="lex-detail"></article></div>`;
     const input = el(root, "input");
     input.value = query;
     if (window.offlineLookup) {
