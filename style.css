@@ -808,10 +808,14 @@ footer {
 .dialogline .linkbtn {
   margin-left: auto;
 }
+ruby {
+  ruby-align: center;
+}
 rt {
   font-size: 0.48em;
   color: var(--accent-text, #335e9b);
   font-weight: 400;
+  letter-spacing: -0.02em;
 }
 .reading-title {
   margin: 8px 0 17px;

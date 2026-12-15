@@ -60,6 +60,22 @@ const StudyPack = (() => {
         "</table>"
       : "";
 
+  function cleanRuleHeading(raw) {
+    return String(raw || "")
+      .replace(/`([^`]+)`/g, "$1")
+      .replace(/[（(][^）)]*[，,、]\s*[GA]\d+(?:\s*[、，,]\s*[GA]\d+)*\s*[）)]/g, (m) =>
+        m.replace(/[，,、]\s*[GA]\d+(?:\s*[、，,]\s*[GA]\d+)*/g, ""),
+      )
+      .replace(/\s*[（(]\s*[GA]\d+(?:\s*[、，,]\s*[GA]\d+)*\s*[）)]/g, "")
+      .trim();
+  }
+
+  function cleanRuleTab(raw) {
+    const clean = cleanRuleHeading(raw);
+    const noParen = clean.replace(/[（(](?![ぁ-んァ-ヶ]{1,2}[）)])[^）)]*[）)]/g, "").trim();
+    return noParen.length >= 2 && noParen.length <= 16 ? noParen : clean;
+  }
+
   function grammar(i, n, session) {
     const s = episodes(i)[n];
     const index = session ? session.ruleIndex : Number(location.hash.split("/")[4]);
@@ -73,13 +89,13 @@ const StudyPack = (() => {
           s.rules
             .map(
               ({ tab }, j) =>
-                `<button data-do="rule-page:${j}" data-no-lookup aria-pressed="${j === k}">${esc(tab)}</button>`,
+                `<button data-do="rule-page:${j}" data-no-lookup aria-pressed="${j === k}">${esc(cleanRuleTab(tab))}</button>`,
             )
             .join("") +
           "</div>";
     const [lead = "", ...notes] = rule.notes;
     const [form, ...intro] = lead.split("　");
-    const heading = intro.length ? form : rule.tab;
+    const heading = cleanRuleHeading(intro.length ? form : rule.tab);
     const explanation = intro.length ? intro.join("　") : lead;
     const topics = k === 0 ? s.topics || [] : [];
     const source = s.lines[rule.source];
@@ -100,7 +116,12 @@ const StudyPack = (() => {
       ${themeLink}
       ${!pack?.stage && !local && !n && !k && warmup.length ? "<details><summary>发音入门速查</summary>" + table([["例子", "拆拍慢读", "提醒"], ...warmup]) + "</details>" : ""}
       ${explanation ? "<p>" + mixedText(explanation) + "</p>" : ""}${table(rule.table)}
-      ${[...notes, ...topics].map((t) => '<p class="rule-note">' + mixedText(t) + "</p>").join("")}
+      ${(() => {
+        const allNotes = [...notes, ...topics];
+        if (!allNotes.length) return "";
+        if (allNotes.length === 1) return '<p class="rule-note">' + mixedText(allNotes[0]) + "</p>";
+        return '<div class="rule-note-list">' + allNotes.map((t) => "<p>" + mixedText(t) + "</p>").join("") + "</div>";
+      })()}
       ${
         source
           ? `<div class="rule-source"><div class="rule-example"><div lang="ja">${passageText(source[0], [rule.phrase])}</div>
@@ -117,7 +138,7 @@ const StudyPack = (() => {
     const back = session ? btn("回到课文", "section-reading") : link("回到课文", "lesson/" + i + "/" + n);
     const next =
       k + 1 < s.rules.length
-        ? btn(esc(s.rules[k + 1].tab) + icon("arrow"), "rule-page:" + (k + 1), "primary")
+        ? btn("<span>" + esc(cleanRuleTab(s.rules[k + 1].tab)) + "</span>" + icon("arrow"), "rule-page:" + (k + 1), "primary")
         : session
           ? btn("本节盲听" + icon("arrow"), "section-listen", "primary")
           : link("本节盲听" + icon("arrow"), "listen/" + i + "/" + n, "btn primary");

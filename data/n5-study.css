@@ -110,11 +110,15 @@
   position: relative;
   z-index: 1;
   flex: 1;
+  min-width: 0;
   font-weight: 600;
-  font-size: 15px;
+  font-size: 13.5px;
   color: var(--muted);
-  padding: 9px 0;
+  padding: 8px 8px;
   border-radius: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   transition: color 160ms ease;
 }
 .rule-slider button[aria-pressed=true] {
@@ -139,6 +143,22 @@
   border-radius: 13px;
   background: var(--sheet-neutral);
   margin-top: 4px;
+}
+.lesson-sheet .rule-note-list {
+  color: var(--text-dark, #1c1c21);
+  background: var(--sheet-neutral);
+  border-radius: 13px;
+  padding: 2px 14px;
+  margin-top: 6px;
+}
+.lesson-sheet .rule-note-list p {
+  margin: 0;
+  padding: 9px 0;
+  font-size: 14.5px;
+  line-height: 1.65;
+}
+.lesson-sheet .rule-note-list p + p {
+  border-top: 1px solid var(--sheet-line);
 }
 .turn-schedule {
   padding: 12px 14px 8px;
