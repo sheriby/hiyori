@@ -12,7 +12,34 @@
   width: 100%;
   flex-wrap: nowrap;
 }
+#app .tabbar {
+  position: relative;
+  overflow: hidden;
+  --tab-pad: 3px;
+  --tab-gap: 2px;
+  --tab-count: 5;
+  padding: var(--tab-pad);
+  gap: var(--tab-gap);
+}
+#app .tabbar:has(a.active)::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset: var(--tab-pad) auto var(--tab-pad) var(--tab-pad);
+  width: calc((100% - 2 * var(--tab-pad) - (var(--tab-count) - 1) * var(--tab-gap)) / var(--tab-count));
+  border-radius: 9px;
+  background: var(--surface, white);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1), 0 0 0 0.5px rgba(0, 0, 0, 0.04);
+  transform: translateX(calc(var(--tab-index, 0) * (100% + var(--tab-gap))));
+}
+@media (prefers-reduced-motion: no-preference) {
+  #app .tabbar:not(.no-slide)::before {
+    transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
 #app .tabbar a {
+  position: relative;
+  z-index: 1;
   flex: 1;
   justify-content: center;
   text-align: center;
@@ -23,10 +50,12 @@
   padding: 8px 2px;
   font-weight: 530;
   font-size: var(--font-size-control);
+  transition: color 160ms ease;
 }
 #app .tabbar a.active {
-  background: var(--surface, white);
-  box-shadow: 0 1px 5px #0002;
+  background: none;
+  box-shadow: none;
+  font-weight: 620;
 }
 #app .library-tools {
   display: flex;

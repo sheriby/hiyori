@@ -461,7 +461,7 @@ button.route-item {
   padding: 9px 0;
 }
 .section-entry small { color: var(--accent-text, #235ab9); }
-.route-item:last-child {
+.route-item:not(.panel):last-child {
   padding-bottom: 0;
 }
 .kana-icon {

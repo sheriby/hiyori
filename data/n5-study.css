@@ -315,7 +315,7 @@
   box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--ink, #171719) 10%, transparent);
 }
 .topic-grid { display: grid; gap: 10px; }
-.topic-card { text-decoration: none; color: inherit; }
+.topic-card { text-decoration: none; color: inherit; border-top: 0; padding: 15px 16px; }
 
 /* Topic top bar: matches Hiyori native mobile header & compact desktop breadcrumb */
 .topic-sheet .topic-topbar {
