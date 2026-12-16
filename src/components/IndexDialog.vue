@@ -13,7 +13,7 @@ import {
   passed,
   progressVersion,
   uiState,
-} from "../stores/progressStore.js";
+} from "../stores/useAppStore.ts";
 import { stepUrl } from "../services/studyFlow.js";
 import { mixedText, pad, passageText, wordLabel } from "../utils/text.js";
 

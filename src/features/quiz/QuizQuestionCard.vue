@@ -3,13 +3,13 @@ import { computed, ref, watch } from "vue";
 import AppIcon from "../../components/AppIcon.vue";
 import { mixedText, pad, passageText } from "../../utils/text.js";
 import { LESSONS } from "../../stores/courseStore.js";
-import { progressVersion, uiState } from "../../stores/progressStore.js";
+import { progressVersion, uiState } from "../../stores/useAppStore.ts";
 import {
   audioState,
   playCurrent,
   sceneIds,
   voices,
-} from "../../stores/audioStore.js";
+} from "../../stores/useAudioStore.ts";
 import { answerExplanation, passageExample } from "../../services/studyFlow.js";
 import { wordScene } from "../../services/readerViews.js";
 import {

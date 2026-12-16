@@ -30,6 +30,7 @@ import {
   offsets,
   owners,
   packForStage,
+  passageId,
   PLAN,
   sections,
   storyClipId,
@@ -47,6 +48,7 @@ import {
   nextUnit,
   passed,
   rememberSection,
+  requestRender,
   save,
   schedule,
   scheduleWord,
@@ -54,19 +56,21 @@ import {
   studied,
   topicOf,
   uiState,
-} from "../../stores/progressStore.js";
-import { stopSound } from "../../stores/audioStore.js";
+} from "../../stores/useAppStore.ts";
+import { stopSound } from "../../stores/useAudioStore.ts";
 import {
   advanceCourse,
+  applicationQuestions,
   packQuestions,
+  passageQuestions,
   stepUrl,
 } from "../../services/studyFlow.js";
-import { storyNames } from "../../services/readerViews.js";
-
-let _render = () => {};
-export function bindQuizHooks({ render }) {
-  if (render) _render = render;
-}
+import {
+  storyFeedback,
+  storyFeedbackData,
+  storyNames,
+} from "../../services/storyExamples.ts";
+export { storyFeedback, storyFeedbackData };
 
 export const quizNames = {
   story: "情景练习",
@@ -102,39 +106,6 @@ export function explainFocus(i) {
   if (line === cueLine && (cue.includes(token) || token.includes(cue)))
     return note;
   return GRAMMAR[LESSONS[i][2]][1];
-}
-
-export function storyFeedbackData(q) {
-  if (!q) return { transcript: [], sourceLine: null };
-  if (q.transcript) {
-    return {
-      transcript: q.transcript.map(([jp, zh]) => ({ jp, zh: zh || "" })),
-      sourceLine: null,
-    };
-  }
-  if (!q.source) return { transcript: [], sourceLine: null };
-  const [s, j] = q.source;
-  const row = storyRef(s)?.story?.lines?.[j];
-  if (!row) return { transcript: [], sourceLine: null };
-  const [jp, zh] = row;
-  return {
-    transcript: [],
-    sourceLine: { jp, zh: zh || "", clip: storyClipId(s, j) },
-  };
-}
-
-export function storyFeedback(q) {
-  if (q.transcript) {
-    return q.transcript
-      .map(
-        ([jp, zh]) =>
-          `<div class="usage"><div lang="ja">${passageText(jp)}</div><small>${esc(zh)}</small></div>`,
-      )
-      .join("");
-  }
-  const [s, j] = q.source,
-    [jp, zh] = storyRef(s).story.lines[j];
-  return `<div class="usage"><div lang="ja">${passageText(jp)}${aud(storyClipId(s, j), "重听原句")}</div><small>${zh}</small></div>`;
 }
 
 export function mkQ(type, i, r = Math.random, katakana = false, lesson = null) {
@@ -621,7 +592,7 @@ export function recordAnswer(j) {
   if (a === q.ans) delete db.mistakes[q.id];
   else db.mistakes[q.id] = q;
   activity();
-  _render(false);
+  requestRender(false);
 }
 
 export function advanceQuiz(afterGroupFn) {
@@ -655,8 +626,56 @@ export function advanceQuiz(afterGroupFn) {
     if (db.daily[z.date]) db.daily[z.date].completed = true;
     save();
   }
-  _render(false);
+  requestRender(false);
   return true;
+}
+
+export function groupTest(i, n) {
+  if (episodes(i).length)
+    return { type: "group", qs: packQuestions(i, n), idx: 0, answers: [] };
+  const { scene } = sections[i][n];
+  if (scene)
+    return {
+      type: "group",
+      qs: applicationQuestions(i, n, scene),
+      idx: 0,
+      answers: [],
+    };
+  const [ids, gs] = PLAN[i][n];
+  const qs = ids.map((w) => {
+    const q = mkQ("word", w, Math.random, false, i);
+    const alternatives = [
+      ...new Set(
+        ids
+          .filter((id) => WORDS[id][0] !== WORDS[w][0])
+          .map((id) => WORDS[id][2])
+          .filter((t) => t !== q.ans),
+      ),
+    ];
+    if (alternatives.length >= 2)
+      q.opts = shuffled([q.ans, ...shuffled(alternatives).slice(0, 2)]);
+    q.passage = passageId(i, n);
+    const entry = (
+      typeof MAIN_SCENES !== "undefined" ? MAIN_SCENES : undefined
+    )?.[q.passage]?.extensions?.find((item) => item.id === w);
+    if (entry) {
+      q.stem = entry.prompt;
+      q.opts = shuffled(entry.choices);
+      q.ans = WORDS[w][0];
+      q.why = entry.scene;
+    }
+    return q;
+  });
+  for (const g of gs) {
+    const gap = CLOZE.findIndex((row) => row[2] === g);
+    qs.push(gap < 0 ? mkQ("point", g) : mkQ("grammar", gap));
+  }
+  return {
+    type: "group",
+    qs: [...passageQuestions(i, n), ...shuffled(qs)],
+    idx: 0,
+    answers: [],
+  };
 }
 
 export function episodeQuiz(i) {

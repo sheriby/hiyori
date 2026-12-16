@@ -1,8 +1,9 @@
 // Reader & Glossary Pagination Service.
 import { icon } from "../utils/icons.js";
 import { $ } from "../utils/text.js";
-import { platform } from "../stores/progressStore.js";
-import { stopSound } from "../stores/audioStore.js";
+import { platform } from "../stores/useAppStore.ts";
+import { stopSound } from "../stores/useAudioStore.ts";
+export { followLine } from "../utils/dom.ts";
 
 export function pager() {
   return `<div class="page-turn"><button data-do="turn:-1" aria-label="上一页">${icon("chev")}</button>
@@ -93,16 +94,4 @@ export function turnPage(direction, from) {
   if (!box.pages[index]) return;
   if (!box.classList.contains("gloss-list")) stopSound();
   displayPage(box, index);
-}
-
-export function followLine(box, line, center = false) {
-  const scroller =
-    box.scrollHeight > box.clientHeight + 1
-      ? box
-      : box.closest(".story-panel") || box;
-  const area = scroller.getBoundingClientRect(),
-    row = line.getBoundingClientRect();
-  if (center || row.top < area.top || row.bottom > area.bottom)
-    scroller.scrollTop +=
-      row.top - area.top - Math.max(0, (area.height - row.height) / 2);
 }

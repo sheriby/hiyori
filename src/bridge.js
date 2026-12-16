@@ -89,7 +89,7 @@ import {
   toast,
   trackWord,
   uiState,
-} from "./stores/progressStore.js";
+} from "./stores/useAppStore.ts";
 import {
   audio,
   audioState,
@@ -106,7 +106,7 @@ import {
   voiceFor,
   voices,
   voiceSource,
-} from "./stores/audioStore.js";
+} from "./stores/useAudioStore.ts";
 import { clearLine, inspectLine } from "./services/breakdown.js";
 import { selectPattern } from "./services/readerViews.js";
 import {

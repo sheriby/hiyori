@@ -1,6 +1,6 @@
 <script setup>
 import { onMounted, onUnmounted, watch } from "vue";
-import { uiState } from "../../stores/progressStore.js";
+import { uiState } from "../../stores/useAppStore.ts";
 import DictionarySurface from "./DictionarySurface.vue";
 import {
   registerPageSurface,

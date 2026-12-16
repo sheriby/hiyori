@@ -1,36 +1,24 @@
-// Flashcard Session Management, Rendering, and Spaced-Repetition Grading.
-import { icon } from "../utils/icons.js";
-import { aud, btn, esc, wordLabel } from "../utils/text.js";
+// Flashcard Session Management and Spaced-Repetition Grading.
 import {
   courseWords,
   firstWords,
   inStage,
-  levelOf,
   owners,
   PLAN,
   STAGES,
-  WORDS,
 } from "../stores/courseStore.js";
 import {
   activity,
-  cardClip,
   db,
   dueCards,
   filterRef,
+  requestRender,
   scheduleWord,
   stageRef,
-  star,
   trackWord,
   uiState,
-} from "../stores/progressStore.js";
-import { stopSound } from "../stores/audioStore.js";
-import { lexiconCard } from "../features/dictionary/dictionaryData.js";
-
-
-let _render = () => {};
-export function bindFlashHooks({ render }) {
-  if (render) _render = render;
-}
+} from "../stores/useAppStore.ts";
+import { stopSound } from "../stores/useAudioStore.ts";
 
 export function startFlash(mode) {
   if (mode === "course" && /^\d+$/.test(uiState.part) && PLAN[+uiState.part]) {
@@ -74,51 +62,6 @@ export function startFlash(mode) {
   };
 }
 
-export function wordCard(id, revealed, action, example, extension) {
-  const clip = cardClip(id),
-    external = clip.startsWith("x");
-  const [word, reading, meaning] = external ? lexiconCard(db, id) : WORDS[id];
-  const left = revealed
-    ? btn("还不熟", action + ":0")
-    : btn("查看释义", action === "learn" ? "reveal" : "flip");
-  return (
-    '<div class="panel-head" data-speak="' +
-    clip +
-    '"><span class="en">' +
-    (external ? "词典" : levelOf("w", id)) +
-    " VOCABULARY</span>" +
-    star(clip, true) +
-    '</div><div class="studybox word-card' +
-    (extension ? " extension-card" : "") +
-    '"><div class="word-body"><div class="word-copy"><div class="big" lang="ja">' +
-    wordLabel(word, word, reading, external ? clip.slice(1) : "") +
-    '</div><div class="sub">' +
-    (word === reading
-      ? ""
-      : wordLabel(reading, word, reading, external ? clip.slice(1) : "") + " ") +
-    aud(clip) +
-    "</div>" +
-    (revealed
-      ? (extension
-          ? '<small class="extension-label">扩展词 · ' +
-            esc(extension.scene) +
-            "</small>"
-          : "") +
-        '<div class="meaning">' +
-        esc(meaning) +
-        "</div>" +
-        example() +
-        (owners.w[id] === 0
-          ? `<small class="skill-time">认词 ${Review.clock(db.review[id])}　听写 ${Review.clock(db.skills.hear[id])}　回忆 ${Review.clock(db.skills.recall[id])}</small>`
-          : "")
-      : "") +
-    '</div></div><div class="actions center">' +
-    left +
-    btn(icon("check") + "记住了", action + ":1", "primary") +
-    "</div></div>"
-  );
-}
-
 export function grade(ok) {
   const f = uiState.flash;
   const i = f.ids[f.idx];
@@ -129,5 +72,5 @@ export function grade(ok) {
   f.flip = false;
   activity();
   stopSound();
-  _render(false);
+  requestRender(false);
 }

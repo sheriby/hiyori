@@ -29,8 +29,8 @@ import {
   platformMobileRef,
   progressVersion,
   uiState,
-} from "../stores/progressStore.js";
-import { audioState, playCurrent } from "../stores/audioStore.js";
+} from "../stores/useAppStore.ts";
+import { audioState, playCurrent } from "../stores/useAudioStore.ts";
 import {
   applicationTitle,
   exampleFor,

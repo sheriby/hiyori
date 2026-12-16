@@ -13,7 +13,7 @@ import {
   progressVersion,
   stageRef,
   uiState,
-} from "../stores/progressStore.js";
+} from "../stores/useAppStore.ts";
 
 const dialogRef = ref(null);
 const iconClose = icon("close");

@@ -11,8 +11,8 @@ import {
   activity,
   rememberSection,
   uiState,
-} from "../../stores/progressStore.js";
-import { audioState, stopSound } from "../../stores/audioStore.js";
+} from "../../stores/useAppStore.ts";
+import { audioState, stopSound } from "../../stores/useAudioStore.ts";
 import { finishSection } from "../../services/studyFlow.js";
 import { render } from "../../services/renderer.js";
 

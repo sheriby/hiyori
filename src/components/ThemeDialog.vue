@@ -1,7 +1,7 @@
 <script setup>
 import { ref, watch } from "vue";
 import { icon } from "../utils/icons.js";
-import { uiState } from "../stores/progressStore.js";
+import { uiState } from "../stores/useAppStore.ts";
 
 const dialogRef = ref(null);
 const choices = ref([]);

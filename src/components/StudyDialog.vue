@@ -2,8 +2,8 @@
 import { computed, ref, watch } from "vue";
 import AppIcon from "./AppIcon.vue";
 import { storyClipId, storyRef } from "../stores/courseStore.js";
-import { uiState } from "../stores/progressStore.js";
-import { stopSound } from "../stores/audioStore.js";
+import { uiState } from "../stores/useAppStore.ts";
+import { stopSound } from "../stores/useAudioStore.ts";
 import { storyNames } from "../services/readerViews.js";
 import { aud, mixedText, passageText, sourceUrl } from "../utils/text.js";
 

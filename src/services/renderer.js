@@ -17,11 +17,12 @@ import {
   platform,
   readerSettings,
   setLastLocation,
+  setRenderer,
   setResumeClip,
   stageRef,
   syncTime,
   uiState,
-} from "../stores/progressStore.js";
+} from "../stores/useAppStore.ts";
 import {
   audio,
   audioState,
@@ -31,7 +32,7 @@ import {
   stopSound,
   updatePlayback,
   voiceFor,
-} from "../stores/audioStore.js";
+} from "../stores/useAudioStore.ts";
 import { inspectLine } from "./breakdown.js";
 import { flowState, stepUrl } from "./studyFlow.js";
 import { startFlash } from "./flashcards.js";
@@ -41,9 +42,10 @@ import { ensureQuizSession } from "../features/quiz/quizLogic.js";
 let _router = null;
 let _history = null;
 
-export function bindRendererHooks({ router, history }) {
+export function initRenderer({ router, history }) {
   if (router) _router = router;
   if (history) _history = history;
+  setRenderer(render);
 }
 
 export function go(url) {

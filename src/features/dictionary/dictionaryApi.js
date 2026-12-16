@@ -1,4 +1,5 @@
 // Dictionary Lookup Transport & Course Cross-Reference Helpers.
+import { platformAdapter } from "../../platform/adapter.ts";
 import {
   levelOf,
   owners,
@@ -21,16 +22,11 @@ export const SAMPLES = [
 ];
 
 export function isOfflineMode() {
-  return typeof window !== "undefined" && Boolean(window.offlineLookup);
+  return platformAdapter.isOfflineLookup;
 }
 
 export async function fetchLexicon(query) {
-  if (typeof window !== "undefined" && window.offlineLookup) {
-    return window.offlineLookup(query);
-  }
-  const response = await fetch("/api/lexicon?" + query);
-  if (!response.ok) throw new Error("词库读取失败");
-  return response.json();
+  return platformAdapter.lookup(query);
 }
 
 export function courseId(x) {

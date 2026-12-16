@@ -13,7 +13,7 @@ import {
   wordLabel,
 } from "../utils/text.js";
 import { icon } from "../utils/icons.js";
-import { updatePlayback } from "../stores/audioStore.js";
+import { updatePlayback } from "../stores/useAudioStore.ts";
 import {
   extrasMap,
   levelOf,
@@ -25,8 +25,8 @@ import {
   WORDS,
   wordSection,
 } from "../stores/courseStore.js";
-import { db, readerSettings, star, uiState } from "../stores/progressStore.js";
-import { followLine } from "./pagination.js";
+import { db, readerSettings, star, uiState } from "../stores/useAppStore.ts";
+import { followLine } from "../utils/dom.ts";
 
 
 export function parseLine(s, j) {

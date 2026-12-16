@@ -35,8 +35,8 @@ import {
   progressVersion,
   stageRef,
   uiState,
-} from "../stores/progressStore.js";
-import { updatePlayback } from "../stores/audioStore.js";
+} from "../stores/useAppStore.ts";
+import { updatePlayback } from "../stores/useAudioStore.ts";
 import { syncSlider } from "../composables/useSegmentedSlider.js";
 
 const tabs = [

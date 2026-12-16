@@ -10,13 +10,13 @@ import {
   progressVersion,
   readerSettings,
   uiState,
-} from "../../stores/progressStore.js";
+} from "../../stores/useAppStore.ts";
 import {
   audioState,
   stopSound,
   updatePlayback,
   voices,
-} from "../../stores/audioStore.js";
+} from "../../stores/useAudioStore.ts";
 import { clearLine, inspectLine } from "../../services/breakdown.js";
 import { followLine } from "../../services/pagination.js";
 import {

@@ -7,8 +7,8 @@ import {
   episodes, GRAMMAR, LESSONS, levelOf, localId, offsets, owners,
   packForLesson, passageClips, passageId, PLAN, sections, storyClips, unitName,
 } from "../../stores/courseStore.js";
-import { db, platformMobileRef, progressVersion, uiState } from "../../stores/progressStore.js";
-import { audioState, stopSound } from "../../stores/audioStore.js";
+import { db, platformMobileRef, progressVersion, uiState } from "../../stores/useAppStore.ts";
+import { audioState, stopSound } from "../../stores/useAudioStore.ts";
 import { applicationTitle, flowLabels, stepUrl } from "../../services/studyFlow.js";
 import { explainFocus } from "../../features/quiz/quizLogic.js";
 import { usePageBook } from "../../composables/usePageBook.js";

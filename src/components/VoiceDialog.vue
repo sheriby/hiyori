@@ -18,7 +18,7 @@ import {
   toneLabel,
   useVoiceForRole,
   voiceDialogState,
-} from "../stores/audioStore.js";
+} from "../stores/useAudioStore.ts";
 
 const dialogRef = ref(null);
 const roleList = [

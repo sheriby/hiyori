@@ -10,8 +10,8 @@ import {
   platformMobileRef,
   progressVersion,
   uiState,
-} from "../../stores/progressStore.js";
-import { audioState } from "../../stores/audioStore.js";
+} from "../../stores/useAppStore.ts";
+import { audioState } from "../../stores/useAudioStore.ts";
 import { lexiconCard } from "../dictionary/dictionaryData.js";
 
 const props = defineProps({

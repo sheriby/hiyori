@@ -1,5 +1,5 @@
 <script setup>
-import { toastState } from "../stores/progressStore.js";
+import { toastState } from "../stores/useAppStore.ts";
 </script>
 
 <template>

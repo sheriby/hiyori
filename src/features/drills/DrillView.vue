@@ -4,8 +4,8 @@ import AppIcon from "../../components/AppIcon.vue";
 import SessionResult from "../../components/SessionResult.vue";
 import { mixedText, passageText } from "../../utils/text.js";
 import { unitName } from "../../stores/courseStore.js";
-import { platform, uiState } from "../../stores/progressStore.js";
-import { audioState, toggleAudio, voices } from "../../stores/audioStore.js";
+import { platform, uiState } from "../../stores/useAppStore.ts";
+import { audioState, toggleAudio, voices } from "../../stores/useAudioStore.ts";
 import { newDrill } from "../../services/drills.js";
 import { wordScene } from "../../services/readerViews.js";
 

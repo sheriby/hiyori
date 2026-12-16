@@ -10,7 +10,7 @@ import {
   progressVersion,
   stageRef,
   uiState,
-} from "../stores/progressStore.js";
+} from "../stores/useAppStore.ts";
 import { skillsDue } from "../services/drills.js";
 import { dailyKey, quizNames, stageMistakes } from "../features/quiz/quizLogic.js";
 

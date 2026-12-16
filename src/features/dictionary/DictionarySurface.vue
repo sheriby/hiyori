@@ -2,7 +2,7 @@
 import { computed } from "vue";
 import AppIcon from "../../components/AppIcon.vue";
 import { aud, mixedText, passageText, wordLabel } from "../../utils/text.js";
-import { db, progressVersion, save, uiState } from "../../stores/progressStore.js";
+import { db, progressVersion, save, uiState } from "../../stores/useAppStore.ts";
 import { render } from "../../services/renderer.js";
 import {
   cardKey,

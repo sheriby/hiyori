@@ -7,9 +7,9 @@ import {
   platformMobileRef,
   stageRef,
   uiState,
-} from "../stores/progressStore.js";
-import { stopSound } from "../stores/audioStore.js";
-import { openSettingsSheet } from "../stores/sheetStore.js";
+} from "../stores/useAppStore.ts";
+import { stopSound } from "../stores/useAudioStore.ts";
+import { openSettingsSheet } from "../stores/useSheetStore.ts";
 import { quickLookup } from "../features/dictionary/dictionaryController.js";
 
 const emit = defineEmits(["open-stage", "open-theme"]);

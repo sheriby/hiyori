@@ -15,19 +15,25 @@ assert.equal(
 // 2. Required Vue 3 + Vite entry, stores, services, components, and views must exist
 const requiredFiles = [
   "vite.config.mjs",
-  "src/main.js",
+  "src/main.ts",
   "src/App.vue",
   "src/bridge.js",
   "src/utils/icons.js",
   "src/utils/text.js",
+  "src/utils/dom.ts",
+  "src/platform/types.ts",
+  "src/platform/adapter.ts",
   "src/router/hashHistory.ts",
   "src/router/index.ts",
+  "src/stores/pinia.ts",
   "src/stores/courseStore.js",
-  "src/stores/progressStore.js",
-  "src/stores/audioStore.js",
-  "src/stores/sheetStore.js",
+  "src/stores/useCourseStore.ts",
+  "src/stores/useAppStore.ts",
+  "src/stores/useAudioStore.ts",
+  "src/stores/useSheetStore.ts",
   "src/composables/useSegmentedSlider.js",
   "src/composables/usePageBook.js",
+  "src/services/storyExamples.ts",
   "src/services/pagination.js",
   "src/services/breakdown.js",
   "src/services/studyFlow.js",
@@ -95,9 +101,9 @@ for (const rel of requiredFiles) {
   );
 }
 
-// 4. index.html must mount Vue entry and never reference app.js or raw <select>
+// 4. index.html must mount Vue TypeScript entry and never reference app.js or raw <select>
 const indexHtml = fs.readFileSync(path.join(root, "index.html"), "utf8");
-assert.ok(indexHtml.includes('src="/src/main.js"'), "index.html must load /src/main.js");
+assert.ok(indexHtml.includes('src="/src/main.ts"'), "index.html must load /src/main.ts");
 assert.ok(!indexHtml.includes("app.js"), "index.html must not reference retired app.js");
 assert.ok(!/<select[ >]/i.test(indexHtml), "index.html must not use native <select>");
 
@@ -107,10 +113,26 @@ for (const rel of requiredFiles.filter((f) => f.endsWith(".vue"))) {
   assert.ok(!/<select[ >]/i.test(src), `${rel} must not use native <select>`);
 }
 
-// 6. Verify Vue-owned DOM ownership boundaries (no legacy DOM hijacking on Vue roots)
-const progressSrc = fs.readFileSync(path.join(root, "src/stores/progressStore.js"), "utf8");
-assert.ok(!progressSrc.includes('$("#course")'), "progressStore must not mutate Vue-owned #course DOM");
-assert.ok(!progressSrc.includes('$("#toast")'), "progressStore must not mutate Vue-owned #toast DOM");
+// 6. Verify Vue-owned DOM ownership boundaries & Phase 4 Pinia/Platform hygiene
+const appStoreSrc = fs.readFileSync(path.join(root, "src/stores/useAppStore.ts"), "utf8");
+assert.ok(!appStoreSrc.includes('$("#course")'), "useAppStore must not mutate Vue-owned #course DOM");
+assert.ok(!appStoreSrc.includes('$("#toast")'), "useAppStore must not mutate Vue-owned #toast DOM");
+const mainTsSrc = fs.readFileSync(path.join(root, "src/main.ts"), "utf8");
+assert.ok(!/bind\w+Hooks/.test(mainTsSrc), "src/main.ts must not contain circular bind*Hooks wiring");
+assert.ok(mainTsSrc.includes("vueApp.use(pinia)"), "src/main.ts must install Pinia");
+assert.ok(mainTsSrc.includes("vueApp.use(router)"), "src/main.ts must install Vue Router");
+for (const retiredStore of [
+  "src/main.js",
+  "src/stores/progressStore.js",
+  "src/stores/audioStore.js",
+  "src/stores/sheetStore.js",
+]) {
+  assert.equal(
+    fs.existsSync(path.join(root, retiredStore)),
+    false,
+    `Legacy ${retiredStore} must be retired after Phase 4 Pinia/TS migration`,
+  );
+}
 
 // 6b. Verify Phase 2 & 3 retirements (zero innerHTML study views, zero mobile DOM hijacking)
 assert.equal(fs.existsSync(path.join(root, "data/lexicon.js")), false, "data/lexicon.js must be retired into src/features/dictionary/");

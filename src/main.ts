@@ -1,7 +1,8 @@
-// Hiyori Vue 3 + Vite Modular Entry Point.
+// Hiyori Vue 3 + Vite + Pinia + Vue Router Entry Point (zero bind*Hooks!).
 import "@styles";
 import { createApp } from "vue";
 import App from "./App.vue";
+import { pinia } from "./stores/pinia.ts";
 import { createAppRouter } from "./router/index.ts";
 import { GRAMMAR, LESSONS } from "./stores/courseStore.js";
 import {
@@ -11,32 +12,21 @@ import {
   refreshPlatform,
   rememberLevel,
   toast,
-} from "./stores/progressStore.js";
-import { bindAudioHooks, closeVoiceDialog } from "./stores/audioStore.js";
-import { closeSheet } from "./stores/sheetStore.js";
-import { followLine } from "./services/pagination.js";
-import { bindStudyFlowHooks } from "./services/studyFlow.js";
-import {
-  bindReaderHooks,
-  storyExample,
-  syncListening,
-} from "./services/readerViews.js";
-import { bindDrillHooks } from "./services/drills.js";
-import { bindFlashHooks } from "./services/flashcards.js";
-import {
-  bindQuizHooks,
-  mkQ,
-  storyFeedback,
-} from "./features/quiz/quizLogic.js";
-import { bindRendererHooks, render } from "./services/renderer.js";
+} from "./stores/useAppStore.ts";
+import { closeVoiceDialog } from "./stores/useAudioStore.ts";
+import { closeSheet } from "./stores/useSheetStore.ts";
+import { initRenderer, render } from "./services/renderer.js";
 import { bindGlobalEvents } from "./services/actions.js";
 import { bindDictionaryEvents } from "./features/dictionary/dictionaryEvents.js";
 import { closeLexiconDialog } from "./features/dictionary/dictionaryController.js";
 import { installBridge } from "./bridge.js";
 
-async function bootstrap() {
+async function bootstrap(): Promise<void> {
   const isMobileBuild = import.meta.env.MODE === "mobile";
-  let mobileMod = null;
+  let mobileMod: {
+    initMobilePreMount(): Promise<void>;
+    initMobilePostMount(): Promise<void>;
+  } | null = null;
 
   if (isMobileBuild) {
     mobileMod = await import("../mobile/main.js");
@@ -45,25 +35,11 @@ async function bootstrap() {
   }
 
   initProgress();
-
-  // Wire cross-service hooks cleanly (no circular runtime dependencies)
-  bindAudioHooks({ followLine, syncListening, render });
-  bindStudyFlowHooks({
-    storyExample,
-    mkQ,
-    render,
-  });
-  bindReaderHooks({ storyFeedback, render });
-  bindFlashHooks({ render });
-  bindDrillHooks({ render });
-  bindQuizHooks({ render });
-
-  // Install global compatibility bridge before mounting Vue or mobile shell
   installBridge();
 
   const { router, history } = createAppRouter({
-    hasLesson: (id) => Boolean(LESSONS[id]),
-    hasGrammar: (id) => Boolean(GRAMMAR[id]),
+    hasLesson: (id: number) => Boolean(LESSONS[id]),
+    hasGrammar: (id: number) => Boolean(GRAMMAR[id]),
   });
 
   let readyForRouteRender = false;
@@ -76,14 +52,12 @@ async function bootstrap() {
   });
 
   const vueApp = createApp(App);
+  vueApp.use(pinia);
   vueApp.use(router);
   await router.isReady();
   vueApp.mount("#vue-root");
 
-  bindRendererHooks({
-    router,
-    history,
-  });
+  initRenderer({ router, history });
 
   if (isMobileBuild && mobileMod) {
     await mobileMod.initMobilePostMount();
@@ -100,7 +74,7 @@ async function bootstrap() {
   }
   readyForRouteRender = true;
   render(true);
-  if (progress.readOnly) toast("原进度无法读取，已暂停保存");
+  if (progress?.readOnly) toast("原进度无法读取，已暂停保存");
 }
 
 bootstrap();

@@ -20,8 +20,8 @@ import {
   platformMobileRef,
   progressVersion,
   rememberSection,
-} from "../../stores/progressStore.js";
-import { audioState, stopSound } from "../../stores/audioStore.js";
+} from "../../stores/useAppStore.ts";
+import { audioState, stopSound } from "../../stores/useAudioStore.ts";
 import { pruneSliders, syncSlider } from "../../composables/useSegmentedSlider.js";
 
 const props = defineProps({

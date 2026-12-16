@@ -10,18 +10,13 @@ import {
   activity,
   db,
   nextUnit,
+  requestRender,
   schedule,
   toast,
   trackWord,
   uiState,
-} from "../stores/progressStore.js";
-import { stopSound } from "../stores/audioStore.js";
-
-
-let _render = () => {};
-export function bindDrillHooks({ render }) {
-  if (render) _render = render;
-}
+} from "../stores/useAppStore.ts";
+import { stopSound } from "../stores/useAudioStore.ts";
 
 export function skillsDue() {
   return ["hear", "recall"]
@@ -130,5 +125,5 @@ export function checkDrill(skip) {
   }
   activity();
   stopSound();
-  _render(false);
+  requestRender(false);
 }

@@ -40,7 +40,7 @@ import {
   stageRef,
   studyTimes,
   uiState,
-} from "../stores/progressStore.js";
+} from "../stores/useAppStore.ts";
 import { applicationTitle, flowLabels, stepUrl } from "../services/studyFlow.js";
 import { skillsDue } from "../services/drills.js";
 

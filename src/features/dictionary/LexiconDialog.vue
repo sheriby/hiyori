@@ -1,6 +1,6 @@
 <script setup>
 import { onMounted, onUnmounted, ref } from "vue";
-import { audioState, stopSound } from "../../stores/audioStore.js";
+import { audioState, stopSound } from "../../stores/useAudioStore.ts";
 import DictionarySurface from "./DictionarySurface.vue";
 import { registerDialog, unregisterDialog } from "./dictionaryController.js";
 import { useDictionarySurface } from "./useDictionarySurface.js";

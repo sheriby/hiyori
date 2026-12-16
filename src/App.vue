@@ -11,7 +11,7 @@ import StudyDialog from "./components/StudyDialog.vue";
 import ActionSheet from "./components/ActionSheet.vue";
 import AppToast from "./components/AppToast.vue";
 import LexiconDialog from "./features/dictionary/LexiconDialog.vue";
-import { platformMobileRef, uiState } from "./stores/progressStore.js";
+import { platformMobileRef, uiState } from "./stores/useAppStore.ts";
 
 const isStudy = computed(() =>
   ["flash", "lesson", "listen", "point", "quiz", "train", "topic"].includes(

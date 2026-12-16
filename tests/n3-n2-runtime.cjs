@@ -234,7 +234,7 @@ for (const [stage, level] of [
 }
 
 // 7. P0-5 regression: verify audioStore short-circuits preview clips before audio.src / network fetch
-const audioStoreSrc = fs.readFileSync(path.join(root, "src/stores/audioStore.js"), "utf8");
+const audioStoreSrc = fs.readFileSync(path.join(root, "src/stores/useAudioStore.ts"), "utf8");
 const previewCheckIdx = audioStoreSrc.indexOf("if (isPreviewClip(id))");
 const audioSrcIdx = audioStoreSrc.indexOf("audio.src = src;");
 assert.ok(previewCheckIdx > 0 && previewCheckIdx < audioSrcIdx, "audioStore must short-circuit isPreviewClip before audio.src");

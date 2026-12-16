@@ -26,8 +26,8 @@ import {
   storyWords,
   WORDS,
 } from "../../stores/courseStore.js";
-import { rubyModes } from "../../stores/progressStore.js";
-import { sceneIds, speakerRole } from "../../stores/audioStore.js";
+import { rubyModes } from "../../stores/useAppStore.ts";
+import { sceneIds, speakerRole } from "../../stores/useAudioStore.ts";
 import { sentenceHTML } from "../../services/breakdown.js";
 import { listeningCue, storyNames } from "../../services/readerViews.js";
 import { flowLabels, stepUrl } from "../../services/studyFlow.js";

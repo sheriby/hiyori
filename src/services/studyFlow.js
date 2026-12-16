@@ -38,14 +38,16 @@ import {
   nextGroup,
   passed,
   rememberSection,
+  requestRender,
   scheduleWord,
   selectStage,
   studied,
   toast,
   trackWord,
   uiState,
-} from "../stores/progressStore.js";
-import { resetLastSpeak, stopSound } from "../stores/audioStore.js";
+} from "../stores/useAppStore.ts";
+import { resetLastSpeak, stopSound } from "../stores/useAudioStore.ts";
+import { storyExample } from "./storyExamples.ts";
 
 
 export const flowLabels = ["分节学", "课文", "精讲", "盲听", "测验"];
@@ -116,21 +118,11 @@ export function exampleFor(id, gs) {
   );
 }
 
-let _storyExample = () => "";
-let _mkQ = () => null;
-let _render = () => {};
-
-export function bindStudyFlowHooks(hooks) {
-  if (hooks.storyExample) _storyExample = hooks.storyExample;
-  if (hooks.mkQ) _mkQ = hooks.mkQ;
-  if (hooks.render) _render = hooks.render;
-}
-
 export function passageExample(k, id) {
   const entry = (typeof MAIN_SCENES !== "undefined" ? MAIN_SCENES : undefined)?.[k]?.extensions?.find((w) => w.id === id);
   if (entry) return extensionExample(entry);
   const j = PASSAGES[k].findIndex((row) => row[2][id]);
-  if (j < 0 && (typeof MAIN_SCENES !== "undefined" ? MAIN_SCENES : undefined)?.[k]) return _storyExample(id);
+  if (j < 0 && (typeof MAIN_SCENES !== "undefined" ? MAIN_SCENES : undefined)?.[k]) return storyExample(id);
   if (j < 0) return "";
   const [jp, zh] = PASSAGES[k][j];
   return (
@@ -433,54 +425,6 @@ export function answerExplanation(q) {
     : why;
 }
 
-export function groupTest(i, n) {
-  if (episodes(i).length)
-    return { type: "group", qs: packQuestions(i, n), idx: 0, answers: [] };
-  const { scene } = sections[i][n];
-  if (scene)
-    return {
-      type: "group",
-      qs: applicationQuestions(i, n, scene),
-      idx: 0,
-      answers: [],
-    };
-  const [ids, gs] = PLAN[i][n];
-  const qs = ids.map((w) => {
-    const q = _mkQ("word", w, Math.random, false, i);
-    const alternatives = [
-      ...new Set(
-        ids
-          .filter((id) => WORDS[id][0] !== WORDS[w][0])
-          .map((id) => WORDS[id][2])
-          .filter((t) => t !== q.ans),
-      ),
-    ];
-    if (alternatives.length >= 2)
-      q.opts = shuffled([q.ans, ...shuffled(alternatives).slice(0, 2)]);
-    q.passage = passageId(i, n);
-    const entry = (typeof MAIN_SCENES !== "undefined" ? MAIN_SCENES : undefined)?.[q.passage]?.extensions?.find(
-      (item) => item.id === w,
-    );
-    if (entry) {
-      q.stem = entry.prompt;
-      q.opts = shuffled(entry.choices);
-      q.ans = WORDS[w][0];
-      q.why = entry.scene;
-    }
-    return q;
-  });
-  for (const g of gs) {
-    const gap = CLOZE.findIndex((row) => row[2] === g);
-    qs.push(gap < 0 ? _mkQ("point", g) : _mkQ("grammar", gap));
-  }
-  return {
-    type: "group",
-    qs: [...passageQuestions(i, n), ...shuffled(qs)],
-    idx: 0,
-    answers: [],
-  };
-}
-
 export function learnNext(i, ok) {
   const n = nextGroup(i),
     b = groupSession(i);
@@ -494,7 +438,7 @@ export function learnNext(i, ok) {
   b.flip = false;
   stopSound();
   activity();
-  _render(false);
+  requestRender(false);
 }
 
 export function advanceCourse(i) {
@@ -535,5 +479,5 @@ export function afterGroupAnswer(i) {
   }
   stopSound();
   activity();
-  _render(false);
+  requestRender(false);
 }

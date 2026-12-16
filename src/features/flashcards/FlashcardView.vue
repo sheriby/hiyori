@@ -9,8 +9,8 @@ import {
   platform,
   platformMobileRef,
   uiState,
-} from "../../stores/progressStore.js";
-import { audioState, playCurrent } from "../../stores/audioStore.js";
+} from "../../stores/useAppStore.ts";
+import { audioState, playCurrent } from "../../stores/useAudioStore.ts";
 import { startFlash } from "../../services/flashcards.js";
 import { wordScene } from "../../services/readerViews.js";
 

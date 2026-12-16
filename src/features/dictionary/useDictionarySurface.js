@@ -1,6 +1,6 @@
 // Composable managing search, selection, mobile views, history debounce, and lifecycle cleanup.
 import { nextTick, onUnmounted, ref } from "vue";
-import { db, save } from "../../stores/progressStore.js";
+import { db, save } from "../../stores/useAppStore.ts";
 import { fetchLexicon, isOfflineMode } from "./dictionaryApi.js";
 import { clearHistory, rememberEntry } from "./dictionaryData.js";
 

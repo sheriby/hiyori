@@ -24,7 +24,7 @@ import {
   rememberSection,
   save,
   uiState,
-} from "../../stores/progressStore.js";
+} from "../../stores/useAppStore.ts";
 import {
   audioState,
   prepareChapter,
@@ -32,7 +32,8 @@ import {
   stopSound,
   toggleAudio,
   voices,
-} from "../../stores/audioStore.js";
+} from "../../stores/useAudioStore.ts";
+import { platformAdapter } from "../../platform/adapter.ts";
 import { flowLabels, stepUrl } from "../../services/studyFlow.js";
 
 const props = defineProps({
@@ -341,7 +342,7 @@ function checkDictation() {
 }
 
 function onScreenListen() {
-  if (window.mobileAudio) return;
+  if (platformAdapter.hasMobileAudio) return;
   onPlay("chain");
 }
 </script>

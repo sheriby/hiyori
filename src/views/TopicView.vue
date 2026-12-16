@@ -20,8 +20,8 @@ import {
   stageRef,
   toast,
   uiState,
-} from "../stores/progressStore.js";
-import { stopSound, updatePlayback } from "../stores/audioStore.js";
+} from "../stores/useAppStore.ts";
+import { stopSound, updatePlayback } from "../stores/useAudioStore.ts";
 import { pruneSliders, syncSlider } from "../composables/useSegmentedSlider.js";
 
 const resolved = computed(() => {

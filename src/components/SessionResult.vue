@@ -2,7 +2,7 @@
 import { computed } from "vue";
 import AppIcon from "./AppIcon.vue";
 import { esc, mixedText, pad } from "../utils/text.js";
-import { audioState, toggleAudio } from "../stores/audioStore.js";
+import { audioState, toggleAudio } from "../stores/useAudioStore.ts";
 import { answerExplanation } from "../services/studyFlow.js";
 
 const props = defineProps({

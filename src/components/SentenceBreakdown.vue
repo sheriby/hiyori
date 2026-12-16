@@ -2,7 +2,7 @@
 import { computed } from "vue";
 import { icon } from "../utils/icons.js";
 import { mixedText, pad, wordLabel } from "../utils/text.js";
-import { db, progressVersion, uiState } from "../stores/progressStore.js";
+import { db, progressVersion, uiState } from "../stores/useAppStore.ts";
 import { clearLine, selectBreakdownChunk } from "../services/breakdown.js";
 
 const props = defineProps({

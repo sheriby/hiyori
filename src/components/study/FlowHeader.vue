@@ -12,8 +12,8 @@ import {
   platformMobileRef,
   progressVersion,
   uiState,
-} from "../../stores/progressStore.js";
-import { settings, showSheet } from "../../stores/sheetStore.js";
+} from "../../stores/useAppStore.ts";
+import { settings, showSheet } from "../../stores/useSheetStore.ts";
 import { clearLine } from "../../services/breakdown.js";
 import { go } from "../../services/renderer.js";
 import { flowLabels, stepUrl, visited } from "../../services/studyFlow.js";

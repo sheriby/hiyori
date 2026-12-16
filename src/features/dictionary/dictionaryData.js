@@ -1,5 +1,5 @@
 // Pure Dictionary Progress & History Data Helpers.
-// All functions accept `db` explicitly to avoid circular imports with progressStore.js.
+// All functions accept `db` explicitly to avoid circular imports with useAppStore.ts.
 import { icon } from "../../utils/icons.js";
 import { aud, esc, wordLabel } from "../../utils/text.js";
 

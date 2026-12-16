@@ -32,7 +32,7 @@ import {
   studied,
   toast,
   uiState,
-} from "../stores/progressStore.js";
+} from "../stores/useAppStore.ts";
 import {
   audio,
   audioState,
@@ -50,13 +50,13 @@ import {
   stopSound,
   toggleAudio,
   voices,
-} from "../stores/audioStore.js";
-import { followLine, turnPage } from "./pagination.js";
+} from "../stores/useAudioStore.ts";
+import { followLine } from "../utils/dom.ts";
+import { turnPage } from "./pagination.js";
 import { clearLine, inspectLine, selectBreakdownChunk } from "./breakdown.js";
 import {
   advanceCourse,
   afterGroupAnswer,
-  groupTest,
   learnNext,
   wordExamples,
 } from "./studyFlow.js";
@@ -68,7 +68,7 @@ import {
 } from "./readerViews.js";
 import { checkDrill, moveDrillTile } from "./drills.js";
 import { grade, startFlash } from "./flashcards.js";
-import { recordAnswer, startQuiz } from "../features/quiz/quizLogic.js";
+import { groupTest, recordAnswer, startQuiz } from "../features/quiz/quizLogic.js";
 import { checkpoint, go, render } from "./renderer.js";
 
 

@@ -23,8 +23,8 @@ import {
   progressVersion,
   star,
   uiState,
-} from "../stores/progressStore.js";
-import { stopSound } from "../stores/audioStore.js";
+} from "../stores/useAppStore.ts";
+import { stopSound } from "../stores/useAudioStore.ts";
 import { savedRowInnerHtml } from "../features/dictionary/dictionaryData.js";
 
 const categories = { "": "全部", w: "词汇", g: "语法", l: "课文", s: "句子" };

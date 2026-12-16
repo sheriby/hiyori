@@ -1,7 +1,7 @@
 <script setup>
 import { onMounted, onUnmounted, ref, watch } from "vue";
 import AppIcon from "./AppIcon.vue";
-import { closeSheet, sheetState } from "../stores/sheetStore.js";
+import { closeSheet, sheetState } from "../stores/useSheetStore.ts";
 
 const dialogRef = ref(null);
 // Track which sheetState.seq opened the currently active native modal so

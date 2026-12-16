@@ -4,7 +4,7 @@ import AppIcon from "../AppIcon.vue";
 import { icon } from "../../utils/icons.js";
 import { esc, wordLabel } from "../../utils/text.js";
 import { WORDS } from "../../stores/courseStore.js";
-import { db, progressVersion } from "../../stores/progressStore.js";
+import { db, progressVersion } from "../../stores/useAppStore.ts";
 import { usePageBook } from "../../composables/usePageBook.js";
 
 const props = defineProps({

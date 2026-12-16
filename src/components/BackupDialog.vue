@@ -1,7 +1,7 @@
 <script setup>
 import { ref, watch } from "vue";
 import AppIcon from "./AppIcon.vue";
-import { progress, toast, uiState } from "../stores/progressStore.js";
+import { progress, toast, uiState } from "../stores/useAppStore.ts";
 
 const dialogRef = ref(null);
 const actions = ref([]);
