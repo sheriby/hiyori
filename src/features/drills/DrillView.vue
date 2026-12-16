@@ -1,0 +1,369 @@
+<script setup>
+import { computed, onBeforeUnmount, ref, toRaw, watch } from "vue";
+import AppIcon from "../../components/AppIcon.vue";
+import SessionResult from "../../components/SessionResult.vue";
+import { mixedText, passageText } from "../../utils/text.js";
+import { unitName } from "../../stores/courseStore.js";
+import { platform, uiState } from "../../stores/progressStore.js";
+import { audioState, toggleAudio, voices } from "../../stores/audioStore.js";
+import { newDrill } from "../../services/drills.js";
+import { wordScene } from "../../services/readerViews.js";
+
+const narrowRef = ref(null);
+const inputRef = ref(null);
+const resultRef = ref(null);
+
+const qKeys = new WeakMap();
+const boundInputs = new WeakSet();
+let seq = 0;
+
+function keyForQuestion(q) {
+  if (!q) return 0;
+  const raw = toRaw(q);
+  let id = qKeys.get(raw);
+  if (id == null) {
+    id = ++seq;
+    qKeys.set(raw, id);
+  }
+  return id;
+}
+
+const isMobile = computed(() => platform.mobile);
+
+const isLocal = computed(
+  () =>
+    uiState.arg === "lesson" &&
+    /^\d+$/.test(uiState.part) &&
+    +uiState.part < N5_LESSONS.length,
+);
+
+const mode = computed(() =>
+  isLocal.value
+    ? "lesson"
+    : Object.hasOwn(Drills.modes, uiState.arg)
+      ? uiState.arg
+      : "hear",
+);
+
+watch(
+  () => [uiState.route, uiState.arg, uiState.part, uiState.drill],
+  () => {
+    if (uiState.route === "train" && !uiState.drill) {
+      uiState.drill = newDrill(mode.value);
+    }
+  },
+  { immediate: true, flush: "sync" },
+);
+
+const drill = computed(() => uiState.drill);
+const title = computed(() => (isLocal.value ? "本课巩固" : Drills.modes[mode.value]));
+const subtitle = computed(() => (isLocal.value ? unitName(+uiState.part) : "N5"));
+const destination = computed(() =>
+  isLocal.value ? "lesson/" + uiState.part : "practice",
+);
+const label = computed(() => (isLocal.value ? "回看课文" : "练习"));
+const verbLocked = computed(
+  () => mode.value === "verb" && Boolean(drill.value) && !drill.value.qs.length,
+);
+
+const currentQ = computed(() => {
+  const d = drill.value;
+  return d ? (d.qs[d.idx] ?? null) : null;
+});
+
+const answered = computed(() => currentQ.value?.ok != null);
+const questionKey = computed(() => keyForQuestion(currentQ.value));
+
+const isWordInput = computed(() =>
+  Boolean(currentQ.value && HiyoriCore.isWordInput(currentQ.value)),
+);
+
+const progressLabel = computed(() => {
+  const q = currentQ.value;
+  if (!q) return "";
+  const modeLabel = Drills.modes[q.mode] || "";
+  return modeLabel === title.value ? "" : modeLabel;
+});
+
+const progressWidth = computed(() => {
+  const d = drill.value;
+  if (!d || !d.qs.length) return "0%";
+  return (100 * (d.idx + 1)) / d.qs.length + "%";
+});
+
+const bankIndices = computed(() => {
+  const q = currentQ.value;
+  const d = drill.value;
+  if (!q || !d || q.mode !== "order" || !Array.isArray(q.tiles)) return [];
+  return q.tiles.map((_, k) => k).filter((k) => !d.used.includes(k));
+});
+
+const inputPlaceholder = computed(() => {
+  const q = currentQ.value;
+  if (!q) return "";
+  if (q.mode === "particle") return "输入助词";
+  return isWordInput.value ? "输入罗马音或日语" : "输入日语或假名";
+});
+
+const exampleHtml = computed(() => {
+  const q = currentQ.value;
+  if (!answered.value || !q || !HiyoriCore.isWordInput(q)) return "";
+  return wordScene(q.w);
+});
+
+const resultActions = computed(() => {
+  const d = drill.value;
+  if (!d) return [];
+  const list = [];
+  if (d.qs.some((x) => x.ok === false)) {
+    list.push({ type: "button", label: "重练错题", do: "drill-retry" });
+  }
+  list.push({
+    type: "button",
+    label: "再来一组",
+    do: "drill-again",
+    primary: true,
+  });
+  list.push({
+    type: "link",
+    label: label.value,
+    href: destination.value,
+  });
+  return list;
+});
+
+function cleanupRomajiUI() {
+  const root = narrowRef.value;
+  if (!root) return;
+  for (const el of root.querySelectorAll(".romaji-pad, .romaji-switch")) {
+    el.remove();
+  }
+}
+
+onBeforeUnmount(cleanupRomajiUI);
+
+watch(
+  [questionKey, answered, isMobile],
+  () => {
+    cleanupRomajiUI();
+    const q = currentQ.value;
+    if (!q) return;
+
+    if (answered.value) {
+      if (isMobile.value) {
+        resultRef.value?.scrollIntoView({ block: "nearest" });
+      }
+      return;
+    }
+
+    const input = inputRef.value;
+    if (input && HiyoriCore.isWordInput(q)) {
+      if (!boundInputs.has(input)) {
+        boundInputs.add(input);
+        Romaji.bind(input, HiyoriCore.usesKatakana(q));
+      }
+      platform.setupRomajiPad(input);
+      if (isMobile.value && narrowRef.value) {
+        const pad = narrowRef.value.querySelector(".romaji-pad");
+        if (pad && pad.parentElement !== narrowRef.value) {
+          narrowRef.value.append(pad);
+        }
+      }
+    }
+
+    input?.focus({ preventScroll: true });
+
+    if (q.mode === "hear" && !audioState.activeClip) {
+      toggleAudio(["w" + q.w], voices.speed, "", true);
+    }
+  },
+  { flush: "post", immediate: true },
+);
+</script>
+
+<template>
+  <div ref="narrowRef" class="narrow" data-vue-managed="1">
+    <template v-if="isMobile">
+      <div class="study-bar practice-bar">
+        <a class="back" :href="'#' + destination" :aria-label="'返回' + label">
+          <AppIcon name="chev" />
+        </a>
+        <h1>{{ title }}</h1>
+      </div>
+    </template>
+    <template v-else>
+      <a class="back" :href="'#' + destination">
+        <AppIcon name="arrow" />{{ label }}
+      </a>
+      <div class="titleline">
+        <div class="heading">
+          <h1>{{ title }}</h1>
+          <span class="en">{{ subtitle }}</span>
+        </div>
+      </div>
+    </template>
+
+    <div v-if="verbLocked" class="studybox">
+      <h2>第 4 课开始学习动词变形</h2>
+      <div class="actions center">
+        <a
+          class="btn primary"
+          href="#flash/lesson/3"
+          v-html="mixedText('学习ます形')"
+        ></a>
+      </div>
+    </div>
+
+    <SessionResult
+      v-else-if="drill && !currentQ"
+      :session="drill"
+      :training="true"
+      empty-title="暂时没有到期训练"
+      :actions="resultActions"
+    />
+
+    <template v-else-if="drill && currentQ">
+      <div class="progresslabel">
+        <span>{{ progressLabel }}</span>
+        <span>{{ drill.idx + 1 }} / {{ drill.qs.length }}</span>
+      </div>
+      <div class="progressbar">
+        <i :style="{ width: progressWidth }"></i>
+      </div>
+
+      <section class="panel drill">
+        <h2>
+          <span v-html="mixedText(currentQ.stem)"></span>
+          <button
+            v-if="currentQ.mode === 'hear'"
+            type="button"
+            class="linkbtn"
+            :data-do="'audio:w' + currentQ.w"
+            aria-label="再听一次"
+          >
+            <AppIcon name="speaker" />
+          </button>
+        </h2>
+
+        <p v-if="currentQ.hint && currentQ.mode !== 'recall'">
+          {{ currentQ.hint }}
+        </p>
+
+        <template v-if="currentQ.mode === 'order'">
+          <div class="tiles placed">
+            <button
+              v-for="k in drill.used"
+              :key="k"
+              type="button"
+              lang="ja"
+              :data-do="'tile-out:' + k"
+              :aria-disabled="answered ? 'true' : undefined"
+              v-html="passageText(currentQ.tiles[k])"
+            ></button>
+          </div>
+          <div class="tiles">
+            <button
+              v-for="k in bankIndices"
+              :key="k"
+              type="button"
+              lang="ja"
+              :data-do="'tile-in:' + k"
+              :aria-disabled="answered ? 'true' : undefined"
+              v-html="passageText(currentQ.tiles[k])"
+            ></button>
+          </div>
+        </template>
+
+        <input
+          v-else
+          :key="questionKey"
+          ref="inputRef"
+          lang="ja"
+          class="drill-input"
+          aria-label="输入答案"
+          :value="currentQ.input || ''"
+          :placeholder="inputPlaceholder"
+          autocomplete="off"
+          spellcheck="false"
+          :readonly="answered"
+        >
+
+        <div
+          v-if="answered"
+          ref="resultRef"
+          class="drill-result"
+          :data-correct="String(currentQ.ok)"
+        >
+          <b>
+            {{ currentQ.ok ? "正确" : "参考答案" }}　<span v-html="passageText(currentQ.answer)"></span>
+          </b>
+          <button
+            v-if="isWordInput"
+            type="button"
+            class="linkbtn"
+            :data-do="'audio:w' + currentQ.w"
+            aria-label="播放发音"
+          >
+            <AppIcon name="speaker" />
+          </button>
+          <p v-html="mixedText(currentQ.why)"></p>
+          <div
+            v-if="isWordInput && exampleHtml"
+            style="display: contents"
+            v-html="exampleHtml"
+          ></div>
+        </div>
+
+        <div v-if="!isMobile" class="actions center">
+          <button
+            v-if="answered"
+            type="button"
+            class="btn primary"
+            data-do="drill-next"
+          >
+            继续
+          </button>
+          <template v-else>
+            <button
+              v-if="currentQ.mode === 'recall'"
+              type="button"
+              class="btn"
+              data-do="drill-hint"
+            >
+              提示
+            </button>
+            <button type="button" class="btn" data-do="drill-skip">不会</button>
+            <button type="button" class="btn primary" data-do="drill-check">
+              检查
+            </button>
+          </template>
+        </div>
+      </section>
+
+      <div v-if="isMobile" class="actions center practice-actions">
+        <button
+          v-if="answered"
+          type="button"
+          class="btn primary"
+          data-do="drill-next"
+        >
+          继续
+        </button>
+        <template v-else>
+          <button
+            v-if="currentQ.mode === 'recall'"
+            type="button"
+            class="btn"
+            data-do="drill-hint"
+          >
+            提示
+          </button>
+          <button type="button" class="btn" data-do="drill-skip">不会</button>
+          <button type="button" class="btn primary" data-do="drill-check">
+            检查
+          </button>
+        </template>
+      </div>
+    </template>
+  </div>
+</template>

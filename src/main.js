@@ -11,6 +11,7 @@ import {
   progress,
   refreshPlatform,
   rememberLevel,
+  sectionQuizTargetRef,
   toast,
 } from "./stores/progressStore.js";
 import { bindAudioHooks, closeVoiceDialog } from "./stores/audioStore.js";
@@ -35,9 +36,8 @@ import {
   bindQuizHooks,
   explainFocus,
   mkQ,
-  quizPage,
   storyFeedback,
-} from "./services/quizEngine.js";
+} from "./features/quiz/quizLogic.js";
 import { bindRendererHooks, render } from "./services/renderer.js";
 import { bindGlobalEvents } from "./services/actions.js";
 import { bindDictionaryEvents } from "./features/dictionary/dictionaryEvents.js";
@@ -68,7 +68,6 @@ async function bootstrap() {
     firstGrammar,
     wordScene,
     wordCard,
-    quizPage,
     mkQ,
     render,
   });
@@ -104,6 +103,9 @@ async function bootstrap() {
     history,
     onBreakdownTarget(el) {
       breakdownTargetRef.value = el;
+    },
+    onSectionQuizTarget(el) {
+      sectionQuizTargetRef.value = el;
     },
   });
 

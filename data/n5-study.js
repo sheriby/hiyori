@@ -865,6 +865,72 @@ const StudyPack = (() => {
     return '<div class="topic-table-wrap topic-matrix-wrap">' + table(rows) + "</div>";
   }
 
+  function renderTopicBlocks(p) {
+    if (!p || !Array.isArray(p.blocks)) return "";
+    const audioMap = p.audioMap || {};
+    // Merge consecutive callouts into a single clean tip box so we don't stack 3-4 grey boxes
+    const mergedBlocks = [];
+    for (const b of p.blocks) {
+      if (b.type === "callout" && mergedBlocks.length && mergedBlocks[mergedBlocks.length - 1].type === "callout") {
+        mergedBlocks[mergedBlocks.length - 1].lines.push(b.text);
+      } else if (b.type === "callout") {
+        mergedBlocks.push({ type: "callout", lines: [b.text] });
+      } else {
+        mergedBlocks.push(b);
+      }
+    }
+    const renderCallout = (lines) => {
+      // When a callout block consists of numbered points (e.g. "1) ... / 2) ... / 3) ..."),
+      // render each point as a clean collapsible guide card (first open) instead of a screen-overflowing wall of text.
+      const numberedStarts = lines.filter((l) => /^\d+[)）]\s*/.test(l.trim())).length;
+      if (numberedStarts >= 2 && lines.length >= 4) {
+        const items = [];
+        for (const l of lines) {
+          if (/^\d+[)）]\s*/.test(l.trim())) {
+            items.push({ title: l.replace(/[：:]\s*$/, ""), body: [] });
+          } else if (items.length) {
+            items[items.length - 1].body.push(l);
+          } else {
+            items.push({ title: l, body: [] });
+          }
+        }
+        return (
+          '<div class="topic-guide-stack">' +
+          items
+            .map(
+              (it, idx) =>
+                `<details class="topic-guide-item"${idx === 0 ? " open" : ""}><summary><span class="topic-guide-title">${mixedText(it.title)}</span></summary><div class="topic-guide-body">${it.body
+                  .map((b) => "<p>" + mixedText(b) + "</p>")
+                  .join("")}</div></details>`,
+            )
+            .join("") +
+          "</div>"
+        );
+      }
+      const html = lines
+        .map((l) => {
+          if (l.length > 100) {
+            const splitParen = l.match(/^([^（]{18,80}[。！？」：:])（([\s\S]{35,})）[。.]?$/);
+            if (splitParen) {
+              return `<p>${mixedText(splitParen[1])}</p><details class="topic-more"><summary>展开举例与说明</summary><p>${mixedText(splitParen[2])}</p></details>`;
+            }
+          }
+          return "<p>" + mixedText(l) + "</p>";
+        })
+        .join("");
+      return '<div class="rule-note topic-callout">' + html + "</div>";
+    };
+    return mergedBlocks
+      .map((b) => {
+        if (b.type === "heading") return "<h3>" + mixedText(b.text) + "</h3>";
+        if (b.type === "callout") return renderCallout(b.lines);
+        if (b.type === "list") return topicListBlock(b.items, audioMap);
+        if (b.type === "table") return topicTable(b.rows, audioMap);
+        return topicNoteBlock(b.text, audioMap);
+      })
+      .join("");
+  }
+
   function topic(idx, stageIdx = typeof stage !== "undefined" ? stage : 0) {
     const pack = getPack(stageIdx) || getPack(0);
     const list = pack?.themes || [];
@@ -891,67 +957,7 @@ const StudyPack = (() => {
     if (!isQuiz) {
       const p = t.pages[topicState.page];
       const audioMap = p.audioMap || {};
-      // Merge consecutive callouts into a single clean tip box so we don't stack 3-4 grey boxes
-      const mergedBlocks = [];
-      for (const b of p.blocks) {
-        if (b.type === "callout" && mergedBlocks.length && mergedBlocks[mergedBlocks.length - 1].type === "callout") {
-          mergedBlocks[mergedBlocks.length - 1].lines.push(b.text);
-        } else if (b.type === "callout") {
-          mergedBlocks.push({ type: "callout", lines: [b.text] });
-        } else {
-          mergedBlocks.push(b);
-        }
-      }
-      const renderCallout = (lines) => {
-        // When a callout block consists of numbered points (e.g. "1) ... / 2) ... / 3) ..."),
-        // render each point as a clean collapsible guide card (first open) instead of a screen-overflowing wall of text.
-        const numberedStarts = lines.filter((l) => /^\d+[)）]\s*/.test(l.trim())).length;
-        if (numberedStarts >= 2 && lines.length >= 4) {
-          const items = [];
-          for (const l of lines) {
-            if (/^\d+[)）]\s*/.test(l.trim())) {
-              items.push({ title: l.replace(/[：:]\s*$/, ""), body: [] });
-            } else if (items.length) {
-              items[items.length - 1].body.push(l);
-            } else {
-              items.push({ title: l, body: [] });
-            }
-          }
-          return (
-            '<div class="topic-guide-stack">' +
-            items
-              .map(
-                (it, idx) =>
-                  `<details class="topic-guide-item"${idx === 0 ? " open" : ""}><summary><span class="topic-guide-title">${mixedText(it.title)}</span></summary><div class="topic-guide-body">${it.body
-                    .map((b) => "<p>" + mixedText(b) + "</p>")
-                    .join("")}</div></details>`,
-              )
-              .join("") +
-            "</div>"
-          );
-        }
-        const html = lines
-          .map((l) => {
-            if (l.length > 100) {
-              const splitParen = l.match(/^([^（]{18,80}[。！？」：:])（([\s\S]{35,})）[。.]?$/);
-              if (splitParen) {
-                return `<p>${mixedText(splitParen[1])}</p><details class="topic-more"><summary>展开举例与说明</summary><p>${mixedText(splitParen[2])}</p></details>`;
-              }
-            }
-            return "<p>" + mixedText(l) + "</p>";
-          })
-          .join("");
-        return '<div class="rule-note topic-callout">' + html + "</div>";
-      };
-      const blocksHtml = mergedBlocks
-        .map((b) => {
-          if (b.type === "heading") return "<h3>" + mixedText(b.text) + "</h3>";
-          if (b.type === "callout") return renderCallout(b.lines);
-          if (b.type === "list") return topicListBlock(b.items, audioMap);
-          if (b.type === "table") return topicTable(b.rows, audioMap);
-          return topicNoteBlock(b.text, audioMap);
-        })
-        .join("");
+      const blocksHtml = renderTopicBlocks(p);
       const uniqueClips = (p.clips || []).filter((c) => {
         const plain = String(c.jp || "").replace(/\{([^|]+)\|[^}]+\}/g, "$1").trim();
         return !audioMap[audioKey(plain)];
@@ -1122,6 +1128,12 @@ const StudyPack = (() => {
     topicsList,
     topic,
     topicAct,
+    renderTopicBlocks,
+    shortTopicTab,
+    cleanPageTitle,
+    cleanRuleHeading,
+    cleanRuleTab,
+    audioKey,
     pointUrl,
     section,
     leave() {

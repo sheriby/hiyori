@@ -162,18 +162,7 @@ export function drillPage() {
 }
 
 export function moveDrillTile(button, index, place) {
-  if (!HiyoriCore.moveTile(uiState.drill, index, place)) return;
-  const appEl = $("#app");
-  const target = appEl.querySelector(
-    place ? ".tiles.placed" : ".tiles:not(.placed)",
-  );
-  const next = place
-    ? null
-    : Array.from(target.children).find(
-        (item) => Number(item.dataset.do.split(":")[1]) > index,
-      );
-  button.dataset.do = (place ? "tile-out:" : "tile-in:") + index;
-  target.insertBefore(button, next || null);
+  HiyoriCore.moveTile(uiState.drill, index, place);
 }
 
 export function checkDrill(skip) {

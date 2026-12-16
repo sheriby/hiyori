@@ -11,7 +11,7 @@ import {
   today,
   wordLabel,
 } from "../utils/text.js";
-import { dailyKey, stageMistakes } from "../services/quizEngine.js";
+import { dailyKey, stageMistakes } from "../features/quiz/quizLogic.js";
 import {
   chapters,
   GRAMMAR,

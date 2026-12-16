@@ -1,0 +1,250 @@
+<script setup>
+import { computed, watch } from "vue";
+import { useRouter } from "vue-router";
+import AppIcon from "../../components/AppIcon.vue";
+import SessionResult from "../../components/SessionResult.vue";
+import QuizQuestionCard from "./QuizQuestionCard.vue";
+import { LESSONS, unitName } from "../../stores/courseStore.js";
+import {
+  db,
+  platform,
+  platformMobileRef,
+  progressVersion,
+  uiState,
+} from "../../stores/progressStore.js";
+import { settings, showSheet } from "../../stores/sheetStore.js";
+import {
+  flowLabels,
+  flowState,
+  stepUrl,
+  visited,
+} from "../../services/studyFlow.js";
+import {
+  buildQuizResultActions,
+  ensureQuizSession,
+  quizNames,
+} from "./quizLogic.js";
+
+const router = useRouter();
+
+watch(
+  () => [uiState.route, uiState.arg, uiState.part, uiState.renderTick],
+  ([route, arg, part]) => {
+    if (route !== "quiz") return;
+    ensureQuizSession(arg, part);
+  },
+  { immediate: true, flush: "sync" },
+);
+
+const isMobile = computed(() => {
+  void uiState.renderTick;
+  return platformMobileRef.value || platform.mobile;
+});
+
+const quiz = computed(() => {
+  void uiState.renderTick;
+  return uiState.quiz;
+});
+
+const currentQ = computed(() => {
+  const z = quiz.value;
+  return z?.qs?.[z.idx] || null;
+});
+
+const flow = computed(() => {
+  void uiState.renderTick;
+  return flowState();
+});
+
+const showFlowHead = computed(() => Boolean(flow.value && currentQ.value));
+
+const lessonTitle = computed(() =>
+  flow.value ? LESSONS[flow.value.i]?.[0] || "" : "",
+);
+
+const isLessonStarred = computed(() => {
+  void progressVersion.value;
+  void uiState.renderTick;
+  return flow.value ? db.stars.includes("l" + flow.value.i) : false;
+});
+
+const flowTabs = computed(() => {
+  void progressVersion.value;
+  void uiState.renderTick;
+  if (!flow.value) return [];
+  const { i, step } = flow.value;
+  return flowLabels.map((label, j) => ({
+    label,
+    href: "#" + stepUrl(i, j),
+    chosen: j === step,
+    badge: visited(i, j) && j !== step ? "✓" : String(j + 1),
+  }));
+});
+
+const mobileFlowTitle = computed(() => {
+  if (!flow.value) return "";
+  const label = flowLabels[flow.value.step] || "测验";
+  return label + " · " + lessonTitle.value;
+});
+
+const headingTitle = computed(() => quizNames[uiState.arg] || "练习");
+
+const headingEn = computed(() => {
+  if (currentQ.value) return "PRACTICE";
+  return quiz.value?.qs?.length ? "RESULT" : "";
+});
+
+const emptyResultTitle = computed(() =>
+  uiState.arg === "revisit" ? "没有到期语法" : "当前没有待练习的错题",
+);
+
+const resultActions = computed(() => {
+  void progressVersion.value;
+  void uiState.renderTick;
+  return buildQuizResultActions(uiState.arg, uiState.part);
+});
+
+function goLessons() {
+  router.push("/lessons");
+}
+
+function openCourseSheet() {
+  if (!flow.value) return;
+  const { i, step } = flow.value;
+  const stepIcons = ["cards", "book", "grammar", "headphones", "test"];
+  const stages = flowLabels.map((label, j) => [
+    label,
+    () => router.push("/" + stepUrl(i, j)),
+    stepIcons[j],
+    j === step,
+  ]);
+  showSheet(lessonTitle.value, [["", stages]]);
+}
+
+function openMoreSheet() {
+  if (!flow.value) return;
+  const items = [
+    ["查词", document.querySelector(".flowhead [data-lookup]"), "search"],
+    [
+      "收藏本课",
+      document.querySelector(".flowhead [data-do^='star:']"),
+      "bookmark",
+    ],
+  ];
+  showSheet("更多", [
+    ["", items],
+    [
+      "",
+      settings().filter(
+        ([label]) => label.startsWith("离线") || label.startsWith("声线"),
+      ),
+    ],
+  ]);
+}
+</script>
+
+<template>
+  <div v-if="showFlowHead" class="flowhead narrow" data-vue-managed="1">
+    <div class="panel-head">
+      <a class="back" href="#lessons">
+        <AppIcon name="arrow" />{{ unitName(flow.i) }}
+      </a>
+      <strong>{{ lessonTitle }}</strong>
+      <button
+        type="button"
+        class="linkbtn"
+        data-lookup=""
+        title="查词 · ⌘ K"
+        aria-label="查词"
+      >
+        <AppIcon name="search" />
+      </button>
+      <button
+        type="button"
+        class="linkbtn"
+        :class="{ on: isLessonStarred }"
+        :data-do="'star:l' + flow.i"
+        :aria-label="isLessonStarred ? '取消收藏' : '收藏'"
+        :aria-pressed="String(isLessonStarred)"
+      >
+        <AppIcon name="bookmark" />
+      </button>
+    </div>
+    <div class="flowtabs">
+      <a
+        v-for="(tab, j) in flowTabs"
+        :key="j"
+        :href="tab.href"
+        :class="{ chosen: tab.chosen }"
+      >
+        <b>{{ tab.badge }}</b>{{ tab.label }}
+      </a>
+    </div>
+    <div v-if="isMobile" class="study-bar">
+      <button type="button" aria-label="返回课程" @click="goLessons">
+        <AppIcon name="chev" />
+      </button>
+      <button
+        type="button"
+        class="lesson-picker"
+        aria-haspopup="dialog"
+        @click="openCourseSheet"
+      >
+        <span>{{ mobileFlowTitle }}</span>
+        <AppIcon name="chev" />
+      </button>
+      <button type="button" aria-label="更多操作" @click="openMoreSheet">
+        <svg
+          width="23"
+          height="24"
+          fill="currentColor"
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+        >
+          <circle cx="5" cy="12" r="2" />
+          <circle cx="12" cy="12" r="2" />
+          <circle cx="19" cy="12" r="2" />
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="narrow" data-vue-managed="1">
+    <template v-if="!showFlowHead">
+      <div v-if="isMobile" class="study-bar practice-bar">
+        <a class="back" href="#practice" aria-label="返回练习">
+          <AppIcon name="chev" />
+        </a>
+        <h1>{{ headingTitle }}</h1>
+      </div>
+      <template v-else>
+        <a class="back" href="#practice">
+          <AppIcon name="arrow" />练习
+        </a>
+        <div class="titleline">
+          <div class="heading">
+            <h1>{{ headingTitle }}</h1>
+            <span v-if="headingEn" class="en">{{ headingEn }}</span>
+          </div>
+        </div>
+      </template>
+    </template>
+
+    <QuizQuestionCard
+      v-if="quiz && currentQ"
+      :quiz="quiz"
+      :arg="uiState.arg"
+      :part="uiState.part"
+      :heading-title="showFlowHead ? '' : headingTitle"
+      :is-mobile="isMobile"
+    />
+
+    <SessionResult
+      v-else-if="quiz"
+      :session="quiz"
+      :training="false"
+      :empty-title="emptyResultTitle"
+      :actions="resultActions"
+    />
+  </div>
+</template>

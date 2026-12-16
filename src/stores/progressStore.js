@@ -146,6 +146,7 @@ export const stageRef = ref(0);
 export const filterRef = ref("N5");
 export const progressVersion = ref(0);
 export const breakdownTargetRef = shallowRef(null);
+export const sectionQuizTargetRef = shallowRef(null);
 
 export let studyTimes = readJSON(timeKey) || {};
 export let lastLocation = readJSON("hiyori-desk");

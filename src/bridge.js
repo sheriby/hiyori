@@ -1,6 +1,6 @@
 // Compatibility Bridge — exposes read/write properties & helpers on window
 // for legacy data scripts (data/n5-study.js, data/saved.js,
-// data/results.js, data/touch.js) and mobile shell modules.
+// data/touch.js) and mobile shell modules.
 import { icon, paths } from "./utils/icons.js";
 import {
   $,
@@ -118,7 +118,7 @@ import {
 } from "./services/studyFlow.js";
 import { startFlash } from "./services/flashcards.js";
 import { arrangeFrame, drillWord, newDrill, skillsDue } from "./services/drills.js";
-import { mkQ, startQuiz } from "./services/quizEngine.js";
+import { mkQ, startQuiz } from "./features/quiz/quizLogic.js";
 import { go, render } from "./services/renderer.js";
 
 export function installBridge() {

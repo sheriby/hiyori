@@ -33,7 +33,6 @@ const requiredFiles = [
   "src/services/readerViews.js",
   "src/services/flashcards.js",
   "src/services/drills.js",
-  "src/services/quizEngine.js",
   "src/services/renderer.js",
   "src/services/actions.js",
   "src/components/AppIcon.vue",
@@ -45,6 +44,7 @@ const requiredFiles = [
   "src/components/IndexDialog.vue",
   "src/components/StudyDialog.vue",
   "src/components/ActionSheet.vue",
+  "src/components/SessionResult.vue",
   "src/components/AppToast.vue",
   "src/components/SentenceBreakdown.vue",
   "src/views/HomeView.vue",
@@ -52,6 +52,7 @@ const requiredFiles = [
   "src/views/PracticeView.vue",
   "src/views/SavedView.vue",
   "src/views/SourcesView.vue",
+  "src/views/TopicView.vue",
   "src/views/LegacyStudyView.vue",
   "src/features/dictionary/dictionaryData.js",
   "src/features/dictionary/dictionaryApi.js",
@@ -61,6 +62,12 @@ const requiredFiles = [
   "src/features/dictionary/DictionarySurface.vue",
   "src/features/dictionary/LexiconDialog.vue",
   "src/features/dictionary/DictionaryView.vue",
+  "src/features/flashcards/WordCard.vue",
+  "src/features/flashcards/FlashcardView.vue",
+  "src/features/drills/DrillView.vue",
+  "src/features/quiz/quizLogic.js",
+  "src/features/quiz/QuizQuestionCard.vue",
+  "src/features/quiz/QuizView.vue",
 ];
 
 for (const rel of requiredFiles) {
@@ -101,10 +108,13 @@ assert.ok(!shellSrc.includes(".daily-drill"), "mobile/shell.js must not mutate V
 assert.ok(!shellSrc.includes(".hero"), "mobile/shell.js must not mutate Vue-owned HomeView DOM");
 assert.ok(!shellSrc.includes("document.body.append"), "mobile/shell.js must not reparent Vue-owned #nav DOM");
 
-// 6b. Verify Phase 2 retirements: data/lexicon.js and empty <dialog> shells in App.vue / index.html
+// 6b. Verify Phase 2 & 3A retirements
 assert.equal(fs.existsSync(path.join(root, "data/lexicon.js")), false, "data/lexicon.js must be retired into src/features/dictionary/");
+assert.equal(fs.existsSync(path.join(root, "data/results.js")), false, "data/results.js must be retired into SessionResult.vue");
+assert.equal(fs.existsSync(path.join(root, "src/services/quizEngine.js")), false, "src/services/quizEngine.js must be retired into src/features/quiz/");
 assert.equal(fs.existsSync(path.join(root, "src/views/DictionaryView.vue")), false, "Legacy src/views/DictionaryView.vue stub must be removed");
 assert.ok(!indexHtml.includes("lexicon.js"), "index.html must not load retired data/lexicon.js");
+assert.ok(!indexHtml.includes("results.js"), "index.html must not load retired data/results.js");
 assert.ok(!indexHtml.includes("<dialog"), "index.html must not contain imperative <dialog> shells");
 const appVueSrc = fs.readFileSync(path.join(root, "src/App.vue"), "utf8");
 assert.ok(!appVueSrc.includes("<dialog"), "App.vue must not contain empty imperative <dialog> shells");

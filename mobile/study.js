@@ -59,7 +59,7 @@ function showChat() {
 }
 function practiceLayout() {
   const page = find(".narrow:not(.flowhead)");
-  if (!page || !page.querySelector(".drill,.options,.studybox")) return;
+  if (!page || page.dataset.vueManaged || !page.querySelector(".drill,.options,.studybox")) return;
   if (!["train", "quiz", "flash"].includes(route) && !page.querySelector(".options")) return;
   const back = page.querySelector(":scope > .back");
   const heading = page.querySelector("h1");
@@ -86,7 +86,7 @@ function practiceLayout() {
 export function layout() {
   practiceLayout();
   const card = find(".word-card");
-  if (card) {
+  if (card && !card.dataset.vueManaged) {
     const mark = find(".panel-head .round");
     const read = card.querySelector(".sub");
     const play = read.querySelector("[data-do^='audio:']");
@@ -106,7 +106,7 @@ export function layout() {
     }
   }
   const head = find(".flowhead");
-  if (!head) return;
+  if (!head || head.dataset.vueManaged) return;
   showChat();
   const step = find(".flowtabs .chosen");
   const current = find(".groupbar .chosen,.chapter-bar .story-tabs .chosen");

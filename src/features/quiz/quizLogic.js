@@ -1,15 +1,9 @@
-// Quiz Question Generation, Rendering, and Answer Grading Engine.
-import { icon } from "../utils/icons.js";
+// Quiz Question Generation, Session State, Answer Grading, and Pure Formatters.
 import {
   aud,
-  back,
-  btn,
   esc,
-  head,
   indexDay,
-  link,
   mixedText,
-  pad,
   passageText,
   pickOne,
   plain,
@@ -17,7 +11,7 @@ import {
   ruby,
   shuffled,
   today,
-} from "../utils/text.js";
+} from "../../utils/text.js";
 import {
   CLOZE,
   courseGrammar,
@@ -33,6 +27,7 @@ import {
   levelOf,
   LISTEN,
   localId,
+  offsets,
   owners,
   packForStage,
   PLAN,
@@ -40,12 +35,13 @@ import {
   storyClipId,
   storyRef,
   WORDS,
-} from "../stores/courseStore.js";
+} from "../../stores/courseStore.js";
 import {
   activity,
   db,
   dueGrammar,
   dueWords,
+  finished,
   nextGroup,
   nextStep,
   nextUnit,
@@ -58,17 +54,14 @@ import {
   studied,
   topicOf,
   uiState,
-} from "../stores/progressStore.js";
-import { autoButton } from "../stores/audioStore.js";
+} from "../../stores/progressStore.js";
+import { stopSound } from "../../stores/audioStore.js";
 import {
-  answerExplanation,
-  flowState,
+  advanceCourse,
   packQuestions,
-  passageExample,
   stepUrl,
-} from "./studyFlow.js";
-import { storyNames, wordScene } from "./readerViews.js";
-
+} from "../../services/studyFlow.js";
+import { storyNames } from "../../services/readerViews.js";
 
 let _render = () => {};
 export function bindQuizHooks({ render }) {
@@ -109,6 +102,25 @@ export function explainFocus(i) {
   if (line === cueLine && (cue.includes(token) || token.includes(cue)))
     return note;
   return GRAMMAR[LESSONS[i][2]][1];
+}
+
+export function storyFeedbackData(q) {
+  if (!q) return { transcript: [], sourceLine: null };
+  if (q.transcript) {
+    return {
+      transcript: q.transcript.map(([jp, zh]) => ({ jp, zh: zh || "" })),
+      sourceLine: null,
+    };
+  }
+  if (!q.source) return { transcript: [], sourceLine: null };
+  const [s, j] = q.source;
+  const row = storyRef(s)?.story?.lines?.[j];
+  if (!row) return { transcript: [], sourceLine: null };
+  const [jp, zh] = row;
+  return {
+    transcript: [],
+    sourceLine: { jp, zh: zh || "", clip: storyClipId(s, j) },
+  };
 }
 
 export function storyFeedback(q) {
@@ -252,7 +264,9 @@ export function unitQuiz(i) {
     mkQ("point", pickOne(courseGrammar(j))),
     mkQ("listen", j),
   ]);
-  const links = units.map((j) => (typeof RECALL !== "undefined" ? RECALL : undefined)?.[j]?.[0]).filter((j) => j < group);
+  const links = units
+    .map((j) => (typeof RECALL !== "undefined" ? RECALL : undefined)?.[j]?.[0])
+    .filter((j) => j < group);
   const earlier = links.length ? links : db.done.filter((j) => j < group);
   if (earlier.length) qs.push(mkQ("focus", pickOne(earlier)));
   return shuffled(qs);
@@ -264,6 +278,10 @@ export function stageMistakes(stage = stageRef.value) {
       ? stage === 0
       : !kindOf[m.type] || owners[kindOf[m.type]]?.[m.i] === stage,
   );
+}
+
+export function dailyKey(s = stageRef.value) {
+  return s ? today() + "-s" + s : today();
 }
 
 export function startQuiz(type, specific) {
@@ -379,228 +397,199 @@ export function startQuiz(type, specific) {
   };
 }
 
-export function dailyKey(s = stageRef.value) {
-  return s ? today() + "-s" + s : today();
-}
-
-export function quizPage() {
-  const { arg, part } = uiState;
+export function ensureQuizSession(arg = uiState.arg, part = uiState.part) {
   if (!uiState.quiz) {
     if (
       arg === "read" &&
       part !== "" &&
-      db.sessions["q" + part] &&
+      db?.sessions?.["q" + part] &&
       (!episodes(+part).length ||
         db.sessions["q" + part].qs[0]?.type === "story")
     ) {
       uiState.quiz = db.sessions["q" + part];
-    } else startQuiz(arg, part);
+    } else {
+      startQuiz(arg, part);
+    }
   }
-  const z = uiState.quiz,
-    q = z.qs[z.idx],
-    ans = z.answers[z.idx];
-  if (!q) {
-    const score = z.qs.filter((x, i) => x.ans === z.answers[i]).length;
-    return (
-      '<div class="narrow">' +
-      back("练习", "practice") +
-      head(quizNames[arg] || "练习", "RESULT") +
-      '<div class="panel studybox"><span class="en">' +
-      (z.qs.length ? "SESSION COMPLETE" : "REVIEW") +
-      "</span><h2>" +
-      (z.qs.length
-        ? "本次练习完成"
-        : arg === "revisit"
-          ? "没有到期语法"
-          : "当前没有待练习的错题") +
-      "</h2>" +
-      (z.qs.length
-        ? '<div class="big">' +
-          score +
-          " / " +
-          z.qs.length +
-          '</div><p class="hint">答对题数</p>'
-        : "") +
-      '<div class="actions center">' +
-      (arg === "revisit"
-        ? dueGrammar().length
-          ? btn("下一组", "more-review", "primary")
-          : link(
-              "继续学习",
-              stepUrl(nextUnit(), nextStep(nextUnit())),
-              "btn primary",
-            )
-        : "") +
-      (stageMistakes(stageRef.value).length
-        ? btn("重练错题", "wrong", "primary")
-        : "") +
-      ((arg === "listen" || arg === "read") && part !== "" && LESSONS[+part]
-        ? link("回看课文", "lesson/" + part)
-        : "") +
-      (arg === "read" && part !== "" && owners.l[part] === 0
-        ? link("本课巩固", "train/lesson/" + part)
-        : "") +
-      (arg === "read" && part !== "" && LESSONS[part] && !studied(+part)
-        ? link(
-            "继续本课词句 · " +
-              passed(+part).length +
-              "/" +
-              sections[part].length +
-              " 节",
-            stepUrl(+part),
-            "btn primary",
-          )
-        : "") +
-      (arg === "read" && part !== "" && studied(+part) && LESSONS[+part + 1]
-        ? link(
-            owners.l[+part + 1] === owners.l[part]
-              ? "下一课"
-              : "进入 " + levelOf("l", +part + 1),
-            stepUrl(+part + 1, nextStep(+part + 1)),
-            "btn primary",
-          )
-        : "") +
-      (arg === "read" && part !== "" && Number(part) % 3 === 2
-        ? link("单元复习", "quiz/unit/" + part)
-        : "") +
-      (arg === "unit"
-        ? link(
-            "继续学习",
-            stepUrl(nextUnit(), nextStep(nextUnit())),
-            "btn primary",
-          )
-        : "") +
-      (arg === "read" && part !== "" ? link("回到课程", "lessons") : "") +
-      (arg === "focus" && part !== ""
-        ? link("继续盲听", stepUrl(+part, 3), "btn primary")
-        : "") +
-      (arg === "kana" ? link("去学第一课", stepUrl(offsets[stageRef.value]?.l || 0), "btn primary") : "") +
-      (arg === "read" && part !== "" ? "" : link("返回练习", "practice")) +
-      "</div></div></div>"
-    );
-  }
-  return (
-    '<div class="narrow">' +
-    (flowState()
-      ? ""
-      : back("练习", "practice") + head(quizNames[arg], "PRACTICE")) +
-    '<div class="progresslabel"><span>' +
+  return uiState.quiz;
+}
+
+function decodeHtmlEntities(s) {
+  return String(s)
+    .replace(/&#39;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&gt;/g, ">")
+    .replace(/&lt;/g, "<")
+    .replace(/&amp;/g, "&");
+}
+
+export function formatQuizReading(rawReading) {
+  if (!rawReading) return "";
+  return String(rawReading)
+    .split(/<br\s*\/?>/gi)
+    .map((segment) => {
+      const line = decodeHtmlEntities(
+        segment.replace(
+          /<ruby>([^<]*)<rt>([^<]*)<\/rt><\/ruby>/gi,
+          "{$1|$2}",
+        ),
+      );
+      const dialog = /^([^：「]+：「)([\s\S]*)(」)$/.exec(line);
+      if (dialog) {
+        const [, prefix, inner, suffix] = dialog;
+        const body =
+          inner.includes("{") || /[ぁ-ヿ]/.test(inner)
+            ? passageText(inner)
+            : esc(inner);
+        return mixedText(prefix) + body + esc(suffix);
+      }
+      if (line.includes("{") || /[ぁ-ヿ]/.test(line)) {
+        return passageText(line);
+      }
+      return esc(line);
+    })
+    .join("<br>");
+}
+
+export function formatOptionHtml(q, opt) {
+  return ["dictation", "focus", "grammar"].includes(q.type) ||
+    ["词汇", "语法", "填空", "应答", "口语"].includes(q.kind)
+    ? passageText(opt)
+    : mixedText(opt);
+}
+
+export function quizProgressLabel(quiz, part = "", headingTitle = "") {
+  const q = quiz?.qs?.[quiz.idx];
+  if (!q) return "";
+  const label =
     (kindOf[q.type] ? levelOf(kindOf[q.type], q.i) + " · " : "") +
-    (z.type === "group" ? "第 " + (nextGroup(+part) + 1) + " 节 · " : "") +
-    (q.kind || quizNames[q.type]) +
-    "</span><span>" +
-    pad(z.idx + 1) +
-    " / " +
-    pad(z.qs.length) +
-    '</span></div><div class="progressbar"><i style="width:' +
-    (100 * z.idx) / z.qs.length +
-    '%"></i></div><div class="panel above">' +
-    (q.clip
-      ? '<div class="section-tools" data-speak="' +
-        q.clip +
-        '">' +
-        btn(icon("speaker") + " 重听原句", "audio:" + q.clip) +
-        autoButton() +
-        "</div>"
-      : "") +
-    (q.media !== null
-      ? '<div class="actions">' +
-        btn(icon("headphones") + "播放对话", "dialog:" + q.media) +
-        btn("慢速 0.75×", "slow:" + q.media) +
-        "</div>"
-      : "") +
-    (q.blocks
-      ? '<div class="lesson-sheet quiz-sources">' +
-        N5Study.materials(q.blocks) +
-        "</div>"
-      : "") +
-    (q.type !== "word" && q.reading
-      ? '<div class="quiz-media" lang="ja">' + q.reading + "</div>"
-      : "") +
-    '<h2 class="quiz-stem">' +
-    mixedText(q.stem) +
-    "</h2>" +
-    N5Study.translation(q) +
-    (q.oral && ans === undefined
-      ? '<details class="oral-options"><summary>先用日语回答，再查看选项</summary>'
-      : "") +
-    '<div class="options">' +
-    q.opts
-      .map(
-        (o, j) =>
-          '<button class="option ' +
-          (ans !== undefined
-            ? o === q.ans
-              ? "good"
-              : o === ans
-                ? "bad"
-                : ""
-            : "") +
-          '" data-do="answer:' +
-          j +
-          '" ' +
-          (ans !== undefined ? 'aria-disabled="true"' : "") +
-          "><b>" +
-          String.fromCharCode(65 + j) +
-          "</b>" +
-          "<span>" +
-          (["dictation", "focus", "grammar"].includes(q.type) ||
-          ["词汇", "语法", "填空", "应答", "口语"].includes(q.kind)
-            ? passageText(o)
-            : mixedText(o)) +
-          "</span></button>",
-      )
-      .join("") +
-    "</div>" +
-    (q.oral && ans === undefined ? "</details>" : "") +
-    (ans !== undefined
-      ? '<div class="feedback" data-correct="' +
-        (ans === q.ans) +
-        '"><b>' +
-        (ans === q.ans
-          ? "回答正确"
-          : "正确答案为「" + mixedText(q.ans) + "」") +
-        "</b><p>" +
-        mixedText(q.reasons?.[ans] || answerExplanation(q)) +
-        (q.type === "focus"
-          ? aud("l" + q.i + "-" + FOCUS[q.i][0], "重听原句")
-          : "") +
-        "</p>" +
-        (q.type === "story" ? storyFeedback(q) : "") +
-        (q.type === "word"
-          ? (q.passage != null && passageExample(q.passage, q.i)) ||
-            wordScene(q.i, q.lesson)
-          : "") +
-        (q.media !== null
-          ? "<details><summary>逐句对照</summary>" +
-            LESSONS[q.media][3]
-              .map(
-                ([jp, zh], line) =>
-                  '<p lang="ja">' +
-                  passageText(jp) +
-                  aud("l" + q.media + "-" + line, "重听原句") +
-                  '</p><p class="hint">' +
-                  zh +
-                  "</p>",
-              )
-              .join("") +
-            "</details>"
-          : "") +
-        "</div>" +
-        btn(
-          z.idx + 1 === z.qs.length
-            ? z.type === "group"
-              ? ans === q.ans
-                ? "完成本节"
-                : "再试一次"
-              : "查看结果"
-            : "下一题",
-          "next",
-          "primary",
-        )
-      : "") +
-    "</div></div>"
-  );
+    (quiz.type === "group" ? "第 " + (nextGroup(+part) + 1) + " 节 · " : "") +
+    (q.kind || quizNames[q.type] || "");
+  return headingTitle && label === headingTitle ? "" : label;
+}
+
+export function quizNextLabel(quiz, isCorrect) {
+  if (!quiz) return "下一题";
+  if (quiz.idx + 1 === quiz.qs.length) {
+    if (quiz.type === "group") {
+      return isCorrect ? "完成本节" : "再试一次";
+    }
+    return "查看结果";
+  }
+  return "下一题";
+}
+
+export function buildQuizResultActions(arg, part = "") {
+  const actions = [];
+  if (arg === "revisit") {
+    if (dueGrammar().length) {
+      actions.push({
+        type: "button",
+        label: "下一组",
+        do: "more-review",
+        primary: true,
+      });
+    } else {
+      actions.push({
+        type: "link",
+        label: "继续学习",
+        href: stepUrl(nextUnit(), nextStep(nextUnit())),
+        primary: true,
+      });
+    }
+  }
+  if (stageMistakes(stageRef.value).length) {
+    actions.push({
+      type: "button",
+      label: "重练错题",
+      do: "wrong",
+      primary: true,
+    });
+  }
+  if ((arg === "listen" || arg === "read") && part !== "" && LESSONS[+part]) {
+    actions.push({
+      type: "link",
+      label: "回看课文",
+      href: "lesson/" + part,
+    });
+  }
+  if (arg === "read" && part !== "" && owners.l[part] === 0) {
+    actions.push({
+      type: "link",
+      label: "本课巩固",
+      href: "train/lesson/" + part,
+    });
+  }
+  if (arg === "read" && part !== "" && LESSONS[part] && !studied(+part)) {
+    actions.push({
+      type: "link",
+      label:
+        "继续本课词句 · " +
+        passed(+part).length +
+        "/" +
+        sections[part].length +
+        " 节",
+      href: stepUrl(+part),
+      primary: true,
+    });
+  }
+  if (arg === "read" && part !== "" && studied(+part) && LESSONS[+part + 1]) {
+    actions.push({
+      type: "link",
+      label:
+        owners.l[+part + 1] === owners.l[part]
+          ? "下一课"
+          : "进入 " + levelOf("l", +part + 1),
+      href: stepUrl(+part + 1, nextStep(+part + 1)),
+      primary: true,
+    });
+  }
+  if (arg === "read" && part !== "" && Number(part) % 3 === 2) {
+    actions.push({
+      type: "link",
+      label: "单元复习",
+      href: "quiz/unit/" + part,
+    });
+  }
+  if (arg === "unit") {
+    actions.push({
+      type: "link",
+      label: "继续学习",
+      href: stepUrl(nextUnit(), nextStep(nextUnit())),
+      primary: true,
+    });
+  }
+  if (arg === "read" && part !== "") {
+    actions.push({
+      type: "link",
+      label: "回到课程",
+      href: "lessons",
+    });
+  }
+  if (arg === "focus" && part !== "") {
+    actions.push({
+      type: "link",
+      label: "继续盲听",
+      href: stepUrl(+part, 3),
+      primary: true,
+    });
+  }
+  if (arg === "kana") {
+    actions.push({
+      type: "link",
+      label: "去学第一课",
+      href: stepUrl(offsets[stageRef.value]?.l || 0),
+      primary: true,
+    });
+  }
+  if (!(arg === "read" && part !== "")) {
+    actions.push({
+      type: "link",
+      label: "返回练习",
+      href: "practice",
+    });
+  }
+  return actions;
 }
 
 export function recordAnswer(j) {
@@ -633,6 +622,41 @@ export function recordAnswer(j) {
   else db.mistakes[q.id] = q;
   activity();
   _render(false);
+}
+
+export function advanceQuiz(afterGroupFn) {
+  const z = uiState.quiz;
+  if (!z || z.answers[z.idx] === undefined) return false;
+  if (z.type === "group") {
+    if (typeof afterGroupFn === "function") afterGroupFn(+uiState.part);
+    return true;
+  }
+  z.idx++;
+  if (uiState.arg === "read" && uiState.part !== "" && LESSONS[uiState.part]) {
+    const i = +uiState.part;
+    if (z.idx === z.qs.length) {
+      const completesMain =
+        studied(i) &&
+        !finished(i) &&
+        stageRef.value === owners.l[i] &&
+        nextUnit() === i;
+      if ((!episodes(i).length || studied(i)) && !db.done.includes(i))
+        db.done.push(i);
+      delete db.sessions["q" + uiState.part];
+      delete db.sessions["f" + uiState.part];
+      if (completesMain) advanceCourse(i);
+    } else {
+      db.sessions["q" + uiState.part] = z;
+    }
+    save();
+  }
+  stopSound();
+  if (z.idx === z.qs.length && uiState.arg === "daily") {
+    if (db.daily[z.date]) db.daily[z.date].completed = true;
+    save();
+  }
+  _render(false);
+  return true;
 }
 
 export function episodeQuiz(i) {

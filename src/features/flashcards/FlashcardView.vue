@@ -1,0 +1,185 @@
+<script setup>
+import { computed, watch } from "vue";
+import AppIcon from "../../components/AppIcon.vue";
+import WordCard from "./WordCard.vue";
+import { pad } from "../../utils/text.js";
+import { extensionFor, unitName } from "../../stores/courseStore.js";
+import {
+  cardClip,
+  platform,
+  platformMobileRef,
+  uiState,
+} from "../../stores/progressStore.js";
+import { audioState, playCurrent } from "../../stores/audioStore.js";
+import { startFlash } from "../../services/flashcards.js";
+import { wordScene } from "../../services/readerViews.js";
+
+watch(
+  () => [uiState.route, uiState.arg, uiState.part, uiState.renderTick],
+  () => {
+    if (uiState.route === "flash" && uiState.arg !== "lesson" && !uiState.flash) {
+      startFlash(uiState.arg);
+    }
+  },
+  { immediate: true, flush: "sync" },
+);
+
+watch(
+  [() => uiState.flash?.idx, () => uiState.flash?.ids],
+  () => {
+    if (uiState.route === "flash" && uiState.arg !== "lesson") {
+      playCurrent();
+    }
+  },
+  { flush: "post" },
+);
+
+const isMobile = computed(() => {
+  void uiState.renderTick;
+  return platformMobileRef.value || platform.mobile;
+});
+
+const flash = computed(() => uiState.flash);
+
+const currentId = computed(() => {
+  const f = flash.value;
+  return f ? f.ids[f.idx] : undefined;
+});
+
+const isCourse = computed(() => flash.value?.mode === "course");
+
+const returnUrl = computed(() =>
+  isCourse.value ? "lessons" : flash.value?.mode === "saved" ? "saved" : "words",
+);
+
+const returnLabel = computed(() =>
+  isCourse.value ? "课程" : flash.value?.mode === "saved" ? "收藏" : "返回词库",
+);
+
+const headingTitle = computed(() =>
+  isCourse.value ? unitName(flash.value.lesson) + " · 单词" : "单词记忆",
+);
+
+const hasCards = computed(() => Boolean(flash.value?.ids?.length));
+const hasAgain = computed(() => Boolean(flash.value?.again?.length));
+
+const currentClip = computed(() =>
+  currentId.value !== undefined ? cardClip(currentId.value) : "",
+);
+
+const progressPct = computed(() => {
+  const f = flash.value;
+  return f && f.ids.length ? (100 * f.idx) / f.ids.length : 0;
+});
+
+const autoReadLabel = computed(() =>
+  audioState.blocked && audioState.autoRead
+    ? "开启声音"
+    : audioState.autoRead
+      ? "自动朗读"
+      : "自动朗读关",
+);
+
+const exampleHtml = computed(() => {
+  const f = flash.value;
+  const id = currentId.value;
+  if (!f?.flip || id === undefined || typeof id === "string") return "";
+  return wordScene(id, f.lesson);
+});
+
+const currentExtension = computed(() => {
+  const id = currentId.value;
+  if (id === undefined) return null;
+  return extensionFor(id, flash.value?.lesson) || null;
+});
+</script>
+
+<template>
+  <div class="narrow" data-vue-managed="1">
+    <div v-if="isMobile" class="study-bar practice-bar">
+      <a
+        class="back"
+        :href="'#' + returnUrl"
+        :aria-label="'返回' + returnLabel"
+      ><AppIcon name="chev" /></a>
+      <h1>{{ headingTitle }}</h1>
+    </div>
+    <template v-else>
+      <a class="back" :href="'#' + returnUrl">
+        <AppIcon name="arrow" />{{ returnLabel }}
+      </a>
+      <div class="titleline">
+        <div class="heading">
+          <h1>{{ headingTitle }}</h1>
+          <span class="en">FLASHCARDS</span>
+        </div>
+      </div>
+    </template>
+
+    <div v-if="currentId === undefined" class="panel studybox">
+      <h2>{{ hasCards ? "本组复习完成" : "当前没有待学词卡" }}</h2>
+      <p class="hint">
+        {{
+          hasCards
+            ? "已根据回忆结果安排下次复习。"
+            : "可以去词库浏览词条，或练习收藏的单词。"
+        }}
+      </p>
+      <div class="actions center">
+        <button
+          v-if="hasAgain"
+          type="button"
+          class="btn primary"
+          data-do="retry-flash"
+        >再练不熟的词</button>
+        <button
+          v-if="!flash?.mode && hasCards"
+          type="button"
+          class="btn"
+          data-do="new-flash"
+        >下一组</button>
+        <a
+          v-if="isCourse"
+          class="btn primary"
+          :href="'#lesson/' + flash.lesson"
+        >阅读课文</a>
+        <a
+          v-else
+          class="btn"
+          :href="'#' + returnUrl"
+        >{{ returnLabel }}</a>
+      </div>
+    </div>
+
+    <template v-else>
+      <div class="section-tools" :data-speak="currentClip">
+        <span>词卡</span>
+        <button
+          type="button"
+          class="btn autoread"
+          title="自动朗读"
+          data-do="auto-read"
+          data-vue-managed="1"
+          :aria-pressed="String(audioState.autoRead)"
+        ><AppIcon name="speaker" />{{ autoReadLabel }}</button>
+      </div>
+      <div class="progresslabel">
+        <span>本组进度</span>
+        <span>{{ pad(flash.idx + 1) }} / {{ pad(flash.ids.length) }}</span>
+      </div>
+      <div class="progressbar">
+        <i :style="{ width: progressPct + '%' }"></i>
+      </div>
+      <div class="panel above">
+        <WordCard
+          :word-id="currentId"
+          :revealed="Boolean(flash.flip)"
+          action="grade"
+          :example-html="exampleHtml"
+          :extension="currentExtension"
+          :mobile="isMobile"
+        />
+      </div>
+    </template>
+  </div>
+</template>

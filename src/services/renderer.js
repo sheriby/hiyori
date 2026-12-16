@@ -41,24 +41,33 @@ import { layoutPages, pageObserver } from "./pagination.js";
 import { clearLine, inspectLine } from "./breakdown.js";
 import { flowHeader, flowState, groupPage, stepUrl } from "./studyFlow.js";
 import { lessonGrammar, point, reader, syncListening } from "./readerViews.js";
-import { drillPage } from "./drills.js";
-import { flashPage } from "./flashcards.js";
-import { quizPage } from "./quizEngine.js";
+import { startFlash } from "./flashcards.js";
+import { newDrill } from "./drills.js";
+import { ensureQuizSession } from "../features/quiz/quizLogic.js";
 
 
 let _updateNavigation = () => {};
 let _onBreakdownTarget = () => {};
+let _onSectionQuizTarget = () => {};
 let _router = null;
 let _history = null;
 
-export function bindRendererHooks({ updateNavigation, onBreakdownTarget, router, history }) {
+export function bindRendererHooks({
+  updateNavigation,
+  onBreakdownTarget,
+  onSectionQuizTarget,
+  router,
+  history,
+}) {
   if (updateNavigation) _updateNavigation = updateNavigation;
   if (onBreakdownTarget) _onBreakdownTarget = onBreakdownTarget;
+  if (onSectionQuizTarget) _onSectionQuizTarget = onSectionQuizTarget;
   if (router) _router = router;
   if (history) _history = history;
 }
 
-export function isDeclarativeRoute(route) {
+export function isDeclarativeRoute(route, arg = uiState.arg) {
+  if (route === "flash") return arg !== "lesson";
   return [
     "home",
     "lessons",
@@ -70,6 +79,9 @@ export function isDeclarativeRoute(route) {
     "saved",
     "dictionary",
     "sources",
+    "topic",
+    "train",
+    "quiz",
   ].includes(route);
 }
 
@@ -190,7 +202,7 @@ export function render(reset = true) {
 
   syncTime();
   const oldRoute = uiState.route;
-  const oldWasDeclarative = isDeclarativeRoute(oldRoute);
+  const oldWasDeclarative = isDeclarativeRoute(oldRoute, uiState.arg);
   const old = uiState.route + "/" + uiState.arg + "/" + uiState.part;
   const previousFlow =
     platform.mobile && appEl.querySelector(":scope > .reader")
@@ -316,10 +328,27 @@ export function render(reset = true) {
     "train",
     "topic",
   ].includes(route);
+  // Synchronously seed reactive study sessions for declarative study routes
+  if (route === "flash" && arg !== "lesson" && !uiState.flash) {
+    startFlash(arg);
+  } else if (route === "train" && !uiState.drill) {
+    const local =
+      arg === "lesson" && /^\d+$/.test(part) && +part < N5_LESSONS.length;
+    const mode = local
+      ? "lesson"
+      : Object.hasOwn(Drills.modes, arg)
+        ? arg
+        : "hear";
+    uiState.drill = newDrill(mode);
+  } else if (route === "quiz" && !uiState.quiz) {
+    ensureQuizSession(arg, part);
+  }
+
   // Clear old study nodes before dropping .study class to prevent 1-frame layout flash
-  if (isDeclarativeRoute(route)) {
+  if (isDeclarativeRoute(route, arg)) {
     clearStudyNodes(appEl);
     _onBreakdownTarget(null);
+    _onSectionQuizTarget(null);
   }
   appEl.classList.toggle("study", isStudy);
   appEl.classList.toggle("desktop", !platform.mobile);
@@ -332,81 +361,47 @@ export function render(reset = true) {
 
   const finishMount = () => {
     if (seq !== renderSeq) return;
-    if (!isDeclarativeRoute(route)) {
-      let view = "";
-      if (route === "topic") {
-        const explicitStage = STAGES.indexOf(arg);
-        view =
-          explicitStage >= 0
-            ? N5Study.topic(+part || 0, explicitStage)
-            : N5Study.topic(+arg || 0, stageRef.value);
-      } else if (route === "train") view = drillPage();
-      else if (route === "quiz") view = quizPage();
-      else if (route === "flash") view = flow ? groupPage(flow.i) : flashPage();
-      else if (["lesson", "listen"].includes(route) && LESSONS[+arg])
-        view = reader(+arg, route === "listen");
-      else if (route === "point" && GRAMMAR[+arg])
-        view = flow ? lessonGrammar(flow.i) : point(+arg);
-
-      const header =
-        flow && !(uiState.quiz && uiState.quiz.idx === uiState.quiz.qs.length)
-          ? flowHeader(flow.i, flow.step)
-          : "";
-      mountStudyNodes(appEl, view, previousFlow, flow, header);
-
-      // Register detail-pane target for SentenceBreakdown.vue Teleport
-      const detailPane = appEl.querySelector(".detail-pane");
-      if (detailPane) {
-        detailPane.dataset.vueManaged = "1";
-        _onBreakdownTarget(detailPane);
+    if (!isDeclarativeRoute(route, arg)) {
+      const existingQuizHost = appEl.querySelector("[data-section-quiz-host]");
+      if (
+        !reset &&
+        route === "flash" &&
+        uiState.quiz &&
+        existingQuizHost &&
+        existingQuizHost.isConnected
+      ) {
+        _onSectionQuizTarget(existingQuizHost);
       } else {
-        _onBreakdownTarget(null);
+        let view = "";
+        if (route === "flash") view = groupPage(flow.i);
+        else if (["lesson", "listen"].includes(route) && LESSONS[+arg])
+          view = reader(+arg, route === "listen");
+        else if (route === "point" && GRAMMAR[+arg])
+          view = flow ? lessonGrammar(flow.i) : point(+arg);
+
+        const header =
+          flow && !(uiState.quiz && uiState.quiz.idx === uiState.quiz.qs.length)
+            ? flowHeader(flow.i, flow.step)
+            : "";
+        mountStudyNodes(appEl, view, previousFlow, flow, header);
+
+        // Register detail-pane target for SentenceBreakdown.vue Teleport
+        const detailPane = appEl.querySelector(".detail-pane");
+        if (detailPane) {
+          detailPane.dataset.vueManaged = "1";
+          _onBreakdownTarget(detailPane);
+        } else {
+          _onBreakdownTarget(null);
+        }
+
+        // Register section-quiz host for QuizQuestionCard.vue Teleport
+        const sectionQuizHost = appEl.querySelector("[data-section-quiz-host]");
+        _onSectionQuizTarget(sectionQuizHost || null);
       }
     } else {
       clearStudyNodes(appEl);
       _onBreakdownTarget(null);
-    }
-
-    if (route === "quiz" || route === "train") {
-      const progress = appEl.querySelector(".progresslabel span");
-      if (
-        !platform.mobile &&
-        progress &&
-        progress.textContent === appEl.querySelector("h1")?.textContent
-      ) {
-        progress.textContent = "";
-      }
-      const result = appEl.querySelector(".panel.studybox");
-      if (result && typeof showResult === "function") {
-        showResult(
-          result,
-          route === "train" ? uiState.drill : uiState.quiz,
-          route === "train",
-        );
-      }
-    }
-
-    const media = appEl.querySelector(".quiz-media");
-    if (media) {
-      const lines = [""];
-      for (const node of media.childNodes) {
-        if (node.nodeName === "BR") lines.push("");
-        else if (node.nodeName === "RUBY")
-          lines[lines.length - 1] +=
-            "{" +
-            node.firstChild.textContent +
-            "|" +
-            node.querySelector("rt").textContent +
-            "}";
-        else lines[lines.length - 1] += node.textContent;
-      }
-      media.innerHTML = lines
-        .map((line) =>
-          line.includes("{") || /[ぁ-ヿ]/.test(line)
-            ? passageText(line)
-            : esc(line),
-        )
-        .join("<br>");
+      _onSectionQuizTarget(null);
     }
 
     for (const box of appEl.querySelectorAll(".page-body")) {
@@ -475,20 +470,6 @@ export function render(reset = true) {
     updatePlayback();
     playCurrent();
 
-    if (route === "train" && uiState.drill) {
-      const q = uiState.drill.qs[uiState.drill.idx];
-      if (q && q.ok == null) {
-        const input = appEl.querySelector(".drill-input");
-        if (input && HiyoriCore.isWordInput(q)) {
-          Romaji.bind(input, HiyoriCore.usesKatakana(q));
-          platform.setupRomajiPad(input);
-        }
-        input?.focus({ preventScroll: true });
-        if (q.mode === "hear" && !audioState.activeClip)
-          toggleAudio(["w" + q.w], voices.speed, "", true);
-      }
-    }
-
     prepareChapter();
     document.title =
       (flow
@@ -506,7 +487,7 @@ export function render(reset = true) {
 
   // Run synchronously for study-to-study transitions (zero flicker/lag),
   // and after Vue flushes DOM changes when declarative views mount or unmount.
-  if (!oldWasDeclarative && !isDeclarativeRoute(route)) {
+  if (!oldWasDeclarative && !isDeclarativeRoute(route, arg)) {
     finishMount();
   } else {
     nextTick(finishMount);

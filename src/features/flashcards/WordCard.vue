@@ -1,0 +1,229 @@
+<script setup>
+import { computed } from "vue";
+import AppIcon from "../../components/AppIcon.vue";
+import { esc, wordLabel } from "../../utils/text.js";
+import { levelOf, owners, WORDS } from "../../stores/courseStore.js";
+import {
+  cardClip,
+  db,
+  platform,
+  platformMobileRef,
+  progressVersion,
+  uiState,
+} from "../../stores/progressStore.js";
+import { audioState } from "../../stores/audioStore.js";
+import { lexiconCard } from "../dictionary/dictionaryData.js";
+
+const props = defineProps({
+  wordId: {
+    type: [Number, String],
+    required: true,
+  },
+  revealed: {
+    type: Boolean,
+    default: false,
+  },
+  action: {
+    type: String,
+    default: "grade",
+  },
+  exampleHtml: {
+    type: String,
+    default: "",
+  },
+  extension: {
+    type: Object,
+    default: null,
+  },
+  mobile: {
+    type: Boolean,
+    default: undefined,
+  },
+});
+
+const isMobile = computed(() => {
+  if (props.mobile !== undefined) return props.mobile;
+  void uiState.renderTick;
+  return platformMobileRef.value || platform.mobile;
+});
+
+const clip = computed(() => cardClip(props.wordId));
+const isExternal = computed(() => clip.value.startsWith("x"));
+const entryId = computed(() => (isExternal.value ? clip.value.slice(1) : ""));
+
+const entry = computed(() => {
+  void progressVersion.value;
+  return (
+    (isExternal.value ? lexiconCard(db, props.wordId) : WORDS[props.wordId]) ||
+    ["", "", ""]
+  );
+});
+
+const word = computed(() => entry.value[0] || "");
+const reading = computed(() => entry.value[1] || "");
+const meaning = computed(() => entry.value[2] || "");
+
+const showReading = computed(
+  () => Boolean(reading.value) && word.value !== reading.value,
+);
+
+const levelLabel = computed(() =>
+  isExternal.value ? "词典" : levelOf("w", props.wordId),
+);
+
+const wordHtml = computed(() =>
+  wordLabel(word.value, word.value, reading.value, entryId.value),
+);
+
+const readingHtml = computed(() =>
+  showReading.value
+    ? wordLabel(reading.value, word.value, reading.value, entryId.value)
+    : "",
+);
+
+const extensionLabelHtml = computed(() =>
+  props.extension ? "扩展词 · " + esc(props.extension.scene) : "",
+);
+
+const meaningHtml = computed(() => esc(meaning.value));
+
+const isStarred = computed(() => {
+  void progressVersion.value;
+  return Boolean(db?.stars?.includes(clip.value));
+});
+
+const isAudioPlaying = computed(
+  () =>
+    !audioState.activePreview &&
+    Boolean(clip.value) &&
+    (audioState.activeClip === clip.value ||
+      audioState.activeAudio === clip.value),
+);
+
+const showSkillTimes = computed(
+  () => typeof props.wordId === "number" && owners.w[props.wordId] === 0,
+);
+
+const skillTimeParts = computed(() => {
+  void progressVersion.value;
+  if (!showSkillTimes.value || !db) return [];
+  const id = props.wordId;
+  return [
+    `认词 ${Review.clock(db.review?.[id])}`,
+    `听写 ${Review.clock(db.skills?.hear?.[id])}`,
+    `回忆 ${Review.clock(db.skills?.recall?.[id])}`,
+  ];
+});
+
+const leftAction = computed(() =>
+  props.revealed
+    ? `${props.action}:0`
+    : props.action === "learn"
+      ? "reveal"
+      : "flip",
+);
+
+const leftLabel = computed(() => (props.revealed ? "还不熟" : "查看释义"));
+</script>
+
+<template>
+  <div class="panel-head" :data-speak="clip">
+    <span class="en">{{ levelLabel }} VOCABULARY</span>
+    <button
+      v-if="!isMobile"
+      type="button"
+      class="round"
+      :class="{ on: isStarred }"
+      :data-do="'star:' + clip"
+      :aria-label="isStarred ? '取消收藏' : '收藏'"
+      :aria-pressed="String(isStarred)"
+    ><AppIcon name="bookmark" /></button>
+  </div>
+  <div
+    class="studybox word-card"
+    :class="{ 'extension-card': Boolean(extension) }"
+    data-vue-managed="1"
+  >
+    <div class="word-body">
+      <div class="word-copy">
+        <div class="big" lang="ja" v-html="wordHtml"></div>
+
+        <template v-if="!isMobile">
+          <div class="sub">
+            <span
+              v-if="showReading"
+              style="display: contents"
+              v-html="readingHtml"
+            ></span>
+            <template v-if="showReading">{{ " " }}</template>
+            <button
+              type="button"
+              class="linkbtn"
+              :class="{ playing: isAudioPlaying }"
+              :data-do="'audio:' + clip"
+              data-vue-managed="1"
+              aria-label="播放发音"
+              :aria-pressed="String(isAudioPlaying)"
+            ><AppIcon name="speaker" /></button>
+          </div>
+        </template>
+
+        <template v-else>
+          <div v-if="showReading" class="sub" v-html="readingHtml"></div>
+          <div class="card-tools">
+            <button
+              type="button"
+              class="linkbtn"
+              :class="{ playing: isAudioPlaying }"
+              :data-do="'audio:' + clip"
+              data-vue-managed="1"
+              aria-label="播放发音"
+              :aria-pressed="String(isAudioPlaying)"
+            ><AppIcon name="speaker" /></button>
+            <button
+              type="button"
+              class="round"
+              :class="{ on: isStarred }"
+              :data-do="'star:' + clip"
+              :aria-label="isStarred ? '取消收藏' : '收藏'"
+              :aria-pressed="String(isStarred)"
+            ><AppIcon name="bookmark" /></button>
+          </div>
+        </template>
+
+        <template v-if="revealed">
+          <small
+            v-if="extension"
+            class="extension-label"
+            v-html="extensionLabelHtml"
+          ></small>
+          <div class="meaning" v-html="meaningHtml"></div>
+          <div
+            v-if="exampleHtml"
+            style="display: contents"
+            v-html="exampleHtml"
+          ></div>
+          <small v-if="showSkillTimes" class="skill-time">
+            <template v-if="isMobile">
+              <span v-for="(part, idx) in skillTimeParts" :key="idx">{{ part }}</span>
+            </template>
+            <template v-else>{{ skillTimeParts.join("　") }}</template>
+          </small>
+        </template>
+      </div>
+    </div>
+
+    <div class="actions center">
+      <button
+        type="button"
+        class="btn"
+        :data-do="leftAction"
+      >{{ leftLabel }}</button>
+      <button
+        type="button"
+        class="btn primary"
+        :data-do="action + ':1'"
+      ><AppIcon name="check" />记住了</button>
+    </div>
+  </div>
+</template>

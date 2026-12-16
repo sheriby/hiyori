@@ -516,7 +516,12 @@ export function groupPage(i) {
     if (!uiState.quiz && b.phase === "grammar")
       return header + N5Study.grammar(i, n, b);
   }
-  if (uiState.quiz) return header + _quizPage();
+  if (uiState.quiz) {
+    return (
+      header +
+      '<div class="narrow" data-section-quiz-host data-study-title="测验" data-vue-managed="1"></div>'
+    );
+  }
   if (scene) return header + applicationPage(i, n, b, scene);
   if (uiState.previewReading) return header + passagePage(i, n, b);
   if (b.pos >= total) {
@@ -776,7 +781,10 @@ export function afterGroupAnswer(i) {
   }
   uiState.quiz.idx++;
   resetLastSpeak();
-  if (uiState.quiz.idx === uiState.quiz.qs.length) finishSection(i, n);
+  if (uiState.quiz.idx === uiState.quiz.qs.length) {
+    finishSection(i, n);
+    uiState.quiz = null;
+  }
   stopSound();
   activity();
   _render(false);

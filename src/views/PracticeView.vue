@@ -12,7 +12,7 @@ import {
   uiState,
 } from "../stores/progressStore.js";
 import { skillsDue } from "../services/drills.js";
-import { dailyKey, quizNames, stageMistakes } from "../services/quizEngine.js";
+import { dailyKey, quizNames, stageMistakes } from "../features/quiz/quizLogic.js";
 
 const isMobile = computed(() => {
   void uiState.renderTick;

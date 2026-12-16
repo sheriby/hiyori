@@ -202,7 +202,9 @@ export function blockedAudio() {
   audioState.blocked = true;
   $("#app")
     ?.querySelectorAll(".autoread")
-    .forEach((b) => (b.innerHTML = icon("speaker") + " 开启声音"));
+    .forEach((b) => {
+      if (!b.dataset.vueManaged) b.innerHTML = icon("speaker") + " 开启声音";
+    });
   toast("浏览器需要一次点击才能开启声音");
 }
 
@@ -219,6 +221,7 @@ export function bindAudioHooks({ followLine, syncListening, render }) {
 export function updatePlayback() {
   const appEl = $("#app");
   document.querySelectorAll("[data-do]").forEach((button) => {
+    if (button.dataset.vueManaged) return;
     const [action, id] = button.dataset.do.split(":");
     let playing = false;
     if (action === "audition" || action === "preview") {
@@ -447,12 +450,13 @@ export function toggleAudio(
         audioState.blocked = false;
         $("#app")
           ?.querySelectorAll(".autoread")
-          .forEach(
-            (b) =>
-              (b.innerHTML =
+          .forEach((b) => {
+            if (!b.dataset.vueManaged) {
+              b.innerHTML =
                 icon("speaker") +
-                (audioState.autoRead ? "自动朗读" : "自动朗读关")),
-          );
+                (audioState.autoRead ? "自动朗读" : "自动朗读关");
+            }
+          });
       }
     };
     if (typeof draftAudio !== "undefined" && draftAudio.play(id, rate, audio))

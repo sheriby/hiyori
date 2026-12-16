@@ -10,7 +10,11 @@ import CatalogView from "../views/CatalogView.vue";
 import PracticeView from "../views/PracticeView.vue";
 import SavedView from "../views/SavedView.vue";
 import DictionaryView from "../features/dictionary/DictionaryView.vue";
+import FlashcardView from "../features/flashcards/FlashcardView.vue";
+import DrillView from "../features/drills/DrillView.vue";
+import QuizView from "../features/quiz/QuizView.vue";
 import SourcesView from "../views/SourcesView.vue";
+import TopicView from "../views/TopicView.vue";
 import LegacyStudyView from "../views/LegacyStudyView.vue";
 
 declare module "vue-router" {
@@ -50,13 +54,14 @@ const routes: RouteRecordRaw[] = [
   { path: "/saved", name: "saved", component: SavedView, meta: { route: "saved", surface: "browse" } },
   { path: "/dictionary/:arg?/:part?", name: "dictionary", component: DictionaryView, meta: { route: "dictionary", surface: "browse" } },
   { path: "/sources", name: "sources", component: SourcesView, meta: { route: "sources", surface: "browse" } },
-  { path: "/flash/:arg?/:part?/:section?", name: "flash", component: LegacyStudyView, meta: { route: "flash", surface: "study" } },
+  { path: "/flash/lesson/:part?/:section?", name: "flash-lesson", component: LegacyStudyView, meta: { route: "flash", surface: "study" } },
+  { path: "/flash/:arg?/:part?", name: "flash", component: FlashcardView, meta: { route: "flash", surface: "study" } },
   { path: "/lesson/:arg?/:part?", name: "lesson", component: LegacyStudyView, meta: { route: "lesson", surface: "study" } },
   { path: "/listen/:arg?/:part?/:sentence?", name: "listen", component: LegacyStudyView, meta: { route: "listen", surface: "study" } },
   { path: "/point/:arg?/:part?/:section?/:rule?", name: "point", component: LegacyStudyView, meta: { route: "point", surface: "study" } },
-  { path: "/quiz/:arg?/:part?", name: "quiz", component: LegacyStudyView, meta: { route: "quiz", surface: "study" } },
-  { path: "/train/:arg?/:part?", name: "train", component: LegacyStudyView, meta: { route: "train", surface: "study" } },
-  { path: "/topic/:arg?/:part?", name: "topic", component: LegacyStudyView, meta: { route: "topic", surface: "study" } },
+  { path: "/quiz/:arg?/:part?", name: "quiz", component: QuizView, meta: { route: "quiz", surface: "study" } },
+  { path: "/train/:arg?/:part?", name: "train", component: DrillView, meta: { route: "train", surface: "study" } },
+  { path: "/topic/:arg?/:part?", name: "topic", component: TopicView, meta: { route: "topic", surface: "study" } },
   { path: "/:pathMatch(.*)*", name: "not-found", component: HomeView, meta: { route: "home", surface: "browse" } },
 ];
 

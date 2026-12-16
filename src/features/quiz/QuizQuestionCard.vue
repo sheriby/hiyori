@@ -1,0 +1,416 @@
+<script setup>
+import { computed, ref, watch } from "vue";
+import AppIcon from "../../components/AppIcon.vue";
+import { mixedText, pad, passageText } from "../../utils/text.js";
+import { LESSONS } from "../../stores/courseStore.js";
+import { progressVersion, uiState } from "../../stores/progressStore.js";
+import {
+  audioState,
+  playCurrent,
+  sceneIds,
+  voices,
+} from "../../stores/audioStore.js";
+import { answerExplanation, passageExample } from "../../services/studyFlow.js";
+import { wordScene } from "../../services/readerViews.js";
+import {
+  formatOptionHtml,
+  formatQuizReading,
+  quizNextLabel,
+  quizProgressLabel,
+  storyFeedbackData,
+} from "./quizLogic.js";
+
+const props = defineProps({
+  quiz: {
+    type: Object,
+    required: true,
+  },
+  arg: {
+    type: String,
+    default: "",
+  },
+  part: {
+    type: String,
+    default: "",
+  },
+  headingTitle: {
+    type: String,
+    default: "",
+  },
+  isMobile: {
+    type: Boolean,
+    default: false,
+  },
+});
+
+const feedbackRef = ref(null);
+const nextDesktopRef = ref(null);
+
+const currentQ = computed(() => {
+  void uiState.renderTick;
+  return props.quiz?.qs?.[props.quiz.idx] || null;
+});
+
+const currentAnswer = computed(() => {
+  void uiState.renderTick;
+  return props.quiz?.answers?.[props.quiz.idx];
+});
+
+const answered = computed(() => currentAnswer.value !== undefined);
+
+const isCorrect = computed(
+  () => answered.value && currentAnswer.value === currentQ.value?.ans,
+);
+
+const progressLabel = computed(() => {
+  void progressVersion.value;
+  void uiState.renderTick;
+  return quizProgressLabel(props.quiz, props.part, props.headingTitle);
+});
+
+const progressPercent = computed(() => {
+  const total = props.quiz?.qs?.length || 0;
+  return total ? (100 * props.quiz.idx) / total : 0;
+});
+
+const nextLabel = computed(() => quizNextLabel(props.quiz, isCorrect.value));
+
+const autoReadLabel = computed(() =>
+  audioState.blocked && audioState.autoRead
+    ? "开启声音"
+    : audioState.autoRead
+      ? "自动朗读"
+      : "自动朗读关",
+);
+
+const materialsHtml = computed(() => {
+  const q = currentQ.value;
+  if (!q?.blocks || typeof N5Study === "undefined") return "";
+  return N5Study.materials(q.blocks, uiState.showRuby);
+});
+
+const readingHtml = computed(() => {
+  const q = currentQ.value;
+  if (!q || q.type === "word" || !q.reading) return "";
+  return formatQuizReading(q.reading);
+});
+
+const stemHtml = computed(() => mixedText(currentQ.value?.stem || ""));
+
+const askZhHtml = computed(() =>
+  currentQ.value?.askZh ? mixedText(currentQ.value.askZh) : "",
+);
+
+const wrongAnswerHtml = computed(() => {
+  const q = currentQ.value;
+  if (!q) return "";
+  return "正确答案为「" + mixedText(q.ans) + "」";
+});
+
+const explanationHtml = computed(() => {
+  const q = currentQ.value;
+  if (!q || !answered.value) return "";
+  return mixedText(q.reasons?.[currentAnswer.value] || answerExplanation(q));
+});
+
+const focusClip = computed(() => {
+  const q = currentQ.value;
+  if (!q || q.type !== "focus") return "";
+  if (typeof FOCUS === "undefined" || !FOCUS[q.i]) return "";
+  return "l" + q.i + "-" + FOCUS[q.i][0];
+});
+
+const storyData = computed(() => {
+  const q = currentQ.value;
+  if (!q || q.type !== "story" || !answered.value) {
+    return { transcript: [], sourceLine: null };
+  }
+  return storyFeedbackData(q);
+});
+
+const wordUsageHtml = computed(() => {
+  const q = currentQ.value;
+  if (!q || q.type !== "word" || !answered.value) return "";
+  return (
+    (q.passage != null && passageExample(q.passage, q.i)) ||
+    wordScene(q.i, q.lesson) ||
+    ""
+  );
+});
+
+const mediaLines = computed(() => {
+  const q = currentQ.value;
+  if (!q || q.media == null) return [];
+  return LESSONS[q.media]?.[3] || [];
+});
+
+function optionClass(opt) {
+  if (!answered.value) return "";
+  if (opt === currentQ.value?.ans) return "good";
+  if (opt === currentAnswer.value) return "bad";
+  return "";
+}
+
+function isClipPlaying(clip) {
+  return (
+    !audioState.activePreview &&
+    Boolean(clip) &&
+    (audioState.activeClip === clip || audioState.activeAudio === clip)
+  );
+}
+
+function isDialogPlaying(media, slow = false) {
+  if (media == null) return false;
+  return (
+    !audioState.activePreview &&
+    audioState.activeAudio === sceneIds(media).join(",") &&
+    audioState.activeRate === (slow ? 0.75 : voices.speed)
+  );
+}
+
+watch(
+  [() => props.quiz?.idx, () => props.quiz?.qs],
+  () => {
+    playCurrent();
+  },
+  { immediate: true, flush: "post" },
+);
+
+watch(
+  answered,
+  (isNowAnswered) => {
+    if (!isNowAnswered) return;
+    if (props.isMobile) {
+      feedbackRef.value?.scrollIntoView({ block: "nearest" });
+    } else {
+      nextDesktopRef.value?.scrollIntoView({ block: "nearest" });
+    }
+  },
+  { flush: "post" },
+);
+</script>
+
+<template>
+  <template v-if="currentQ">
+    <div class="progresslabel">
+      <span>{{ progressLabel }}</span>
+      <span>{{ pad(quiz.idx + 1) }} / {{ pad(quiz.qs.length) }}</span>
+    </div>
+    <div class="progressbar">
+      <i :style="{ width: progressPercent + '%' }"></i>
+    </div>
+    <div class="panel above">
+      <div
+        v-if="currentQ.clip"
+        class="section-tools"
+        :data-speak="currentQ.clip"
+      >
+        <button
+          type="button"
+          class="btn"
+          data-vue-managed="1"
+          :class="{ playing: isClipPlaying(currentQ.clip) }"
+          :aria-pressed="String(isClipPlaying(currentQ.clip))"
+          :data-do="'audio:' + currentQ.clip"
+        >
+          <AppIcon name="speaker" /> 重听原句
+        </button>
+        <button
+          type="button"
+          class="btn autoread"
+          title="自动朗读"
+          data-do="auto-read"
+          data-vue-managed="1"
+          :aria-pressed="String(audioState.autoRead)"
+        >
+          <AppIcon name="speaker" />{{ autoReadLabel }}
+        </button>
+      </div>
+
+      <div v-if="currentQ.media != null" class="actions">
+        <button
+          type="button"
+          class="btn"
+          data-vue-managed="1"
+          :class="{ playing: isDialogPlaying(currentQ.media, false) }"
+          :aria-pressed="String(isDialogPlaying(currentQ.media, false))"
+          :data-do="'dialog:' + currentQ.media"
+        >
+          <template v-if="isDialogPlaying(currentQ.media, false)">
+            ■ 停止播放
+          </template>
+          <template v-else>
+            <AppIcon name="headphones" />播放对话
+          </template>
+        </button>
+        <button
+          type="button"
+          class="btn"
+          data-vue-managed="1"
+          :class="{ playing: isDialogPlaying(currentQ.media, true) }"
+          :aria-pressed="String(isDialogPlaying(currentQ.media, true))"
+          :data-do="'slow:' + currentQ.media"
+        >
+          {{ isDialogPlaying(currentQ.media, true) ? "■ 停止播放" : "慢速 0.75×" }}
+        </button>
+      </div>
+
+      <div
+        v-if="currentQ.blocks"
+        class="lesson-sheet quiz-sources"
+        v-html="materialsHtml"
+      ></div>
+
+      <div
+        v-if="currentQ.type !== 'word' && currentQ.reading"
+        class="quiz-media"
+        lang="ja"
+        v-html="readingHtml"
+      ></div>
+
+      <h2 class="quiz-stem" v-html="stemHtml"></h2>
+
+      <details v-if="currentQ.askZh" :key="'ask-' + (currentQ.id || quiz.idx)">
+        <summary>查看题意</summary>
+        <span v-html="askZhHtml"></span>
+      </details>
+
+      <details
+        v-if="currentQ.oral && !answered"
+        :key="'oral-' + (currentQ.id || quiz.idx)"
+        class="oral-options"
+      >
+        <summary>先用日语回答，再查看选项</summary>
+        <div class="options">
+          <button
+            v-for="(opt, j) in currentQ.opts"
+            :key="j"
+            type="button"
+            class="option"
+            :class="optionClass(opt)"
+            :data-do="'answer:' + j"
+            :aria-disabled="answered ? 'true' : undefined"
+          >
+            <b>{{ String.fromCharCode(65 + j) }}</b>
+            <span v-html="formatOptionHtml(currentQ, opt)"></span>
+          </button>
+        </div>
+      </details>
+      <div v-else class="options">
+        <button
+          v-for="(opt, j) in currentQ.opts"
+          :key="j"
+          type="button"
+          class="option"
+          :class="optionClass(opt)"
+          :data-do="'answer:' + j"
+          :aria-disabled="answered ? 'true' : undefined"
+        >
+          <b>{{ String.fromCharCode(65 + j) }}</b>
+          <span v-html="formatOptionHtml(currentQ, opt)"></span>
+        </button>
+      </div>
+
+      <div
+        v-if="answered"
+        ref="feedbackRef"
+        class="feedback"
+        :data-correct="String(isCorrect)"
+      >
+        <b v-if="isCorrect">回答正确</b>
+        <b v-else v-html="wrongAnswerHtml"></b>
+        <p>
+          <span v-html="explanationHtml"></span>
+          <button
+            v-if="focusClip"
+            type="button"
+            class="linkbtn"
+            data-vue-managed="1"
+            :class="{ playing: isClipPlaying(focusClip) }"
+            :aria-pressed="String(isClipPlaying(focusClip))"
+            :data-do="'audio:' + focusClip"
+            aria-label="重听原句"
+          >
+            <AppIcon name="speaker" />
+          </button>
+        </p>
+
+        <template v-if="currentQ.type === 'story'">
+          <div
+            v-for="(line, ti) in storyData.transcript"
+            :key="ti"
+            class="usage"
+          >
+            <div lang="ja" v-html="passageText(line.jp)"></div>
+            <small v-html="mixedText(line.zh)"></small>
+          </div>
+          <div v-if="storyData.sourceLine" class="usage">
+            <div lang="ja">
+              <span v-html="passageText(storyData.sourceLine.jp)"></span>
+              <button
+                type="button"
+                class="linkbtn"
+                data-vue-managed="1"
+                :class="{ playing: isClipPlaying(storyData.sourceLine.clip) }"
+                :aria-pressed="String(isClipPlaying(storyData.sourceLine.clip))"
+                :data-do="'audio:' + storyData.sourceLine.clip"
+                aria-label="重听原句"
+              >
+                <AppIcon name="speaker" />
+              </button>
+            </div>
+            <small v-html="mixedText(storyData.sourceLine.zh)"></small>
+          </div>
+        </template>
+
+        <div
+          v-if="currentQ.type === 'word' && wordUsageHtml"
+          style="display: contents"
+          v-html="wordUsageHtml"
+        ></div>
+
+        <details v-if="currentQ.media != null && mediaLines.length">
+          <summary>逐句对照</summary>
+          <template v-for="([jp, zh], line) in mediaLines" :key="line">
+            <p lang="ja">
+              <span v-html="passageText(jp)"></span>
+              <button
+                type="button"
+                class="linkbtn"
+                data-vue-managed="1"
+                :class="{ playing: isClipPlaying('l' + currentQ.media + '-' + line) }"
+                :aria-pressed="String(isClipPlaying('l' + currentQ.media + '-' + line))"
+                :data-do="'audio:l' + currentQ.media + '-' + line"
+                aria-label="重听原句"
+              >
+                <AppIcon name="speaker" />
+              </button>
+            </p>
+            <p class="hint" v-html="mixedText(zh)"></p>
+          </template>
+        </details>
+      </div>
+
+      <button
+        v-if="!isMobile"
+        v-show="answered"
+        ref="nextDesktopRef"
+        type="button"
+        class="btn primary"
+        data-do="next"
+      >
+        {{ nextLabel }}
+      </button>
+    </div>
+
+    <button
+      v-if="isMobile"
+      v-show="answered"
+      type="button"
+      class="btn primary practice-actions"
+      data-do="next"
+    >
+      {{ nextLabel }}
+    </button>
+  </template>
+</template>

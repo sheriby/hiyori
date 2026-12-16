@@ -70,7 +70,7 @@ import {
 } from "./readerViews.js";
 import { checkDrill, moveDrillTile } from "./drills.js";
 import { grade, startFlash } from "./flashcards.js";
-import { recordAnswer, startQuiz } from "./quizEngine.js";
+import { recordAnswer, startQuiz } from "../features/quiz/quizLogic.js";
 import { checkpoint, go, render } from "./renderer.js";
 
 
@@ -470,7 +470,7 @@ export function bindGlobalEvents() {
           );
         } catch {}
         stopSound();
-        el.outerHTML = autoButton();
+        if (!el.dataset.vueManaged) el.outerHTML = autoButton();
         playCurrent(true);
         break;
       case "clear-line":
