@@ -10,6 +10,7 @@ async function expand() {
   while (more() && times.length < 40) {
     more().scrollIntoView({ block: "center" });
     await new Promise(resolve => setTimeout(resolve, 90));
+    if (!more()) break;
     const start = performance.now();
     more().click();
     void document.body.offsetHeight;
@@ -33,13 +34,13 @@ async function main() {
       await page.goto(url + "#words");
       await page.waitForSelector(".listrow");
       const stable = await page.evaluate(() => {
-        const field = document.querySelector("#query");
-        document.querySelector('[data-do="scope:N4"]').click();
-        const same = field === document.querySelector("#query");
-        document.querySelector('[data-do="scope:N5"]').click();
+        const bar = document.querySelector(".library-bar .tabbar");
+        selectStage(1);
+        const same = bar && bar === document.querySelector(".library-bar .tabbar");
+        selectStage(0);
         return same;
       });
-      if (!process.env.BASELINE) assert.ok(stable, "keep the catalog toolbar when changing levels");
+      if (!process.env.BASELINE) assert.ok(stable, "keep the catalog tabbar when changing levels");
       const result = await page.evaluate(expand);
       console.log(mobile ? "mobile" : "desktop", JSON.stringify(result));
       if (process.env.BASELINE) continue;

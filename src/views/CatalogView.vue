@@ -50,9 +50,40 @@ const tabs = [
 
 const PAGE_SIZE = 40;
 const visibleLimit = ref(PAGE_SIZE);
-const sentinelRef = ref(null);
+const activePage = ref(0);
+const pageHeights = ref({});
 const tabbarRef = ref(null);
-let observer = null;
+const pageEls = new Map();
+let pageObserver = null;
+
+function setPageEl(idx, el) {
+  if (el) {
+    pageEls.set(idx, el);
+    pageObserver?.observe(el);
+  } else {
+    const prev = pageEls.get(idx);
+    if (prev) pageObserver?.unobserve(prev);
+    pageEls.delete(idx);
+  }
+}
+
+function isPageMounted(idx) {
+  return Math.abs(idx - activePage.value) <= 1;
+}
+
+function pagePlaceholderStyle(idx) {
+  if (isPageMounted(idx)) return undefined;
+  const h = pageHeights.value[idx];
+  return h ? { minHeight: h + "px", height: h + "px" } : { minHeight: "1800px" };
+}
+
+function measureMountedPages() {
+  for (const [idx, el] of pageEls.entries()) {
+    if (isPageMounted(idx) && el.offsetHeight > 0) {
+      pageHeights.value[idx] = el.offsetHeight;
+    }
+  }
+}
 
 function updateTabSlider() {
   if (!platform.mobile) return;
@@ -163,15 +194,26 @@ const filteredWordIds = computed(() => {
   return q ? ids.filter((i) => WORDS[i].join("").includes(q)) : ids;
 });
 
-const visibleWords = computed(() => {
+const wordPages = computed(() => {
   void progressVersion.value;
-  return filteredWordIds.value.slice(0, visibleLimit.value).map((i) => ({
-    id: i,
-    wordHtml: wordLabel(WORDS[i][0], WORDS[i][0], WORDS[i][1]),
-    readingHtml: wordLabel(WORDS[i][1], WORDS[i][0], WORDS[i][1]),
-    gloss: WORDS[i][2],
-    starred: db.stars.includes("w" + i),
-  }));
+  const list = filteredWordIds.value.slice(0, visibleLimit.value);
+  const pages = [];
+  for (let start = 0; start < list.length; start += PAGE_SIZE) {
+    const idx = pages.length;
+    pages.push({
+      idx,
+      items: isPageMounted(idx)
+        ? list.slice(start, start + PAGE_SIZE).map((i) => ({
+            id: i,
+            wordHtml: wordLabel(WORDS[i][0], WORDS[i][0], WORDS[i][1]),
+            readingHtml: wordLabel(WORDS[i][1], WORDS[i][0], WORDS[i][1]),
+            gloss: WORDS[i][2],
+            starred: db.stars.includes("w" + i),
+          }))
+        : [],
+    });
+  }
+  return pages;
 });
 
 const filteredGrammarIds = computed(() => {
@@ -183,14 +225,25 @@ const filteredGrammarIds = computed(() => {
   return q ? ids.filter((i) => GRAMMAR[i].join("").includes(q)) : ids;
 });
 
-const visibleGrammar = computed(() => {
-  return filteredGrammarIds.value.slice(0, visibleLimit.value).map((i) => ({
-    id: i,
-    ariaLabel: levelOf("g", i) + " 语法",
-    num: pad(localId("g", i) + 1),
-    patternHtml: passageText(GRAMMAR[i][0]),
-    descHtml: mixedText(GRAMMAR[i][1]),
-  }));
+const grammarPages = computed(() => {
+  const list = filteredGrammarIds.value.slice(0, visibleLimit.value);
+  const pages = [];
+  for (let start = 0; start < list.length; start += PAGE_SIZE) {
+    const idx = pages.length;
+    pages.push({
+      idx,
+      items: isPageMounted(idx)
+        ? list.slice(start, start + PAGE_SIZE).map((i) => ({
+            id: i,
+            ariaLabel: levelOf("g", i) + " 语法",
+            num: pad(localId("g", i) + 1),
+            patternHtml: passageText(GRAMMAR[i][0]),
+            descHtml: mixedText(GRAMMAR[i][1]),
+          }))
+        : [],
+    });
+  }
+  return pages;
 });
 
 const hasMore = computed(() => {
@@ -249,44 +302,58 @@ const kanaBeginnerGuide = [
 ];
 
 function loadMore() {
+  measureMountedPages();
+  const nextPageIdx = Math.floor(visibleLimit.value / PAGE_SIZE);
   visibleLimit.value += PAGE_SIZE;
-  nextTick(updatePlayback);
+  activePage.value = nextPageIdx;
+  nextTick(() => {
+    measureMountedPages();
+    updatePlayback();
+  });
 }
 
-function setupObserver() {
-  observer?.disconnect();
-  observer = null;
-  if (!sentinelRef.value || !hasMore.value) return;
-  observer = new IntersectionObserver(
+function setupPageObserver() {
+  pageObserver?.disconnect();
+  pageObserver = new IntersectionObserver(
     (entries) => {
-      if (entries.some((e) => e.isIntersecting) && hasMore.value) {
-        loadMore();
+      let bestIdx = null;
+      let bestRatio = -1;
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const idx = Number(entry.target.dataset.pageIdx);
+        if (Number.isInteger(idx) && entry.intersectionRatio >= bestRatio) {
+          bestRatio = entry.intersectionRatio;
+          bestIdx = idx;
+        }
+      }
+      if (bestIdx !== null && bestIdx !== activePage.value) {
+        measureMountedPages();
+        activePage.value = bestIdx;
+        nextTick(updatePlayback);
       }
     },
-    { rootMargin: "240px" },
+    { rootMargin: "200px 0px" },
   );
-  observer.observe(sentinelRef.value);
+  for (const el of pageEls.values()) pageObserver.observe(el);
 }
 
 watch(
   () => [uiState.route, stageRef.value, uiState.query],
   () => {
     visibleLimit.value = PAGE_SIZE;
+    activePage.value = 0;
+    pageHeights.value = {};
     nextTick(() => {
       updatePlayback();
-      setupObserver();
+      setupPageObserver();
     });
   },
 );
 
-watch(hasMore, () => {
-  nextTick(setupObserver);
-});
-
 onMounted(() => {
   nextTick(() => {
     updatePlayback();
-    setupObserver();
+    setupPageObserver();
     updateTabSlider();
   });
 });
@@ -299,8 +366,9 @@ watch(
 );
 
 onBeforeUnmount(() => {
-  observer?.disconnect();
-  observer = null;
+  pageObserver?.disconnect();
+  pageObserver = null;
+  pageEls.clear();
 });
 </script>
 
@@ -462,9 +530,16 @@ onBeforeUnmount(() => {
     </div>
 
     <template v-else-if="uiState.route === 'words'">
-      <div v-if="visibleWords.length" class="panel word-list" data-pages>
-        <div class="catalog-page">
-          <div v-for="w in visibleWords" :key="w.id" class="listrow">
+      <div v-if="wordPages.length" class="panel word-list" data-pages>
+        <div
+          v-for="pg in wordPages"
+          :key="'w-' + pg.idx"
+          :ref="(el) => setPageEl(pg.idx, el)"
+          :data-page-idx="pg.idx"
+          :style="pagePlaceholderStyle(pg.idx)"
+          class="catalog-page"
+        >
+          <div v-for="w in pg.items" :key="w.id" class="listrow">
             <div>
               <div class="word" lang="ja" v-html="w.wordHtml"></div>
               <span class="reading" v-html="w.readingHtml"></span>
@@ -491,16 +566,23 @@ onBeforeUnmount(() => {
         </div>
       </div>
       <div v-else class="empty">没有找到匹配的内容</div>
-      <div v-if="hasMore" ref="sentinelRef" class="actions center above">
+      <div v-if="hasMore" class="actions center above">
         <button class="btn" data-do="more" @click="loadMore">加载更多</button>
       </div>
     </template>
 
     <template v-else-if="uiState.route === 'grammar'">
-      <div v-if="visibleGrammar.length" class="catalog" data-pages>
-        <div class="catalog-page">
+      <div v-if="grammarPages.length" class="catalog" data-pages>
+        <div
+          v-for="pg in grammarPages"
+          :key="'g-' + pg.idx"
+          :ref="(el) => setPageEl(pg.idx, el)"
+          :data-page-idx="pg.idx"
+          :style="pagePlaceholderStyle(pg.idx)"
+          class="catalog-page"
+        >
           <a
-            v-for="g in visibleGrammar"
+            v-for="g in pg.items"
             :key="g.id"
             class="tile"
             :href="'#point/' + g.id"
@@ -514,7 +596,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
       <div v-else class="empty">没有找到匹配的内容</div>
-      <div v-if="hasMore" ref="sentinelRef" class="actions center above">
+      <div v-if="hasMore" class="actions center above">
         <button class="btn" data-do="more" @click="loadMore">加载更多</button>
       </div>
     </template>
