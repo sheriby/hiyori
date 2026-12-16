@@ -86,8 +86,13 @@ assert.ok(!shellSrc.includes(".hero"), "mobile/shell.js must not mutate Vue-owne
 const breakdownSrc = fs.readFileSync(path.join(root, "src/components/SentenceBreakdown.vue"), "utf8");
 assert.ok(breakdownSrc.includes('v-html="mixedText('), "SentenceBreakdown.vue must render mixed Japanese notes via v-html=mixedText(...) to stay safe with MutationObserver");
 
-// 7. Verify critical legacy bridge exports required by data/*.js and mobile/*.js
+// 7. Verify critical legacy bridge exports required by data/*.js and mobile/*.js (frozen: shrink-only)
 const bridgeSrc = fs.readFileSync(path.join(root, "src/bridge.js"), "utf8");
+const bridgeLines = bridgeSrc.split("\n").length;
+assert.ok(
+  bridgeLines <= 360,
+  `src/bridge.js is frozen (shrink-only); expected <= 360 lines, got ${bridgeLines}`,
+);
 for (const symbol of [
   "selectPattern",
   "patternIndex",
@@ -106,6 +111,77 @@ for (const symbol of [
   assert.ok(bridgeSrc.includes(symbol), `src/bridge.js must bridge ${symbol}`);
 }
 
+// 8. Verify Phase 1 SCSS modularization: retired legacy CSS monoliths, strict file-size budget, and scoped SFC styles
+const retiredCssFiles = [
+  "style.css",
+  "data/theme.css",
+  "data/desktop.css",
+  "data/mobile.css",
+  "data/results.css",
+  "data/lexicon.css",
+  "data/n5-study.css",
+  "mobile/app.css",
+  "mobile/shell.css",
+  "mobile/collections.css",
+  "mobile/study.css",
+  "mobile/practice.css",
+  "src/styles/desktop.js",
+  "src/styles/mobile.js",
+];
+for (const rel of retiredCssFiles) {
+  assert.equal(
+    fs.existsSync(path.join(root, rel)),
+    false,
+    `Legacy stylesheet ${rel} must be retired after SCSS modularization`,
+  );
+}
+
+const requiredScssFiles = [
+  "src/styles/_tokens.scss",
+  "src/styles/_mixins.scss",
+  "src/styles/_shared.scss",
+  "src/styles/desktop.scss",
+  "src/styles/mobile.scss",
+  "src/styles/theme/_theme.scss",
+];
+for (const rel of requiredScssFiles) {
+  assert.ok(fs.existsSync(path.join(root, rel)), "Missing SCSS architecture file: " + rel);
+}
+
+function collectFiles(dir, ext, acc = []) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) collectFiles(full, ext, acc);
+    else if (entry.name.endsWith(ext)) acc.push(full);
+  }
+  return acc;
+}
+const allScss = collectFiles(path.join(root, "src/styles"), ".scss");
+assert.ok(allScss.length >= 25, `Expected modular SCSS partials (>= 25), found ${allScss.length}`);
+for (const full of allScss) {
+  const rel = path.relative(root, full);
+  const lines = fs.readFileSync(full, "utf8").split("\n").length;
+  assert.ok(
+    lines <= 420,
+    `${rel} has ${lines} lines; keep modular SCSS files concise (<= 420 lines)`,
+  );
+}
+
+const scopedSfcs = [
+  "src/components/SentenceBreakdown.vue",
+  "src/components/StageDialog.vue",
+  "src/views/HomeView.vue",
+  "src/views/CatalogView.vue",
+  "src/views/SourcesView.vue",
+];
+for (const rel of scopedSfcs) {
+  const src = fs.readFileSync(path.join(root, rel), "utf8");
+  assert.ok(
+    src.includes('<style scoped lang="scss">'),
+    `${rel} must own <style scoped lang="scss">`,
+  );
+}
+
 console.log(
-  `Vue 3 + Vite architecture OK: ${requiredFiles.length} modular files verified, app.js monolith retired, Vue DOM boundaries guarded`,
+  `Vue 3 + Vite + SCSS architecture OK: ${requiredFiles.length} core modules, ${allScss.length} modular SCSS files (<= 420 lines each), ${scopedSfcs.length} scoped SFCs verified`,
 );

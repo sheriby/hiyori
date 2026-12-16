@@ -1,0 +1,356 @@
+@media (max-height: 720px) {
+  #app .ear {
+    gap: var(--gap-md);
+  }
+  #app .album {
+    width: 30svh;
+  }
+  #app .word-card .meaning,
+  #app .word-card .usage {
+    margin-top: 10px;
+  }
+}
+#app .ear {
+  margin: clamp(4px, 4svh, 38px) auto 0;
+}
+#app .ear:has(.dictate:not([hidden]), .loop-settings:not([hidden])) {
+  margin-top: 0;
+}
+#app .ear .ear-line:not(:empty) {
+  order: -1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  height: min(37svh, calc(100vw - 48px));
+  flex: none;
+  overflow: auto;
+  padding: 18px;
+  text-align: center;
+  font-weight: 600;
+  justify-content: safe center;
+  margin: 0 0 10px;
+  border: 0;
+  font-size: 22px;
+  line-height: 2;
+  text-wrap: pretty;
+}
+#app .ear-line > div {
+  flex: none;
+}
+#app .ear-line .hint {
+  font-size: var(--font-size-body);
+}
+#app
+  .ear:has(.dictate:not([hidden]), .loop-settings:not([hidden]))
+  .ear-line:not(:empty) {
+  order: 0;
+  height: auto;
+}
+@media (max-height: 720px) {
+  #app .ear .ear-line:not(:empty) {
+    height: 30svh;
+  }
+}
+#app .ear .ear-line:empty {
+  display: none;
+}
+#app .ear-heading > span {
+  white-space: nowrap;
+  font-size: 13px;
+}
+#app .ear-controls button {
+  white-space: nowrap;
+  flex: 1;
+  max-width: 83px;
+  padding: 11px 4px;
+}
+#app .study-bar .lesson-picker {
+  color: var(--text-dark, #161619);
+}
+#app .story-head .read-switches {
+  flex-wrap: nowrap;
+}
+#app .story-head .read-switches button {
+  white-space: nowrap;
+}
+#app .scene-lines .dialogline .jp {
+  line-height: 1.9;
+}
+#app .story-head .btn[data-do^="story:"] .icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+#app.study:not(:has(.flowhead)) {
+  padding-top: 14px;
+}
+#app.study .narrow > .back {
+  color: var(--accent-text, #007aff);
+  margin-bottom: 10px;
+  padding: 6px 0;
+}
+#app.study .titleline h1 {
+  font-size: 22px;
+}
+#app.study .panel:has(.options) {
+  padding: 12px 0;
+  border-radius: 0;
+}
+#app.study .options button {
+  border: 0;
+  border-radius: 16px;
+  min-height: 58px;
+  font-size: 17px;
+}
+#app.study .options button:not(:disabled) {
+  background: var(--surface-raised, #f4f4f8);
+}
+#app.study .options button span:first-child {
+  border-radius: 50%;
+}
+#app.study .quiz-stem {
+  font-size: 21px;
+  margin: 18px 0;
+}
+#app.study .quiz-media {
+  border-radius: 16px;
+  background: var(--surface-raised, #f5f5f9);
+}
+@media (max-width: 360px) {
+  #app .story-head {
+    gap: 4px;
+  }
+  #app .story-head .btn[data-do^="story:"] {
+    width: 36px;
+    height: 36px;
+  }
+  #app .read-switches button {
+    padding: 8px 5px;
+    font-size: 12px;
+  }
+}
+body:is([data-page="quiz"], [data-page="train"]) #app.study {
+  padding-top: 0;
+}
+#app .practice-bar {
+  display: grid;
+  grid-template-columns: 40px 1fr 40px;
+  margin-bottom: 6px;
+}
+#app .practice-bar .back {
+  display: grid;
+  place-items: center;
+  background: var(--surface-raised, #f3f3f7);
+  color: var(--ink);
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+  margin: 0;
+}
+#app .practice-bar .back svg {
+  transform: rotate(180deg);
+}
+#app .practice-bar h1 {
+  text-align: center;
+  font-size: 17px;
+  margin: 0;
+}
+#app.study .narrow > .practice-actions {
+  margin: auto 0 0;
+  width: 100%;
+  gap: 10px;
+}
+#app.study .practice-actions:is(button),
+#app.study .practice-actions button {
+  min-height: 48px;
+  font-size: var(--font-size-body);
+}
+#app.study .practice-actions button {
+  flex: 1;
+  padding: 8px;
+  background: var(--accent-soft, #eef4ff);
+  color: var(--accent-text, #076cd6);
+}
+#app.study .practice-actions button.primary {
+  flex: 2;
+  background: var(--primary-fill);
+  color: white;
+}
+#app.study .narrow > .panel.drill {
+  padding: clamp(4px, 5dvh, 42px) 4px 12px;
+}
+#app.study .drill h2 {
+  font-size: 21px;
+}
+#app.study .drill-input {
+  background: var(--surface-raised, #f4f4f8);
+  border: 0;
+  padding: 14px;
+  font-size: 20px;
+  border-radius: 16px;
+}
+#app.study .feedback {
+  border: none;
+  border-radius: 16px;
+  padding: 14px;
+}
+@media (max-height: 490px) {
+  #app.study .narrow > .panel.drill {
+    padding-top: 0;
+  }
+  #app.study .drill-input {
+    margin: 10px auto;
+  }
+}
+#app.study .drill-input:focus {
+  outline: none;
+  box-shadow: inset 0 0 0 2px #78b5ff;
+}
+#app .panel:has(> .word-card) {
+  --card-face: var(--surface, white);
+  background: var(--card-face);
+  overflow: clip;
+}
+#app .word-card .card-tools {
+  margin-top: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: var(--gap-md);
+}
+#app .word-card .card-tools :is(.round, .linkbtn) {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  background: var(--surface-raised, #f2f2f7);
+  border-radius: 50%;
+}
+#app .word-card .card-tools .round.on {
+  background: var(--accent-soft, #dcecff);
+}
+#app .word-card .usage [lang=ja] {
+  line-break: strict;
+  text-wrap: pretty;
+}
+#app .word-card .skill-time {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  flex-wrap: wrap;
+  color: var(--text-dark, #555967);
+  font-size: 13px;
+}
+#app .word-card .skill-time span {
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: transparent;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #app .word-card:not(.dragging) {
+    transition: translate 160ms ease-out, rotate 160ms ease-out;
+  }
+}
+#app.study .explain-nav {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface, white);
+}
+#app .explain-nav .pattern-tabs {
+  background: var(--surface-raised, #f0f1f6);
+  border-radius: 13px;
+}
+#app .explain-nav .pattern-tabs .btn {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-inline: 2px;
+  font-size: clamp(12px, 3.6vw, 14px);
+}
+#app .grammar-desk .rule,
+#app .grammar-desk .examples {
+  padding: 14px 4px;
+  overflow: visible;
+  background: transparent;
+  height: auto;
+}
+#app .grammar-desk .example-deck {
+  overflow: visible;
+  flex: auto;
+}
+#app .grammar-desk .page-turn {
+  display: none;
+}
+#app .grammar-desk .contrast {
+  border-radius: 14px;
+  padding: 14px;
+  color: var(--positive, #146454);
+}
+#app .grammar-desk .example-deck article {
+  padding: 17px 0;
+}
+#app.study > .wide-study.grammar-desk:last-child:not(.panel) {
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  gap: var(--gap-sm);
+}
+#app .grammar-desk > :is(.rule-column, .examples, .story-next) {
+  flex: none;
+}
+#app.study .grammar-desk > .story-next {
+  margin-top: auto;
+}
+#app .grammar-desk .story-next .primary {
+  min-height: 46px;
+}
+#app .album.n5-cover {
+  background-size: 300% 300%;
+  background-repeat: no-repeat;
+}
+#app .scene-lines .dialogline .chat-avatar.guest-avatar {
+  display: grid;
+  place-items: center;
+  background: var(--accent-soft, #eaf2ff);
+  color: var(--accent-text, #2258ab);
+  font-size: 10.5px;
+  line-height: 1.15;
+  font-weight: 600;
+  padding: 2px;
+  border-radius: 50%;
+}
+#app .section-next,
+#app .grammar-desk .story-next {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  justify-content: space-between;
+  gap: var(--gap-md);
+  padding: 12px 0;
+  margin: 0;
+  background: var(--surface, white);
+  border-top: 1px solid var(--line-dark, #ececf1);
+}
+#app :is(.section-next, .grammar-desk .story-next) [data-do^="section-"],
+#app .section-next [data-do="start-section"] {
+  min-height: 44px;
+  font-size: 15px;
+}
+#app :is(.application, .role-play) h2 {
+  display: none;
+}
+#app .application .rule > p {
+  margin-top: 0;
+}
+#app .role-play {
+  padding-inline: 4px;
+}
+#app .role-play .actions .btn {
+  flex: 1;
+  min-height: 46px;
+}

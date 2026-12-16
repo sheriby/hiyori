@@ -1,0 +1,266 @@
+#app.study {
+  background: var(--surface, white);
+  width: 100%;
+  max-width: 740px;
+  padding: 0 18px 16px;
+  --space: 10px;
+  gap: 10px;
+  --inset: 14px;
+}
+#app .flowhead > :not(.study-bar),
+#app:has(.study-bar) :is(.lesson-tools, .chapter-bar) {
+  display: none;
+}
+#app .flowhead {
+  display: block;
+}
+.study-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 60px;
+  gap: 10px;
+}
+.study-bar button,
+.phone-next {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--surface-raised, #f3f3f7);
+  color: var(--text-dark, #16161a);
+}
+.study-bar button:first-child .icon {
+  transform: rotate(180deg);
+  stroke-width: 2.5;
+  width: 22px;
+  height: 22px;
+}
+.study-bar .lesson-picker {
+  width: auto;
+  display: flex;
+  gap: 7px;
+  min-width: 0;
+  flex: 0 1 auto;
+  font-size: var(--font-size-body);
+  font-weight: 620;
+  background: none;
+}
+.lesson-picker span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lesson-picker .icon {
+  width: 17px;
+  height: 17px;
+  padding: 2px;
+  background: var(--surface-raised, #ececf0);
+  border-radius: 50%;
+  transform: rotate(90deg);
+  stroke-width: 3;
+  color: var(--muted-dark, #696972);
+}
+#app .progressbar {
+  height: 5px;
+  border-radius: 8px;
+  background: var(--surface-raised, #ededf2);
+}
+#app .progressbar i {
+  background: var(--primary-fill);
+}
+#app .progresslabel {
+  font-size: 13px;
+  color: var(--muted-dark, #787881);
+  margin: 0 0 8px;
+}
+#app .panel:has(> .word-card) {
+  max-height: none;
+  padding: 20px 16px 24px;
+  align-items: stretch;
+}
+#app .panel:has(.word-card) > .panel-head {
+  inset: 2px 0 auto;
+  justify-content: end;
+}
+#app .panel:has(.word-card) .en {
+  display: none;
+}
+#app .panel:has(.word-card) .round {
+  border: 0;
+  color: var(--accent-text, #007aff);
+}
+#app .word-card .big {
+  font-size: clamp(24px, 7.6vw, 44px);
+  font-weight: 650;
+  line-height: 1.4;
+  color: var(--text-dark, #121214);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+#app .word-card .sub {
+  font-size: 20px;
+  color: var(--accent-text, #007aff);
+  margin-top: 4px;
+}
+#app .word-card .meaning {
+  margin: 22px 0 0;
+  font-size: 23px;
+  font-weight: 550;
+}
+#app .word-card .usage {
+  margin-top: 22px;
+  background: transparent;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  padding: 14px 0 0;
+  color: var(--text-dark, #1c1c21);
+}
+#app .word-card .usage > div {
+  font-size: 17px;
+}
+#app .word-card .usage small {
+  font-size: var(--font-size-control);
+  color: var(--muted-dark, #797981);
+}
+#app .word-card .skill-time {
+  color: var(--muted-dark, #888891);
+  font-size: var(--font-size-caption);
+  margin-top: 16px;
+}
+#app .word-card .actions {
+  gap: 14px;
+  margin-top: 32px;
+}
+#app .word-card .actions button {
+  height: 50px;
+  min-width: 0;
+  flex: 1;
+  max-width: 175px;
+  font-size: var(--font-size-body);
+}
+#app .word-card .actions button:not(.primary) {
+  color: var(--accent-text, #007aff);
+  background: var(--surface-raised, #f2f2f7);
+}
+#app .studybox .linkbtn {
+  color: var(--accent-text, #007aff);
+}
+#app .reading-desk .story-panel {
+  padding: 0;
+  background: transparent;
+  border-radius: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+#app .reading-desk .story-panel::-webkit-scrollbar {
+  display: none;
+}
+#app .story-head {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  row-gap: 6px;
+  column-gap: 8px;
+  margin: 4px 0 8px;
+}
+#app .story-head h2 {
+  flex: 1 0 auto;
+  min-width: 0;
+  max-width: 100%;
+  font-size: clamp(16px, 4.4vw, 19px);
+  font-weight: 700;
+  line-height: 1.45;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#app .story-head .story-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  flex: none;
+}
+#app .story-head .read-controls {
+  margin-left: 0;
+  gap: var(--gap-sm);
+}
+#app .story-head .btn {
+  background: var(--accent-soft, #eaf4ff);
+  color: var(--accent-text, #007aff);
+  padding: 8px 13px;
+  font-size: var(--font-size-control);
+}
+#app .read-switches {
+  background: none;
+  gap: var(--gap-sm);
+  padding: 0;
+}
+#app .read-switches button {
+  font-size: 13px;
+  color: var(--muted-dark, #707079);
+  background: var(--surface-raised, #f3f3f6);
+  border-radius: 20px;
+  padding: 7px 9px;
+}
+#app .read-switches button[aria-pressed="true"] {
+  color: var(--accent-text, #007aff);
+  background: var(--accent-soft, #eaf4ff);
+}
+#app .scene-intro {
+  flex: none;
+  background: none;
+  padding: 0;
+  color: var(--subtle-text, #646b78);
+  font-size: 13px;
+  margin: 0 0 8px;
+  line-height: 1.5;
+  border-bottom: 0;
+  border-radius: 0;
+}
+#app .scene-intro.collapsible {
+  position: relative;
+  padding-right: 18px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  cursor: pointer;
+}
+#app .scene-intro.collapsible::after {
+  content: "";
+  position: absolute;
+  right: 2px;
+  bottom: 5px;
+  width: 6px;
+  height: 6px;
+  border-right: 1.6px solid currentColor;
+  border-bottom: 1.6px solid currentColor;
+  opacity: 0.65;
+  transform: rotate(45deg);
+  transition: transform 0.16s ease;
+}
+#app .scene-intro + .scene-lines {
+  border-top: 1px solid var(--line-dark, #eee);
+}
+#app .scene-intro.collapsible.expanded {
+  display: block;
+  -webkit-line-clamp: unset;
+  overflow: visible;
+}
+#app .scene-intro.collapsible.expanded::after {
+  bottom: 3px;
+  transform: rotate(-135deg);
+}
+#app .story-panel .scene-lines {
+  flex: none;
+  overflow: visible;
+  padding: 0 1px;
+  scrollbar-width: none;
+}

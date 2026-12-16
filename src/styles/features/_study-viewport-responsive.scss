@@ -1,0 +1,212 @@
+@media (max-width: 730px) {
+  .study {
+    --space: 9px;
+  }
+  .study .flowtabs a {
+    flex-direction: row;
+    gap: var(--gap-xs);
+  }
+  .lesson-tools {
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .lesson-tools .section-tools {
+    width: 100%;
+    justify-content: flex-end;
+  }
+  .lesson-tools .section-tools > span {
+    display: block;
+  }
+  .lesson-tools .groupbar {
+    gap: var(--gap-xs);
+  }
+  .lesson-tools .groupbar button {
+    font-size: var(--font-size-caption);
+  }
+  .study .word-card .usage {
+    padding: 8px 10px;
+  }
+  .word-card .usage > div {
+    font-size: var(--font-size-body);
+    line-height: 1.8;
+  }
+  .study .word-card .sub {
+    font-size: var(--font-size-heading);
+  }
+  .study .progresslabel {
+    margin-bottom: 5px;
+  }
+  .study .flowtabs b {
+    display: none;
+  }
+}
+@media (max-height: 800px) {
+  .study {
+    --space: 8px;
+  }
+  .study .panel-head .round {
+    width: 34px;
+    min-height: 34px;
+  }
+  .study .flowtabs {
+    padding: 4px;
+  }
+  .study .flowtabs a {
+    padding: 4px 0;
+  }
+  .word-card .actions {
+    margin-top: 14px;
+  }
+  .study .word-card .usage {
+    padding: 8px 12px;
+  }
+  .study .option {
+    padding: 9px 12px;
+  }
+  .study .dialogline {
+    padding-block: 10px;
+  }
+  .study .section-tools {
+    margin-block: 0;
+  }
+  .study .titleline,
+  .study .back {
+    margin-bottom: 5px;
+  }
+}
+@media (max-height: 680px) {
+  .study {
+    --space: 6px;
+  }
+  .study .word-card .big {
+    font-size: clamp(28px, 5dvh, 36px);
+  }
+  .study .word-card .usage > div {
+    font-size: 15px;
+    line-height: 1.6;
+  }
+  .study .word-card .usage small {
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  .study .panel:has(.word-card) > .panel-head {
+    inset: 8px 10px auto auto;
+    z-index: 1;
+  }
+  .study > .narrow:last-child > .panel:has(> .word-card) {
+    padding-block: 12px;
+  }
+  .study .word-card .big {
+    padding-inline: 30px;
+  }
+  .study .panel:has(.word-card) .en {
+    display: none;
+  }
+  .study .word-card .actions .btn {
+    min-height: 36px;
+    padding-block: 7px;
+  }
+}
+@media (max-height: 540px) and (min-width: 560px) {
+  header .bar {
+    height: 46px;
+    flex-wrap: nowrap;
+  }
+  header .brand {
+    margin: 0;
+    font-size: 17px;
+    gap: 5px;
+  }
+  header .logo {
+    width: 30px;
+    height: 30px;
+  }
+  header nav {
+    width: auto;
+    order: 0;
+    gap: 14px;
+  }
+  header .navlink {
+    font-size: var(--font-size-caption);
+  }
+  header .navlink .icon {
+    display: none;
+  }
+  .study .flowhead > .panel-head {
+    display: none;
+  }
+  .study .flowtabs {
+    margin: 0;
+  }
+  .lesson-tools {
+    flex-wrap: nowrap;
+  }
+  .lesson-tools .section-tools {
+    width: auto;
+  }
+  .lesson-tools .section-tools > span {
+    display: none;
+  }
+  .study > .narrow:last-child > .panel:has(.word-card) {
+    padding: 6px 12px;
+  }
+  .word-copy:has(.usage) {
+    display: grid;
+    grid-template-columns: 40% minmax(0, 1fr);
+    align-items: center;
+    padding-right: 40px;
+  }
+  .word-copy:has(.usage) .skill-time {
+    grid-column: 1 / -1;
+  }
+  .word-copy:has(.usage) .usage {
+    grid-area: 1/2/4/3;
+    margin: 0;
+  }
+  .study .word-copy:has(.usage) .big {
+    padding: 0;
+  }
+  .study .word-copy .meaning {
+    margin: 0;
+  }
+  .study .titleline {
+    display: none;
+  }
+  .study .reader > .actions {
+    flex-wrap: nowrap;
+  }
+}
+@media (max-height: 340px), (max-height: 540px) and (max-width: 559px) {
+  .study > .narrow:last-child:not(.panel) {
+    min-height: 245px;
+  }
+}
+
+.study .lesson-tools .groupbar {
+  flex: 0 1 auto;
+  background: var(--surface-raised, #eaf0f7);
+  gap: var(--gap-xs);
+  border-radius: var(--border-radius-control);
+  padding: 4px;
+}
+.study .lesson-tools .groupbar button {
+  min-height: 0;
+  padding: 6px clamp(10px, 1.3vw, 24px);
+  white-space: nowrap;
+  min-width: 52px;
+  background: transparent;
+  color: var(--subtle-text, #526783);
+  border: 0;
+  font-weight: 550;
+}
+.study .groupbar button.chosen {
+  color: var(--accent-text, #215bc5);
+  background: var(--surface, white);
+  box-shadow: 0 1px 4px #22467615;
+}
+@media (min-width: 761px) and (max-width: 1150px) {
+  .study .lesson-tools .groupbar:has(button:nth-child(6)) button {
+    padding-inline: 6px;
+    flex-basis: auto;
+  }
+}

@@ -1,0 +1,28 @@
+// Shared SCSS cascade (desktop & mobile common foundation).
+// Order is strictly preserved to keep specificity and responsive overrides deterministic.
+@use "base/reset";
+@use "base/header";
+@use "base/controls";
+@use "base/surfaces";
+@use "base/lists";
+@use "features/study-core";
+@use "base/responsive";
+@use "features/voice-dialog";
+@use "features/stage-and-flow";
+@use "features/feedback-tools";
+@use "features/study-viewport";
+@use "features/study-viewport-responsive";
+@use "features/voice-roles";
+@use "features/reading-desk";
+@use "features/grammar-desk";
+@use "features/listening";
+@use "features/breakdown-and-drills";
+@use "features/dashboard";
+@use "features/library-and-roleplay";
+@use "features/lexicon";
+@use "platforms/desktop";
+@use "features/results";
+@use "features/n5-lesson-sheet";
+@use "features/n5-topic-layout";
+@use "features/n5-topic-widgets";
+@use "platforms/narrow-web";

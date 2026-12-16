@@ -1,0 +1,13 @@
+// Deterministic SCSS cascade for mobile web / Capacitor Android build.
+@use "shared";
+@use "mobile/app";
+@use "mobile/shell-chrome";
+@use "mobile/shell-home-sheet";
+@use "mobile/collections-nav";
+@use "mobile/collections-dialogs";
+@use "mobile/collections-lists";
+@use "mobile/study-shell-cards";
+@use "mobile/study-reader";
+@use "mobile/study-listen-quiz";
+@use "mobile/practice";
+@use "theme/theme";

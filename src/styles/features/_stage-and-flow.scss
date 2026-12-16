@@ -1,0 +1,221 @@
+.level {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 12px;
+  height: 38px;
+  background: var(--surface-raised, #f0f4fa);
+  color: var(--subtle-text, #35547c);
+  border-radius: var(--border-radius-control);
+  font-weight: 650;
+}
+.level[hidden] {
+  display: none;
+}
+.level .icon {
+  width: 14px;
+  height: 14px;
+  transform: rotate(90deg);
+}
+.level:hover {
+  background: var(--accent-soft, #e4eeff);
+}
+.flowtabs,
+.scopes {
+  display: flex;
+  gap: var(--gap-sm);
+}
+#stage-dialog {
+  background: var(--panel, #fff);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  width: min(380px, 92vw);
+  padding: 24px;
+  color: var(--ink);
+}
+#stage-dialog .section-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  color: var(--accent-text, #007aff);
+  font-size: var(--font-size-control);
+  font-weight: 560;
+}
+#stage-dialog::backdrop {
+  background: #152b4a44;
+  backdrop-filter: blur(4px);
+}
+.flowtabs {
+  padding: 9px;
+  border: 1px solid var(--line);
+  background: var(--surface, white);
+  border-radius: 16px;
+  margin: 14px 0 22px;
+}
+.flowtabs a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 9px 0;
+  flex: 1;
+  border-radius: 11px;
+  font-weight: 570;
+  color: var(--muted-dark, #60748c);
+}
+.flowtabs b {
+  font: 500 13px var(--mono);
+  color: var(--muted-dark, #718bac);
+}
+.flowtabs a:hover {
+  background: var(--surface-raised, #f4f8fc);
+}
+.flowtabs a.chosen {
+  color: var(--accent-text, #225abe);
+  background: var(--accent-soft, #e9f2ff);
+}
+.chosen b {
+  color: var(--blue);
+}
+.flowhead .panel-head {
+  margin-bottom: 0;
+}
+.flowhead .back {
+  margin: 0;
+}
+.flowhead .back .icon {
+  transform: rotate(180deg);
+}
+.flowhead strong {
+  margin: auto;
+}
+.unitgroup h3 {
+  font-size: 17px;
+  margin: 0 0 4px;
+  display: flex;
+  align-items: center;
+  gap: var(--gap-md);
+}
+.unitgroup h3 small {
+  color: var(--blue);
+  font: 600 13px var(--mono);
+  flex: none;
+  white-space: nowrap;
+}
+.unitgroup {
+  padding: 16px 22px;
+}
+.route-item.current strong {
+  color: var(--blue);
+}
+@media (hover: hover) {
+  .route-item:hover strong {
+    color: var(--blue);
+  }
+}
+.route-item .route-num {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: var(--border-radius-control);
+}
+.unitgroup .route-item.current .route-num {
+  background: #3872d8;
+  color: #fff;
+}
+.lessonmap {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: 20px;
+}
+.hero h1.long {
+  font-size: clamp(24px, 3.2vw, 43px);
+  max-width: 14em;
+}
+.hero .softplay {
+  background: var(--floating, #ffffffd9);
+  color: var(--accent-text, #2359a8);
+}
+.hero .softplay.playing {
+  background: var(--accent-soft, #e4eeff);
+}
+.hero-copy {
+  max-width: 58%;
+}
+.scopes {
+  margin: 14px 0;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.scopes button {
+  font-size: 13px;
+  padding: 6px 14px;
+  border-radius: var(--border-radius-control);
+  background: var(--surface, white);
+  border: 1px solid var(--line);
+}
+.scopes button[aria-pressed="true"] {
+  background: #275ec2;
+  color: #fff;
+  border-color: #275ec2;
+}
+mark {
+  background: var(--accent-soft, #dfefff);
+  color: var(--accent-text, #1853a6);
+  border-radius: 5px;
+  padding: 2px 0;
+}
+@media (max-width: 920px) {
+  .unitgroup {
+    padding: 14px;
+  }
+}
+@media (max-width: 730px) {
+  .hero-copy {
+    max-width: 85%;
+  }
+  .hero h1.long {
+    max-width: 9em;
+  }
+  .flowtabs {
+    gap: 2px;
+    padding: 5px;
+    margin: 10px 0 18px;
+  }
+  .flowtabs a {
+    font-size: 13px;
+    flex-direction: column;
+    gap: 2px;
+    padding: 6px 0;
+  }
+  .flowtabs b {
+    font-size: 11px;
+  }
+  .flowhead .panel-head {
+    gap: var(--gap-sm);
+    font-size: 13px;
+  }
+  .flowhead .back {
+    font-size: var(--font-size-caption);
+  }
+  .scopes {
+    gap: 5px;
+  }
+  .scopes button {
+    font-size: var(--font-size-caption);
+    padding: 5px 10px;
+  }
+  .lessonmap {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 510px) {
+  .level {
+    padding: 6px 9px;
+  }
+  .hero .btn {
+    padding: 8px 12px;
+  }
+}

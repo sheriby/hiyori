@@ -1,0 +1,221 @@
+section.block {
+  margin-top: 30px;
+}
+.panel-head {
+  margin-bottom: 15px;
+}
+.panel-head h2 {
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+}
+.section-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gap-xs);
+  font-size: 13px;
+  color: var(--muted);
+}
+.section-link .icon {
+  width: 15px;
+}
+.modules {
+  display: grid;
+  gap: 18px;
+}
+.modules {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.module,
+.panel,
+.tile {
+  border: 1px solid var(--line);
+  background: var(--surface, white);
+  border-radius: 18px;
+  box-shadow: 0 4px 16px #23406405;
+}
+.module {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 24px 23px 18px;
+  min-height: 151px;
+}
+.module h3 {
+  font-size: 19px;
+  letter-spacing: 0.4px;
+  line-height: 1.55;
+}
+.module p {
+  color: var(--muted-dark, #657890);
+  font-size: 13px;
+  margin: 5px 0 22px;
+}
+.module > .icon {
+  color: var(--muted-dark, #6a86a8);
+  display: block;
+  width: 20px;
+  height: 20px;
+}
+.stationery {
+  position: absolute;
+  right: 5%;
+  top: 50%;
+  transform: translateY(-50%);
+  background: url("@assets/study.jpg") 0 0 /200% 200%;
+  width: 40%;
+  aspect-ratio: 1;
+  mix-blend-mode: multiply;
+  z-index: -1;
+}
+.module:nth-child(2) .stationery {
+  background-position: 100% 0;
+}
+.module:nth-child(3) .stationery {
+  background-position: 0 100%;
+}
+.module:nth-child(4) .stationery {
+  background-position: 100% 100%;
+}
+.module:hover,
+.tile:hover {
+  transform: translateY(-3px);
+  border-color: var(--line-dark, #bbd0e9);
+  box-shadow: 0 7px 17px #203b6010;
+}
+.panel {
+  padding: 24px 26px;
+}
+.panel-head h2 {
+  font-size: 19px;
+}
+.route-item {
+  display: flex;
+  align-items: center;
+  padding: 13px 0;
+  gap: 14px;
+  border-top: 1px solid var(--line-dark, #edf1f5);
+}
+button.route-item {
+  width: 100%;
+  text-align: left;
+}
+.route-item > svg, .route-item .tiny {
+  flex: none;
+  white-space: nowrap;
+}
+.route-item .tiny:empty { display: none; }
+.course-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 8px;
+  padding: 14px 0;
+}
+#index-dialog .course-shortcuts .btn {
+  margin: 0;
+  padding: 9px 2px;
+  font-size: var(--font-size-control);
+}
+.course-index .section-entry {
+  min-height: 52px;
+  padding: 9px 0;
+}
+.section-entry small { color: var(--accent-text, #235ab9); }
+.route-item:not(.panel):last-child {
+  padding-bottom: 0;
+}
+.kana-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  display: grid;
+  place-items: center;
+  font:
+    24px "Hiragino Mincho ProN",
+    "Songti SC",
+    serif;
+  color: var(--accent-text, #3f6bc8);
+  background: var(--accent-soft, #edf4ff);
+}
+.route-item:nth-child(3) .kana-icon {
+  color: var(--positive, #268c7a);
+  background: var(--positive-soft, #e6f7f2);
+}
+.route-item strong {
+  font-size: 15px;
+}
+.route-item small {
+  display: block;
+  color: var(--muted);
+  font-size: var(--font-size-caption);
+}
+.route-item .end {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--gap-md);
+  color: var(--muted-dark, #8a9bad);
+}
+.tiny {
+  font-size: var(--font-size-caption);
+  color: var(--accent-text, #426eb0);
+}
+.daily-phrase h2 {
+  flex: none;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent-text, #3666b6);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.daily-phrase h2::before {
+  content: "“";
+  height: 24px;
+  color: var(--accent-text, #80a7ec);
+  font:
+    bold 34px/1 Georgia,
+    serif;
+}
+.daily-copy {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  overflow-wrap: anywhere;
+}
+.quotejp {
+  font:
+    600 18px/1.6 "Hiragino Mincho ProN",
+    "Songti SC",
+    serif;
+  color: var(--subtle-text, #243e5f);
+}
+.daily-copy p {
+  font-size: 13px;
+  color: var(--muted);
+}
+.progressbar {
+  height: 5px;
+  background: var(--surface-raised, #e5ecf4);
+  border-radius: 5px;
+  overflow: hidden;
+}
+.progressbar i {
+  display: block;
+  height: 100%;
+  background: var(--primary-fill, var(--blue));
+}
+.progresslabel {
+  font-size: 13px;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+footer {
+  border-top: 1px solid var(--line);
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--font-size-caption);
+  color: var(--muted-dark, #718095);
+  padding: 18px 0 24px;
+}

@@ -73,7 +73,6 @@ http
     const isViteBundle = name === "index.html" || /^app\/[\w.-]+$/.test(name);
     if (
       !isViteBundle &&
-      !["style.css"].includes(name) &&
       !/^(assets|data)\/[\w.-]+$/.test(name) &&
       !(
         styles.has(name.split("/")[2]) &&

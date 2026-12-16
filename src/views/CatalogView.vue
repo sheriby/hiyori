@@ -492,3 +492,77 @@ onBeforeUnmount(() => {
     </template>
   </div>
 </template>
+
+<style scoped lang="scss">
+.kanagrid.compound {
+  grid-template-columns: repeat(3, minmax(60px, 1fr));
+}
+
+.kana-ex-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: 999px;
+  background: var(--surface-raised, #eef3fa);
+  border: 1px solid var(--line-dark, #e2e8f2);
+  padding: 2px 4px 2px 12px;
+  min-height: 40px;
+}
+
+.kana-ex-word {
+  font-size: 14px;
+  font-weight: 560;
+  color: var(--ink);
+}
+
+.kana-ex-aud {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--accent-text, #007aff);
+  padding: 0;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -4px -4px -4px 0;
+  }
+
+  &.playing {
+    border-radius: 50%;
+  }
+
+  :deep(.icon) {
+    width: 17px;
+    height: 17px;
+  }
+}
+
+.unitgroup h3 {
+  .unit-title {
+    min-width: 0;
+    line-height: 1.35;
+  }
+
+  .unit-review {
+    flex: none;
+    white-space: nowrap;
+  }
+}
+
+.unit-review {
+  margin-left: auto;
+  font-size: var(--font-size-caption);
+  font-weight: 500;
+}
+
+@media (max-width: 380px) {
+  .unit-review {
+    font-size: 11px;
+  }
+}
+</style>

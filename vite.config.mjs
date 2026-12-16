@@ -24,14 +24,22 @@ export default defineConfig(({ mode }) => {
     resolve: {
       alias: {
         "@": path.resolve(__dirname, "src"),
+        "@assets": path.resolve(__dirname, "assets"),
         "@styles": path.resolve(
           __dirname,
-          isMobile ? "src/styles/mobile.js" : "src/styles/desktop.js",
+          isMobile ? "src/styles/mobile.scss" : "src/styles/desktop.scss",
         ),
         [path.resolve(__dirname, "scripts/sqlite.cjs")]: path.resolve(
           __dirname,
           "mobile/sqlite.js",
         ),
+      },
+    },
+    css: {
+      preprocessorOptions: {
+        scss: {
+          loadPaths: [path.resolve(__dirname, "src/styles")],
+        },
       },
     },
     build: {

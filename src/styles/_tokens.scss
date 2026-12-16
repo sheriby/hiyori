@@ -1,0 +1,15 @@
+// Shared SCSS breakpoints and motion tokens
+
+$bp-xs: 370px;
+$bp-sm: 420px;
+$bp-md: 730px;
+$bp-narrow: 760px;
+$bp-tablet: 900px;
+$bp-wide: 1080px;
+$bp-xl: 1100px;
+
+$bh-short: 680px;
+$bh-compact: 760px;
+$bh-tall: 800px;
+
+$ease-standard: cubic-bezier(0.22, 1, 0.36, 1);

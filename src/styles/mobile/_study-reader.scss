@@ -1,0 +1,356 @@
+#app .scene-lines .dialogline:is(.turn-0, .turn-1) {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: flex-start;
+  gap: 8px;
+  width: fit-content;
+  max-width: 98%;
+  margin: 10px 0;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+#app .scene-lines .dialogline:is(.turn-0, .turn-1):first-child {
+  margin-top: 10px;
+}
+#app .scene-lines .dialogline:is(.turn-0, .turn-1):last-child {
+  margin-bottom: 4px;
+}
+#app .scene-lines .dialogline.same-speaker {
+  margin-top: -5px;
+}
+#app .scene-lines .dialogline.same-speaker .chat-avatar img {
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+#app .scene-lines .dialogline.same-speaker .chat-avatar.playing img {
+  opacity: 1;
+}
+#app .scene-lines .dialogline.turn-1 {
+  flex-direction: row;
+  margin-left: auto;
+}
+#app .scene-lines .dialogline:is(.turn-0, .turn-1) > div {
+  position: relative;
+  min-width: 0;
+  padding: 8px 11px;
+  border-radius: 14px;
+  background: var(--surface-raised, #f2f2f7);
+}
+#app .scene-lines .dialogline.turn-1 > div {
+  background: var(--accent-soft, #e7f2ff);
+}
+/* Keep the tail level with the avatar even when translations expand. */
+#app .scene-lines .dialogline:is(.turn-0, .turn-1) > div::before,
+#app .scene-lines .dialogline.current:is(.turn-0, .turn-1) > div::after {
+  content: "";
+  position: absolute;
+  top: 14px;
+  left: -7px;
+  width: 8px;
+  height: 16px;
+  background: inherit;
+  clip-path: path("M8 0 Q7 4 1 7 Q-1 8 1 9 Q7 12 8 16 Z");
+  pointer-events: none;
+}
+#app .scene-lines .dialogline.turn-1 > div::before,
+#app .scene-lines .dialogline.turn-1.current > div::after {
+  left: auto;
+  right: -7px;
+  transform: scaleX(-1);
+}
+#app .scene-lines .dialogline.selected > div {
+  box-shadow: inset 0 0 0 1px #007aff;
+}
+#app .scene-lines .dialogline.current:is(.turn-0, .turn-1) > div {
+  box-shadow: inset 0 0 0 2px #007aff;
+}
+/* Continue the outline around the tail without a seam at its base. */
+#app .scene-lines .dialogline.current:is(.turn-0, .turn-1) > div::before {
+  background: var(--primary-fill);
+}
+#app .scene-lines .dialogline.current:is(.turn-0, .turn-1) > div::after {
+  width: 10px;
+  clip-path: path("M10 0 H9 Q8 5 3 8 Q8 11 9 16 H10 Z");
+}
+#app .scene-lines .dialogline .chat-avatar {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  margin: 0;
+  background: none;
+  border-radius: 50%;
+}
+#app .chat-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+  pointer-events: none;
+}
+#app .chat-avatar.playing img {
+  box-shadow: inset 0 0 0 2px var(--surface, white);
+  outline: 2px solid #007aff;
+  outline-offset: -2px;
+}
+#app .dialogline .speaker {
+  color: var(--muted-dark, #6b6b73);
+  font-size: 13px;
+  padding: 0;
+  background: none;
+  border: 0;
+  min-width: 0;
+}
+#app .scene-lines .dialogline.turn-read .linkbtn {
+  width: 26px;
+  height: 26px;
+  color: var(--accent-text, #007aff);
+}
+#app .scene-lines .dialogline .jp {
+  color: var(--text-dark, #171719);
+  font-size: 15.5px;
+  line-height: 1.65;
+}
+#app .story-foot {
+  flex: none;
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin-top: auto;
+  background: var(--surface, white);
+  padding: 9px 0 0;
+  border-top: 1px solid var(--line-dark, #ececf1);
+}
+#app .reader-tools button {
+  background: none;
+  color: var(--accent-text, #007aff);
+  font-size: var(--font-size-control);
+  padding: 6px;
+}
+#app:has(.study-bar) .reader-tools button:not(.touch-gloss) {
+  display: none;
+}
+#app .story-foot .phone-next {
+  margin-left: auto;
+  color: var(--accent-text, #007aff);
+  background: var(--accent-soft, #eff6ff);
+}
+#app .phone-next .icon {
+  stroke-width: 2.6;
+}
+#app .story-panel:has(.phone-next, [data-do^="story:"]) .read-controls {
+  display: contents;
+}
+#app .story-panel:has(.phone-next, [data-do^="story:"]) .story-head .read-switches {
+  margin: 0 0 0 auto;
+  flex: none;
+  gap: 6px;
+}
+#app .story-head .btn[data-do^="story-slow"] {
+  display: none;
+}
+#app .story-head .btn[data-do^="story:"] {
+  font-size: 0;
+  flex: none;
+  padding: 0;
+  width: 40px;
+  height: 40px;
+  gap: 0;
+  background: var(--primary-fill);
+  color: white;
+  border-radius: 50%;
+}
+#app .reading-desk .glossary,
+#app .reading-desk .detail-pane {
+  border: 1px solid var(--line-dark, #eee);
+}
+@media (max-width: 820px) {
+  #app .reading-desk .detail-pane {
+    inset: 0 0 50px;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    padding: 4px 0 16px;
+    background: var(--surface, white);
+  }
+  #app .detail-pane .book-title {
+    padding: 0 2px 10px;
+    border-bottom: 1px solid var(--line-dark, #ececf1);
+    margin-bottom: 6px;
+  }
+  #app .detail-pane .detail-close {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 32px;
+    height: 32px;
+    margin: 0;
+    padding: 0;
+    border-radius: 50%;
+    background: var(--surface-raised, #f2f2f7);
+    color: var(--subtle-text, #4a5568);
+  }
+  #app .detail-pane .detail-close::after {
+    content: "";
+    position: absolute;
+    inset: -6px;
+  }
+  #app .detail-pane .detail-close-text {
+    display: none;
+  }
+  #app .detail-pane .detail-close-icon {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    background: none;
+    color: inherit;
+  }
+  #app .detail-pane .detail-close-icon .icon {
+    width: 15px;
+    height: 15px;
+    display: block;
+    color: currentColor;
+  }
+}
+#app .listening .player-space {
+  display: block;
+  padding: 0;
+  overflow: auto;
+}
+#app .ear {
+  display: flex;
+  flex-direction: column;
+  max-height: none;
+  gap: clamp(14px, 2.6svh, 24px);
+  padding: 4px 6px 14px;
+  overflow: visible;
+}
+#app .album {
+  width: min(100%, 37svh);
+  aspect-ratio: 1;
+  margin: 0 auto 10px;
+  flex: none;
+  border-radius: 23px;
+  background: url("@assets/coast.jpg") 83% center/cover;
+  box-shadow: 0 12px 22px #2834532e;
+}
+#app
+  .ear:has(
+    .ear-line:not(:empty),
+    .dictate:not([hidden]),
+    .loop-settings:not([hidden])
+  )
+  .album {
+  display: none;
+}
+#app .ear-heading {
+  gap: var(--gap-sm);
+  justify-content: start;
+}
+#app .ear-heading h2 {
+  font-size: 24px;
+  line-height: 1.4;
+  margin-right: auto;
+}
+#app .ear-heading .phone-next {
+  height: 32px;
+  width: 32px;
+}
+#app .ear-heading .phone-next.ear-next {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  height: 34px;
+  padding: 0 9px 0 12px;
+  gap: 3px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent-text, #007aff);
+  background: var(--accent-soft, #eff6ff);
+  white-space: nowrap;
+}
+#app .ear-heading .phone-next.ear-next::after {
+  content: "";
+  position: absolute;
+  inset: -5px 0;
+}
+#app .ear-heading .linkbtn {
+  position: relative;
+  color: var(--accent-text, #007aff);
+}
+#app .ear-heading .linkbtn::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+#app .segments {
+  margin: 0;
+}
+#app .transport {
+  margin: 0;
+  gap: 30px;
+}
+#app .transport button {
+  background: none;
+  color: var(--text-dark, #121214);
+  box-shadow: none;
+}
+#app .transport button .icon {
+  width: 31px;
+  height: 31px;
+  stroke-width: 2.7;
+}
+#app .transport [data-do="hear"] {
+  background: #111113;
+  color: white;
+  width: 66px;
+  height: 66px;
+}
+:root[data-theme="dark"] #app .transport [data-do="hear"] {
+  background: #f5f5f7;
+  color: #111113;
+}
+#app .ear-controls {
+  display: flex;
+  justify-content: space-evenly;
+  gap: var(--gap-xs);
+}
+#app .ear-controls button {
+  margin: 0;
+  font-size: 15px;
+  padding: 9px 14px;
+  background: var(--surface-raised, #f3f3f7);
+  color: var(--text-dark, #36363d);
+  border-radius: 22px;
+}
+#app .ear-controls button[aria-pressed="true"] {
+  color: var(--accent-text, #007aff);
+  background: var(--accent-soft, #eaf4ff);
+}
+#app:has(.study-bar) .ear-controls button:nth-child(n + 5) {
+  display: none;
+}
+#app:has(.study-bar) .screen-listen {
+  display: none;
+}
+#app .album.illustrated {
+  background-image: url("@assets/study.jpg");
+  background-size: 200% 200%;
+  box-shadow: 0 8px 30px #24335b14;
+}
+#app .ear-line .hint {
+  font-weight: 400;
+  color: var(--text-dark, #535e71);
+  margin-top: 8px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #app .ear-line > div {
+    animation: arrive 200ms ease-out;
+  }
+}

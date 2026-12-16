@@ -1,0 +1,131 @@
+header {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--surface, #fff);
+  border-bottom: 1px solid var(--line-dark, #e9eef2);
+}
+.bar,
+.brand,
+.account,
+nav,
+.navlink,
+.level,
+.titleline,
+.meta,
+.actions,
+.minor,
+.tag,
+.row,
+.eyebrow,
+.tabbar,
+.panel-head,
+.searchbox,
+.btn,
+.progresslabel {
+  display: flex;
+  align-items: center;
+}
+.bar {
+  height: 68px;
+  justify-content: space-between;
+}
+.brand {
+  gap: var(--gap-sm);
+  flex: none;
+  font-size: 22px;
+}
+.logo {
+  width: 40px;
+  height: 40px;
+}
+.wordmark {
+  width: 3.75em;
+  height: auto;
+}
+nav {
+  gap: var(--gap-xs);
+}
+.icon {
+  width: 19px;
+  height: 19px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+.navlink {
+  gap: 7px;
+  height: 38px;
+  padding: 0 clamp(8px, 1vw, 16px);
+  border-radius: var(--border-radius-control);
+  color: var(--subtle-text, #536580);
+  font-weight: 550;
+  font-size: var(--font-size-control);
+  white-space: nowrap;
+}
+.navlink:hover {
+  background: var(--surface-raised, #f5f8fd);
+}
+.navlink.active {
+  background: var(--accent-soft, #eaf2ff);
+  color: var(--accent-text, #2962cf);
+  font-weight: 650;
+}
+.account {
+  gap: var(--gap-sm);
+}
+.profile {
+  display: grid;
+  place-items: center;
+  width: 37px;
+  height: 37px;
+  border-radius: 50%;
+  background: var(--accent-soft, #e6effe);
+  color: var(--accent-text, #386cb6);
+  font:
+    21px "Hiragino Mincho ProN",
+    serif;
+}
+main {
+  min-height: 80vh;
+  padding: 30px 0 44px;
+}
+.titleline,
+.panel-head,
+.progresslabel {
+  justify-content: space-between;
+  gap: 10px;
+}
+.titleline {
+  margin-bottom: 18px;
+}
+.titleline h1 {
+  font-size: 28px;
+  line-height: 1.4;
+  font-weight: 720;
+  letter-spacing: 0.4px;
+}
+.heading {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.en {
+  font-size: 11px;
+  letter-spacing: 1px;
+  color: var(--muted-dark, #6d8196);
+}
+.heading > .en {
+  display: none;
+}
+.minor {
+  gap: var(--gap-sm);
+  color: var(--muted);
+  font-size: var(--font-size-control);
+}
+.minor .icon {
+  width: 17px;
+}

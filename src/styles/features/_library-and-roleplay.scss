@@ -1,0 +1,125 @@
+.library-bar,
+.library-tools,
+.daily-drill,
+.saved-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.library-bar,
+.saved-tools {
+  justify-content: space-between;
+}
+.library-bar .tabbar,
+.library-bar .filters,
+.library-tools .scopes {
+  margin: 0;
+}
+.library-tools {
+  margin: 18px 0;
+}
+.library-tools .searchbox,
+.daily-drill .actions {
+  margin-left: auto;
+}
+.library-tools .btn {
+  min-height: 37px;
+  padding: 6px 15px;
+}
+.library-bar + .panel {
+  margin-top: 18px;
+}
+.daily-drill h2 {
+  font-size: 19px;
+}
+.drill-grid .tile {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-md);
+  font-weight: 600;
+  padding: 22px;
+}
+.drill-grid .icon:first-child {
+  color: var(--blue);
+}
+.drill-grid .icon:last-child {
+  margin-left: auto;
+  color: var(--muted-dark, #8496ad);
+  width: 16px;
+}
+.saved-tools:has(+ .listrow) {
+  margin-bottom: 12px;
+}
+
+.library-tools .count,
+.saved-tools .count,
+.daily-drill .count {
+  font: 13px var(--sans);
+}
+
+/* Reading and role-play sections have a single focused example. */
+.application .examples {
+  align-self: start;
+  max-height: 100%;
+  overflow: auto;
+}
+.application .example-deck article:last-child {
+  border: none;
+}
+.application .rule > p,
+.application .example-deck {
+  margin-top: 14px;
+}
+.chunked {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chunked > span {
+  background: var(--accent-soft, #edf4ff);
+  color: var(--accent-text, #265794);
+  border-radius: 8px;
+  padding: 1px 8px;
+}
+.study .role-play {
+  max-width: 640px;
+  padding: clamp(18px, 4vh, 36px);
+}
+.role-play .scene-reply > p {
+  margin-top: 14px;
+  color: var(--muted);
+}
+.role-play .scene-reply p[lang="ja"] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--gap-sm);
+  margin-block: 18px;
+  font-size: 20px;
+  line-height: 1.9;
+  color: var(--ink);
+}
+.role-play summary {
+  cursor: pointer;
+  color: var(--accent-text, #265794);
+}
+.role-play .actions {
+  justify-content: center;
+}
+
+.saved-tools + .empty img {
+  display: block;
+  margin-inline: auto;
+  object-fit: contain;
+}
+.desktop .saved-tools + .empty img {
+  margin-bottom: var(--gap-md);
+}
+
+.catalog-page {
+  grid-column: 1 / -1;
+  display: inherit;
+  grid-template-columns: inherit;
+  gap: inherit;
+}

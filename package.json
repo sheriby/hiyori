@@ -18,23 +18,27 @@
     "test:mobile": "node tests/mobile-ui.cjs && node tests/progress-ui.cjs --mobile && node tests/theme-ui.cjs --mobile && node tests/drill-ui.cjs --mobile && node tests/appearance.cjs --mobile && node tests/study-ui.cjs --mobile && node tests/n5-study-ui.cjs --mobile && node tests/n5-reader-switch.cjs",
     "voicevox:setup": "bash scripts/setup-voicevox.sh",
     "build:core": "node scripts/build-core.cjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "vue-tsc --noEmit"
   },
   "dependencies": {
     "@capacitor/android": "^8.7.1",
     "@capacitor/app": "^8.1.2",
     "@capacitor/core": "^8.7.1",
     "@capacitor/local-notifications": "^8.3.1",
+    "pinia": "^4.1.0",
     "sql.js": "^1.17.0",
-    "vue": "^3.5.47"
+    "vue": "^3.5.47",
+    "vue-router": "^5.7.1"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.7.1",
     "@vitejs/plugin-vue": "^6.1.1",
     "esbuild": "^0.28.2",
     "playwright": "1.66.0",
+    "sass-embedded": "^1.109.0",
     "typescript": "5.9.3",
-    "vite": "^8.4.4"
+    "vite": "^8.4.4",
+    "vue-tsc": "^3.4.2"
   },
   "browser": {
     "./scripts/sqlite.cjs": "./mobile/sqlite.js"

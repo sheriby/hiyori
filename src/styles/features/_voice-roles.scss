@@ -1,0 +1,261 @@
+/* Voice audition and role assignment */
+#voice-form {
+  display: flex;
+  flex-direction: column;
+  height: min(610px, 92dvh, 100dvh - 40px);
+  min-height: 450px;
+  gap: 14px;
+  padding: 22px;
+}
+#voice-form .voice-title,
+#voice-form .volume-row {
+  margin: 0;
+}
+#voice-form .voice-title > div {
+  display: flex;
+  align-items: baseline;
+  gap: var(--gap-md);
+  flex-direction: row-reverse;
+}
+.voice-roles,
+.voice-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.voice-roles button {
+  text-align: left;
+  display: grid;
+  padding: 10px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface-raised, #f8fafc);
+  color: var(--muted);
+}
+.voice-roles button[aria-pressed="true"] {
+  background: var(--accent-soft, #edf5ff);
+  color: var(--accent-text, #2155b1);
+  border-color: #88b0f7;
+}
+.voice-roles button[aria-pressed="true"] small:before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  background: #316bdb;
+  border-radius: 50%;
+  margin-right: 6px;
+}
+.voice-roles strong {
+  color: var(--ink);
+  font-size: 15px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.voice-roles button > span {
+  font-size: var(--font-size-caption);
+}
+.voice-tools,
+.voice-grid section > div,
+.voice-tones button {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-sm);
+}
+.voice-tools {
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 13px;
+}
+.voice-tools button {
+  color: var(--blue);
+  font-size: var(--font-size-control);
+}
+.voice-grid,
+.voice-options {
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-dark, #cad8ec) transparent;
+  padding: 3px 8px 3px 3px;
+}
+.voice-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+}
+.voice-grid section:first-child {
+  grid-column: 1/-1;
+}
+.voice-grid[hidden] {
+  display: none;
+}
+.voice-grid section {
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+}
+.voice-grid section:has(.playing) {
+  border-color: #a3c2fa;
+}
+.voice-grid section > div:first-child {
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.voice-grid [data-use] {
+  color: var(--blue);
+  font-size: 13px;
+  white-space: nowrap;
+  padding: 4px 8px;
+}
+.voice-grid [data-use]:disabled {
+  background: var(--positive-soft, #e3f7f2);
+  border-radius: 8px;
+  color: var(--positive, #067761);
+  opacity: 1;
+}
+.voice-tones {
+  flex-wrap: wrap;
+}
+.voice-tones button {
+  color: var(--subtle-text, #526884);
+  font-size: 13px;
+  background: var(--surface-raised, #f4f7fb);
+  border-radius: 20px;
+  padding: 6px 11px;
+  gap: 5px;
+}
+.voice-tones i {
+  display: flex;
+  align-items: center;
+  height: 14px;
+  width: 14px;
+  font-style: normal;
+}
+.voice-tones .icon {
+  width: 13px;
+  height: 13px;
+}
+.voice-tones button:hover,
+.voice-tones button.chosen {
+  background: var(--accent-soft, #eaf3ff);
+  color: var(--accent-text, #235cbf);
+}
+.voice-tones button.playing {
+  color: white;
+  background: var(--primary-fill, var(--blue));
+}
+#voice-form .voice-actions {
+  padding-top: 12px;
+}
+@media (max-width: 640px) {
+  #voice-form {
+    padding: 14px;
+    gap: 10px;
+  }
+  .voice-grid {
+    grid-template-columns: minmax(0, 1fr);
+    padding-right: 3px;
+  }
+  .voice-roles {
+    gap: 5px;
+  }
+  .voice-roles button {
+    padding: 8px 6px;
+  }
+  .voice-roles strong {
+    font-size: var(--font-size-caption);
+  }
+  .voice-tools {
+    gap: 6px;
+  }
+  .voice-grid section {
+    padding: 8px 10px;
+  }
+  .voice-grid section:not(:first-child) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .voice-grid section:not(:first-child) > div:first-child {
+    margin: 0;
+    flex: 1;
+  }
+  .voice-tools button {
+    flex: none;
+  }
+}
+@media (max-height: 620px) {
+  #voice-form {
+    gap: 7px;
+    padding-block: 10px;
+  }
+  .voice-roles button {
+    padding-block: 4px;
+  }
+  #voice-form .voice-actions {
+    padding-top: 5px;
+  }
+}
+html:has(#voice-dialog[open]) {
+  overflow: hidden;
+}
+@media (max-height: 490px) and (min-width: 640px) {
+  #voice-form {
+    display: grid;
+    grid-template-columns: minmax(205px, 35%) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    min-height: 305px;
+    padding: 10px 16px;
+    column-gap: 16px;
+  }
+  #voice-form .voice-title span {
+    display: none;
+  }
+  #voice-form .voice-title h2 {
+    font-size: var(--font-size-heading);
+  }
+  .voice-tools {
+    grid-area: 1/2;
+  }
+  .voice-roles {
+    grid-area: 2/1;
+    grid-template-columns: 1fr;
+    gap: var(--gap-xs);
+    overflow: auto;
+  }
+  .voice-roles button {
+    display: flex;
+    align-items: center;
+    gap: var(--gap-sm);
+    padding: 4px 8px;
+    min-width: 0;
+  }
+  .voice-roles small,
+  .voice-roles button > span {
+    flex: none;
+  }
+  .voice-roles strong {
+    font-size: 13px;
+  }
+  .voice-grid,
+  .voice-options {
+    grid-area: 2/2/5/3;
+    grid-template-columns: 1fr;
+  }
+  #voice-form .volume-row {
+    grid-area: 3/1;
+  }
+  #voice-form .voice-actions {
+    grid-area: 4/1;
+  }
+  #voice-form .voice-actions button {
+    font-size: 13px;
+    padding: 6px;
+  }
+}
+.voice-roles button:focus-visible {
+  outline-offset: -2px;
+}

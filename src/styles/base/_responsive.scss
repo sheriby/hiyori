@@ -1,0 +1,282 @@
+@use "../mixins" as *;
+
+@include below($bp-wide) {
+  .wrap {
+    width: 93%;
+  }
+  nav {
+    gap: 0;
+  }
+  .modules {
+    gap: var(--gap-md);
+  }
+  .module {
+    padding: 17px;
+    min-height: 138px;
+  }
+  .module h3 {
+    font-size: 17px;
+  }
+  .module p {
+    font-size: var(--font-size-caption);
+  }
+  .stationery {
+    right: 2%;
+    width: 39%;
+    top: 63%;
+  }
+}
+@include below($bp-tablet) {
+  .navlink {
+    font-size: 13px;
+    gap: 6px;
+  }
+  .account {
+    gap: 7px;
+  }
+  .bar {
+    height: 68px;
+  }
+  .modules {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .stationery {
+    width: 104px;
+    right: 7%;
+    top: 50%;
+  }
+  .catalog {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .hero {
+    background-position: 55% center;
+  }
+  .panel {
+    padding: 19px;
+  }
+}
+@include below($bp-md) {
+  .wrap {
+    width: 92%;
+  }
+  .bar {
+    height: auto;
+    flex-wrap: wrap;
+  }
+  .brand {
+    font-size: 20px;
+    margin: 12px 0;
+  }
+  .brand .logo {
+    width: 35px;
+    height: 35px;
+  }
+  .level {
+    font-size: var(--font-size-caption);
+  }
+  .profile {
+    width: 32px;
+    height: 32px;
+  }
+  .account {
+    gap: var(--gap-md);
+  }
+  nav {
+    order: 3;
+    width: 100%;
+    height: 44px;
+    justify-content: space-between;
+    gap: var(--gap-xs);
+  }
+  .navlink {
+    font-size: var(--font-size-caption);
+    gap: 5px;
+  }
+  .navlink .icon {
+    width: 15px;
+  }
+  .titleline h1 {
+    font-size: 23px;
+  }
+  .titleline {
+    margin-bottom: 14px;
+  }
+  main {
+    padding-top: 21px;
+  }
+  .minor {
+    font-size: var(--font-size-caption);
+  }
+  .hero {
+    border-radius: 18px;
+    min-height: 256px;
+    background-position: 57% center;
+  }
+  .hero:before {
+    content: "";
+    inset: 0;
+    position: absolute;
+    z-index: -1;
+    background: linear-gradient(
+      90deg,
+      var(--cover-start, #f7fbffeb),
+      var(--cover-mid, #f4faffc4) 29%,
+      #f7fbff29 63%,
+      transparent
+    );
+  }
+  .hero-copy {
+    padding: 23px 18px;
+  }
+  .hero h1 {
+    font-size: clamp(31px, 8vw, 43px);
+    letter-spacing: 0;
+    margin-top: 12px;
+  }
+  .hero-sub {
+    font-size: 15px;
+  }
+  .hero .tag,
+  .meta {
+    font-size: var(--font-size-caption);
+  }
+  .hero .btn {
+    font-size: var(--font-size-control);
+    padding: 8px 16px;
+    min-height: 41px;
+  }
+  .hero .round {
+    width: 41px;
+    height: 41px;
+  }
+  .hero .wavebox {
+    padding: 7px 10px;
+    right: 12px;
+    bottom: 12px;
+    font-size: 10px;
+  }
+  .wave {
+    gap: 1px;
+  }
+  .wave i {
+    width: 1.5px;
+  }
+  section.block {
+    margin-top: 22px;
+  }
+  .panel-head h2 {
+    font-size: var(--font-size-heading);
+  }
+  .section-link {
+    font-size: var(--font-size-caption);
+  }
+  .module {
+    min-height: 133px;
+    padding: 15px;
+  }
+  .module p {
+    margin: 2px 0 27px;
+    font-size: 11px;
+  }
+  .stationery {
+    top: auto;
+    transform: none;
+    bottom: 4px;
+    right: 5px;
+    width: 43%;
+    max-width: 80px;
+  }
+  .panel {
+    padding: 16px;
+  }
+  .tiny {
+    font-size: 11px;
+  }
+  .route-item .end {
+    gap: var(--gap-xs);
+  }
+  .route-item {
+    gap: 10px;
+  }
+  .catalog {
+    gap: 10px;
+  }
+  .tile {
+    padding: 13px;
+    overflow-wrap: anywhere;
+  }
+  .tile h3 {
+    font-size: var(--font-size-body);
+  }
+  .tile small {
+    font-size: var(--font-size-caption);
+  }
+  .listrow {
+    gap: 6px;
+  }
+  .listrow .gloss {
+    font-size: var(--font-size-caption);
+  }
+  .searchbox input {
+    width: 130px;
+  }
+  .kanacell {
+    padding: 6px 2px;
+  }
+  .quiz-stem {
+    font-size: 20px;
+  }
+  .btn {
+    font-size: 13px;
+    padding: 9px 13px;
+  }
+  .tab {
+    padding: 7px 10px;
+  }
+  .heading {
+    gap: 3px;
+  }
+  .reader .actions {
+    gap: var(--gap-sm);
+  }
+  .kanagrid.compound .kanacell {
+    font-size: 21px;
+  }
+}
+@include below($bp-xs) {
+  .navlink {
+    font-size: 11px;
+    gap: 3px;
+  }
+  .navlink .icon {
+    width: 13px;
+  }
+  .hero .wave {
+    display: none;
+  }
+  .hero .actions {
+    gap: 6px;
+  }
+  .module h3 {
+    font-size: var(--font-size-body);
+  }
+  .module {
+    padding: 12px;
+  }
+  .route-item small {
+    font-size: 11px;
+  }
+  .kana-icon {
+    width: 36px;
+    height: 36px;
+  }
+  .hero-copy {
+    padding: 20px 14px;
+  }
+}
+@include reduced-motion {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

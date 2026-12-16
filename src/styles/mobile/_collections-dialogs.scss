@@ -1,0 +1,316 @@
+#app .library-bar > .section-link {
+  margin-top: 10px;
+}
+#app .library-bar .filters {
+  margin: 0;
+}
+#app .panel .library-bar .btn {
+  padding: 8px 12px;
+}
+body
+  :is(
+    #downloads,
+    #voice-dialog,
+    #stage-dialog,
+    #index-dialog,
+    #study-dialog,
+    #lex-dialog
+  ) {
+  margin: auto auto 0;
+  inset: auto 0 0;
+  border-radius: 26px 26px 0 0;
+  border: 0;
+  width: min(100%, 620px);
+  max-width: none;
+  max-height: 92dvh;
+  box-shadow: none;
+}
+body #downloads,
+body #stage-dialog {
+  background: var(--surface-raised, #f2f2f7);
+}
+#downloads .packages {
+  border-radius: 18px;
+  background: var(--surface, white);
+  padding: 0 14px;
+}
+#downloads .pair input {
+  background: var(--surface, white);
+  border: 0;
+  font-size: 15px;
+}
+#downloads .packages > div {
+  font-size: 15px;
+}
+#downloads .packages .btn,
+#downloads #reminder button {
+  color: var(--accent-text, #007aff);
+  background: var(--accent-soft, #edf5ff);
+  border: 0;
+  border-radius: 20px;
+}
+#downloads .packages .btn:disabled {
+  background: none;
+  color: var(--muted-dark, #707078);
+}
+body .voice-title h2 {
+  font-size: 20px;
+  letter-spacing: 0;
+}
+body .voice-title > div > span {
+  display: none;
+}
+body .voice-close,
+#lex-dialog .lex-close {
+  position: relative;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ink, #171719) 8%, transparent);
+  color: var(--muted-dark, #64646d);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  line-height: 0;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+}
+body .voice-close::after,
+#lex-dialog .lex-close::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+body .voice-close .icon,
+#lex-dialog .lex-close .icon {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.3;
+}
+#lex-dialog .lex {
+  border: 0;
+}
+#lex-dialog .lex-row[data-id] {
+  border-radius: 14px;
+}
+body .voice-roles button {
+  border-radius: 16px;
+  border: none;
+  background: var(--surface-raised, #f3f3f7);
+}
+body .voice-roles button[aria-pressed="true"] {
+  background: var(--accent-soft, #eaf4ff);
+}
+body #voice-form .btn {
+  border-radius: var(--border-radius-pill);
+  box-shadow: none;
+}
+body #toast {
+  border-radius: var(--border-radius-pill);
+  bottom: 94px;
+  z-index: 40;
+  white-space: normal;
+  text-align: center;
+  max-width: calc(100vw - 32px);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.22);
+}
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open] {
+    animation: sheet-in 0.22s ease-out;
+  }
+  @keyframes sheet-in {
+    from {
+      transform: translateY(24px);
+      opacity: 0.5;
+    }
+    to {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  }
+}
+#app #results .catalog a.tile:has(.lesson-number) {
+  grid-template-columns: 42px minmax(0, 1fr);
+  gap: 3px 14px;
+  padding: 14px 0;
+  min-height: 74px;
+}
+#app #results .catalog a.tile .chip:has(.lesson-number) {
+  width: auto;
+  padding: 0;
+  background: transparent;
+}
+.lesson-number {
+  width: 42px;
+  display: grid;
+  position: relative;
+  place-content: center;
+  height: 42px;
+  border-radius: 13px;
+  color: var(--accent-text, #1572df);
+  background: var(--accent-soft, #edf5ff);
+  font:
+    600 17px/1.1 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+:is(#results, .saved-tools ~ .listrow) .level-tag {
+  display: inline-block;
+  margin-left: 7px;
+  vertical-align: middle;
+  font: 600 11px/18px system-ui;
+  padding: 0 6px;
+  border-radius: 6px;
+  color: var(--subtle-text, #43669a);
+  background: var(--surface-raised, #edf3fc);
+}
+.lesson-number .icon {
+  position: absolute;
+  right: -4px;
+  bottom: -3px;
+  width: 17px;
+  height: 17px;
+  padding: 2px;
+  border: 1px solid var(--surface, white);
+  border-radius: 50%;
+  background: #23b573;
+  color: white;
+  stroke-width: 3;
+}
+.practice-review {
+  grid-column: 1/-1;
+  margin-top: 14px;
+  background: var(--surface-raised, #f5f6fa);
+  border-radius: var(--border-radius-action);
+  padding: 0 15px;
+}
+#app .practice-review a {
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  font-size: var(--font-size-body);
+  color: var(--ink);
+  font-weight: 500;
+}
+#app .practice-review a + a {
+  border-top: 1px solid var(--line-dark, #e6e6ec);
+}
+.practice-review b {
+  background: var(--surface-raised, #e9edf6);
+  text-align: center;
+  min-width: 24px;
+  padding: 3px 7px;
+  border-radius: 14px;
+  margin-left: auto;
+  font-size: 15px;
+  font-weight: 550;
+  color: var(--subtle-text, #516582);
+  font-variant-numeric: tabular-nums;
+}
+.practice-review .icon:first-child {
+  color: var(--accent-text, #007aff);
+  width: 21px;
+  height: 21px;
+}
+.practice-review .icon:last-child {
+  color: var(--disclosure, #bdbdc4);
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.5;
+}
+
+/* Search and entry share the same surface, including the in-lesson sheet. */
+#app > .lex {
+  min-height: 0;
+  height: calc(100dvh - 162px);
+  background: transparent;
+  border-radius: 0;
+  border: 0;
+}
+#app > .lex .lex-top {
+  padding: 4px 2px 12px;
+}
+#app > .lex .lex-top label,
+#app > .lex .lex-picks button {
+  background: var(--surface, white);
+}
+#app > .lex :is(.lex-list, .lex-detail) {
+  padding-inline: 2px;
+}
+body:has(#app > .lex input:focus) #nav {
+  display: none;
+}
+#app > .lex:focus-within:has(input:focus) {
+  height: calc(100dvh - 76px);
+}
+.lex[data-view] .lex-grid {
+  display: block;
+  overflow: auto;
+}
+.lex[data-view] :is(.lex-list, .lex-detail) {
+  padding: 12px 14px;
+  border: none;
+  overflow: visible;
+  max-height: none;
+}
+.lex[data-view] .lex-top {
+  padding: 12px;
+  gap: 10px;
+}
+.lex[data-view] .lex-top label {
+  padding: 9px 10px;
+}
+.lex[data-view] .lex-top small,
+.lex[data-view="list"] .lex-detail,
+.lex[data-view="detail"] .lex-list,
+.lex:not([data-view="detail"]) [data-lex="results"] {
+  display: none;
+}
+.lex[data-view="detail"] [data-lex="results"] {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  line-height: 0;
+  color: var(--accent-text, #007aff);
+  flex-shrink: 0;
+}
+.lex[data-view] [data-lex="results"] .icon {
+  width: 20px;
+  height: 20px;
+  stroke-width: 2.4;
+  transform: rotate(180deg);
+  pointer-events: none;
+}
+.lex[data-view] .lex-row {
+  padding: 12px 8px;
+}
+.lex[data-view] .lex-title {
+  flex-wrap: wrap;
+}
+.lex[data-view] .lex-controls {
+  white-space: nowrap;
+}
+#lex-dialog .lex[data-view] .lex-grid,
+#lex-dialog .lex[data-view="list"] .lex-list:has(.lex-row[data-id]) {
+  display: block;
+}
+#lex-dialog .lex[data-view="detail"] .lex-list:has(.lex-row[data-id]) {
+  display: none;
+}
+#lex-dialog .lex[data-view] .lex-list {
+  max-height: none;
+}
+#lex-dialog .lex[data-view] .lex-row[data-id] {
+  width: 100%;
+  padding: 12px 4px;
+}
+#lex-dialog .lex[data-view] .lex-row[data-id] > span {
+  display: block;
+}

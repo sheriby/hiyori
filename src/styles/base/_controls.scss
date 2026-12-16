@@ -1,0 +1,141 @@
+.hero {
+  position: relative;
+  isolation: isolate;
+  min-height: clamp(285px, 25vw, 345px);
+  display: flex;
+  align-items: center;
+  border-radius: var(--border-radius-pill);
+  background: var(--accent-soft, #ecf6ff) url("@assets/coast.jpg") center 54% / cover;
+  overflow: hidden;
+  box-shadow: inset 0 0 0 1px #3b86af12;
+}
+.hero-copy {
+  padding: 30px 4%;
+  color: var(--subtle-text, #172f4d);
+}
+.eyebrow .tag {
+  gap: 7px;
+  color: var(--accent-text, #2859a0);
+  font-size: var(--font-size-control);
+  font-weight: 600;
+}
+.hero h1 {
+  font:
+    700 clamp(39px, 4.5vw, 62px)/1.32 "Hiragino Mincho ProN",
+    "Songti SC",
+    "Noto Serif JP",
+    serif;
+  letter-spacing: 2px;
+  margin: 12px 0 0;
+}
+.hero-sub {
+  font-size: 17px;
+  letter-spacing: 2px;
+  color: var(--subtle-text, #375673);
+  margin-top: 1px;
+}
+.meta {
+  gap: 10px;
+  font-size: 13px;
+  color: var(--subtle-text, #4f6880);
+  margin: 8px 0 24px;
+}
+.meta span + span:before {
+  content: "·";
+  margin-right: 10px;
+}
+.actions {
+  gap: 11px;
+  flex-wrap: wrap;
+}
+.btn,
+.round {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--subtle-text, #384f6a);
+  gap: 9px;
+  border: 1px solid var(--line-dark, #dce4ee);
+  background: var(--surface, #fff);
+  border-radius: var(--border-radius-control);
+  font-weight: 600;
+  font-size: var(--font-size-control);
+  min-height: 43px;
+  padding: 10px 18px;
+}
+.round {
+  width: 43px;
+  padding: 0;
+}
+.btn.primary {
+  border-color: transparent;
+  color: white;
+  background: var(--primary-fill);
+  box-shadow: none;
+}
+.btn.primary:hover {
+  background: var(--primary-hover);
+}
+.btn:not(.primary):hover,
+.round:hover,
+.tab:hover,
+.option:not([aria-disabled]):hover {
+  border-color: #90b4eb;
+  background: var(--surface-raised, #f4f8ff);
+}
+.hero .btn {
+  min-height: 46px;
+  padding-inline: 23px;
+  border-radius: var(--border-radius-pill);
+  font-size: 15px;
+}
+.hero .round {
+  height: 46px;
+  width: 46px;
+  border-radius: 50%;
+  background: var(--floating, #ffffffc9);
+  border-color: var(--line-dark, #cddfea);
+}
+.round.on,
+.linkbtn.on {
+  color: var(--accent-text, #2968ca);
+}
+.round.on .icon {
+  fill: var(--muted-dark, #b7d0fd);
+}
+.hero .wavebox {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  position: absolute;
+  right: 20px;
+  bottom: 18px;
+  padding: 8px 14px;
+  border-radius: 30px;
+  background: var(--floating, #ffffffe6);
+  color: var(--subtle-text, #324b68);
+  font: 12px var(--mono);
+  backdrop-filter: blur(9px);
+}
+.wave {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 17px;
+}
+.wave i {
+  width: 2px;
+  background: #4975b3;
+  border-radius: 2px;
+}
+.wavebox.playing .wave i {
+  animation: pulse 0.55s infinite alternate;
+}
+.wavebox.playing i:nth-child(even) {
+  animation-delay: 0.24s;
+}
+@keyframes pulse {
+  to {
+    transform: scaleY(0.3);
+  }
+}

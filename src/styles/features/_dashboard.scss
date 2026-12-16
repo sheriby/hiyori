@@ -1,0 +1,191 @@
+/* Today */
+main:has(.dashboard) {
+  min-height: auto;
+  padding-block: 22px;
+}
+main:has(.dashboard) + footer {
+  padding: 12px 0;
+}
+.dashboard,
+.home-main,
+.home-stats {
+  display: grid;
+  gap: var(--gap-lg);
+}
+.home-main {
+  grid-template-columns: minmax(0, 1.93fr) minmax(320px, 1fr);
+}
+.home-stats {
+  grid-template-columns: 1.15fr 1fr;
+}
+.dashboard .panel {
+  padding: 19px 23px;
+  border-radius: 20px;
+}
+.dashboard h2 {
+  font-size: var(--font-size-heading);
+  line-height: 1.45;
+}
+.home-heading,
+.home-task,
+.lesson-completion {
+  display: flex;
+  align-items: center;
+}
+.home-heading {
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.home-heading > span {
+  font-size: var(--font-size-caption);
+  color: var(--muted);
+}
+.dashboard .hero {
+  min-height: clamp(292px, 23vw, 340px);
+  background-image:
+    linear-gradient(90deg, var(--cover-start, #f6fafff5) 0%, var(--cover-mid, #f6faffbf) 28%, #f6faff00 62%),
+    url("@assets/coast.jpg");
+  background-position: 75% 53%;
+  border-radius: 20px;
+}
+.dashboard .hero-copy {
+  padding: 24px 4.6%;
+  max-width: 66%;
+}
+.dashboard h1 {
+  font-size: clamp(34px, 3.4vw, 50px);
+  letter-spacing: 1px;
+}
+.dashboard h1.long {
+  font-size: clamp(25px, 2.5vw, 36px);
+  text-wrap: balance;
+}
+.lesson-completion {
+  margin: 14px 0 22px;
+  gap: var(--gap-md);
+  font-size: 13px;
+  color: var(--subtle-text, #3d5877);
+}
+.lesson-completion .progressbar {
+  width: 112px;
+  background: var(--accent-soft, #cfdeee);
+}
+.home-review {
+  display: flex;
+  flex-direction: column;
+}
+.home-review .home-heading {
+  margin-bottom: 7px;
+}
+.home-task {
+  gap: var(--gap-md);
+  flex: 1;
+  min-height: 47px;
+}
+.home-task + .home-task {
+  border-top: 1px solid var(--line-dark, #eef2f7);
+}
+.home-task strong {
+  font-size: var(--font-size-control);
+  font-weight: 600;
+}
+.home-task:hover strong {
+  color: var(--blue);
+}
+.home-task > span:nth-child(3) {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--subtle-text, #466999);
+}
+.home-task > .icon {
+  width: 15px;
+  color: var(--muted-dark, #88a0bd);
+}
+.task-icon {
+  display: grid;
+  place-items: center;
+  width: 33px;
+  height: 33px;
+  border-radius: 11px;
+  color: var(--accent-text, #346eda);
+  background: var(--accent-soft, #ebf3ff);
+}
+.task-icon.grammar {
+  background: var(--positive-soft, #e2f7f1);
+  color: var(--positive, #208677);
+}
+.task-icon.headphones {
+  background: var(--purple-soft, #f0edff);
+  color: var(--purple, #8060cf);
+}
+.task-icon.bookmark {
+  background: var(--negative-soft, #ffebef);
+  color: var(--negative, #dc6184);
+}
+.task-icon.pen {
+  background: var(--warm-soft, #fff2dc);
+  color: var(--warm, #be7929);
+}
+.daily-phrase {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--gap-lg);
+  padding: 13px 24px;
+  background: linear-gradient(110deg, var(--accent-soft, #edf4ff), var(--surface-raised, #f2f7ff) 45%, var(--surface-raised, #eef8fb));
+  border: 1px solid var(--line-dark, #e0ebfa);
+  border-radius: 16px;
+}
+.dashboard .daily-phrase h2 {
+  margin: 0;
+}
+@media (max-width: 1050px) {
+  .dashboard .panel {
+    padding: 16px;
+  }
+  .dashboard .hero-copy {
+    max-width: 78%;
+  }
+  .dashboard .hero .btn {
+    padding-inline: 15px;
+  }
+}
+@media (max-width: 830px) {
+  .home-main,
+  .home-stats {
+    grid-template-columns: 1fr;
+  }
+}
+@media (min-width: 831px) and (min-height: 880px) {
+  main:has(.dashboard) {
+    padding-block: 34px 28px;
+  }
+  .dashboard {
+    row-gap: 24px;
+  }
+}
+@media (min-width: 831px) and (max-height: 830px) {
+  main:has(.dashboard) {
+    padding-block: 15px 10px;
+  }
+  .dashboard,
+  .home-main,
+  .home-stats {
+    gap: var(--gap-md);
+  }
+  .dashboard .hero {
+    min-height: 275px;
+  }
+  .dashboard .hero-copy {
+    padding-block: 16px;
+  }
+  .dashboard .panel {
+    padding-block: 14px;
+  }
+  .dashboard .home-task {
+    min-height: 43px;
+  }
+  .daily-phrase {
+    padding-block: 9px;
+  }
+}

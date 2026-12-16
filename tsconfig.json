@@ -5,7 +5,10 @@
     "target": "ES2022",
     "module": "ESNext",
     "moduleResolution": "Bundler",
-    "types": []
+    "types": [],
+    "paths": {
+      "@/*": ["./src/*"]
+    }
   },
-  "include": ["core/**/*.ts", "mobile/*.ts"]
+  "include": ["core/**/*.ts", "mobile/*.ts", "src/**/*.ts", "src/env.d.ts"]
 }

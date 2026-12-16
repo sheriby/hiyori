@@ -1,0 +1,191 @@
+.study > .listening:last-child > .player-space {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  overflow: auto;
+  container-type: size;
+}
+.player-space .ear {
+  flex: none;
+  margin: max(0px, 50cqh - 224px) 0 0;
+  width: min(100%, 620px);
+  padding: clamp(20px, 4vh, 40px) 40px;
+  box-shadow: 0 12px 42px #274e8709;
+}
+.player-space > :last-child {
+  margin-bottom: auto;
+}
+.ear-heading,
+.transport,
+.ear-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ear-heading {
+  justify-content: space-between;
+}
+.ear-heading h2 {
+  font-size: 23px;
+  line-height: 1.6;
+}
+.ear-heading > span {
+  color: var(--muted-dark, #617894);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--font-size-control);
+}
+.segments {
+  display: flex;
+  gap: 5px;
+  margin-top: 10px;
+}
+.segments button {
+  flex: 1;
+  padding: 18px 0;
+}
+.segments button:before {
+  content: "";
+  display: block;
+  background: color-mix(in srgb, var(--ink, #171719) 18%, transparent);
+  height: 5px;
+  border-radius: 5px;
+}
+.segments .past:before {
+  background: color-mix(in srgb, var(--accent-text, #316bdb) 52%, transparent);
+}
+.segments button[aria-current="true"]:before,
+.segments button:hover:before {
+  background: var(--primary-fill, var(--blue));
+}
+.transport {
+  gap: 28px;
+  margin: clamp(18px, 4vh, 40px) 0;
+}
+.transport button {
+  display: grid;
+  place-items: center;
+  background: var(--surface-raised, #f1f6fd);
+  color: var(--accent-text, #3562a2);
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+}
+.transport button:first-child {
+  transform: rotate(180deg);
+}
+.transport button:nth-child(2) {
+  background: var(--primary-fill, var(--blue));
+  color: white;
+  width: 72px;
+  height: 72px;
+  box-shadow: 0 6px 18px #2664d432;
+  font-size: 24px;
+}
+.transport .icon {
+  width: 23px;
+  height: 23px;
+}
+.transport button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.transport button:enabled:hover {
+  filter: brightness(0.95);
+}
+.ear-controls {
+  gap: var(--gap-sm);
+}
+.ear-controls button {
+  border-radius: 10px;
+  padding: 8px 18px;
+  background: var(--surface-raised, #f5f8fc);
+  color: var(--subtle-text, #4b6382);
+  font-size: var(--font-size-control);
+}
+.ear-controls button:hover,
+.ear-controls button[aria-pressed="true"] {
+  color: var(--accent-text, #215bc5);
+  background: var(--accent-soft, #e6efff);
+}
+.ear-controls button:nth-child(2) {
+  margin-right: 16px;
+}
+.ear-line {
+  text-align: center;
+  font-size: 21px;
+  line-height: 2;
+}
+.ear-line:not(:empty) {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line-dark, #e6edf7);
+}
+.ear-heading .sentence-save {
+  margin-left: auto;
+  margin-right: 12px;
+}
+.ear-controls:has([data-do="loop-tools"]) button {
+  padding-inline: 12px;
+}
+.ear-controls [aria-expanded="true"] {
+  background: var(--accent-soft, #e6efff);
+  color: var(--accent-text, #215bc5);
+}
+.loop-settings {
+  margin-top: 16px;
+  display: grid;
+  gap: 7px;
+  padding: 12px;
+  background: var(--surface-raised, #f5f8fc);
+  border-radius: 14px;
+}
+.loop-settings[hidden] {
+  display: none;
+}
+.loop-settings > div {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  color: var(--muted-dark, #617894);
+}
+.loop-settings button {
+  background: var(--surface, white);
+  border-radius: 8px;
+  font-size: 13px;
+  flex: 1;
+  padding: 5px;
+}
+.loop-settings button[aria-pressed="true"] {
+  background: #306be4;
+  color: white;
+}
+.dictate form {
+  margin-top: 14px;
+  display: flex;
+  gap: 10px;
+}
+.dictate input {
+  min-width: 0;
+  flex: 1;
+  border: 1px solid var(--line-dark, #ccd9eb);
+  border-radius: 10px;
+  padding-inline: 12px;
+  font-size: var(--font-size-body);
+}
+.dictate p {
+  font-size: var(--font-size-control);
+  margin-top: 6px;
+  color: var(--subtle-text, #386395);
+}
+.player-space:has(.loop-settings:not([hidden]), .dictate:not([hidden])) .ear {
+  margin-top: max(0px, 50cqh - 315px);
+  padding-block: 16px;
+}
+.player-space:has(.loop-settings:not([hidden]), .dictate:not([hidden]))
+  .transport {
+  margin: 10px 0;
+}

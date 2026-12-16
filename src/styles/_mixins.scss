@@ -1,0 +1,40 @@
+@forward "tokens";
+@use "tokens" as *;
+
+@mixin below($bp) {
+  @media (max-width: #{$bp}) {
+    @content;
+  }
+}
+
+@mixin above($bp) {
+  @media (min-width: #{$bp}) {
+    @content;
+  }
+}
+
+@mixin short($bh) {
+  @media (max-height: #{$bh}) {
+    @content;
+  }
+}
+
+@mixin hover-only {
+  @media (hover: hover) {
+    @content;
+  }
+}
+
+@mixin reduced-motion {
+  @media (prefers-reduced-motion: reduce) {
+    @content;
+  }
+}
+
+@mixin hide-scrollbar {
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
