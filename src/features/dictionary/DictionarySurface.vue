@@ -1,0 +1,286 @@
+<script setup>
+import { computed } from "vue";
+import AppIcon from "../../components/AppIcon.vue";
+import { aud, mixedText, passageText, wordLabel } from "../../utils/text.js";
+import { db, progressVersion, save, uiState } from "../../stores/progressStore.js";
+import { render } from "../../services/renderer.js";
+import {
+  cardKey,
+  courseExamples,
+  courseId,
+  courseLocation,
+  entryLevel,
+  isOfflineMode,
+  SAMPLES,
+} from "./dictionaryApi.js";
+import {
+  addEntryToReview,
+  extraQueue,
+  keepEntry,
+  lexiconState,
+} from "./dictionaryData.js";
+
+const props = defineProps({
+  mode: { type: String, default: "page" },
+  surface: { type: Object, required: true },
+});
+const emit = defineEmits(["close", "expand"]);
+
+const bindInput = (el) => (props.surface.inputRef.value = el);
+const bindGrid = (el) => (props.surface.gridRef.value = el);
+const bindDetail = (el) => (props.surface.detailRef.value = el);
+
+const offline = computed(() => {
+  void uiState.renderTick;
+  return isOfflineMode();
+});
+const entry = computed(() => props.surface.entry.value);
+const history = computed(() => {
+  void progressVersion.value;
+  return db ? lexiconState(db).history : [];
+});
+
+const courseWordId = computed(() => (entry.value ? courseId(entry.value) : -1));
+const entryCardKey = computed(() => (entry.value ? cardKey(entry.value, courseWordId.value) : ""));
+const entryLevelLabel = computed(() => (entry.value ? entryLevel(entry.value, courseWordId.value) : ""));
+const courseLoc = computed(() => courseLocation(courseWordId.value));
+const exampleList = computed(() => (entry.value ? courseExamples(entry.value, courseWordId.value) : []));
+
+const isStarred = computed(() => {
+  void progressVersion.value;
+  return Boolean(db && entryCardKey.value && db.stars.includes(entryCardKey.value));
+});
+const reviewProgress = computed(() => {
+  void progressVersion.value;
+  if (!db || !entryCardKey.value) return null;
+  const external = entryCardKey.value.startsWith("x");
+  return (external ? extraQueue(db) : db.review)[Number(entryCardKey.value.slice(1))] || null;
+});
+const reviewDueNow = computed(() => Boolean(reviewProgress.value && reviewProgress.value.due <= Date.now()));
+const reviewClockText = computed(() => (reviewProgress.value ? Review.clock(reviewProgress.value) : ""));
+const courseClocks = computed(() => {
+  void progressVersion.value;
+  const w = courseWordId.value;
+  if (!db || !(w >= 0)) return null;
+  return {
+    review: Review.clock(db.review[w]),
+    hear: Review.clock(db.skills.hear[w]),
+    recall: Review.clock(db.skills.recall[w]),
+  };
+});
+
+const hintHtml = computed(() => {
+  const x = entry.value;
+  const hint = x && props.surface.results.value.find((t) => t.id === x.id)?.hint;
+  if (!hint) return "";
+  return `${mixedText(props.surface.searchedQuery.value)} → ${wordLabel(x.word, x.word, x.kana, x.id)}<br>${mixedText(hint)}`;
+});
+
+const contrastHtml = computed(() => {
+  const text = props.surface.contrast.value;
+  return text ? `<h3>「${mixedText(props.surface.searchedQuery.value)}」怎么说</h3>${mixedText(text)}` : "";
+});
+
+const examplesHtml = computed(() => {
+  const list = exampleList.value;
+  if (!list.length) return "";
+  const row = ({ jp, zh, clip, url, name }) =>
+    `<div class="lex-example"><a href="#${url}">${mixedText(name)} ↗</a><div lang="ja">${passageText(jp)}${aud(clip)}</div><small>${mixedText(zh)}</small></div>`;
+  const more = list.length > 2 ? `<details><summary>更多例句</summary>${list.slice(2).map(row).join("")}</details>` : "";
+  return `<h3>课文例句 · ${list.length}</h3>${list.slice(0, 2).map(row).join("")}${more}`;
+});
+
+const notesHtml = computed(() => {
+  const x = entry.value;
+  const note = x?.notes?.[0];
+  if (!note) return "";
+  const items = (x.notes[1] || [])
+    .map(([w, t, n]) => `<details><summary>${wordLabel(w)}　${mixedText(t || "")}</summary>${mixedText(n)}</details>`)
+    .join("");
+  return `<h3>近义辨析</h3>${mixedText(note)}${items}`;
+});
+
+const variantsHtml = computed(() => {
+  const x = entry.value;
+  if (!x?.variants || x.variants.length <= 2) return "";
+  return "<h3>写法与读音</h3>" + x.variants.map((t) => wordLabel(t, x.word, x.kana, x.id)).join("　");
+});
+
+const kanjiHtml = computed(() => {
+  const x = entry.value;
+  if (!x?.kanji?.length) return "";
+  const rows = x.kanji
+    .map(
+      ([c, on, kun, count]) =>
+        `<div class="lex-kanji"><b>${wordLabel(c)}</b><div>${count || ""} 画　音　${on?.map((t) => wordLabel(t, c)).join("、") || "—"}<br>训　${kun?.map((t) => wordLabel(t, c)).join("、") || "—"}</div></div>`,
+    )
+    .join("");
+  return `<h3>汉字</h3>${rows}`;
+});
+
+const historyMetaHtml = (x) => `${wordLabel(x.kana, x.word, x.kana, x.id)} · ${x.count} 次`;
+const senseHtml = (zh, pos) => (pos ? `<small>${mixedText(pos)}</small>` : "") + mixedText(zh);
+
+function onInput(e) {
+  props.surface.onInput(e.target.value, e.isComposing);
+}
+function onKeydown(e) {
+  if (e.key === "Escape" && props.mode === "dialog" && !e.isComposing) {
+    e.preventDefault();
+    emit("close");
+    return;
+  }
+  if (e.key === "Enter" && !e.isComposing) props.surface.onEnter(false);
+}
+function onBeforeStar() {
+  if (entry.value && entryCardKey.value.startsWith("x")) keepEntry(db, entry.value);
+}
+function onAddReview() {
+  if (entry.value) addEntryToReview(db, save, entry.value, courseWordId.value);
+}
+function onSurfaceClick(e) {
+  const jump = e.target?.closest?.("a[href]");
+  if (!jump || e.metaKey || e.ctrlKey || jump.dataset.lex === "expand") return;
+  if (jump.hasAttribute("data-lex-group")) {
+    const i = Number(jump.hash.split("/").at(-1));
+    const group = (db.groups[i] ??= { passed: [], sessions: {} });
+    group.active = Number(jump.dataset.lexGroup);
+    save();
+    if (props.mode === "dialog") emit("close");
+    if (location.hash === jump.hash) render(false);
+    return;
+  }
+  if (props.mode === "dialog" && jump.hash === location.hash) emit("close");
+}
+</script>
+
+<template>
+  <section class="lex" :data-view="offline ? surface.mobileView.value : undefined" @click="onSurfaceClick">
+    <div class="lex-top">
+      <button v-if="offline" type="button" class="lex-back-btn" data-lex="results" aria-label="返回搜索结果" @click="surface.backToResults()">
+        <AppIcon name="chev" />
+      </button>
+      <label>
+        <AppIcon name="search" />
+        <input :ref="bindInput" type="search" maxlength="64" autocomplete="off" spellcheck="false" aria-label="日中查词" placeholder="日语、中文、罗马音" :value="surface.inputValue.value" @input="onInput" @keydown="onKeydown" />
+      </label>
+      <template v-if="mode === 'dialog'">
+        <a href="#dictionary" data-lex="expand" @click.prevent="emit('expand')">词典</a>
+        <button type="button" class="lex-close" data-lex="close" aria-label="关闭" @click="emit('close')">
+          <AppIcon name="close" />
+        </button>
+      </template>
+      <small v-else>日中词典</small>
+    </div>
+
+    <div class="lex-grid" :ref="bindGrid">
+      <div class="lex-list">
+        <template v-if="!surface.searchedQuery.value">
+          <div class="lex-label">
+            最近查过
+            <button v-if="history.length" type="button" data-lex="clear" @click="surface.clearRecentHistory()">清空</button>
+          </div>
+          <template v-if="history.length">
+            <button
+              v-for="x in history"
+              :key="x.id"
+              type="button"
+              class="lex-row"
+              :data-lookup="x.word"
+              :data-entry="x.id"
+              @click.stop="surface.openQuery(x.word, x.id)"
+            >
+              <strong v-html="wordLabel(x.word, x.word, x.kana, x.id)"></strong>
+              <small v-html="historyMetaHtml(x)"></small>
+            </button>
+          </template>
+          <p v-else class="lex-muted">暂无记录</p>
+        </template>
+        <template v-else-if="offline && surface.searchError.value">{{ surface.searchError.value }}</template>
+        <template v-else-if="surface.results.value.length">
+          <button
+            v-for="x in surface.results.value"
+            :key="x.id"
+            type="button"
+            class="lex-row"
+            :class="{ selected: surface.selectedId.value === x.id }"
+            data-lex="entry"
+            :data-id="x.id"
+            @click="surface.selectEntry(x.id)"
+          >
+            <strong lang="ja" v-html="wordLabel(x.word, x.word, x.kana, x.id)"></strong>
+            <small v-html="wordLabel(x.kana, x.word, x.kana, x.id)"></small>
+            <span v-html="mixedText(x.zh)"></span>
+          </button>
+        </template>
+      </div>
+
+      <article class="lex-detail" :ref="bindDetail">
+        <template v-if="!surface.searchedQuery.value">
+          <div class="lex-label">口语速查</div>
+          <div class="lex-picks">
+            <button
+              v-for="t in SAMPLES"
+              :key="t"
+              type="button"
+              :data-lookup="t"
+              v-html="passageText(t)"
+              @click.stop="surface.openQuery(t)"
+            ></button>
+          </div>
+        </template>
+        <template v-else-if="!offline && surface.searchError.value">{{ surface.searchError.value }}</template>
+        <p v-else-if="surface.notFound.value" class="lex-muted">未找到词条，试试原形或假名。</p>
+        <template v-else-if="surface.detailError.value">{{ surface.detailError.value }}</template>
+        <template v-else-if="entry">
+          <div class="lex-title">
+            <h2 lang="ja" v-html="wordLabel(entry.word, entry.word, entry.kana, entry.id)"></h2>
+            <button type="button" class="linkbtn" :data-do="'audio:x' + entry.id" aria-label="播放发音">
+              <AppIcon name="speaker" />
+            </button>
+            <span v-if="entryLevelLabel">{{ entryLevelLabel }}</span>
+            <div class="lex-controls">
+              <button
+                type="button"
+                class="linkbtn"
+                :class="{ on: isStarred }"
+                :data-do="'star:' + entryCardKey"
+                :aria-label="isStarred ? '取消收藏' : '收藏'"
+                :aria-pressed="String(isStarred)"
+                @click="onBeforeStar"
+              >
+                <AppIcon name="bookmark" />
+              </button>
+              <template v-if="reviewProgress">
+                <a v-if="reviewDueNow" href="#flash/due">去复习</a>
+                <small v-else>复习 · {{ reviewClockText }}</small>
+              </template>
+              <button v-else type="button" data-lex="review" @click="onAddReview">＋ 加入复习</button>
+            </div>
+          </div>
+
+          <div class="lex-reading" v-html="wordLabel(entry.kana, entry.word, entry.kana, entry.id)"></div>
+          <p v-if="hintHtml" class="lex-note" v-html="hintHtml"></p>
+
+          <div v-if="courseLoc && courseClocks" class="lex-course">
+            <a :href="'#' + courseLoc.url" :data-lex-group="courseLoc.groupIndex">{{ courseLoc.label }} ↗</a>　<span v-html="mixedText(courseLoc.meaning)"></span>
+            <small>认词 {{ courseClocks.review }}　听写 {{ courseClocks.hear }}　回忆 {{ courseClocks.recall }}</small>
+          </div>
+
+          <p v-if="entry.tip" class="lex-note" v-html="mixedText(entry.tip)"></p>
+
+          <ol>
+            <li v-for="([zh, pos], index) in entry.senses" :key="index" v-html="senseHtml(zh, pos)"></li>
+          </ol>
+
+          <section v-if="contrastHtml" v-html="contrastHtml"></section>
+          <section v-if="examplesHtml" v-html="examplesHtml"></section>
+          <section v-if="notesHtml" v-html="notesHtml"></section>
+          <section v-if="variantsHtml" v-html="variantsHtml"></section>
+          <section v-if="kanjiHtml" v-html="kanjiHtml"></section>
+          <a class="lex-credit" href="#sources">Tomoshi · JMdict · CC BY-SA 4.0 ↗</a>
+        </template>
+      </article>
+    </div>
+  </section>
+</template>

@@ -20,9 +20,13 @@ const requiredFiles = [
   "src/bridge.js",
   "src/utils/icons.js",
   "src/utils/text.js",
+  "src/router/hashHistory.ts",
+  "src/router/index.ts",
   "src/stores/courseStore.js",
   "src/stores/progressStore.js",
   "src/stores/audioStore.js",
+  "src/stores/sheetStore.js",
+  "src/composables/useSegmentedSlider.js",
   "src/services/pagination.js",
   "src/services/breakdown.js",
   "src/services/studyFlow.js",
@@ -36,14 +40,27 @@ const requiredFiles = [
   "src/components/AppHeader.vue",
   "src/components/StageDialog.vue",
   "src/components/ThemeDialog.vue",
+  "src/components/BackupDialog.vue",
+  "src/components/VoiceDialog.vue",
+  "src/components/IndexDialog.vue",
+  "src/components/StudyDialog.vue",
+  "src/components/ActionSheet.vue",
   "src/components/AppToast.vue",
   "src/components/SentenceBreakdown.vue",
   "src/views/HomeView.vue",
   "src/views/CatalogView.vue",
   "src/views/PracticeView.vue",
   "src/views/SavedView.vue",
-  "src/views/DictionaryView.vue",
   "src/views/SourcesView.vue",
+  "src/views/LegacyStudyView.vue",
+  "src/features/dictionary/dictionaryData.js",
+  "src/features/dictionary/dictionaryApi.js",
+  "src/features/dictionary/dictionaryController.js",
+  "src/features/dictionary/dictionaryEvents.js",
+  "src/features/dictionary/useDictionarySurface.js",
+  "src/features/dictionary/DictionarySurface.vue",
+  "src/features/dictionary/LexiconDialog.vue",
+  "src/features/dictionary/DictionaryView.vue",
 ];
 
 for (const rel of requiredFiles) {
@@ -82,6 +99,16 @@ assert.ok(!progressSrc.includes('$("#toast")'), "progressStore must not mutate V
 const shellSrc = fs.readFileSync(path.join(root, "mobile/shell.js"), "utf8");
 assert.ok(!shellSrc.includes(".daily-drill"), "mobile/shell.js must not mutate Vue-owned PracticeView DOM");
 assert.ok(!shellSrc.includes(".hero"), "mobile/shell.js must not mutate Vue-owned HomeView DOM");
+assert.ok(!shellSrc.includes("document.body.append"), "mobile/shell.js must not reparent Vue-owned #nav DOM");
+
+// 6b. Verify Phase 2 retirements: data/lexicon.js and empty <dialog> shells in App.vue / index.html
+assert.equal(fs.existsSync(path.join(root, "data/lexicon.js")), false, "data/lexicon.js must be retired into src/features/dictionary/");
+assert.equal(fs.existsSync(path.join(root, "src/views/DictionaryView.vue")), false, "Legacy src/views/DictionaryView.vue stub must be removed");
+assert.ok(!indexHtml.includes("lexicon.js"), "index.html must not load retired data/lexicon.js");
+assert.ok(!indexHtml.includes("<dialog"), "index.html must not contain imperative <dialog> shells");
+const appVueSrc = fs.readFileSync(path.join(root, "src/App.vue"), "utf8");
+assert.ok(!appVueSrc.includes("<dialog"), "App.vue must not contain empty imperative <dialog> shells");
+assert.ok(appVueSrc.includes("<RouterView"), "App.vue must render routes via <RouterView>");
 
 const breakdownSrc = fs.readFileSync(path.join(root, "src/components/SentenceBreakdown.vue"), "utf8");
 assert.ok(breakdownSrc.includes('v-html="mixedText('), "SentenceBreakdown.vue must render mixed Japanese notes via v-html=mixedText(...) to stay safe with MutationObserver");

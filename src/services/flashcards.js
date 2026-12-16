@@ -26,6 +26,7 @@ import {
   uiState,
 } from "../stores/progressStore.js";
 import { autoButton, stopSound } from "../stores/audioStore.js";
+import { lexiconCard } from "../features/dictionary/dictionaryData.js";
 import { wordScene } from "./readerViews.js";
 
 
@@ -79,7 +80,7 @@ export function startFlash(mode) {
 export function wordCard(id, revealed, action, example, extension) {
   const clip = cardClip(id),
     external = clip.startsWith("x");
-  const [word, reading, meaning] = external ? Lexicon.card(id) : WORDS[id];
+  const [word, reading, meaning] = external ? lexiconCard(db, id) : WORDS[id];
   const left = revealed
     ? btn("还不熟", action + ":0")
     : btn("查看释义", action === "learn" ? "reveal" : "flip");

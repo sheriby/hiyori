@@ -167,21 +167,7 @@ export function replyPractice(n) {
 
 export function openStudyTool(tool, n) {
   stopSound();
-  const studyDialog = $("#study-dialog");
-  if (!studyDialog) return;
-  const scene = storyRef(n)?.story,
-    title = { spoken: "口语对照", reply: "接话练习", tips: "学习提示" }[tool];
-  const content =
-    tool === "spoken"
-      ? spokenPair(n)
-      : tool === "reply"
-        ? replyPractice(n)
-        : `<div class="scene-tips"><p>${esc(scene.note)}</p><p>${esc(scene.tip)}</p>
-      ${n === 0 ? '<div class="source-links">' + ext("《彩》问候练习", sourceUrl + "/assets/data/starter/pdf/X_L01.pdf") + ext("基金会原声", sourceUrl + "/starter/audio/lesson1.html") + "</div>" : ""}</div>`;
-  studyDialog.innerHTML = `<div class="tool-window" data-book>
-    <div class="voice-title"><h2 id="tool-name">${title}</h2><button class="voice-close" aria-label="关闭" data-do="dismiss-tool">${icon("close")}</button></div>
-    ${content}</div>`;
-  studyDialog.showModal();
+  uiState.studyDialog = { tool, n };
 }
 
 export function storyExample(id) {

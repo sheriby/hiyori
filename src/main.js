@@ -2,8 +2,8 @@
 import "@styles";
 import { createApp } from "vue";
 import App from "./App.vue";
-import { icon } from "./utils/icons.js";
-import { $ } from "./utils/text.js";
+import { createAppRouter } from "./router/index.ts";
+import { GRAMMAR, LESSONS } from "./stores/courseStore.js";
 import {
   bindTimeTracking,
   breakdownTargetRef,
@@ -13,7 +13,8 @@ import {
   rememberLevel,
   toast,
 } from "./stores/progressStore.js";
-import { bindAudioHooks } from "./stores/audioStore.js";
+import { bindAudioHooks, closeVoiceDialog } from "./stores/audioStore.js";
+import { closeSheet } from "./stores/sheetStore.js";
 import { followLine } from "./services/pagination.js";
 import { bindStudyFlowHooks } from "./services/studyFlow.js";
 import {
@@ -39,6 +40,8 @@ import {
 } from "./services/quizEngine.js";
 import { bindRendererHooks, render } from "./services/renderer.js";
 import { bindGlobalEvents } from "./services/actions.js";
+import { bindDictionaryEvents } from "./features/dictionary/dictionaryEvents.js";
+import { closeLexiconDialog } from "./features/dictionary/dictionaryController.js";
 import { installBridge } from "./bridge.js";
 
 async function bootstrap() {
@@ -77,11 +80,28 @@ async function bootstrap() {
   // Install global compatibility bridge before mounting Vue or mobile shell
   installBridge();
 
+  const { router, history } = createAppRouter({
+    hasLesson: (id) => Boolean(LESSONS[id]),
+    hasGrammar: (id) => Boolean(GRAMMAR[id]),
+  });
+
+  let readyForRouteRender = false;
+  router.afterEach((_to, _from, failure) => {
+    if (failure || !readyForRouteRender) return;
+    closeVoiceDialog();
+    closeLexiconDialog();
+    closeSheet();
+    render(true);
+  });
+
   const vueApp = createApp(App);
+  vueApp.use(router);
+  await router.isReady();
   vueApp.mount("#vue-root");
 
   bindRendererHooks({
-    updateNavigation: HiyoriCore.navigation($("#nav"), icon),
+    router,
+    history,
     onBreakdownTarget(el) {
       breakdownTargetRef.value = el;
     },
@@ -94,12 +114,14 @@ async function bootstrap() {
 
   rememberLevel();
   bindTimeTracking();
+  // Bind dictionary capture/bubble listeners BEFORE global actions to preserve dblclick/touch precedence
+  bindDictionaryEvents();
   bindGlobalEvents();
   if (typeof window.initHiyoriTouch === "function") {
     window.initHiyoriTouch();
   }
-  Lexicon.setupSearch();
-  render();
+  readyForRouteRender = true;
+  render(true);
   if (progress.readOnly) toast("原进度无法读取，已暂停保存");
 }
 

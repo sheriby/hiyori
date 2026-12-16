@@ -1,16 +1,24 @@
 <script setup>
-import { computed, onMounted, ref } from "vue";
+import { computed } from "vue";
 import AppIcon from "./AppIcon.vue";
+import { NAV_ITEMS, navSection } from "../../core/navigation.ts";
 import { ACTIVE_STAGES, isPreviewStage, STAGES } from "../stores/courseStore.js";
-import { stageRef, uiState } from "../stores/progressStore.js";
+import {
+  platformMobileRef,
+  stageRef,
+  uiState,
+} from "../stores/progressStore.js";
 import { stopSound } from "../stores/audioStore.js";
+import { openSettingsSheet } from "../stores/sheetStore.js";
+import { quickLookup } from "../features/dictionary/dictionaryController.js";
 
-const navRef = ref(null);
 const emit = defineEmits(["open-stage", "open-theme"]);
 
+const isMobile = computed(() => platformMobileRef.value);
 const stageName = computed(() => STAGES[stageRef.value] || "N5");
 const multiStage = computed(() => ACTIVE_STAGES.length > 1);
 const preview = computed(() => isPreviewStage(stageRef.value));
+const activeNav = computed(() => navSection(uiState.route, uiState.activeFlow));
 const shortcut = /Mac/.test(navigator.platform) ? "⌘ K" : "Ctrl K";
 
 function openStage() {
@@ -22,11 +30,11 @@ function openTheme() {
   emit("open-theme");
 }
 
-onMounted(() => {
-  if (navRef.value) {
-    navRef.value.dataset.vueMounted = "1";
-  }
-});
+function onDictClick(e) {
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return;
+  e.preventDefault();
+  quickLookup();
+}
 </script>
 
 <template>
@@ -36,7 +44,23 @@ onMounted(() => {
         <img class="logo" src="assets/mark-cat.svg" alt="" />
         <img class="wordmark" src="assets/hiyori.svg" alt="hiyori" />
       </a>
-      <nav aria-label="主导航" id="nav" ref="navRef"></nav>
+      <Teleport to="body" :disabled="!isMobile">
+        <nav aria-label="主导航" id="nav" data-vue-mounted="1">
+          <a
+            v-for="item in NAV_ITEMS"
+            :key="item.id"
+            class="navlink"
+            :class="{ active: activeNav === item.id }"
+            :href="item.href"
+            :aria-current="activeNav === item.id ? 'page' : undefined"
+          ><svg
+              v-if="isMobile && activeNav === item.id"
+              class="icon"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            ><path fill="currentColor" stroke="none" :d="item.filledPath" /></svg><AppIcon v-else :name="item.symbol" />{{ item.label }}</a>
+        </nav>
+      </Teleport>
       <div class="account">
         <a
           href="#dictionary"
@@ -45,6 +69,7 @@ onMounted(() => {
           aria-label="打开日中词典"
           :class="{ active: uiState.route === 'dictionary' }"
           :title="'日中词典 · ' + shortcut"
+          @click="onDictClick"
         >
           <AppIcon name="search" />
           <span>日中查词</span>
@@ -83,6 +108,19 @@ onMounted(() => {
           <AppIcon name="headphones" />
         </button>
       </div>
+      <button
+        v-if="isMobile"
+        type="button"
+        class="profile-menu"
+        aria-label="设置与下载"
+        @click="openSettingsSheet"
+      >
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">
+          <circle cx="5" cy="12" r="2" />
+          <circle cx="12" cy="12" r="2" />
+          <circle cx="19" cy="12" r="2" />
+        </svg>
+      </button>
     </div>
   </header>
 </template>

@@ -1,5 +1,5 @@
 // Compatibility Bridge — exposes read/write properties & helpers on window
-// for legacy data scripts (data/lexicon.js, data/n5-study.js, data/saved.js,
+// for legacy data scripts (data/n5-study.js, data/saved.js,
 // data/results.js, data/touch.js) and mobile shell modules.
 import { icon, paths } from "./utils/icons.js";
 import {

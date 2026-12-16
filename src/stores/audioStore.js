@@ -221,17 +221,9 @@ export function updatePlayback() {
   document.querySelectorAll("[data-do]").forEach((button) => {
     const [action, id] = button.dataset.do.split(":");
     let playing = false;
-    if (action === "audition") {
-      playing = audioState.activePreview === "style-" + id;
-      if (playing !== button.classList.contains("playing")) {
-        const iconNode = button.querySelector("i");
-        if (iconNode) iconNode.innerHTML = playing ? "■" : icon("play");
-      }
-    } else if (action === "preview") {
-      playing = audioState.activePreview === id;
-      button.innerHTML = playing
-        ? "■ 停止试听"
-        : icon("headphones") + "试听对话";
+    if (action === "audition" || action === "preview") {
+      // Managed declaratively by VoiceDialog.vue via audioState.activePreview
+      return;
     } else if (action === "passage" || action === "passage-slow") {
       playing =
         audioState.activeAudio === passageClips(+id).join(",") &&
@@ -521,7 +513,7 @@ export function toggleAudio(
   next();
 }
 
-// Voice audition & settings dialog
+// Voice audition & settings dialog (declarative state consumed by VoiceDialog.vue)
 const toneNames = {
   ノーマル: "标准",
   あまあま: "甜美",
@@ -530,214 +522,127 @@ const toneNames = {
   ささやき: "耳语",
   ヒソヒソ: "低语",
 };
-const roles = { reader: "领读", a: "对话 A", b: "对话 B" };
 const styleById = new Map(cast.map((v) => [v.id, v]));
 export const castGroups = new Map();
 for (const style of cast) {
   if (!castGroups.has(style.name)) castGroups.set(style.name, []);
   castGroups.get(style.name).push(style);
 }
-const toneLabel = (v) => toneNames[v.tone] || v.tone;
+export const toneLabel = (v) => toneNames[v.tone] || v.tone;
 
-function choices(name, label, options, format) {
-  return (
-    "<fieldset><legend>" +
-    label +
-    '</legend><div class="speeds">' +
-    options
-      .map(
-        (value) =>
-          '<label><input type="radio" name="' +
-          name +
-          '" value="' +
-          value +
-          '" ' +
-          (voices[name] === value ? "checked" : "") +
-          "><span>" +
-          format(value) +
-          "</span></label>",
-      )
-      .join("") +
-    "</div></fieldset>"
-  );
+export const voiceDialogState = reactive({
+  open: false,
+  role: "reader",
+  showOptions: false,
+  draft: { ...voices },
+  previousVolume: voices.volume || 100,
+  picks: {},
+});
+
+function seedDraftPicks() {
+  const next = {};
+  for (const id of [
+    voiceDialogState.draft.b,
+    voiceDialogState.draft.a,
+    voiceDialogState.draft.reader,
+  ]) {
+    const v = styleById.get(id);
+    if (v) next[v.name] = v.id;
+  }
+  voiceDialogState.picks = next;
 }
-
-let draftCast;
 
 export function draftVoices() {
   return {
-    volume: $("#voice-volume")?.valueAsNumber ?? voices.volume,
-    ...draftCast,
-    speed: +($('#voice-form [name="speed"]:checked')?.value ?? voices.speed),
+    volume: voiceDialogState.draft.volume,
+    reader: voiceDialogState.draft.reader,
+    a: voiceDialogState.draft.a,
+    b: voiceDialogState.draft.b,
+    speed: voiceDialogState.draft.speed,
   };
 }
 
 export function showVoices() {
-  const voiceDialog = $("#voice-dialog");
-  if (!voiceDialog || voiceDialog.open) return;
+  if (voiceDialogState.open) return;
   stopSound();
-  draftCast = { reader: voices.reader, a: voices.a, b: voices.b };
-  let role = "reader";
-  const picks = new Map();
-  function selectCast() {
-    picks.clear();
-    for (const id of Object.values(draftCast).reverse())
-      picks.set(styleById.get(id).name, id);
-  }
-  selectCast();
-  voiceDialog.innerHTML = `<form id="voice-form">
-    <div class="voice-title"><div><span>VOICEVOX</span><h2>声线试听</h2></div>
-    <button type="button" class="voice-close" data-do="close-voices" aria-label="关闭">${icon("close")}</button></div>
-    <div class="voice-roles">${Object.entries(roles)
-      .map(
-        ([key, label]) => `
-      <button type="button" data-role="${key}"><small>${label}</small><strong></strong><span></span></button>`,
-      )
-      .join("")}</div>
-    <div class="voice-tools">
-      <button type="button" class="reset-voices">恢复默认声线</button>
-      <button type="button" aria-expanded="false">播放设置</button>
-    </div>
-    <div class="voice-options" hidden>
-      ${choices("speed", "常用语速", speeds, (value) => value + "×")}
-    </div>
-    <div class="voice-grid"></div>
-    <div class="volume-row">
-      <label for="voice-volume">音量</label>
-      <button type="button" class="volume-mute" aria-label="静音">${icon("speaker")}</button>
-      <input id="voice-volume" type="range" min="0" max="100" value="${voices.volume}">
-      <output for="voice-volume"></output>
-    </div>
-    <div class="voice-actions"><button type="button" class="section-link" data-do="preview:dialog">${icon("headphones")}试听对话</button>
-      <button class="btn primary" type="submit">保存设置</button></div>
-  </form>`;
-  const grid = voiceDialog.querySelector(".voice-grid");
-  const groups = [...castGroups.entries()];
-  grid.innerHTML = groups
-    .map(
-      ([name, variants], index) => `
-    <section><div><strong lang="ja">${wordLabel(name)}</strong><button type="button" data-use="${index}"></button></div>
-    <div class="voice-tones">${variants.map((v) => `<button type="button" data-do="audition:${v.id}" title="${esc(name + " · " + v.tone)}" aria-label="试听 ${esc(name + " " + toneLabel(v))}"><i>${icon("play")}</i>${esc(toneLabel(v))}</button>`).join("")}</div></section>`,
-    )
-    .join("");
-  voiceDialog.querySelector(".reset-voices").onclick = () => {
-    stopSound();
-    for (const key of Object.keys(roles)) draftCast[key] = voiceDefaults[key];
-    selectCast();
-    refreshRoles();
-  };
-  voiceDialog.querySelector(".voice-tools [aria-expanded]").onclick = (e) => {
-    const options = voiceDialog.querySelector(".voice-options");
-    options.hidden = !options.hidden;
-    e.currentTarget.setAttribute("aria-expanded", String(!options.hidden));
-    grid.hidden = !options.hidden;
-    e.currentTarget.textContent = options.hidden ? "播放设置" : "返回试听";
-  };
-  function refreshRoles() {
-    for (const button of voiceDialog.querySelectorAll("[data-role]")) {
-      const key = button.dataset.role,
-        v = styleById.get(draftCast[key]);
-      button.setAttribute("aria-pressed", String(role === key));
-      button.title = v.name + " · " + toneLabel(v);
-      button.querySelector("strong").innerHTML = wordLabel(v.name);
-      button.querySelector(":scope > span").textContent = toneLabel(v);
-    }
-    groups.forEach(([name, variants], index) => {
-      const id = picks.get(name) ?? variants[0].id;
-      const card = grid.children[index],
-        use = card.querySelector("[data-use]");
-      const assigned = draftCast[role] === id;
-      use.textContent = assigned ? "已选用" : "选用";
-      use.disabled = assigned;
-      use.setAttribute(
-        "aria-label",
-        use.textContent +
-          " " +
-          name +
-          " " +
-          toneLabel(styleById.get(id)) +
-          " · " +
-          roles[role],
-      );
-      for (const button of card.querySelectorAll("[data-do]"))
-        button.classList.toggle(
-          "chosen",
-          button.dataset.do === "audition:" + id,
-        );
-    });
-  }
-  voiceDialog.querySelector(".voice-roles").onclick = (e) => {
-    const button = e.target.closest("[data-role]");
-    if (!button) return;
-    role = button.dataset.role;
-    const v = styleById.get(draftCast[role]);
-    picks.set(v.name, v.id);
-    refreshRoles();
-  };
-  grid.onclick = (e) => {
-    const button = e.target.closest("button");
-    if (!button) return;
-    if (button.dataset.do) {
-      const v = styleById.get(Number(button.dataset.do.split(":")[1]));
-      picks.set(v.name, v.id);
-    } else {
-      const [name, variants] = groups[button.dataset.use];
-      draftCast[role] = picks.get(name) ?? variants[0].id;
-      if (audioState.activePreview === "dialog") stopSound();
-    }
-    refreshRoles();
-  };
-  refreshRoles();
-  const slider = $("#voice-volume");
-  const mute = voiceDialog.querySelector(".volume-mute");
-  let previous = voices.volume || 100;
-  function adjustVolume() {
-    const value = slider.valueAsNumber;
-    if (value) previous = value;
-    audio.volume = value / 100;
-    slider.style.setProperty("--level", value + "%");
-    slider.setAttribute("aria-valuetext", value + "%");
-    voiceDialog.querySelector(".volume-row output").value = value + "%";
-    mute.setAttribute("aria-pressed", String(value === 0));
-    mute.title = value ? "静音" : "恢复音量";
-  }
-  slider.addEventListener("input", adjustVolume);
-  mute.addEventListener("click", () => {
-    slider.value = slider.valueAsNumber ? 0 : previous;
-    adjustVolume();
-  });
-  adjustVolume();
-  voiceDialog.showModal();
-  voiceDialog.querySelector(".voice-roles button")?.focus({ preventScroll: true });
+  voiceDialogState.role = "reader";
+  voiceDialogState.showOptions = false;
+  voiceDialogState.draft.reader = voices.reader;
+  voiceDialogState.draft.a = voices.a;
+  voiceDialogState.draft.b = voices.b;
+  voiceDialogState.draft.speed = voices.speed;
+  voiceDialogState.draft.volume = voices.volume;
+  voiceDialogState.previousVolume = voices.volume || 100;
+  seedDraftPicks();
+  audio.volume = voiceDialogState.draft.volume / 100;
+  voiceDialogState.open = true;
 }
 
-export function bindVoiceDialog() {
-  const voiceDialog = $("#voice-dialog");
-  if (!voiceDialog) return;
-  voiceDialog.addEventListener("submit", (e) => {
-    e.preventDefault();
-    voices = draftVoices();
-    try {
-      localStorage.setItem("hiyori-voices", JSON.stringify(voices));
-    } catch {}
-    voiceDialog.close();
-    _renderFn(false);
-    toast("声线设置已保存");
-  });
-  voiceDialog.addEventListener("close", () => {
-    if (audioState.activePreview) stopSound();
-    if (location.hash === "#voices") history.replaceState(null, "", "#home");
-    audio.volume = voices.volume / 100;
-    voiceDialog.replaceChildren();
-  });
-  voiceDialog.addEventListener("change", (e) => {
-    if (e.target.type === "radio") stopSound();
-  });
-  voiceDialog.addEventListener("click", (e) => {
-    if (e.target === voiceDialog) voiceDialog.close();
-  });
+export function selectVoiceRole(key) {
+  voiceDialogState.role = key;
+  const v = styleById.get(voiceDialogState.draft[key]);
+  if (v) voiceDialogState.picks[v.name] = v.id;
+}
+
+export function pickVoiceTone(name, id) {
+  voiceDialogState.picks[name] = id;
+}
+
+export function useVoiceForRole(name, variants) {
+  voiceDialogState.draft[voiceDialogState.role] =
+    voiceDialogState.picks[name] ?? variants[0]?.id;
+  if (audioState.activePreview === "dialog") stopSound();
+}
+
+export function resetDraftVoices() {
+  stopSound();
+  voiceDialogState.draft.reader = voiceDefaults.reader;
+  voiceDialogState.draft.a = voiceDefaults.a;
+  voiceDialogState.draft.b = voiceDefaults.b;
+  seedDraftPicks();
+}
+
+export function setDraftVolume(value) {
+  const next = Math.max(0, Math.min(100, Math.round(Number(value) || 0)));
+  voiceDialogState.draft.volume = next;
+  if (next) voiceDialogState.previousVolume = next;
+  audio.volume = next / 100;
+}
+
+export function toggleMuteDraft() {
+  setDraftVolume(
+    voiceDialogState.draft.volume ? 0 : voiceDialogState.previousVolume || 100,
+  );
+}
+
+export function saveVoices() {
+  voices = draftVoices();
+  try {
+    localStorage.setItem("hiyori-voices", JSON.stringify(voices));
+  } catch {}
+  voiceDialogState.open = false;
+  if (audioState.activePreview) stopSound();
+  if (location.hash === "#voices")
+    history.replaceState(history.state, "", "#home");
+  audio.volume = voices.volume / 100;
+  _renderFn(false);
+  toast("声线设置已保存");
+}
+
+export function closeVoiceDialog() {
+  voiceDialogState.open = false;
+  if (audioState.activePreview) stopSound();
+  if (location.hash === "#voices")
+    history.replaceState(history.state, "", "#home");
+  audio.volume = voices.volume / 100;
+}
+
+let storageSyncBound = false;
+export function bindVoiceStorageSync() {
+  if (storageSyncBound) return;
+  storageSyncBound = true;
   window.addEventListener("storage", (event) => {
-    if (event.key !== "hiyori-voices" || voiceDialog.open) return;
+    if (event.key !== "hiyori-voices" || voiceDialogState.open) return;
     voices = preferences();
     audio.volume = voices.volume / 100;
     prepareChapter();

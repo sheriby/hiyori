@@ -48,10 +48,14 @@ import { quizPage } from "./quizEngine.js";
 
 let _updateNavigation = () => {};
 let _onBreakdownTarget = () => {};
+let _router = null;
+let _history = null;
 
-export function bindRendererHooks({ updateNavigation, onBreakdownTarget }) {
+export function bindRendererHooks({ updateNavigation, onBreakdownTarget, router, history }) {
   if (updateNavigation) _updateNavigation = updateNavigation;
   if (onBreakdownTarget) _onBreakdownTarget = onBreakdownTarget;
+  if (router) _router = router;
+  if (history) _history = history;
 }
 
 export function isDeclarativeRoute(route) {
@@ -114,6 +118,13 @@ function mountStudyNodes(appEl, html, previousFlow, flow, header) {
 }
 
 export function go(url) {
+  const normalized = "/" + String(url || "").replace(/^#?\/?/, "");
+  if (_router) {
+    _history?.syncFromLocation();
+    if (_router.currentRoute.value.fullPath === normalized) render();
+    else _router.push(normalized);
+    return;
+  }
   if (location.hash === "#" + url) render();
   else location.hash = url;
 }
@@ -200,8 +211,8 @@ export function render(reset = true) {
     pageObserver.unobserve(box);
   }
 
-  const studyDialog = $("#study-dialog");
-  if (studyDialog?.open) studyDialog.close();
+  _history?.syncFromLocation();
+  if (uiState.studyDialog) uiState.studyDialog = null;
 
   let [route, arg = "", part = ""] = (location.hash.slice(1) || "home").split("/");
   if (route === "roadmap") route = "lessons";
@@ -254,6 +265,7 @@ export function render(reset = true) {
       if (Number.isInteger(section) && section >= 0 && sections[+part]?.[section]) {
         uiState.browsingSection = { i: +part, n: section };
         history.replaceState(history.state, "", "#" + stepUrl(+part));
+        _history?.syncFromLocation();
       }
     }
     uiState.previewReading = false;
@@ -288,7 +300,9 @@ export function render(reset = true) {
   }
 
   const flow = flowState();
+  uiState.activeFlow = !!flow;
   uiState.scene = nextUnit();
+  document.body.dataset.page = route;
   _updateNavigation(route, !!flow);
 
   if (route === "home") filterRef.value = STAGES[stageRef.value];
@@ -311,8 +325,7 @@ export function render(reset = true) {
   appEl.classList.toggle("desktop", !platform.mobile);
   syncTime();
 
-  const indexDialog = $("#index-dialog");
-  if (reset && indexDialog?.open) indexDialog.close();
+  if (reset && uiState.indexDialog) uiState.indexDialog = null;
 
   // Trigger Vue update for declarative routes
   uiState.renderTick++;

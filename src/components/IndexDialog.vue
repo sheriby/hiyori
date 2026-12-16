@@ -1,0 +1,206 @@
+<script setup>
+import { computed, nextTick, ref, watch } from "vue";
+import AppIcon from "./AppIcon.vue";
+import {
+  episodes,
+  GRAMMAR,
+  LESSONS,
+  sections,
+  WORDS,
+} from "../stores/courseStore.js";
+import {
+  nextGroup,
+  passed,
+  progressVersion,
+  uiState,
+} from "../stores/progressStore.js";
+import { stepUrl } from "../services/studyFlow.js";
+import { mixedText, pad, passageText, wordLabel } from "../utils/text.js";
+
+const dialogRef = ref(null);
+const payload = computed(() => uiState.indexDialog);
+
+const courseData = computed(() => {
+  void progressVersion.value;
+  const p = payload.value;
+  if (!p || p.mode !== "course") return null;
+  const i = p.lesson;
+  if (!LESSONS[i] || !sections[i]) return null;
+  const current = nextGroup(i);
+  const doneList = passed(i);
+  const entries = sections[i].map((row, n) => {
+    const name =
+      typeof row.label === "string" ? row.label : "第 " + (n + 1) + " 节";
+    return {
+      n,
+      num: pad(n + 1),
+      nameHtml: mixedText(name),
+      done: doneList.includes(n),
+      current: n === current,
+      href: "#" + stepUrl(i) + "/" + n,
+    };
+  });
+  return {
+    titleHtml: mixedText(LESSONS[i][0]),
+    wordsHref: "#flash/course/" + i,
+    lessonHref: "#" + stepUrl(i, 1),
+    quizHref: "#" + stepUrl(i, 4),
+    entries,
+  };
+});
+
+const groupData = computed(() => {
+  void progressVersion.value;
+  const p = payload.value;
+  if (!p || p.mode !== "group") return null;
+  const i = p.lesson;
+  if (!sections[i]) return null;
+  const doneList = passed(i);
+  const eps = episodes(i);
+  const rows = sections[i].map(({ words: ws, grammar: gs, scene }, j) => {
+    const done = doneList.includes(j);
+    const labelPart = eps.length ? mixedText(eps[j].label) + " " : "";
+    const titleHtml =
+      "第 " + (j + 1) + " 节 " + labelPart + (done ? "✓" : "");
+    const bodyHtml = scene
+      ? passageText(scene.title)
+      : ws
+          .map((w) => wordLabel(WORDS[w][0], WORDS[w][0], WORDS[w][1]))
+          .join("　");
+    const grammarHtmls = gs.map(
+      (g) =>
+        passageText(GRAMMAR[g][0]) +
+        "　<small>" +
+        mixedText(GRAMMAR[g][1]) +
+        "</small>",
+    );
+    return {
+      j,
+      done,
+      titleHtml,
+      bodyHtml,
+      grammarHtmls,
+    };
+  });
+  return {
+    passedCount: doneList.length,
+    totalCount: sections[i].length,
+    rows,
+  };
+});
+
+watch(
+  () => uiState.indexDialog,
+  (next) => {
+    const d = dialogRef.value;
+    if (!d) return;
+    if (next) {
+      if (!d.open) d.showModal();
+      if (next.mode === "group") {
+        nextTick(() => {
+          d.querySelectorAll(".related")[nextGroup(next.lesson)]?.scrollIntoView(
+            { block: "nearest" },
+          );
+        });
+      }
+    } else if (d.open) {
+      d.close();
+    }
+  },
+  { flush: "sync" },
+);
+
+function close() {
+  uiState.indexDialog = null;
+  if (dialogRef.value?.open) dialogRef.value.close();
+}
+
+function onBackdrop(e) {
+  if (e.target === dialogRef.value) close();
+}
+
+function onClose() {
+  uiState.indexDialog = null;
+}
+</script>
+
+<template>
+  <dialog
+    id="index-dialog"
+    ref="dialogRef"
+    aria-label="本课目录"
+    @click="onBackdrop"
+    @close="onClose"
+  >
+    <template v-if="courseData">
+      <div class="voice-title">
+        <h2 v-html="courseData.titleHtml"></h2>
+        <button
+          type="button"
+          class="voice-close"
+          data-do="close-index"
+          aria-label="关闭"
+          @click="close"
+        >
+          <AppIcon name="close" />
+        </button>
+      </div>
+      <div class="index-list course-index">
+        <div class="course-shortcuts">
+          <a class="btn" :href="courseData.wordsHref" @click="close">整课单词</a>
+          <a class="btn" :href="courseData.lessonHref" @click="close">课文</a>
+          <a class="btn" :href="courseData.quizHref" @click="close">整课测验</a>
+        </div>
+        <a
+          v-for="entry in courseData.entries"
+          :key="entry.n"
+          :href="entry.href"
+          class="route-item section-entry"
+          :class="{ current: entry.current }"
+          @click="close"
+        >
+          <span class="route-num">{{ entry.num }}</span>
+          <strong v-html="entry.nameHtml"></strong>
+          <span class="push"></span>
+          <small>
+            <AppIcon v-if="entry.done" name="check" />
+            <template v-else-if="entry.current">当前</template>
+          </small>
+          <AppIcon name="chev" />
+        </a>
+      </div>
+    </template>
+
+    <template v-else-if="groupData">
+      <div class="voice-title">
+        <h2>
+          本课目录 · {{ groupData.passedCount }} / {{ groupData.totalCount }} 节
+        </h2>
+        <button
+          type="button"
+          class="voice-close"
+          data-do="close-index"
+          aria-label="关闭"
+          @click="close"
+        >
+          <AppIcon name="close" />
+        </button>
+      </div>
+      <div class="index-list">
+        <div v-for="row in groupData.rows" :key="row.j" class="related">
+          <strong v-html="row.titleHtml"></strong>
+          <p lang="ja" v-html="row.bodyHtml"></p>
+          <p
+            v-for="(gHtml, idx) in row.grammarHtmls"
+            :key="idx"
+            lang="ja"
+            v-html="gHtml"
+          ></p>
+          <button type="button" class="btn" :data-do="'group:' + row.j">
+            {{ row.done ? "再练一次" : "进入本节" }}
+          </button>
+        </div>
+      </div>
+    </template>
+  </dialog>
+</template>

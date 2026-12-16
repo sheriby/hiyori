@@ -31,11 +31,13 @@ import {
   finished,
   nextUnit,
   passed,
+  platform,
   progressVersion,
   stageRef,
   uiState,
 } from "../stores/progressStore.js";
 import { updatePlayback } from "../stores/audioStore.js";
+import { syncSlider } from "../composables/useSegmentedSlider.js";
 
 const tabs = [
   ["lessons", "课程"],
@@ -48,7 +50,29 @@ const tabs = [
 const PAGE_SIZE = 40;
 const visibleLimit = ref(PAGE_SIZE);
 const sentinelRef = ref(null);
+const tabbarRef = ref(null);
 let observer = null;
+
+function updateTabSlider() {
+  if (!platform.mobile) return;
+  const el = tabbarRef.value;
+  if (!el) return;
+  const main = el.closest("main");
+  const tabContent = [];
+  if (main) {
+    for (const c of main.children) {
+      if (c.classList.contains("library-bar")) continue;
+      if (c.id === "results" && c.querySelector(":scope > .library-tools")) {
+        for (const sub of c.children) {
+          if (!sub.classList.contains("library-tools")) tabContent.push(sub);
+        }
+      } else {
+        tabContent.push(c);
+      }
+    }
+  }
+  syncSlider(el, "a", ".active", "tabbar", tabContent);
+}
 
 const topicsHtml = computed(() => {
   void progressVersion.value;
@@ -269,8 +293,16 @@ onMounted(() => {
   nextTick(() => {
     updatePlayback();
     setupObserver();
+    updateTabSlider();
   });
 });
+
+watch(
+  () => [uiState.route, uiState.renderTick],
+  () => {
+    nextTick(updateTabSlider);
+  },
+);
 
 onBeforeUnmount(() => {
   observer?.disconnect();
@@ -280,7 +312,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="library-bar">
-    <div class="tabbar">
+    <div class="tabbar" ref="tabbarRef">
       <a
         v-for="[url, label] in tabs"
         :key="url"

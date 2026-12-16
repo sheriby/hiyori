@@ -37,8 +37,9 @@ import {
   audio,
   audioState,
   autoButton,
-  bindVoiceDialog,
+  bindVoiceStorageSync,
   clearAudioCaches,
+  closeVoiceDialog,
   draftVoices,
   playCurrent,
   preferences,
@@ -103,14 +104,7 @@ function readerKeys(e) {
   )
     return;
   if (e.key === "?") {
-    const studyDialog = $("#study-dialog");
-    if (studyDialog) {
-      studyDialog.innerHTML =
-        '<div class="tool-window"><div class="voice-title"><h2 id="tool-name">键盘快捷键</h2><button class="voice-close" data-do="dismiss-tool">' +
-        icon("close") +
-        '</button></div><div class="scene-tips"><p>空格　播放或停止　　　Enter　继续</p><p>← →　切换句子或词卡　　1–4　选择答案</p><p>F　释义或原文　　R　假名　　T　译文</p><p>S　收藏　　Esc　返回　　⌘ K　查词　　?　快捷键</p></div></div>';
-      studyDialog.showModal();
-    }
+    uiState.studyDialog = { tool: "keys" };
     return;
   }
   const code = e.code,
@@ -191,33 +185,8 @@ function readerKeys(e) {
 
 export function bindGlobalEvents() {
   const appEl = $("#app");
-  const studyDialog = $("#study-dialog");
-  const indexDialog = $("#index-dialog");
-  const voiceDialog = $("#voice-dialog");
 
-  bindVoiceDialog();
-
-  const backupBtn = $("#backup-button");
-  if (backupBtn) {
-    backupBtn.onclick = () =>
-      HiyoriCore.showBackups($("#backup-dialog"), progress, toast);
-  }
-
-  if (studyDialog) {
-    studyDialog.addEventListener("close", () => {
-      studyDialog.replaceChildren();
-      stopSound();
-    });
-    studyDialog.onclick = (e) => {
-      if (e.target === studyDialog) studyDialog.close();
-    };
-  }
-
-  if (indexDialog) {
-    indexDialog.addEventListener("click", (e) => {
-      if (e.target === e.currentTarget) e.currentTarget.close();
-    });
-  }
+  bindVoiceStorageSync();
 
   // Click dialogue line to inspect breakdown; click chunk tabs if not handled by Vue
   appEl?.addEventListener("click", (e) => {
@@ -319,7 +288,7 @@ export function bindGlobalEvents() {
         );
         break;
       case "close-voices":
-        voiceDialog?.close();
+        closeVoiceDialog();
         break;
       case "stage":
         stopSound();
@@ -524,7 +493,7 @@ export function bindGlobalEvents() {
         openStudyTool(action, n);
         break;
       case "dismiss-tool":
-        studyDialog?.close();
+        uiState.studyDialog = null;
         break;
       case "turn":
         turnPage(n, el);
@@ -575,28 +544,17 @@ export function bindGlobalEvents() {
         if (appEl) appEl.scrollTop = 0;
         break;
       }
-      case "course-index": {
-        if (indexDialog) {
-          indexDialog.innerHTML = courseIndex(n);
-          indexDialog.showModal();
-        }
+      case "course-index":
+        uiState.indexDialog = { mode: "course", lesson: n };
         break;
-      }
-      case "open-index": {
-        if (indexDialog) {
-          indexDialog.innerHTML = groupIndex(+uiState.part);
-          indexDialog.showModal();
-          indexDialog
-            .querySelectorAll(".related")
-            [nextGroup(+uiState.part)]?.scrollIntoView({ block: "nearest" });
-        }
+      case "open-index":
+        uiState.indexDialog = { mode: "group", lesson: +uiState.part };
         break;
-      }
       case "close-index":
-        indexDialog?.close();
+        uiState.indexDialog = null;
         break;
       case "group":
-        indexDialog?.close();
+        uiState.indexDialog = null;
         stopSound();
         if (uiState.listening) platform.stop();
         uiState.listening = null;
@@ -750,10 +708,6 @@ export function bindGlobalEvents() {
       audio.volume = nextVoices.volume / 100;
       render(false);
     }
-  });
-  window.addEventListener("hashchange", () => {
-    if (voiceDialog?.open) voiceDialog.close();
-    render();
   });
 
   // Japanese lookup auto-annotator

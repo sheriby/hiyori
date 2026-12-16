@@ -25,6 +25,7 @@ import {
   uiState,
 } from "../stores/progressStore.js";
 import { stopSound } from "../stores/audioStore.js";
+import { savedRowInnerHtml } from "../features/dictionary/dictionaryData.js";
 
 const categories = { "": "全部", w: "词汇", g: "语法", l: "课文", s: "句子" };
 const selectedGroup = ref("");
@@ -47,13 +48,10 @@ const savedRows = computed(() => {
     .map((key) => {
       const group = groupForKey(key);
       if (key.startsWith("x")) {
-        const raw = Lexicon.savedRow(key);
         return {
           key,
           group,
-          innerHtml: raw
-            .replace(/^<div class="listrow">/, "")
-            .replace(/<\/div>$/, ""),
+          innerHtml: savedRowInnerHtml(db, key),
         };
       }
       if (/^[lp]\d+-/.test(key)) {

@@ -3,6 +3,10 @@ import { reactive, ref, shallowRef } from "vue";
 import { icon } from "../utils/icons.js";
 import { $, day, pad, today } from "../utils/text.js";
 import {
+  dueLexiconCards,
+  extraQueue,
+} from "../features/dictionary/dictionaryData.js";
+import {
   ACTIVE_STAGES,
   CLOZE,
   coursePacks,
@@ -40,9 +44,10 @@ export function readJSON(k) {
 }
 
 let _platform = HiyoriCore.createPlatform(window);
+export const platformMobileRef = ref(Boolean(window.mobileUI) || _platform.mobile);
 export const platform = {
   get mobile() {
-    return Boolean(window.mobileUI) || _platform.mobile;
+    return platformMobileRef.value || Boolean(window.mobileUI) || _platform.mobile;
   },
   source(url) {
     return window.mobileAudio
@@ -64,6 +69,7 @@ export const platform = {
 
 export function refreshPlatform() {
   _platform = HiyoriCore.createPlatform(window);
+  platformMobileRef.value = Boolean(window.mobileUI) || _platform.mobile;
   rubyCycle.splice(0, rubyCycle.length, ...(platform.mobile ? [0, 1, 3] : [0, 1, 2, 3]));
   if (!rubyCycle.includes(readerSettings.mode)) readerSettings.mode = 0;
 }
@@ -112,6 +118,10 @@ export const uiState = reactive({
   // Reactive dialog visibility
   stageDialogOpen: false,
   themeDialogOpen: false,
+  backupDialogOpen: false,
+  indexDialog: null,
+  studyDialog: null,
+  activeFlow: false,
 });
 
 export const toastState = reactive({
@@ -216,7 +226,7 @@ export function selectStage(s) {
   rememberLevel();
   const u = new URL(location.href);
   u.searchParams.set("stage", STAGES[s]);
-  history.replaceState(null, "", u.href);
+  history.replaceState(history.state, "", u.href);
   progressVersion.value++;
 }
 
@@ -263,7 +273,7 @@ export function schedule(queue, i, ok) {
 }
 
 export function scheduleWord(i, ok) {
-  if (typeof i === "string") schedule(Lexicon.extraQueue(), i.slice(1), ok);
+  if (typeof i === "string") schedule(extraQueue(db), i.slice(1), ok);
   else schedule(db.review, i, ok);
 }
 
@@ -271,9 +281,9 @@ export const dueWords = () => Review.due(db.review);
 export const dueCards = () => {
   const when = (id) =>
     typeof id === "string"
-      ? Lexicon.extraQueue()[id.slice(1)].due
+      ? extraQueue(db)[id.slice(1)].due
       : db.review[id].due;
-  return [...dueWords(), ...Lexicon.due()].sort((a, b) => when(a) - when(b));
+  return [...dueWords(), ...dueLexiconCards(db)].sort((a, b) => when(a) - when(b));
 };
 export const cardClip = (id) => (typeof id === "string" ? id : "w" + id);
 export const dueGrammar = () => Review.due(db.grammarReview);
