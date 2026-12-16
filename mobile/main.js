@@ -3,6 +3,7 @@ import { Capacitor, registerPlugin } from "@capacitor/core";
 import { plan } from "../scripts/search.cjs";
 import { runAsync } from "../scripts/lookup.cjs";
 import { nativeProgress } from "./progress";
+import { setupRomajiPad } from "./romaji-pad";
 
 let backBound = false;
 
@@ -72,7 +73,7 @@ export async function initMobilePreMount() {
   setupOfflineLookup();
   // Mark mobile platform immediately so Vue views & progressStore initialize in mobile mode
   window.mobileUI = {
-    setupRomajiPad() {},
+    setupRomajiPad,
     mount() {},
   };
   if (Capacitor.isNativePlatform()) {
@@ -96,7 +97,6 @@ export async function initMobilePostMount() {
   await import("./offline");
   await import("./reminder");
   const { syncBackground } = await import("./feedback");
-  const { setupRomajiPad } = await import("./romaji-pad");
 
   window.mobileUI = {
     setupRomajiPad,

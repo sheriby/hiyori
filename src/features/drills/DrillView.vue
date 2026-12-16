@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onBeforeUnmount, ref, toRaw, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, toRaw, watch } from "vue";
 import AppIcon from "../../components/AppIcon.vue";
 import SessionResult from "../../components/SessionResult.vue";
 import { Drills } from "../../domain/drills.ts";
@@ -144,42 +144,49 @@ function cleanupRomajiUI() {
 
 onBeforeUnmount(cleanupRomajiUI);
 
+let lastPlayedKey = 0;
+
+function syncQuestionUI() {
+  cleanupRomajiUI();
+  const q = currentQ.value;
+  if (!q) return;
+
+  if (answered.value) {
+    if (isMobile.value) {
+      resultRef.value?.scrollIntoView({ block: "nearest" });
+    }
+    return;
+  }
+
+  const input = inputRef.value;
+  if (input && HiyoriCore.isWordInput(q)) {
+    if (!boundInputs.has(input)) {
+      boundInputs.add(input);
+      bindRomajiInput(input, HiyoriCore.usesKatakana(q));
+    }
+    platform.setupRomajiPad(input);
+    if (isMobile.value && narrowRef.value) {
+      const pad = narrowRef.value.querySelector(".romaji-pad");
+      if (pad && pad.parentElement !== narrowRef.value) {
+        narrowRef.value.append(pad);
+      }
+    }
+  }
+
+  input?.focus({ preventScroll: true });
+
+  if (q.mode === "hear" && questionKey.value !== lastPlayedKey && !audioState.activeClip) {
+    lastPlayedKey = questionKey.value;
+    toggleAudio(["w" + q.w], voices.speed, "", true);
+  }
+}
+
+onMounted(syncQuestionUI);
+
 watch(
-  [questionKey, answered, isMobile],
-  () => {
-    cleanupRomajiUI();
-    const q = currentQ.value;
-    if (!q) return;
-
-    if (answered.value) {
-      if (isMobile.value) {
-        resultRef.value?.scrollIntoView({ block: "nearest" });
-      }
-      return;
-    }
-
-    const input = inputRef.value;
-    if (input && HiyoriCore.isWordInput(q)) {
-      if (!boundInputs.has(input)) {
-        boundInputs.add(input);
-        bindRomajiInput(input, HiyoriCore.usesKatakana(q));
-      }
-      platform.setupRomajiPad(input);
-      if (isMobile.value && narrowRef.value) {
-        const pad = narrowRef.value.querySelector(".romaji-pad");
-        if (pad && pad.parentElement !== narrowRef.value) {
-          narrowRef.value.append(pad);
-        }
-      }
-    }
-
-    input?.focus({ preventScroll: true });
-
-    if (q.mode === "hear" && !audioState.activeClip) {
-      toggleAudio(["w" + q.w], voices.speed, "", true);
-    }
-  },
-  { flush: "post", immediate: true },
+  [questionKey, answered, isMobile, inputRef],
+  syncQuestionUI,
+  { flush: "post" },
 );
 </script>
 

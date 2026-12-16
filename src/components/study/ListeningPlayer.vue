@@ -1,8 +1,10 @@
 <script setup>
-import { computed, nextTick, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import AppIcon from "../AppIcon.vue";
 import { Drills } from "../../domain/drills.ts";
-import { esc, pad, passageText, plain } from "../../utils/text.js";
+import { convertRomaji } from "../../domain/romaji.ts";
+import { bindRomajiInput } from "../../utils/romajiInput.ts";
+import { esc, pad, passageText } from "../../utils/text.js";
 import {
   coverStyle,
   episodes,
@@ -18,6 +20,7 @@ import {
 import {
   activity,
   db,
+  platform,
   platformMobileRef,
   progressVersion,
   readerSettings,
@@ -52,9 +55,91 @@ const props = defineProps({
   },
 });
 
+const rootRef = ref(null);
 const dictateInputRef = ref(null);
 const dictateText = ref("");
 const dictateResult = ref("");
+const dictateOk = ref(null);
+const dictateDiff = ref([]);
+let advanceTimer = null;
+
+function clearAdvance() {
+  if (advanceTimer != null) {
+    clearTimeout(advanceTimer);
+    advanceTimer = null;
+  }
+}
+
+function cleanupDictatePad() {
+  const root = rootRef.value;
+  if (!root) return;
+  for (const el of root.querySelectorAll(".romaji-pad, .romaji-switch")) {
+    el.remove();
+  }
+  const input = dictateInputRef.value;
+  if (input) input.inputMode = "";
+}
+
+function syncDictatePad() {
+  cleanupDictatePad();
+  const input = dictateInputRef.value;
+  if (!platformMobileRef.value || !uiState.listening?.write || !input) return;
+  platform.setupRomajiPad(input);
+  const root = rootRef.value;
+  if (root) {
+    const pad = root.querySelector(".romaji-pad");
+    if (pad && pad.parentElement !== root) {
+      root.append(pad);
+    }
+  }
+}
+
+function resizeDictate() {
+  const el = dictateInputRef.value;
+  if (!el) return;
+  if (!el.value) {
+    el.style.height = "";
+    el.style.overflowY = "hidden";
+    return;
+  }
+  el.style.overflowY = "hidden";
+  el.style.height = "auto";
+  const cs = getComputedStyle(el);
+  const borderY =
+    (parseFloat(cs.borderTopWidth) || 0) +
+    (parseFloat(cs.borderBottomWidth) || 0);
+  const needed = Math.ceil(el.scrollHeight + borderY);
+  const maxH = platformMobileRef.value ? 156 : 240;
+  el.style.height = Math.min(needed, maxH) + "px";
+  el.style.overflowY = needed > maxH ? "auto" : "hidden";
+}
+
+function onDictateInput(event) {
+  dictateText.value = event.target.value;
+  resizeDictate();
+}
+
+function onDictateKeydown(event) {
+  if (event.isComposing || event.shiftKey) return;
+  event.preventDefault();
+  checkDictation();
+}
+
+onMounted(() => {
+  const input = dictateInputRef.value;
+  if (input) {
+    bindRomajiInput(input, false, (val) => {
+      dictateText.value = val;
+      resizeDictate();
+    });
+  }
+  syncDictatePad();
+});
+
+onBeforeUnmount(() => {
+  clearAdvance();
+  cleanupDictatePad();
+});
 
 const storyIndex = computed(() => props.lessonId * 6 + props.localSection);
 const story = computed(() => storyRef(storyIndex.value)?.story || null);
@@ -120,6 +205,7 @@ function selectSentence(index) {
   if (!cur || cur.index === index || index < 0 || index >= cur.lines.length) {
     return;
   }
+  clearAdvance();
   cur.index = index;
   if (cur.session) {
     cur.session.sentence = index;
@@ -129,7 +215,23 @@ function selectSentence(index) {
   if (!audioState.activeClip) prepareChapter();
   uiState.showScript = false;
   uiState.showTrans = false;
+  dictateText.value = "";
+  dictateResult.value = "";
+  dictateOk.value = null;
+  dictateDiff.value = [];
 }
+
+watch(
+  () => [Boolean(uiState.listening?.write), platformMobileRef.value],
+  () => {
+    clearAdvance();
+    syncDictatePad();
+    if (uiState.listening?.write) {
+      dictateInputRef.value?.focus({ preventScroll: true });
+    }
+  },
+  { flush: "post" },
+);
 
 watch(
   () => [audioState.activeClip, audioState.activePreview],
@@ -144,6 +246,9 @@ watch(
 watch([idx, storyIndex], () => {
   dictateText.value = "";
   dictateResult.value = "";
+  dictateOk.value = null;
+  dictateDiff.value = [];
+  nextTick(resizeDictate);
 });
 
 const playingIndex = computed(() => {
@@ -292,9 +397,15 @@ function onToggleTools() {
 
 function onToggleWrite() {
   if (!uiState.listening) return;
+  clearAdvance();
   uiState.listening.write = !uiState.listening.write;
   if (uiState.listening.write) {
-    nextTick(() => dictateInputRef.value?.focus());
+    nextTick(() => {
+      syncDictatePad();
+      dictateInputRef.value?.focus({ preventScroll: true });
+    });
+  } else {
+    cleanupDictatePad();
   }
 }
 
@@ -331,15 +442,44 @@ function onLoopRange(which) {
 function checkDictation() {
   const cur = uiState.listening;
   if (!cur || !cur.lines[cur.index]) return;
+  clearAdvance();
+  const raw = dictateInputRef.value?.value ?? dictateText.value;
+  const converted = convertRomaji(raw, false);
+  dictateText.value = converted;
+  if (dictateInputRef.value && dictateInputRef.value.value !== converted) {
+    dictateInputRef.value.value = converted;
+  }
+  resizeDictate();
   const src = cur.lines[cur.index][0];
-  const ok = Drills.accepts(
-    { answer: plain(src), also: [Drills.reading(src)] },
-    dictateText.value,
-  );
-  dictateResult.value = ok
-    ? "正确，试着跟读一遍。"
-    : "和原句有差异，可以重听或查看原文。";
-  if (ok) activity();
+  const diff = Drills.diffDictation(src, converted);
+  const ok = diff.ok;
+  dictateOk.value = ok;
+  dictateDiff.value = ok ? [] : diff.chunks;
+  if (!ok) {
+    dictateResult.value = diff.chunks.length
+      ? `匹配 ${diff.percent}% · 红字有误，＿ 处漏字（标点不计）`
+      : "和原句有差异，可重听或查看原文（标点可加可不加）。";
+    return;
+  }
+  activity();
+  const isLast = cur.index >= cur.lines.length - 1;
+  if (isLast) {
+    dictateResult.value = "正确，本节已全部听写完成！";
+    return;
+  }
+  dictateResult.value = "正确，进入下一句…";
+  const fromIdx = cur.index;
+  const nextIdx = fromIdx + 1;
+  advanceTimer = setTimeout(() => {
+    advanceTimer = null;
+    if (!uiState.listening?.write || uiState.listening.index !== fromIdx) return;
+    stopSound();
+    selectSentence(nextIdx);
+    nextTick(() => {
+      dictateInputRef.value?.focus({ preventScroll: true });
+      onPlay("hear");
+    });
+  }, 550);
 }
 
 function onScreenListen() {
@@ -349,7 +489,7 @@ function onScreenListen() {
 </script>
 
 <template>
-  <div class="narrow listening" data-vue-managed="1">
+  <div ref="rootRef" class="narrow listening" data-vue-managed="1">
     <div v-if="hasStory && !session" class="chapter-bar">
       <div class="story-tabs">
         <a
@@ -538,16 +678,38 @@ function onScreenListen() {
 
         <div class="dictate" :hidden="!l?.write">
           <form @submit.prevent.stop="checkDictation">
-            <input
+            <textarea
               ref="dictateInputRef"
-              v-model="dictateText"
+              rows="1"
+              :value="dictateText"
+              lang="ja"
               aria-label="听写本句"
               autocomplete="off"
-              placeholder="听写本句，可用假名"
-            />
+              spellcheck="false"
+              placeholder="听写本句（罗马音转假名，, . 转 、。）"
+              @input="onDictateInput"
+              @keydown.enter="onDictateKeydown"
+            ></textarea>
             <button type="submit" class="btn">核对</button>
           </form>
-          <p aria-live="polite">{{ dictateResult }}</p>
+          <p
+            v-if="dictateResult"
+            aria-live="polite"
+            :data-correct="dictateOk == null ? undefined : String(dictateOk)"
+            :class="{ ok: dictateOk === true, wrong: dictateOk === false }"
+          >{{ dictateResult }}</p>
+          <div
+            v-if="dictateDiff.length"
+            class="dictate-diff"
+            lang="ja"
+            aria-label="听写逐字核对"
+          >
+            <span
+              v-for="(part, k) in dictateDiff"
+              :key="k"
+              :class="'d-' + part.kind"
+            >{{ part.text }}</span>
+          </div>
         </div>
 
         <button

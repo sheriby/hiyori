@@ -57,7 +57,7 @@ export interface PlatformFacade {
   source(url: string): string | null | Promise<string | null>;
   stop(): void;
   mount(): void;
-  setupRomajiPad(input: HTMLInputElement): void;
+  setupRomajiPad(input: HTMLInputElement | HTMLTextAreaElement): void;
 }
 
 type RenderFn = (reset?: boolean) => void;
@@ -81,7 +81,7 @@ export const platform: PlatformFacade = {
   source(url: string): string | null | Promise<string | null> { return platformAdapter.source(url); },
   stop(): void { platformAdapter.stopAudio(); },
   mount(): void { platformAdapter.mount(); },
-  setupRomajiPad(input: HTMLInputElement): void { platformAdapter.setupRomajiPad(input); },
+  setupRomajiPad(input: HTMLInputElement | HTMLTextAreaElement): void { platformAdapter.setupRomajiPad(input); },
 };
 
 export const rubyModes: readonly string[] = ["全部假名", "生词假名", "悬停假名", "隐藏假名"];

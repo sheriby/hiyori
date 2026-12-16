@@ -123,8 +123,164 @@ export function frame(
   };
 }
 
+export interface DictationDiffChunk {
+  text: string;
+  kind: "ok" | "wrong" | "miss" | "punct";
+}
+
+export interface DictationDiffResult {
+  ok: boolean;
+  percent: number;
+  chunks: DictationDiffChunk[];
+}
+
 export const reading = (s: string): string =>
   s.replace(/\{[^|]+\|([^}]+)\}/g, "$1");
+
+const plainOf = (s: string): string =>
+  s.replace(/\{([^|]+)\|[^}]+\}/g, "$1");
+
+function dictationSegments(src: string): string[][] {
+  const segs: string[][] = [];
+  for (const m of src.matchAll(/\{([^|{}]+)\|([^{}]+)\}|([^{}]+)/gu)) {
+    if (m[3] !== undefined) {
+      const c = clean(m[3]);
+      if (c) segs.push([c]);
+    } else {
+      const a = clean(m[1]);
+      const b = clean(m[2]);
+      const opts = a && b && a !== b ? [a, b] : a ? [a] : b ? [b] : [];
+      if (opts.length) segs.push(opts);
+    }
+  }
+  return segs;
+}
+
+export function matchDictation(src: string, input: string): boolean {
+  const got = clean(input);
+  if (!got) return false;
+  const segs = dictationSegments(src);
+  if (!segs.length) return false;
+  const stride = got.length + 1;
+  const memo = new Uint8Array(segs.length * stride);
+  function dfs(i: number, pos: number): boolean {
+    if (i === segs.length) return pos === got.length;
+    const key = i * stride + pos;
+    const cached = memo[key];
+    if (cached) return cached === 2;
+    for (const opt of segs[i]) {
+      if (got.startsWith(opt, pos) && dfs(i + 1, pos + opt.length)) {
+        memo[key] = 2;
+        return true;
+      }
+    }
+    memo[key] = 1;
+    return false;
+  }
+  return dfs(0, 0);
+}
+
+function lcsAlign(u: readonly string[], t: readonly string[]) {
+  const n = u.length;
+  const m = t.length;
+  const dp = new Uint16Array((n + 1) * (m + 1));
+  const w = m + 1;
+  for (let i = n - 1; i >= 0; i--) {
+    const row = i * w;
+    const nextRow = (i + 1) * w;
+    for (let j = m - 1; j >= 0; j--) {
+      dp[row + j] =
+        u[i] === t[j]
+          ? dp[nextRow + j + 1] + 1
+          : Math.max(dp[nextRow + j], dp[row + j + 1]);
+    }
+  }
+  const matched = new Uint8Array(n);
+  const missAfter = new Set<number>();
+  let i = 0;
+  let j = 0;
+  while (i < n && j < m) {
+    if (u[i] === t[j]) {
+      matched[i] = 1;
+      i++;
+      j++;
+    } else if (dp[(i + 1) * w + j] >= dp[i * w + j + 1]) {
+      i++;
+    } else {
+      missAfter.add(i - 1);
+      j++;
+    }
+  }
+  if (j < m) missAfter.add(n - 1);
+  return { lcs: dp[0], matched, missAfter };
+}
+
+export function diffDictation(src: string, input: string): DictationDiffResult {
+  if (matchDictation(src, input)) {
+    return { ok: true, percent: 100, chunks: [] };
+  }
+  const got = clean(input);
+  if (!got) return { ok: false, percent: 0, chunks: [] };
+  const u = [...got];
+  const candidates = new Set<string>([clean(reading(src))]);
+  if (/[\u4e00-\u9fff]/.test(got)) {
+    candidates.add(clean(plainOf(src)));
+    const segs = dictationSegments(src);
+    candidates.add(
+      segs
+        .map((opts) =>
+          opts.length > 1 && got.includes(opts[0]) ? opts[0] : opts[opts.length - 1],
+        )
+        .join(""),
+    );
+  }
+  let bestTarget: string[] = [...clean(reading(src))];
+  let best = lcsAlign(u, bestTarget);
+  for (const cand of candidates) {
+    if (!cand) continue;
+    const t = [...cand];
+    const res = lcsAlign(u, t);
+    if (res.lcs > best.lcs) {
+      best = res;
+      bestTarget = t;
+    }
+  }
+  const chunks: DictationDiffChunk[] = [];
+  const push = (text: string, kind: DictationDiffChunk["kind"]) => {
+    if (!text) return;
+    const last = chunks[chunks.length - 1];
+    if (last && last.kind === kind) {
+      if (kind !== "miss") last.text += text;
+    } else {
+      chunks.push({ text, kind });
+    }
+  };
+  let ui = 0;
+  let leadingMissDone = false;
+  for (const ch of [...input]) {
+    const c = clean(ch);
+    if (!c) {
+      push(ch, "punct");
+      continue;
+    }
+    if (!leadingMissDone && ui === 0 && best.missAfter.has(-1)) {
+      push("＿", "miss");
+      leadingMissDone = true;
+    }
+    let allOk = true;
+    for (let k = 0; k < c.length; k++) {
+      if (!best.matched[ui + k]) allOk = false;
+    }
+    push(ch, allOk ? "ok" : "wrong");
+    ui += c.length;
+    if (best.missAfter.has(ui - 1)) {
+      push("＿", "miss");
+    }
+  }
+  const denom = Math.max(bestTarget.length, u.length, 1);
+  const percent = Math.min(99, Math.round((best.lcs / denom) * 100));
+  return { ok: false, percent, chunks };
+}
 
 export function accepts(q: DrillQuestion, input: string): boolean {
   const text = clean(input);
@@ -154,4 +310,6 @@ export const Drills = {
   modes,
   reading,
   accepts,
+  matchDictation,
+  diffDictation,
 };

@@ -208,7 +208,7 @@ const { lookup } = require("../scripts/voice-data.cjs");
     assert.ok(Math.abs(position.y - (await play.boundingBox()).y) < 2);
     await page.locator(".study-bar button:last-child").tap();
     await menuItem("听写").tap();
-    await page.locator(".dictate input").waitFor();
+    await page.locator(".dictate textarea").waitFor();
     await swipeAcross(".segments", 1);
     assert.equal(await page.evaluate(() => listening.index), 0);
     for (const hash of [

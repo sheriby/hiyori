@@ -1,19 +1,29 @@
+import { icon } from "../src/utils/icons.js";
+
 // Set inputMode before focus so Android doesn't open the IME over the pad.
 export function setupRomajiPad(input) {
   const preference = "hiyori.systemKeyboard";
+  const anchor = input.closest(".dictate form") || input;
+  const isDictate = Boolean(input.closest(".dictate"));
   const toggle = document.createElement("button");
   toggle.type = "button";
   toggle.className = "romaji-switch";
   const pad = document.createElement("div");
   pad.className = "romaji-pad";
-  input.after(pad);
+  anchor.after(pad);
 
   function select(system) {
     input.inputMode = system ? "text" : "none";
-    input.placeholder = system ? "输入罗马音或日语" : "输入罗马音";
+    input.placeholder = system
+      ? isDictate
+        ? "听写本句（可加标点）"
+        : "输入罗马音或日语"
+      : isDictate
+        ? "输入罗马音，可加 、。"
+        : "输入罗马音";
     toggle.setAttribute("aria-label", system ? "内置键盘" : "系统键盘");
     toggle.innerHTML = system ? "内置键盘" : icon("keyboard");
-    if (system) input.after(toggle);
+    if (system) anchor.after(toggle);
     else pad.lastElementChild.prepend(toggle);
     pad.hidden = system;
   }
@@ -25,7 +35,7 @@ export function setupRomajiPad(input) {
     input.focus({ preventScroll: true });
   };
 
-  for (const keys of ["qwertyuiop", "asdfghjkl", "'zxcvbnm⌫", ["-", "空格", "收起"]]) {
+  for (const keys of ["qwertyuiop", "asdfghjkl", "'zxcvbnm⌫", ["-", "、", "空格", "。", "收起"]]) {
     const row = document.createElement("div");
     for (const letter of keys) {
       const key = document.createElement("button");

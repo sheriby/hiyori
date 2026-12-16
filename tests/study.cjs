@@ -34,6 +34,20 @@ for (const [s, story] of STORIES.entries())
     }
   }
 assert.equal(Hiyori.clean("　ハロー！"), "はろー");
+assert.equal(Hiyori.clean("はい、そうです。"), "はいそうです");
+assert.equal(Hiyori.clean("『八時半』——（部室）"), "八時半部室");
+assert.ok(Drills.accepts({ answer: "はい、そうです。" }, "はいそうです"));
+assert.ok(Drills.accepts({ answer: "ユズハさん、どうぞよろしく！" }, "ゆずはさんどうぞよろしく"));
+assert.ok(!Drills.accepts({ answer: "はい、そうです。" }, "はいそです"));
+assert.ok(Drills.matchDictation("ここは{１年|いちねん}{２組|にくみ}ですか。", "ここは1年にくみですか"));
+assert.ok(Drills.matchDictation("ここは{１年|いちねん}{２組|にくみ}ですか。", "ここは、いちねんにくみですか？"));
+assert.ok(Drills.matchDictation("はい、そうです。", "はい、そうです。"));
+assert.ok(Drills.matchDictation("はい、そうです。", "はいそうです"));
+const dMiss = Drills.diffDictation("はい、そうです。", "はい、そです。");
+assert.equal(dMiss.ok, false);
+assert.ok(dMiss.percent >= 80 && dMiss.percent < 100);
+assert.equal(dMiss.chunks.map((c) => c.text).join(""), "はい、そ＿です。");
+assert.equal(dMiss.chunks.find((c) => c.kind === "miss")?.text, "＿");
 console.log("All N5 lines indexed");
 const now = Date.UTC(2026, 1, 1);
 for (const old of [null, { level: 3, due: now }]) {
@@ -108,6 +122,9 @@ for (const [roman, expected] of [
   ["きょう", "きょう"],
   ["k", "k"],
   ["gakk", "がっk"],
+  ["hai,soudesu.", "はい、そうです。"],
+  ["yuzuhasan,douzoyoroshiku!", "ゆずはさん、どうぞよろしく！"],
+  ["desuka?", "ですか？"],
 ])
   assert.equal(Romaji.convert(roman), expected, roman);
 assert.equal(Romaji.convert("ko-hi-", true), "コーヒー");

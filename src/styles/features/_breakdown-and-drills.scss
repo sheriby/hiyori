@@ -80,8 +80,11 @@
   width: min(100%, 480px);
   display: block;
 }
-.drill-input:focus {
-  outline: 2px solid color-mix(in srgb, var(--accent) 50%, transparent);
+.drill-input:focus,
+.drill-input:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: var(--shadow-focus);
 }
 .tiles {
   display: flex;

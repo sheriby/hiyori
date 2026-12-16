@@ -2,7 +2,7 @@ import type { Ref } from "vue";
 
 export interface MobileUIBridge {
   mount(): void;
-  setupRomajiPad(input: HTMLInputElement): void;
+  setupRomajiPad(input: HTMLInputElement | HTMLTextAreaElement): void;
 }
 
 export interface MobileAudioBridge {
@@ -29,7 +29,7 @@ export interface PlatformAdapter {
   source(url: string): string | null | Promise<string | null>;
   stopAudio(): void;
   mount(): void;
-  setupRomajiPad(input: HTMLInputElement): void;
+  setupRomajiPad(input: HTMLInputElement | HTMLTextAreaElement): void;
   getStudyStorage(): StudyStorageLike;
   lookup(query: string | URLSearchParams): Promise<any>;
   refresh(): void;

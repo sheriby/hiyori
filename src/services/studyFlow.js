@@ -151,7 +151,7 @@ export function sectionExample(i, n, id) {
         "</small></div>"
       );
     }
-    return _storyExample(id);
+    return storyExample(id);
   }
   return passageExample(passageId(i, n), id);
 }

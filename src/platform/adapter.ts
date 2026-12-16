@@ -6,7 +6,7 @@ interface CorePlatform {
   source(url: string): string | null | Promise<string | null>;
   stop(): void;
   mount(): void;
-  setupRomajiPad(input: HTMLInputElement): void;
+  setupRomajiPad(input: HTMLInputElement | HTMLTextAreaElement): void;
 }
 
 const noopStorage: StudyStorageLike = {
@@ -33,7 +33,7 @@ function createCorePlatform(target: Partial<Window>): CorePlatform {
     mount: () => {
       mobileUI?.mount();
     },
-    setupRomajiPad: (input: HTMLInputElement) => {
+    setupRomajiPad: (input: HTMLInputElement | HTMLTextAreaElement) => {
       mobileUI?.setupRomajiPad(input);
     },
   };
@@ -70,7 +70,7 @@ export function createPlatformAdapter(host?: Window): PlatformAdapter {
       if (target.mobileUI) target.mobileUI.mount();
       else base.mount();
     },
-    setupRomajiPad(input: HTMLInputElement): void {
+    setupRomajiPad(input: HTMLInputElement | HTMLTextAreaElement): void {
       if (target.mobileUI) target.mobileUI.setupRomajiPad(input);
       else base.setupRomajiPad(input);
     },

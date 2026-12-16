@@ -7,8 +7,9 @@ interface RomajiSnapshot {
 }
 
 export function bindRomajiInput(
-  input: HTMLInputElement,
+  input: HTMLInputElement | HTMLTextAreaElement,
   katakana = false,
+  onChange?: (value: string) => void,
 ): void {
   // Keep the source while typing continuously, so a visible ん can become
   // な or にゃ with the next keystroke. Edits start from the displayed text.
@@ -26,13 +27,16 @@ export function bindRomajiInput(
   input.addEventListener("input", (event) => {
     const inputEvent = event as InputEvent;
     if (composing || inputEvent.isComposing) return;
-    if (inputEvent.inputType?.startsWith("delete")) previous = null;
-    else update();
+    if (inputEvent.inputType?.startsWith("delete")) {
+      previous = null;
+      onChange?.(input.value);
+    } else update();
   });
   function update() {
     const cursor = input.selectionStart;
     if (cursor === null || cursor !== input.selectionEnd) {
       previous = null;
+      onChange?.(input.value);
       return;
     }
     const left = input.value.slice(0, cursor);
@@ -51,5 +55,6 @@ export function bindRomajiInput(
       input.value = display + right;
       input.setSelectionRange(display.length, display.length);
     }
+    onChange?.(input.value);
   }
 }

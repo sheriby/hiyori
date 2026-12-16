@@ -52,7 +52,7 @@ interface ProgressHandle {
 
 interface Window {
   mobileUI?: {
-    setupRomajiPad(input: HTMLInputElement): void;
+    setupRomajiPad(input: HTMLInputElement | HTMLTextAreaElement): void;
     mount(): void;
   };
   mobileAudio?: {

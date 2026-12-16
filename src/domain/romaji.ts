@@ -90,6 +90,10 @@ Object.assign(map, {
   xn: "ん",
   "n'": "ん",
   "-": "ー",
+  ",": "、",
+  ".": "。",
+  "?": "？",
+  "!": "！",
 });
 
 function syllables(run: string): string {
@@ -117,7 +121,7 @@ function syllables(run: string): string {
 }
 
 export function convertRomaji(text: string, katakana = false): string {
-  return text.replace(/[a-zＡ-Ｚａ-ｚ'’＇－-]+/gi, (run) => {
+  return text.replace(/[a-zＡ-Ｚａ-ｚ'’＇－,．.，?!？！-]+/gi, (run) => {
     const kana = syllables(
       run.normalize("NFKC").toLowerCase().replaceAll("’", "'"),
     );

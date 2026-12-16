@@ -166,23 +166,103 @@
 .dictate form {
   margin-top: 14px;
   display: flex;
+  align-items: flex-end;
   gap: 10px;
 }
+.dictate textarea,
 .dictate input {
   min-width: 0;
   flex: 1;
-  border: 1px solid var(--line-dark);
-  border-radius: 10px;
-  padding-inline: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 9px 14px;
+  min-height: 42px;
+  max-height: 240px;
+  line-height: 1.55;
+  resize: none;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+  background: var(--surface-subtle);
+  color: var(--ink);
+  font: inherit;
   font-size: var(--font-size-body);
+  transition:
+    border-color var(--dur-fast) ease,
+    box-shadow var(--dur-fast) ease,
+    background-color var(--dur-fast) ease;
+}
+.dictate textarea:focus,
+.dictate textarea:focus-visible,
+.dictate input:focus,
+.dictate input:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  background: var(--surface);
+  box-shadow: var(--shadow-focus);
+}
+.dictate textarea::-webkit-scrollbar {
+  width: 6px;
+}
+.dictate textarea::-webkit-scrollbar-track {
+  background: transparent;
+  margin: 6px 0;
+}
+.dictate textarea::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 999px;
+}
+.dictate .btn {
+  min-height: 42px;
+  flex: none;
 }
 .dictate p {
   font-size: var(--font-size-control);
-  margin-top: 6px;
+  margin-top: 8px;
   color: var(--subtle-text);
 }
+.dictate p[data-correct] {
+  background: transparent;
+}
+.dictate p.ok {
+  color: var(--positive);
+}
+.dictate p.wrong {
+  color: var(--negative);
+}
+.dictate-diff {
+  margin-top: 8px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--surface-subtle);
+  font-size: 16px;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.dictate-diff .d-ok {
+  color: var(--ink);
+}
+.dictate-diff .d-punct {
+  color: var(--muted-dark);
+}
+.dictate-diff .d-wrong {
+  color: var(--negative);
+  background: var(--negative-soft);
+  border-radius: 4px;
+  padding: 0 2px;
+  text-decoration: underline wavy var(--negative);
+  text-underline-offset: 3px;
+}
+.dictate-diff .d-miss {
+  display: inline-block;
+  color: var(--negative);
+  font-weight: 700;
+  margin: 0 2px;
+}
 .player-space:has(.loop-settings:not([hidden]), .dictate:not([hidden])) .ear {
-  margin-top: max(0px, 50cqh - 315px);
+  margin-top: max(0px, 50cqh - 330px);
+  width: min(100%, 680px);
   padding-block: 16px;
 }
 .player-space:has(.loop-settings:not([hidden]), .dictate:not([hidden]))

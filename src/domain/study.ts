@@ -326,7 +326,7 @@ export const clean = (s: string): string =>
     .normalize("NFKC")
     .toLowerCase()
     .replace(/[ァ-ヶ]/g, (x) => String.fromCharCode(x.charCodeAt(0) - 96))
-    .replace(/[\s、。！？!?,.…「」『』・]/gu, "");
+    .replace(/[\s、。！？!?,.…「」『』・—―〜~()[\]/:;→※]/gu, "");
 
 // A ruby annotation can cover several tokens (e.g. 天気予報).
 // Only break at a boundary shared by the annotation and the tokenizer.
