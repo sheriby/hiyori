@@ -56,8 +56,6 @@ import { clearLine, inspectLine, selectBreakdownChunk } from "./breakdown.js";
 import {
   advanceCourse,
   afterGroupAnswer,
-  courseIndex,
-  groupIndex,
   groupTest,
   learnNext,
   wordExamples,

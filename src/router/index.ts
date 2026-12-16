@@ -15,7 +15,7 @@ import DrillView from "../features/drills/DrillView.vue";
 import QuizView from "../features/quiz/QuizView.vue";
 import SourcesView from "../views/SourcesView.vue";
 import TopicView from "../views/TopicView.vue";
-import LegacyStudyView from "../views/LegacyStudyView.vue";
+import StudyLessonView from "../views/StudyLessonView.vue";
 
 declare module "vue-router" {
   interface RouteMeta {
@@ -54,11 +54,11 @@ const routes: RouteRecordRaw[] = [
   { path: "/saved", name: "saved", component: SavedView, meta: { route: "saved", surface: "browse" } },
   { path: "/dictionary/:arg?/:part?", name: "dictionary", component: DictionaryView, meta: { route: "dictionary", surface: "browse" } },
   { path: "/sources", name: "sources", component: SourcesView, meta: { route: "sources", surface: "browse" } },
-  { path: "/flash/lesson/:part?/:section?", name: "flash-lesson", component: LegacyStudyView, meta: { route: "flash", surface: "study" } },
+  { path: "/flash/lesson/:part?/:section?", name: "flash-lesson", component: StudyLessonView, meta: { route: "flash", surface: "study" } },
   { path: "/flash/:arg?/:part?", name: "flash", component: FlashcardView, meta: { route: "flash", surface: "study" } },
-  { path: "/lesson/:arg?/:part?", name: "lesson", component: LegacyStudyView, meta: { route: "lesson", surface: "study" } },
-  { path: "/listen/:arg?/:part?/:sentence?", name: "listen", component: LegacyStudyView, meta: { route: "listen", surface: "study" } },
-  { path: "/point/:arg?/:part?/:section?/:rule?", name: "point", component: LegacyStudyView, meta: { route: "point", surface: "study" } },
+  { path: "/lesson/:arg?/:part?", name: "lesson", component: StudyLessonView, meta: { route: "lesson", surface: "study" } },
+  { path: "/listen/:arg?/:part?/:sentence?", name: "listen", component: StudyLessonView, meta: { route: "listen", surface: "study" } },
+  { path: "/point/:arg?/:part?/:section?/:rule?", name: "point", component: StudyLessonView, meta: { route: "point", surface: "study" } },
   { path: "/quiz/:arg?/:part?", name: "quiz", component: QuizView, meta: { route: "quiz", surface: "study" } },
   { path: "/train/:arg?/:part?", name: "train", component: DrillView, meta: { route: "train", surface: "study" } },
   { path: "/topic/:arg?/:part?", name: "topic", component: TopicView, meta: { route: "topic", surface: "study" } },

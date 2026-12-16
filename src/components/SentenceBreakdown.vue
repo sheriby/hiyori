@@ -10,6 +10,10 @@ const props = defineProps({
     type: Object,
     default: null,
   },
+  inline: {
+    type: Boolean,
+    default: false,
+  },
 });
 
 const data = computed(() => uiState.breakdown);
@@ -25,7 +29,11 @@ function isStarred(id) {
 </script>
 
 <template>
-  <Teleport v-if="target && data" :to="target">
+  <Teleport
+    v-if="data && (inline || target)"
+    :to="target || 'body'"
+    :disabled="inline"
+  >
     <div class="book-title">
       <h3>
         句子解析 <small>{{ pad(data.j + 1) }} / {{ data.total }}</small>

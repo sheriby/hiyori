@@ -15,13 +15,9 @@ import {
   wordLabel,
 } from "../utils/text.js";
 import {
-  courseGrammar,
-  courseWords,
   episodes,
-  extensionFor,
   GRAMMAR,
   inStage,
-  isDialogue,
   LESSONS,
   lessonWords,
   owners,
@@ -31,8 +27,6 @@ import {
   PLAN,
   sections,
   storyClipId,
-  storyWords,
-  unitName,
   WORDS,
   CLOZE,
 } from "../stores/courseStore.js";
@@ -42,18 +36,16 @@ import {
   finished,
   groupSession,
   nextGroup,
-  nextStep,
   passed,
   rememberSection,
   scheduleWord,
   selectStage,
-  star,
   studied,
   toast,
   trackWord,
   uiState,
 } from "../stores/progressStore.js";
-import { autoButton, resetLastSpeak, stopSound } from "../stores/audioStore.js";
+import { resetLastSpeak, stopSound } from "../stores/audioStore.js";
 
 
 export const flowLabels = ["分节学", "课文", "精讲", "盲听", "测验"];
@@ -90,83 +82,8 @@ export function visited(i, step) {
   return false;
 }
 
-export function flowHeader(i, step) {
-  const lessonPage = episodes(i).length;
-  const local =
-    lessonPage && (step === 1 || step === 2 || step === 3)
-      ? N5Study.section()
-      : 0;
-  const destination = (j) => {
-    if (!lessonPage || !local) return stepUrl(i, j);
-    if (j === 2)
-      return local < 4 ? N5Study.pointUrl(i, local) : "lesson/" + i + "/" + local;
-    if (j === 1 || j === 3) return stepUrl(i, j) + "/" + local;
-    return stepUrl(i, j);
-  };
-  return (
-    '<div class="flowhead narrow"><div class="panel-head">' +
-    link(icon("arrow") + unitName(i), "lessons", "back") +
-    "<strong>" +
-    LESSONS[i][0] +
-    "</strong>" +
-    '<button class="linkbtn" data-lookup="" title="查词 · ⌘ K" aria-label="查词">' +
-    icon("search") +
-    "</button>" +
-    star("l" + i) +
-    '</div><div class="flowtabs">' +
-    flowLabels
-      .map((label, j) =>
-        link(
-          "<b>" + (visited(i, j) && j !== step ? "✓" : j + 1) + "</b>" + label,
-          destination(j),
-          j === step ? "chosen" : "",
-        ),
-      )
-      .join("") +
-    "</div></div>"
-  );
-}
-
 export const nextButton = (i, step) =>
   link(flowLabels[step] + icon("arrow"), stepUrl(i, step), "btn primary");
-
-export function groupHead(i, n, tools = "") {
-  return (
-    '<div class="narrow lesson-tools"><div class="groupbar">' +
-    sections[i]
-      .map(
-        (row, j) =>
-          '<button data-do="group:' +
-          j +
-          '" class="' +
-          (j === n ? "chosen" : "") +
-          '" aria-label="第 ' +
-          (j + 1) +
-          ' 节" aria-pressed="' +
-          (j === n) +
-          '">' +
-          (passed(i).includes(j) ? "✓ " : "") +
-          row.label +
-          "</button>",
-      )
-      .join("") +
-    '</div><button class="index-btn" data-do="open-index" aria-haspopup="dialog">目录</button>' +
-    tools +
-    "</div>"
-  );
-}
-
-export function passageToolbar(i, n, b) {
-  if (uiState.previewReading || b.pos >= PLAN[i][n][0].length) return "";
-  return (
-    '<div class="narrow section-tools"><span>第 ' +
-    (n + 1) +
-    " 节</span>" +
-    btn(icon("book") + " 本节课文", "open-reading") +
-    autoButton() +
-    "</div>"
-  );
-}
 
 export function extensionExample(entry) {
   const [jp, zh] = entry.example;
@@ -200,29 +117,11 @@ export function exampleFor(id, gs) {
 }
 
 let _storyExample = () => "";
-let _storyReader = () => "";
-let _glossary = () => "";
-let _listeningPlayer = () => "";
-let _replyPractice = () => "";
-let _episodeGrammar = () => "";
-let _firstGrammar = () => "";
-let _wordScene = () => "";
-let _wordCard = () => "";
-let _quizPage = () => "";
 let _mkQ = () => null;
 let _render = () => {};
 
 export function bindStudyFlowHooks(hooks) {
   if (hooks.storyExample) _storyExample = hooks.storyExample;
-  if (hooks.storyReader) _storyReader = hooks.storyReader;
-  if (hooks.glossary) _glossary = hooks.glossary;
-  if (hooks.listeningPlayer) _listeningPlayer = hooks.listeningPlayer;
-  if (hooks.replyPractice) _replyPractice = hooks.replyPractice;
-  if (hooks.episodeGrammar) _episodeGrammar = hooks.episodeGrammar;
-  if (hooks.firstGrammar) _firstGrammar = hooks.firstGrammar;
-  if (hooks.wordScene) _wordScene = hooks.wordScene;
-  if (hooks.wordCard) _wordCard = hooks.wordCard;
-  if (hooks.quizPage) _quizPage = hooks.quizPage;
   if (hooks.mkQ) _mkQ = hooks.mkQ;
   if (hooks.render) _render = hooks.render;
 }
@@ -263,62 +162,6 @@ export function sectionExample(i, n, id) {
     return _storyExample(id);
   }
   return passageExample(passageId(i, n), id);
-}
-
-export function passagePage(i, n, b) {
-  const [ws, gs] = PLAN[i][n],
-    k = passageId(i, n),
-    lines = PASSAGES[k],
-    dialog = isDialogue(k);
-  const ids = ws.filter((id) => lines.some((row) => row[2][id]));
-  const action = uiState.previewReading
-    ? btn("返回学习", "close-reading", "primary")
-    : btn("语法精讲" + icon("arrow"), "section-grammar", "primary");
-  if (episodes(i).length) return _storyReader(i * 6 + n, action);
-  return (
-    '<div class="narrow reader wide-study"><div class="reading-desk"><section class="panel story-panel" data-book="section-' +
-    k +
-    '"><div class="panel-head"><h2>' +
-    (dialog ? "情景对话" : "短文精读") +
-    '</h2><span class="en">' +
-    gs.map((g) => esc(GRAMMAR[g][0])).join("　") +
-    '</span></div><div class="actions">' +
-    btn(icon("play") + " 连播", "passage:" + k, "primary") +
-    btn("慢速", "passage-slow:" + k) +
-    btn(uiState.showTrans ? "隐藏译文" : "显示译文", "trans") +
-    btn(uiState.showRuby ? "隐藏假名" : "显示假名", "ruby") +
-    '</div><div class="scene-lines">' +
-    lines
-      .map(
-        ([jp, zh], j) =>
-          '<div class="dialogline"><span class="speaker">' +
-          (dialog ? "AB"[j % 2] : pad(j + 1)) +
-          '</span><div><div class="jp" lang="ja">' +
-          passageText(jp, PASSAGE_FOCUS[k], uiState.showRuby) +
-          "</div>" +
-          (uiState.showTrans ? '<div class="hint">' + esc(zh) + "</div>" : "") +
-          "</div>" +
-          aud("p" + k + "-" + j, "播放本句") +
-          "</div>",
-      )
-      .join("") +
-    '</div><div class="story-foot">' +
-    action +
-    "</div></section>" +
-    _glossary(
-      "section-" + k,
-      ids,
-      lines,
-      [],
-      gs
-        .map(
-          (g) =>
-            `<div class="gloss-grammar"><b>${mixedText(GRAMMAR[g][0])}</b> ${mixedText(GRAMMAR[g][1])}</div>`,
-        )
-        .join(""),
-    ) +
-    "</div></div>"
-  );
 }
 
 export function passageQuestions(i, n) {
@@ -413,28 +256,6 @@ export function applicationExplanation(s, scene, nav) {
         .join("")}</div></section></div>`;
 }
 
-export function applicationPage(i, n, session, scene) {
-  const s = i * 6 + n;
-  if (session.phase === "listen") return _listeningPlayer(i, n, session);
-  if (session.phase === "reply") {
-    return `<div class="narrow panel studybox role-play"><h2>接话练习</h2>
-      ${_replyPractice(s)}
-      <div class="actions">${btn("回到盲听", "section-listen")}${btn("接话挑战", "start-section", "primary")}</div></div>`;
-  }
-  if (session.phase !== "grammar")
-    return _storyReader(
-      s,
-      btn(applicationTitle(scene) + icon("arrow"), "section-grammar", "primary"),
-    );
-  const action = scene.reading
-    ? btn("阅读理解", "start-section", "primary")
-    : btn("本节盲听", "section-listen", "primary");
-  return applicationExplanation(s, scene, {
-    tabs: "",
-    actions: btn("回到课文", "section-reading") + action,
-  });
-}
-
 export function applicationQuestions(i, n, scene) {
   const s = i * 6 + n,
     lines = scene.lines;
@@ -482,79 +303,6 @@ export function applicationQuestions(i, n, scene) {
       scene.speech,
     ),
   ];
-}
-
-export function groupPage(i) {
-  const n = nextGroup(i),
-    b = groupSession(i);
-  if (!b) {
-    uiState.quiz = null;
-    const next =
-      finished(i) && LESSONS[i + 1]
-        ? link("下一课", stepUrl(i + 1, nextStep(i + 1)), "btn primary")
-        : nextButton(i, nextStep(i));
-    return (
-      groupHead(i, n) +
-      '<div class="panel narrow studybox"><h2>本课所有小节已完成</h2><p class="hint">' +
-      courseWords(i).length +
-      " 个词 · " +
-      courseGrammar(i).length +
-      " 项语法</p>" +
-      next +
-      "</div>"
-    );
-  }
-  const { words: ids, grammar: gs, scene } = sections[i][n],
-    total = ids.length;
-  const header = groupHead(i, n, b.quiz || scene ? "" : passageToolbar(i, n, b));
-  uiState.quiz = b.quiz || null;
-  if (episodes(i).length) {
-    if (scene) {
-      uiState.quiz = null;
-      return header + N5Study.exercise(i, n, b);
-    }
-    if (!uiState.quiz && b.phase === "grammar")
-      return header + N5Study.grammar(i, n, b);
-  }
-  if (uiState.quiz) {
-    return (
-      header +
-      '<div class="narrow" data-section-quiz-host data-study-title="测验" data-vue-managed="1"></div>'
-    );
-  }
-  if (scene) return header + applicationPage(i, n, b, scene);
-  if (uiState.previewReading) return header + passagePage(i, n, b);
-  if (b.pos >= total) {
-    if (b.phase === "grammar")
-      return header + (i === 0 ? _firstGrammar(n) : _episodeGrammar(i, n));
-    if (b.phase === "listen") return header + _listeningPlayer(i, n, b);
-    return header + passagePage(i, n, b);
-  }
-  const label =
-    '<div class="narrow"><div class="progresslabel"><span>' +
-    total +
-    " 词 · " +
-    gs.length +
-    " 项语法</span><span>" +
-    (b.pos + 1) +
-    " / " +
-    total +
-    '</span></div><div class="progressbar"><i style="width:' +
-    (100 * b.pos) / total +
-    '%"></i></div><div class="panel above">';
-  const id = ids[b.pos];
-  return (
-    header +
-    label +
-    _wordCard(
-      id,
-      b.flip,
-      "learn",
-      () => sectionExample(i, n, id) || _wordScene(id, i) || exampleFor(id, gs),
-      episodes(i)[n]?.extensions?.find((w) => w.id === id),
-    ) +
-    "</div></div>"
-  );
 }
 
 export function groupIndex(i) {

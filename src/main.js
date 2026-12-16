@@ -6,12 +6,10 @@ import { createAppRouter } from "./router/index.ts";
 import { GRAMMAR, LESSONS } from "./stores/courseStore.js";
 import {
   bindTimeTracking,
-  breakdownTargetRef,
   initProgress,
   progress,
   refreshPlatform,
   rememberLevel,
-  sectionQuizTargetRef,
   toast,
 } from "./stores/progressStore.js";
 import { bindAudioHooks, closeVoiceDialog } from "./stores/audioStore.js";
@@ -20,21 +18,13 @@ import { followLine } from "./services/pagination.js";
 import { bindStudyFlowHooks } from "./services/studyFlow.js";
 import {
   bindReaderHooks,
-  episodeGrammar,
-  firstGrammar,
-  glossary,
-  listeningPlayer,
-  replyPractice,
   storyExample,
-  storyReader,
   syncListening,
-  wordScene,
 } from "./services/readerViews.js";
 import { bindDrillHooks } from "./services/drills.js";
-import { bindFlashHooks, wordCard } from "./services/flashcards.js";
+import { bindFlashHooks } from "./services/flashcards.js";
 import {
   bindQuizHooks,
-  explainFocus,
   mkQ,
   storyFeedback,
 } from "./features/quiz/quizLogic.js";
@@ -60,18 +50,10 @@ async function bootstrap() {
   bindAudioHooks({ followLine, syncListening, render });
   bindStudyFlowHooks({
     storyExample,
-    storyReader,
-    glossary,
-    listeningPlayer,
-    replyPractice,
-    episodeGrammar,
-    firstGrammar,
-    wordScene,
-    wordCard,
     mkQ,
     render,
   });
-  bindReaderHooks({ storyFeedback, explainFocus, render });
+  bindReaderHooks({ storyFeedback, render });
   bindFlashHooks({ render });
   bindDrillHooks({ render });
   bindQuizHooks({ render });
@@ -101,12 +83,6 @@ async function bootstrap() {
   bindRendererHooks({
     router,
     history,
-    onBreakdownTarget(el) {
-      breakdownTargetRef.value = el;
-    },
-    onSectionQuizTarget(el) {
-      sectionQuizTargetRef.value = el;
-    },
   });
 
   if (isMobileBuild && mobileMod) {

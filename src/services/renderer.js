@@ -1,9 +1,6 @@
-// Central Route Renderer & Imperative Study View Coordinator.
-// Routes declarative pages (home/lessons/topics/kana/words/grammar/practice/saved/dictionary/sources)
-// through Vue 3 SFCs, and mounts study views (flash/lesson/listen/point/quiz/train/topic)
-// directly as children of #app with SentenceBreakdown.vue Teleported into .detail-pane.
+// Route State Coordinator (100% declarative Vue 3 rendering — zero innerHTML mounting).
 import { nextTick } from "vue";
-import { $, esc, passageText } from "../utils/text.js";
+import { $ } from "../utils/text.js";
 import {
   episodes,
   GRAMMAR,
@@ -32,101 +29,21 @@ import {
   prepareChapter,
   showVoices,
   stopSound,
-  toggleAudio,
   updatePlayback,
   voiceFor,
-  voices,
 } from "../stores/audioStore.js";
-import { layoutPages, pageObserver } from "./pagination.js";
-import { clearLine, inspectLine } from "./breakdown.js";
-import { flowHeader, flowState, groupPage, stepUrl } from "./studyFlow.js";
-import { lessonGrammar, point, reader, syncListening } from "./readerViews.js";
+import { inspectLine } from "./breakdown.js";
+import { flowState, stepUrl } from "./studyFlow.js";
 import { startFlash } from "./flashcards.js";
 import { newDrill } from "./drills.js";
 import { ensureQuizSession } from "../features/quiz/quizLogic.js";
 
-
-let _updateNavigation = () => {};
-let _onBreakdownTarget = () => {};
-let _onSectionQuizTarget = () => {};
 let _router = null;
 let _history = null;
 
-export function bindRendererHooks({
-  updateNavigation,
-  onBreakdownTarget,
-  onSectionQuizTarget,
-  router,
-  history,
-}) {
-  if (updateNavigation) _updateNavigation = updateNavigation;
-  if (onBreakdownTarget) _onBreakdownTarget = onBreakdownTarget;
-  if (onSectionQuizTarget) _onSectionQuizTarget = onSectionQuizTarget;
+export function bindRendererHooks({ router, history }) {
   if (router) _router = router;
   if (history) _history = history;
-}
-
-export function isDeclarativeRoute(route, arg = uiState.arg) {
-  if (route === "flash") return arg !== "lesson";
-  return [
-    "home",
-    "lessons",
-    "topics",
-    "kana",
-    "words",
-    "grammar",
-    "practice",
-    "saved",
-    "dictionary",
-    "sources",
-    "topic",
-    "train",
-    "quiz",
-  ].includes(route);
-}
-
-export function clearStudyNodes(appEl) {
-  if (!appEl) return;
-  for (const node of [...appEl.querySelectorAll(":scope > [data-study-node]")]) {
-    node.remove();
-  }
-}
-
-function mountStudyNodes(appEl, html, previousFlow, flow, header) {
-  if (
-    previousFlow &&
-    header &&
-    flow &&
-    flow.i === previousFlow.i &&
-    flow.step === previousFlow.step
-  ) {
-    const next = document.createElement("template");
-    next.innerHTML = header + html;
-    const headEl = appEl.querySelector(":scope > .flowhead");
-    if (headEl) {
-      const nextTabs = next.content.querySelector(".flowtabs");
-      if (nextTabs) headEl.querySelector(".flowtabs")?.replaceWith(nextTabs);
-      next.content.firstElementChild?.remove();
-      let sib = headEl.nextSibling;
-      while (sib) {
-        const cur = sib;
-        sib = sib.nextSibling;
-        if (cur.nodeType === 1 && cur.dataset.studyNode) cur.remove();
-      }
-      for (const el of [...next.content.children]) {
-        el.dataset.studyNode = "1";
-        appEl.append(el);
-      }
-      return;
-    }
-  }
-  clearStudyNodes(appEl);
-  const tpl = document.createElement("template");
-  tpl.innerHTML = header + html;
-  for (const el of [...tpl.content.children]) {
-    el.dataset.studyNode = "1";
-    appEl.append(el);
-  }
 }
 
 export function go(url) {
@@ -181,7 +98,6 @@ export function checkpoint() {
     flash: uiState.route === "flash" && uiState.arg !== "lesson" ? uiState.flash : null,
     quiz:
       uiState.route === "quiz" &&
-      !flowState() &&
       uiState.quiz &&
       uiState.quiz.idx < uiState.quiz.qs.length
         ? uiState.quiz
@@ -201,27 +117,10 @@ export function render(reset = true) {
   if (!appEl) return;
 
   syncTime();
-  const oldRoute = uiState.route;
-  const oldWasDeclarative = isDeclarativeRoute(oldRoute, uiState.arg);
   const old = uiState.route + "/" + uiState.arg + "/" + uiState.part;
-  const previousFlow =
-    platform.mobile && appEl.querySelector(":scope > .reader")
-      ? flowState()
-      : null;
   const previousLines = appEl.querySelector(".scene-lines");
   const previousScroll = previousLines?.scrollTop;
   const previousView = appEl.lastElementChild?.className;
-
-  const anchors = new Map();
-  for (const box of appEl.querySelectorAll(".page-body")) {
-    if (!reset && box.closest("[data-book]")) {
-      anchors.set(
-        box.closest("[data-book]").dataset.book,
-        [...box.children].findIndex((row) => !row.hidden),
-      );
-    }
-    pageObserver.unobserve(box);
-  }
 
   _history?.syncFromLocation();
   if (uiState.studyDialog) uiState.studyDialog = null;
@@ -233,7 +132,6 @@ export function render(reset = true) {
   const openGallery = route === "voices";
   if (openGallery) route = "home";
 
-  // Fallback unknown routes to home
   const validRoutes = [
     "home",
     "dictionary",
@@ -315,20 +213,10 @@ export function render(reset = true) {
   uiState.activeFlow = !!flow;
   uiState.scene = nextUnit();
   document.body.dataset.page = route;
-  _updateNavigation(route, !!flow);
 
   if (route === "home") filterRef.value = STAGES[stageRef.value];
 
-  const isStudy = [
-    "flash",
-    "lesson",
-    "listen",
-    "point",
-    "quiz",
-    "train",
-    "topic",
-  ].includes(route);
-  // Synchronously seed reactive study sessions for declarative study routes
+  // Synchronously seed reactive study sessions for study routes
   if (route === "flash" && arg !== "lesson" && !uiState.flash) {
     startFlash(arg);
   } else if (route === "train" && !uiState.drill) {
@@ -344,73 +232,25 @@ export function render(reset = true) {
     ensureQuizSession(arg, part);
   }
 
-  // Clear old study nodes before dropping .study class to prevent 1-frame layout flash
-  if (isDeclarativeRoute(route, arg)) {
-    clearStudyNodes(appEl);
-    _onBreakdownTarget(null);
-    _onSectionQuizTarget(null);
-  }
+  const isStudy = [
+    "flash",
+    "lesson",
+    "listen",
+    "point",
+    "quiz",
+    "train",
+    "topic",
+  ].includes(route);
   appEl.classList.toggle("study", isStudy);
   appEl.classList.toggle("desktop", !platform.mobile);
   syncTime();
 
   if (reset && uiState.indexDialog) uiState.indexDialog = null;
 
-  // Trigger Vue update for declarative routes
   uiState.renderTick++;
 
-  const finishMount = () => {
+  nextTick(() => {
     if (seq !== renderSeq) return;
-    if (!isDeclarativeRoute(route, arg)) {
-      const existingQuizHost = appEl.querySelector("[data-section-quiz-host]");
-      if (
-        !reset &&
-        route === "flash" &&
-        uiState.quiz &&
-        existingQuizHost &&
-        existingQuizHost.isConnected
-      ) {
-        _onSectionQuizTarget(existingQuizHost);
-      } else {
-        let view = "";
-        if (route === "flash") view = groupPage(flow.i);
-        else if (["lesson", "listen"].includes(route) && LESSONS[+arg])
-          view = reader(+arg, route === "listen");
-        else if (route === "point" && GRAMMAR[+arg])
-          view = flow ? lessonGrammar(flow.i) : point(+arg);
-
-        const header =
-          flow && !(uiState.quiz && uiState.quiz.idx === uiState.quiz.qs.length)
-            ? flowHeader(flow.i, flow.step)
-            : "";
-        mountStudyNodes(appEl, view, previousFlow, flow, header);
-
-        // Register detail-pane target for SentenceBreakdown.vue Teleport
-        const detailPane = appEl.querySelector(".detail-pane");
-        if (detailPane) {
-          detailPane.dataset.vueManaged = "1";
-          _onBreakdownTarget(detailPane);
-        } else {
-          _onBreakdownTarget(null);
-        }
-
-        // Register section-quiz host for QuizQuestionCard.vue Teleport
-        const sectionQuizHost = appEl.querySelector("[data-section-quiz-host]");
-        _onSectionQuizTarget(sectionQuizHost || null);
-      }
-    } else {
-      clearStudyNodes(appEl);
-      _onBreakdownTarget(null);
-      _onSectionQuizTarget(null);
-    }
-
-    for (const box of appEl.querySelectorAll(".page-body")) {
-      layoutPages(
-        box,
-        anchors.get(box.closest("[data-book]")?.dataset.book) ?? 0,
-      );
-      pageObserver.observe(box);
-    }
 
     const content = appEl.lastElementChild;
     if (
@@ -469,7 +309,6 @@ export function render(reset = true) {
 
     updatePlayback();
     playCurrent();
-
     prepareChapter();
     document.title =
       (flow
@@ -483,13 +322,5 @@ export function render(reset = true) {
       window.scrollTo(0, 0);
       appEl.scrollTop = 0;
     }
-  };
-
-  // Run synchronously for study-to-study transitions (zero flicker/lag),
-  // and after Vue flushes DOM changes when declarative views mount or unmount.
-  if (!oldWasDeclarative && !isDeclarativeRoute(route, arg)) {
-    finishMount();
-  } else {
-    nextTick(finishMount);
-  }
+  });
 }

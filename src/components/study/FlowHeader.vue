@@ -1,0 +1,249 @@
+<script setup>
+import { computed, ref } from "vue";
+import AppIcon from "../AppIcon.vue";
+import {
+  episodes,
+  LESSONS,
+  localId,
+  unitName,
+} from "../../stores/courseStore.js";
+import {
+  db,
+  platformMobileRef,
+  progressVersion,
+  uiState,
+} from "../../stores/progressStore.js";
+import { settings, showSheet } from "../../stores/sheetStore.js";
+import { clearLine } from "../../services/breakdown.js";
+import { go } from "../../services/renderer.js";
+import { flowLabels, stepUrl, visited } from "../../services/studyFlow.js";
+import { pad } from "../../utils/text.js";
+
+const props = defineProps({
+  lessonId: {
+    type: Number,
+    required: true,
+  },
+  step: {
+    type: Number,
+    required: true,
+  },
+  mobileTitle: {
+    type: String,
+    default: "",
+  },
+  chapterItems: {
+    type: Array,
+    default: () => [],
+  },
+  toolItems: {
+    type: Array,
+    default: () => [],
+  },
+  sectionIndex: {
+    type: Number,
+    default: null,
+  },
+});
+
+const stepIcons = ["cards", "book", "grammar", "headphones", "test"];
+const lookupBtnRef = ref(null);
+const starBtnRef = ref(null);
+
+const lessonTitle = computed(() => LESSONS[props.lessonId]?.[0] || "");
+const unitLabel = computed(() =>
+  LESSONS[props.lessonId] ? unitName(props.lessonId) : "",
+);
+
+const isStarred = computed(() => {
+  void progressVersion.value;
+  void uiState.renderTick;
+  return Boolean(db?.stars?.includes("l" + props.lessonId));
+});
+
+const hasEpisodes = computed(() => episodes(props.lessonId).length > 0);
+
+const localSection = computed(() => {
+  void uiState.renderTick;
+  if (
+    !hasEpisodes.value ||
+    !(props.step === 1 || props.step === 2 || props.step === 3)
+  ) {
+    return 0;
+  }
+  if (props.sectionIndex != null && Number.isInteger(props.sectionIndex)) {
+    return props.sectionIndex;
+  }
+  if (typeof N5Study !== "undefined" && typeof N5Study.section === "function") {
+    return N5Study.section();
+  }
+  return 0;
+});
+
+function tabDestination(j) {
+  const i = props.lessonId;
+  const local = localSection.value;
+  if (!hasEpisodes.value || !local) return stepUrl(i, j);
+  if (j === 2) {
+    if (local < 4) {
+      return typeof N5Study !== "undefined" &&
+        typeof N5Study.pointUrl === "function"
+        ? N5Study.pointUrl(i, local)
+        : stepUrl(i, 2) + "/" + local;
+    }
+    return "lesson/" + i + "/" + local;
+  }
+  if (j === 1 || j === 3) return stepUrl(i, j) + "/" + local;
+  return stepUrl(i, j);
+}
+
+const flowTabs = computed(() => {
+  void progressVersion.value;
+  void uiState.renderTick;
+  const i = props.lessonId;
+  const step = props.step;
+  return flowLabels.map((label, j) => ({
+    label,
+    href: "#" + tabDestination(j),
+    chosen: j === step,
+    badge: visited(i, j) && j !== step ? "✓" : String(j + 1),
+  }));
+});
+
+const computedMobileTitle = computed(() => {
+  if (props.mobileTitle) return props.mobileTitle;
+  const label = flowLabels[props.step] || "";
+  if (
+    (props.step === 1 || props.step === 3) &&
+    props.sectionIndex != null &&
+    Number.isInteger(props.sectionIndex) &&
+    LESSONS[props.lessonId]
+  ) {
+    return (
+      "第 " +
+      pad(localId("l", props.lessonId) + 1) +
+      " 课 · 第 " +
+      (props.sectionIndex + 1) +
+      " 节"
+    );
+  }
+  return label ? label + " · " + lessonTitle.value : lessonTitle.value;
+});
+
+function onMobileBack() {
+  if (uiState.breakdown || document.querySelector(".detail-pane:not([hidden])")) {
+    clearLine();
+    return;
+  }
+  const glossSheet = document.querySelector(".gloss-sheet[open]");
+  if (glossSheet) {
+    glossSheet.close?.();
+    return;
+  }
+  const gloss = document.querySelector(".glossary.expanded");
+  if (gloss) {
+    gloss.classList.remove("expanded");
+    return;
+  }
+  go("lessons");
+}
+
+function openPicker() {
+  const stageItems = flowLabels.map((label, j) => [
+    label,
+    () => go(tabDestination(j)),
+    stepIcons[j],
+    j === props.step,
+  ]);
+  showSheet(lessonTitle.value, [
+    ["", stageItems],
+    ["小节", props.chapterItems],
+  ]);
+}
+
+function openMore() {
+  const moreToolItems = [
+    ...props.toolItems,
+    ["查词", lookupBtnRef.value, "search"],
+    ["收藏本课", starBtnRef.value, "bookmark", isStarred.value],
+  ];
+  const filteredSettings = settings().filter(
+    ([label]) => label.startsWith("离线") || label.startsWith("声线"),
+  );
+  showSheet("更多", [
+    ["", moreToolItems],
+    ["", filteredSettings],
+  ]);
+}
+</script>
+
+<template>
+  <div class="flowhead narrow" data-vue-managed="1">
+    <div class="panel-head">
+      <a class="back" href="#lessons">
+        <AppIcon name="arrow" />{{ unitLabel }}
+      </a>
+      <strong>{{ lessonTitle }}</strong>
+      <button
+        ref="lookupBtnRef"
+        type="button"
+        class="linkbtn"
+        data-lookup=""
+        title="查词 · ⌘ K"
+        aria-label="查词"
+      >
+        <AppIcon name="search" />
+      </button>
+      <button
+        ref="starBtnRef"
+        type="button"
+        class="linkbtn"
+        :class="{ on: isStarred }"
+        :data-do="'star:l' + lessonId"
+        :aria-label="isStarred ? '取消收藏' : '收藏'"
+        :aria-pressed="String(isStarred)"
+      >
+        <AppIcon name="bookmark" />
+      </button>
+    </div>
+
+    <div class="flowtabs">
+      <a
+        v-for="(tab, j) in flowTabs"
+        :key="j"
+        :href="tab.href"
+        :class="{ chosen: tab.chosen }"
+      >
+        <b>{{ tab.badge }}</b>{{ tab.label }}
+      </a>
+    </div>
+
+    <div v-if="platformMobileRef" class="study-bar">
+      <button type="button" aria-label="返回课程" @click="onMobileBack">
+        <AppIcon name="chev" />
+      </button>
+      <button
+        type="button"
+        class="lesson-picker"
+        aria-haspopup="dialog"
+        @click="openPicker"
+      >
+        <span>{{ computedMobileTitle }}</span>
+        <AppIcon name="chev" />
+      </button>
+      <button type="button" aria-label="更多操作" @click="openMore">
+        <svg
+          width="23"
+          height="24"
+          fill="currentColor"
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+        >
+          <circle cx="5" cy="12" r="2" />
+          <circle cx="12" cy="12" r="2" />
+          <circle cx="19" cy="12" r="2" />
+        </svg>
+      </button>
+    </div>
+  </div>
+</template>

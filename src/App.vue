@@ -10,15 +10,8 @@ import IndexDialog from "./components/IndexDialog.vue";
 import StudyDialog from "./components/StudyDialog.vue";
 import ActionSheet from "./components/ActionSheet.vue";
 import AppToast from "./components/AppToast.vue";
-import SentenceBreakdown from "./components/SentenceBreakdown.vue";
 import LexiconDialog from "./features/dictionary/LexiconDialog.vue";
-import QuizQuestionCard from "./features/quiz/QuizQuestionCard.vue";
-import {
-  breakdownTargetRef,
-  platformMobileRef,
-  sectionQuizTargetRef,
-  uiState,
-} from "./stores/progressStore.js";
+import { platformMobileRef, uiState } from "./stores/progressStore.js";
 
 const isStudy = computed(() =>
   ["flash", "lesson", "listen", "point", "quiz", "train", "topic"].includes(
@@ -57,16 +50,4 @@ function openBackupDialog() {
   <LexiconDialog />
   <ActionSheet />
   <AppToast />
-  <SentenceBreakdown :target="breakdownTargetRef" />
-  <Teleport
-    v-if="sectionQuizTargetRef && uiState.quiz && uiState.route === 'flash'"
-    :to="sectionQuizTargetRef"
-  >
-    <QuizQuestionCard
-      :quiz="uiState.quiz"
-      :arg="uiState.arg"
-      :part="uiState.part"
-      :is-mobile="platformMobileRef"
-    />
-  </Teleport>
 </template>

@@ -27,6 +27,7 @@ const requiredFiles = [
   "src/stores/audioStore.js",
   "src/stores/sheetStore.js",
   "src/composables/useSegmentedSlider.js",
+  "src/composables/usePageBook.js",
   "src/services/pagination.js",
   "src/services/breakdown.js",
   "src/services/studyFlow.js",
@@ -47,13 +48,21 @@ const requiredFiles = [
   "src/components/SessionResult.vue",
   "src/components/AppToast.vue",
   "src/components/SentenceBreakdown.vue",
+  "src/components/study/FlowHeader.vue",
+  "src/components/study/GlossaryPanel.vue",
+  "src/components/study/readerHelpers.js",
+  "src/components/study/StoryReader.vue",
+  "src/components/study/ListeningPlayer.vue",
+  "src/components/study/PackGrammarSheet.vue",
+  "src/components/study/GrammarDesk.vue",
+  "src/components/study/PackExerciseSheet.vue",
   "src/views/HomeView.vue",
   "src/views/CatalogView.vue",
   "src/views/PracticeView.vue",
   "src/views/SavedView.vue",
   "src/views/SourcesView.vue",
   "src/views/TopicView.vue",
-  "src/views/LegacyStudyView.vue",
+  "src/views/StudyLessonView.vue",
   "src/features/dictionary/dictionaryData.js",
   "src/features/dictionary/dictionaryApi.js",
   "src/features/dictionary/dictionaryController.js",
@@ -103,22 +112,24 @@ const progressSrc = fs.readFileSync(path.join(root, "src/stores/progressStore.js
 assert.ok(!progressSrc.includes('$("#course")'), "progressStore must not mutate Vue-owned #course DOM");
 assert.ok(!progressSrc.includes('$("#toast")'), "progressStore must not mutate Vue-owned #toast DOM");
 
-const shellSrc = fs.readFileSync(path.join(root, "mobile/shell.js"), "utf8");
-assert.ok(!shellSrc.includes(".daily-drill"), "mobile/shell.js must not mutate Vue-owned PracticeView DOM");
-assert.ok(!shellSrc.includes(".hero"), "mobile/shell.js must not mutate Vue-owned HomeView DOM");
-assert.ok(!shellSrc.includes("document.body.append"), "mobile/shell.js must not reparent Vue-owned #nav DOM");
-
-// 6b. Verify Phase 2 & 3A retirements
+// 6b. Verify Phase 2 & 3 retirements (zero innerHTML study views, zero mobile DOM hijacking)
 assert.equal(fs.existsSync(path.join(root, "data/lexicon.js")), false, "data/lexicon.js must be retired into src/features/dictionary/");
 assert.equal(fs.existsSync(path.join(root, "data/results.js")), false, "data/results.js must be retired into SessionResult.vue");
 assert.equal(fs.existsSync(path.join(root, "src/services/quizEngine.js")), false, "src/services/quizEngine.js must be retired into src/features/quiz/");
 assert.equal(fs.existsSync(path.join(root, "src/views/DictionaryView.vue")), false, "Legacy src/views/DictionaryView.vue stub must be removed");
+assert.equal(fs.existsSync(path.join(root, "src/views/LegacyStudyView.vue")), false, "LegacyStudyView.vue must be retired after full Vue study migration");
+assert.equal(fs.existsSync(path.join(root, "mobile/shell.js")), false, "mobile/shell.js DOM hijacker must be retired");
+assert.equal(fs.existsSync(path.join(root, "mobile/study.js")), false, "mobile/study.js DOM hijacker must be retired");
 assert.ok(!indexHtml.includes("lexicon.js"), "index.html must not load retired data/lexicon.js");
 assert.ok(!indexHtml.includes("results.js"), "index.html must not load retired data/results.js");
 assert.ok(!indexHtml.includes("<dialog"), "index.html must not contain imperative <dialog> shells");
 const appVueSrc = fs.readFileSync(path.join(root, "src/App.vue"), "utf8");
 assert.ok(!appVueSrc.includes("<dialog"), "App.vue must not contain empty imperative <dialog> shells");
+assert.ok(!appVueSrc.includes("<Teleport"), "App.vue must not rely on global study Teleports");
 assert.ok(appVueSrc.includes("<RouterView"), "App.vue must render routes via <RouterView>");
+const rendererSrc = fs.readFileSync(path.join(root, "src/services/renderer.js"), "utf8");
+assert.ok(!rendererSrc.includes("mountStudyNodes"), "renderer.js must not mount imperative innerHTML study nodes");
+assert.ok(!rendererSrc.includes("data-study-node"), "renderer.js must not inject data-study-node elements");
 
 const breakdownSrc = fs.readFileSync(path.join(root, "src/components/SentenceBreakdown.vue"), "utf8");
 assert.ok(breakdownSrc.includes('v-html="mixedText('), "SentenceBreakdown.vue must render mixed Japanese notes via v-html=mixedText(...) to stay safe with MutationObserver");

@@ -232,13 +232,10 @@ export function inspectLine(j, k = -1) {
     k: k >= 0 ? k : (data.pickedChunk?.start ?? -1),
   };
   uiState.breakdown = data;
-  if (gloss) gloss.hidden = true;
-  if (panel) {
+  if (panel && !panel.dataset.vueManaged) {
+    if (gloss) gloss.hidden = true;
     panel.hidden = false;
-    // If the detail-pane is not mounted by Vue teleport, populate HTML directly
-    if (!panel.dataset.vueManaged) {
-      panel.innerHTML = renderBreakdownHTML(data);
-    }
+    panel.innerHTML = renderBreakdownHTML(data);
   }
   list
     .querySelectorAll(".selected,.picked")
@@ -268,9 +265,11 @@ export function clearLine() {
   const appEl = $("#app");
   const pane = appEl?.querySelector(".detail-pane");
   if (!pane) return;
-  pane.hidden = true;
-  const gloss = appEl.querySelector(".glossary");
-  if (gloss) gloss.hidden = false;
+  if (!pane.dataset.vueManaged) {
+    pane.hidden = true;
+    const gloss = appEl.querySelector(".glossary");
+    if (gloss) gloss.hidden = false;
+  }
   appEl
     .querySelectorAll(".scene-lines .selected,.scene-lines .picked")
     .forEach((x) => x.classList.remove("selected", "picked"));

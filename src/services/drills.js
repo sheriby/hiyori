@@ -1,22 +1,8 @@
 // N5 Skill Drills (Dictation, Recall, Particle, Word Order, Verb Conjugation).
-import { icon } from "../utils/icons.js";
-import {
-  $,
-  aud,
-  back,
-  btn,
-  esc,
-  head,
-  link,
-  mixedText,
-  passageText,
-  range,
-  shuffled,
-} from "../utils/text.js";
+import { $, range, shuffled } from "../utils/text.js";
 import {
   courseWords,
   PLAN,
-  unitName,
   vocabMap,
   WORDS,
 } from "../stores/courseStore.js";
@@ -24,14 +10,12 @@ import {
   activity,
   db,
   nextUnit,
-  platform,
   schedule,
   toast,
   trackWord,
   uiState,
 } from "../stores/progressStore.js";
 import { stopSound } from "../stores/audioStore.js";
-import { storyExample } from "./readerViews.js";
 
 
 let _render = () => {};
@@ -125,42 +109,6 @@ export function newDrill(mode) {
   return { mode, qs, idx: 0, score: 0, used: [] };
 }
 
-export function drillPage() {
-  const local =
-    uiState.arg === "lesson" &&
-    /^\d+$/.test(uiState.part) &&
-    +uiState.part < N5_LESSONS.length;
-  const mode = local
-    ? "lesson"
-    : Object.hasOwn(Drills.modes, uiState.arg)
-      ? uiState.arg
-      : "hear";
-  uiState.drill ??= newDrill(mode);
-  const title = local ? "本课巩固" : Drills.modes[mode],
-    destination = local ? "lesson/" + uiState.part : "practice",
-    label = local ? "回看课文" : "练习",
-    header =
-      back(label, destination) +
-      head(title, local ? unitName(+uiState.part) : "N5");
-  if (mode === "verb" && !uiState.drill.qs.length) {
-    return `<div class="narrow">${header}<div class="studybox"><h2>第 4 课开始学习动词变形</h2>
-      <div class="actions center">${link("学习ます形", "flash/lesson/3", "btn primary")}</div></div></div>`;
-  }
-  return HiyoriCore.renderDrill(uiState.drill, {
-    header,
-    label,
-    destination,
-    modes: Drills.modes,
-    btn,
-    link,
-    aud,
-    esc,
-    passageText,
-    mixedText,
-    storyExample,
-  });
-}
-
 export function moveDrillTile(button, index, place) {
   HiyoriCore.moveTile(uiState.drill, index, place);
 }
@@ -183,26 +131,4 @@ export function checkDrill(skip) {
   activity();
   stopSound();
   _render(false);
-}
-
-export function drillLinks() {
-  const due = skillsDue().length;
-  const symbols = {
-    hear: "headphones",
-    recall: "cards",
-    particle: "pen",
-    order: "library",
-    verb: "grammar",
-  };
-  return `<section class="panel above"><div class="panel-head"><h2>N5 专项练习</h2>${due ? link("到期训练 · " + due, "train/due", "section-link") : ""}</div><div class="actions">${Object.entries(
-    Drills.modes,
-  )
-    .filter(([k]) => k !== "due")
-    .map(([k, v]) =>
-      link(
-        platform.mobile ? v : icon(symbols[k]) + v + icon("chev"),
-        "train/" + k,
-      ),
-    )
-    .join("")}</div></section>`;
 }

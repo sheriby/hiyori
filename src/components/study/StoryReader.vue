@@ -1,0 +1,599 @@
+<script setup>
+import { computed, nextTick, onMounted, ref, watch } from "vue";
+import AppIcon from "../AppIcon.vue";
+import SentenceBreakdown from "../SentenceBreakdown.vue";
+import GlossaryPanel from "./GlossaryPanel.vue";
+import { icon } from "../../utils/icons.js";
+import {
+  lastLocation,
+  platformMobileRef,
+  progressVersion,
+  readerSettings,
+  uiState,
+} from "../../stores/progressStore.js";
+import {
+  audioState,
+  stopSound,
+  updatePlayback,
+  voices,
+} from "../../stores/audioStore.js";
+import { clearLine, inspectLine } from "../../services/breakdown.js";
+import { followLine } from "../../services/pagination.js";
+import {
+  buildGlossaryData,
+  buildRenderedLines,
+  isChainPlaying,
+  isClipPlaying,
+  resolveSceneMeta,
+  resolveViewMeta,
+} from "./readerHelpers.js";
+
+const props = defineProps({
+  mode: {
+    type: String,
+    required: true,
+    validator: (v) => ["story", "lesson", "passage"].includes(v),
+  },
+  lessonId: { type: Number, required: true },
+  storyIndex: { type: Number, default: 0 },
+  sectionIndex: { type: Number, default: 0 },
+  sectionAction: { type: Object, default: null },
+  hideChapterBar: { type: Boolean, default: false },
+});
+
+const sceneLinesRef = ref(null);
+const storyTabsRef = ref(null);
+const introRef = ref(null);
+const glossSheetOpen = ref(false);
+const locatedLine = ref(-1);
+const introCollapsible = ref(false);
+const introExpanded = ref(false);
+
+const iconSpeaker = icon("speaker");
+const isMobile = computed(() => platformMobileRef.value);
+const sceneMeta = computed(() => resolveSceneMeta(props));
+const viewMeta = computed(() =>
+  resolveViewMeta(props, sceneMeta.value, {
+    route: uiState.route,
+    showRuby: uiState.showRuby,
+    rubyMode: readerSettings.mode,
+    isMobile: isMobile.value,
+  }),
+);
+const isPlaying = computed(() =>
+  isChainPlaying(audioState, sceneMeta.value.clipsKey, voices.speed),
+);
+const isSlowPlaying = computed(() =>
+  isChainPlaying(audioState, sceneMeta.value.clipsKey, 0.75),
+);
+const hasBreakdown = computed(
+  () =>
+    props.mode === "story" &&
+    !!uiState.breakdown &&
+    uiState.breakdown.s === props.storyIndex,
+);
+
+const isLinePlaying = (clip) => isClipPlaying(audioState, clip);
+const isLineSelected = (j) =>
+  props.mode === "story" &&
+  uiState.chosenLine?.s === props.storyIndex &&
+  uiState.chosenLine?.j === j;
+
+const renderedLines = computed(() => {
+  void readerSettings.mode;
+  void uiState.showRuby;
+  void progressVersion.value;
+  return buildRenderedLines({
+    mode: props.mode,
+    story: sceneMeta.value.story,
+    storyIndex: props.storyIndex,
+    lessonId: props.lessonId,
+    passageK: sceneMeta.value.passageK,
+    passageIsDialog: sceneMeta.value.passageIsDialog,
+    showRuby: uiState.showRuby,
+  });
+});
+
+const glossaryData = computed(() =>
+  buildGlossaryData({
+    mode: props.mode,
+    story: sceneMeta.value.story,
+    storyIndex: props.storyIndex,
+    lessonId: props.lessonId,
+    sectionIndex: props.sectionIndex,
+    passageK: sceneMeta.value.passageK,
+  }),
+);
+
+function measureIntro() {
+  introExpanded.value = false;
+  introCollapsible.value = false;
+  if (!isMobile.value || !sceneMeta.value.storyNote) return;
+  nextTick(() => {
+    const el = introRef.value;
+    if (!el) return;
+    const lineHeight = parseFloat(getComputedStyle(el).lineHeight) || 19.5;
+    introCollapsible.value = el.scrollHeight > lineHeight * 2.4;
+  });
+}
+
+function toggleIntro() {
+  if (!introCollapsible.value) return;
+  introExpanded.value = !introExpanded.value;
+}
+
+function onIntroKeydown(e) {
+  if (!introCollapsible.value) return;
+  if (e.key === "Enter" || e.key === " ") {
+    e.preventDefault();
+    toggleIntro();
+  }
+}
+
+function scrollActiveTabIntoView() {
+  const tabs = storyTabsRef.value;
+  const active = tabs?.querySelector(".chosen");
+  if (!tabs || !active || !active.offsetParent) return;
+  if (typeof active.scrollIntoView === "function") {
+    active.scrollIntoView({ block: "nearest", inline: "center" });
+  } else if (tabs.scrollWidth > tabs.clientWidth) {
+    tabs.scrollLeft = active.offsetLeft - tabs.offsetLeft - 12;
+  }
+}
+
+function syncPickedTokens() {
+  const list = sceneLinesRef.value;
+  if (!list) return;
+  list.querySelectorAll(".picked").forEach((el) => el.classList.remove("picked"));
+  const bd = uiState.breakdown;
+  if (!bd || props.mode !== "story" || bd.s !== props.storyIndex) return;
+  const line = list.children[bd.j];
+  const chunk = bd.pickedChunk;
+  if (!line || !chunk) return;
+  for (let idx = chunk.start; idx <= chunk.end; idx++) {
+    line
+      .querySelectorAll('[data-token="' + idx + '"]')
+      .forEach((el) => el.classList.add("picked"));
+  }
+}
+
+function onLineClick(e, j) {
+  if (props.mode !== "story") return;
+  if (e.target?.closest?.("button") || window.getSelection?.()?.toString()) {
+    return;
+  }
+  e.stopPropagation();
+  const tokenEl = e.target?.closest?.("[data-token]");
+  const k = tokenEl?.dataset?.token != null ? +tokenEl.dataset.token : -1;
+  locatedLine.value = -1;
+  inspectLine(j, k);
+}
+
+function openGlossSheet() {
+  clearLine();
+  glossSheetOpen.value = true;
+}
+
+function onLocate(lineIndex) {
+  const box = sceneLinesRef.value;
+  stopSound();
+  locatedLine.value = lineIndex;
+  nextTick(() => {
+    const line = box?.children[lineIndex];
+    if (line) followLine(box, line);
+  });
+}
+
+function syncSceneState() {
+  locatedLine.value = -1;
+  glossSheetOpen.value = false;
+  measureIntro();
+  nextTick(() => {
+    scrollActiveTabIntoView();
+    const list = sceneLinesRef.value;
+    if (
+      props.mode === "story" &&
+      lastLocation?.scene &&
+      String(lastLocation.scene) === String(props.storyIndex) &&
+      list
+    ) {
+      list.scrollTop = lastLocation.scroll || 0;
+    }
+    if (
+      props.mode === "story" &&
+      uiState.chosenLine &&
+      uiState.chosenLine.s === props.storyIndex
+    ) {
+      inspectLine(uiState.chosenLine.j, uiState.chosenLine.k);
+    } else if (uiState.chosenLine || uiState.breakdown) {
+      clearLine();
+    }
+    syncPickedTokens();
+    updatePlayback();
+  });
+}
+
+watch(
+  () => [props.mode, props.lessonId, props.storyIndex, props.sectionIndex],
+  () => syncSceneState(),
+);
+watch(
+  () => [
+    uiState.showTrans,
+    uiState.showRuby,
+    readerSettings.mode,
+    uiState.breakdown,
+  ],
+  () =>
+    nextTick(() => {
+      syncPickedTokens();
+      updatePlayback();
+    }),
+);
+watch(
+  () => audioState.activeClip,
+  (clip) => {
+    if (clip) locatedLine.value = -1;
+  },
+);
+watch(hasBreakdown, (open) => {
+  if (open) glossSheetOpen.value = false;
+});
+watch(isMobile, () => measureIntro());
+onMounted(() => syncSceneState());
+</script>
+
+<template>
+  <div class="narrow wide-study reader" data-vue-managed="1">
+    <div v-if="sceneMeta.showChapterBar" class="chapter-bar">
+      <div ref="storyTabsRef" class="story-tabs">
+        <a
+          v-for="(ep, j) in sceneMeta.episodeList"
+          :key="j"
+          :href="'#' + viewMeta.storyRoute + '/' + sceneMeta.storyLessonId + '/' + j"
+          :class="{ chosen: j === sceneMeta.local }"
+          >{{ ep.label }}</a
+        >
+      </div>
+      <div class="actions story-next">
+        <a
+          v-if="sceneMeta.local > 0"
+          class="btn"
+          :href="'#' + viewMeta.storyRoute + '/' + sceneMeta.storyLessonId + '/' + (sceneMeta.local - 1)"
+          >上一篇</a
+        >
+        <a v-if="viewMeta.nextChapterLink" class="btn primary" :href="viewMeta.nextChapterLink.href">
+          <span v-if="viewMeta.nextChapterLink.isEpisode">{{ viewMeta.nextChapterLink.label }}</span>
+          <template v-else>{{ viewMeta.nextChapterLink.label }}</template>
+          <AppIcon name="arrow" />
+        </a>
+      </div>
+    </div>
+
+    <div class="reading-desk">
+      <section class="panel story-panel" :data-book="sceneMeta.bookKey">
+        <template v-if="mode === 'story'">
+          <div class="story-head">
+            <h2 lang="ja" v-html="viewMeta.titleHtml"></h2>
+            <div v-if="isMobile" class="story-actions">
+              <div class="read-controls">
+                <button
+                  type="button"
+                  class="btn primary"
+                  :class="{ playing: isPlaying }"
+                  :data-do="'story:' + storyIndex"
+                  data-vue-managed="1"
+                  :aria-pressed="String(isPlaying)"
+                >
+                  <AppIcon :name="isPlaying ? 'stop' : 'play'" />
+                  {{ isPlaying ? "停止连播" : "连播" }}
+                </button>
+                <button
+                  type="button"
+                  class="btn"
+                  :class="{ playing: isSlowPlaying }"
+                  :data-do="'story-slow:' + storyIndex"
+                  data-vue-managed="1"
+                  :aria-pressed="String(isSlowPlaying)"
+                >
+                  {{ isSlowPlaying ? "■ 停止" : "慢速" }}
+                </button>
+              </div>
+              <div class="read-switches">
+                <button
+                  type="button"
+                  data-do="trans"
+                  :title="(uiState.showTrans ? '隐藏' : '显示') + '译文'"
+                  :aria-pressed="String(uiState.showTrans)"
+                >译文</button>
+                <button
+                  type="button"
+                  data-do="ruby"
+                  :title="(readerSettings.mode !== 3 ? '隐藏' : '显示') + viewMeta.rubyLabel"
+                  :aria-pressed="String(readerSettings.mode !== 3)"
+                >{{ viewMeta.rubyLabel }}</button>
+              </div>
+            </div>
+            <div v-else class="read-controls">
+              <button
+                type="button"
+                class="btn primary"
+                :class="{ playing: isPlaying }"
+                :data-do="'story:' + storyIndex"
+                data-vue-managed="1"
+                :aria-pressed="String(isPlaying)"
+              >
+                <template v-if="isPlaying">■ 停止</template>
+                <template v-else><AppIcon name="play" />连播</template>
+              </button>
+              <button
+                type="button"
+                class="btn"
+                :class="{ playing: isSlowPlaying }"
+                :data-do="'story-slow:' + storyIndex"
+                data-vue-managed="1"
+                :aria-pressed="String(isSlowPlaying)"
+              >
+                {{ isSlowPlaying ? "■ 停止" : "慢速" }}
+              </button>
+              <div class="read-switches">
+                <button
+                  type="button"
+                  data-do="trans"
+                  :title="(uiState.showTrans ? '隐藏' : '显示') + '译文'"
+                  :aria-pressed="String(uiState.showTrans)"
+                >译文</button>
+                <button
+                  type="button"
+                  data-do="ruby"
+                  :title="(readerSettings.mode !== 3 ? '隐藏' : '显示') + viewMeta.rubyLabel"
+                  :aria-pressed="String(readerSettings.mode !== 3)"
+                >{{ viewMeta.rubyLabel }}</button>
+              </div>
+            </div>
+          </div>
+
+          <p
+            v-if="sceneMeta.storyNote"
+            ref="introRef"
+            class="scene-intro"
+            data-bound="1"
+            :class="{ collapsible: introCollapsible, expanded: introExpanded }"
+            :role="introCollapsible ? 'button' : undefined"
+            :tabindex="introCollapsible ? 0 : undefined"
+            :aria-expanded="introCollapsible ? String(introExpanded) : undefined"
+            :aria-label="introCollapsible ? (introExpanded ? '收起场景导语' : '展开场景导语') : undefined"
+            @click="toggleIntro"
+            @keydown="onIntroKeydown"
+          >
+            {{ sceneMeta.storyNote }}
+          </p>
+        </template>
+
+        <template v-else-if="mode === 'lesson'">
+          <div class="panel-head">
+            <div>
+              <span class="en">LESSON {{ sceneMeta.lessonNum }}</span>
+              <h2 lang="ja" v-html="viewMeta.titleHtml"></h2>
+            </div>
+          </div>
+          <div class="actions">
+            <button
+              type="button"
+              class="btn primary"
+              :class="{ playing: isPlaying }"
+              :data-do="'dialog:' + lessonId"
+              data-vue-managed="1"
+              :aria-pressed="String(isPlaying)"
+            >
+              <template v-if="isPlaying">■ 停止播放</template>
+              <template v-else><AppIcon name="play" />播放对话</template>
+            </button>
+            <button
+              type="button"
+              class="btn"
+              :class="{ playing: isSlowPlaying }"
+              :data-do="'slow:' + lessonId"
+              data-vue-managed="1"
+              :aria-pressed="String(isSlowPlaying)"
+            >
+              {{ isSlowPlaying ? "■ 停止播放" : "慢速 0.75×" }}
+            </button>
+            <button type="button" class="btn" data-do="trans">
+              {{ uiState.showTrans ? "隐藏译文" : "显示译文" }}
+            </button>
+            <button type="button" class="btn" data-do="ruby">
+              {{ uiState.showRuby ? "隐藏假名" : "显示假名" }}
+            </button>
+          </div>
+        </template>
+
+        <template v-else>
+          <div class="panel-head">
+            <h2>{{ sceneMeta.passageIsDialog ? "情景对话" : "短文精读" }}</h2>
+            <span class="en">{{ sceneMeta.passageGrammarHeader }}</span>
+          </div>
+          <div class="actions">
+            <button
+              type="button"
+              class="btn primary"
+              :class="{ playing: isPlaying }"
+              :data-do="'passage:' + sceneMeta.passageK"
+              data-vue-managed="1"
+              :aria-pressed="String(isPlaying)"
+            >
+              <template v-if="isPlaying">■ 停止播放</template>
+              <template v-else><AppIcon name="play" /> 连播</template>
+            </button>
+            <button
+              type="button"
+              class="btn"
+              :class="{ playing: isSlowPlaying }"
+              :data-do="'passage-slow:' + sceneMeta.passageK"
+              data-vue-managed="1"
+              :aria-pressed="String(isSlowPlaying)"
+            >
+              {{ isSlowPlaying ? "■ 停止播放" : "慢速" }}
+            </button>
+            <button type="button" class="btn" data-do="trans">
+              {{ uiState.showTrans ? "隐藏译文" : "显示译文" }}
+            </button>
+            <button type="button" class="btn" data-do="ruby">
+              {{ uiState.showRuby ? "隐藏假名" : "显示假名" }}
+            </button>
+          </div>
+        </template>
+
+        <div
+          ref="sceneLinesRef"
+          class="scene-lines"
+          :class="{ 'hover-kana': viewMeta.isHoverKana }"
+          :data-scene="mode === 'story' ? storyIndex : undefined"
+        >
+          <div
+            v-for="(row, j) in renderedLines"
+            :key="row.key"
+            class="dialogline"
+            :class="[
+              row.turnClass,
+              {
+                current: isLinePlaying(row.clip) || locatedLine === j,
+                selected: isLineSelected(j),
+                'same-speaker': isMobile && row.isChatDialogue && row.sameSpeaker,
+              },
+            ]"
+            @click="onLineClick($event, j)"
+          >
+            <template v-if="isMobile && row.isChatDialogue">
+              <div>
+                <div class="jp" lang="ja" v-html="row.jpHtml"></div>
+                <div v-if="uiState.showTrans" class="hint" v-html="row.zhHtml"></div>
+              </div>
+              <button
+                type="button"
+                class="linkbtn chat-avatar"
+                :class="{ 'guest-avatar': !row.avatar, playing: isLinePlaying(row.clip) }"
+                :data-do="'audio:' + row.clip"
+                :aria-label="row.speakerName + '，' + row.audioLabel"
+                :aria-pressed="String(isLinePlaying(row.clip))"
+              >
+                <img v-if="row.avatar" :src="row.avatar" alt="" />
+                <span v-else aria-hidden="true">{{ row.guestInitial }}</span>
+              </button>
+            </template>
+            <template v-else>
+              <span class="speaker">
+                <img
+                  v-if="row.avatar && !isMobile"
+                  :src="row.avatar"
+                  :alt="row.speakerName"
+                  :title="row.speakerName"
+                />
+                <template v-else>{{ row.speakerName }}</template>
+              </span>
+              <div>
+                <div class="jp" lang="ja" v-html="row.jpHtml"></div>
+                <div v-if="uiState.showTrans" class="hint" v-html="row.zhHtml"></div>
+              </div>
+              <button
+                type="button"
+                class="linkbtn"
+                :class="{ playing: isLinePlaying(row.clip) }"
+                :data-do="'audio:' + row.clip"
+                :aria-label="row.audioLabel"
+                :aria-pressed="String(isLinePlaying(row.clip))"
+                v-html="iconSpeaker"
+              ></button>
+            </template>
+          </div>
+        </div>
+
+        <div class="story-foot">
+          <template v-if="mode === 'story'">
+            <div class="reader-tools">
+              <button
+                type="button"
+                class="touch-gloss"
+                aria-haspopup="dialog"
+                :aria-expanded="String(glossSheetOpen)"
+                @click="openGlossSheet"
+              >速查</button>
+              <button v-if="sceneMeta.story?.reply" type="button" :data-do="'reply:' + storyIndex">
+                接话练习
+              </button>
+              <button v-if="sceneMeta.story?.tip" type="button" :data-do="'tips:' + storyIndex">
+                提示
+              </button>
+            </div>
+            <a
+              v-if="viewMeta.showPhoneNext"
+              class="phone-next"
+              :href="viewMeta.nextChapterLink.href"
+              :aria-label="viewMeta.nextChapterLink.label"
+            >
+              <AppIcon name="chev" />
+            </a>
+            <button
+              v-if="sectionAction"
+              type="button"
+              class="btn"
+              :class="{ primary: sectionAction.primary }"
+              :data-do="sectionAction.action"
+              v-html="sceneMeta.sectionActionHtml"
+            ></button>
+          </template>
+          <template v-else-if="mode === 'lesson'">
+            <div v-if="isMobile" class="reader-tools">
+              <button
+                type="button"
+                class="touch-gloss"
+                aria-haspopup="dialog"
+                :aria-expanded="String(glossSheetOpen)"
+                @click="openGlossSheet"
+              >速查</button>
+            </div>
+            <a class="btn" :href="'#flash/lesson/' + lessonId">本课词句</a>
+            <a class="btn primary" :href="sceneMeta.lessonNextLink.href">
+              {{ sceneMeta.lessonNextLink.label }}<AppIcon name="arrow" />
+            </a>
+          </template>
+          <template v-else>
+            <div v-if="isMobile" class="reader-tools">
+              <button
+                type="button"
+                class="touch-gloss"
+                aria-haspopup="dialog"
+                :aria-expanded="String(glossSheetOpen)"
+                @click="openGlossSheet"
+              >速查</button>
+            </div>
+            <button
+              v-if="sectionAction"
+              type="button"
+              class="btn"
+              :class="{ primary: sectionAction.primary }"
+              :data-do="sectionAction.action"
+              v-html="sceneMeta.sectionActionHtml"
+            ></button>
+          </template>
+        </div>
+      </section>
+
+      <GlossaryPanel
+        v-show="!hasBreakdown"
+        :book-key="sceneMeta.glossaryBookKey"
+        :items="glossaryData.items"
+        :show-bookmarks="mode === 'lesson'"
+        :listening-cue-html="glossaryData.cueHtml"
+        :footer-html="glossaryData.footerHtml"
+        :sheet-open="glossSheetOpen"
+        @close-sheet="glossSheetOpen = false"
+        @locate="onLocate"
+      />
+
+      <aside class="panel detail-pane" :hidden="!hasBreakdown" data-vue-managed="1">
+        <SentenceBreakdown v-if="hasBreakdown" inline />
+      </aside>
+    </div>
+  </div>
+</template>

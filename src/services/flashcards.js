@@ -1,16 +1,14 @@
 // Flashcard Session Management, Rendering, and Spaced-Repetition Grading.
 import { icon } from "../utils/icons.js";
-import { aud, back, btn, esc, head, link, pad, wordLabel } from "../utils/text.js";
+import { aud, btn, esc, wordLabel } from "../utils/text.js";
 import {
   courseWords,
-  extensionFor,
   firstWords,
   inStage,
   levelOf,
   owners,
   PLAN,
   STAGES,
-  unitName,
   WORDS,
 } from "../stores/courseStore.js";
 import {
@@ -25,9 +23,8 @@ import {
   trackWord,
   uiState,
 } from "../stores/progressStore.js";
-import { autoButton, stopSound } from "../stores/audioStore.js";
+import { stopSound } from "../stores/audioStore.js";
 import { lexiconCard } from "../features/dictionary/dictionaryData.js";
-import { wordScene } from "./readerViews.js";
 
 
 let _render = () => {};
@@ -118,61 +115,6 @@ export function wordCard(id, revealed, action, example, extension) {
     '</div></div><div class="actions center">' +
     left +
     btn(icon("check") + "记住了", action + ":1", "primary") +
-    "</div></div>"
-  );
-}
-
-export function flashPage() {
-  if (!uiState.flash) startFlash(uiState.arg);
-  const f = uiState.flash,
-    i = f.ids[f.idx];
-  const course = f.mode === "course";
-  const returnUrl = course ? "lessons" : f.mode === "saved" ? "saved" : "words";
-  const returnLabel = course ? "课程" : f.mode === "saved" ? "收藏" : "返回词库";
-  const header =
-    back(returnLabel, returnUrl) +
-    head(course ? unitName(f.lesson) + " · 单词" : "单词记忆", "FLASHCARDS");
-  if (i === undefined) {
-    return (
-      '<div class="narrow">' +
-      header +
-      '<div class="panel studybox"><h2>' +
-      (f.ids.length ? "本组复习完成" : "当前没有待学词卡") +
-      '</h2><p class="hint">' +
-      (f.ids.length
-        ? "已根据回忆结果安排下次复习。"
-        : "可以去词库浏览词条，或练习收藏的单词。") +
-      '</p><div class="actions center">' +
-      (f.again.length ? btn("再练不熟的词", "retry-flash", "primary") : "") +
-      (!f.mode && f.ids.length ? btn("下一组", "new-flash") : "") +
-      (course
-        ? link("阅读课文", "lesson/" + f.lesson, "btn primary")
-        : link(returnLabel, returnUrl)) +
-      "</div></div></div>"
-    );
-  }
-  return (
-    '<div class="narrow">' +
-    header +
-    '<div class="section-tools" data-speak="' +
-    cardClip(i) +
-    '"><span>词卡</span>' +
-    autoButton() +
-    "</div>" +
-    '<div class="progresslabel"><span>本组进度</span><span>' +
-    pad(f.idx + 1) +
-    " / " +
-    pad(f.ids.length) +
-    '</span></div><div class="progressbar"><i style="width:' +
-    (100 * f.idx) / f.ids.length +
-    '%"></i></div><div class="panel above">' +
-    wordCard(
-      i,
-      f.flip,
-      "grade",
-      () => (typeof i === "string" ? "" : wordScene(i, f.lesson)),
-      extensionFor(i, f.lesson),
-    ) +
     "</div></div>"
   );
 }

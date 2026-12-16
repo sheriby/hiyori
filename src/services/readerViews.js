@@ -1,7 +1,6 @@
 // Story Reader, Blind Listening Player, Grammar Study Views, and Sources View.
 import { icon } from "../utils/icons.js";
 import {
-  $,
   aud,
   back,
   btn,
@@ -25,9 +24,6 @@ import {
   lessonCover,
   LESSONS,
   lessonWords,
-  levelOf,
-  localId,
-  offsets,
   owners,
   packForStage,
   passageClips,
@@ -38,7 +34,6 @@ import {
   storyClips,
   storyRef,
   storyWords,
-  unitName,
   WORDS,
 } from "../stores/courseStore.js";
 import {
@@ -55,13 +50,11 @@ import {
   castGroups,
   prepareChapter,
   sceneIds,
-  speakerRole,
   stopSound,
 } from "../stores/audioStore.js";
 import { pager } from "./pagination.js";
 import { sentenceHTML } from "./breakdown.js";
 import {
-  applicationExplanation,
   applicationTitle,
   extensionExample,
   flowState,
@@ -72,12 +65,10 @@ import {
 export const storyNames = ["心羽", "柚叶"];
 
 let _storyFeedback = () => "";
-let _explainFocus = () => "";
 let _render = () => {};
 
-export function bindReaderHooks({ storyFeedback, explainFocus, render }) {
+export function bindReaderHooks({ storyFeedback, render }) {
   if (storyFeedback) _storyFeedback = storyFeedback;
-  if (explainFocus) _explainFocus = explainFocus;
   if (render) _render = render;
 }
 
@@ -141,14 +132,6 @@ export function glossary(
         return `<div data-line="${line}">${line < 0 ? `<div>${label}</div>` : `<button title="定位原句" data-do="locate:${line}">${label}</button>`}${clip ? aud(clip, "朗读" + esc(jp)) : ""}${bookmarks ? star("w" + w) : ""}</div>`;
       })
       .join("")}</div>${footer}</aside>`;
-}
-
-export function spokenPair(i) {
-  const [s, j, formal, tip] = N5_SPOKEN[i];
-  const [jp, zh] = STORIES[s].lines[j];
-  return `<div class="scene-tips spoken-pair"><small>朋友之间 · ${STORIES[s].label}</small><p lang="ja">${passageText(jp)}${aud("s" + s + "-" + j, "听原句")}</p>
- <small>礼貌说法</small><p lang="ja">${passageText(formal)}${aud("s" + s + "-" + (90 + j), "听礼貌说法")}</p>
- <p>${esc(zh)}</p><div class="focus-note">${esc(tip)}</div></div>`;
 }
 
 export function replyPractice(n) {
@@ -360,41 +343,6 @@ export function firstGrammar(section) {
     </section></div>`;
 }
 
-export function listenExtras(panel, j) {
-  const l = uiState.listening;
-  if (!l?.story) return;
-  panel.querySelector(".sentence-save").innerHTML = star(l.ids[j]);
-  const toggle = panel.querySelector('[data-do="loop-tools"]');
-  toggle.setAttribute("aria-expanded", String(!!l.tools));
-  const tray = panel.querySelector(".loop-settings");
-  tray.hidden = !l.tools;
-  const button = (key, txt, active) =>
-    `<button data-do="${key}" aria-pressed="${active}">${txt}</button>`;
-  tray.innerHTML = `<div>循环 ${[1, 2, 3, 5].map((n) => button("repeat:" + n, n + " 次", l.repeat === n)).join("")}</div>
- <div>留白 ${[0, 1, 2, 4].map((n) => button("pause-gap:" + n, n ? n + " 秒" : "无", l.gap === n)).join("")}</div>
- <div>选段 ${button("loop-a", "A · " + (l.from == null ? "起句" : l.from + 1), l.from != null)}${button("loop-b", "B · " + (l.to == null ? "末句" : l.to + 1), l.to != null)}${button("loop-clear", "清除", false)}</div>`;
-  toggle.textContent =
-    l.repeat > 1 || l.gap || l.from != null || l.to != null
-      ? `${l.repeat} 次 · ${l.gap}s`
-      : "精听";
-  panel.querySelector('[data-do="chain"]').textContent =
-    audioState.activeAudio.includes(",")
-      ? "停止"
-      : l.from != null || l.to != null
-        ? "选段"
-        : "连播";
-  const target = panel.querySelector(".dictate");
-  if (target.dataset.line !== String(j)) {
-    target.dataset.line = j;
-    target.innerHTML =
-      '<form><input aria-label="听写本句" autocomplete="off" placeholder="听写本句，可用假名"><button class="btn">核对</button></form><p aria-live="polite"></p>';
-  }
-  target.hidden = !l.write;
-  panel
-    .querySelector('[data-do="write-line"]')
-    .setAttribute("aria-pressed", String(!!l.write));
-}
-
 export function listeningPlayer(i, n, session) {
   const local = n;
   n += i * 6;
@@ -455,115 +403,10 @@ export function selectSentence(index) {
 }
 
 export function syncListening() {
-  const panel = $("#app")?.querySelector(".ear");
-  if (!panel || !uiState.listening) return;
-  const { ids, lines, slow } = uiState.listening;
+  if (!uiState.listening) return;
+  const { ids } = uiState.listening;
   const playing = audioState.activePreview ? -1 : ids.indexOf(audioState.activeClip);
   if (playing >= 0) selectSentence(playing);
-  const j = uiState.listening.index;
-  const control = (name) => panel.querySelector('[data-do="' + name + '"]');
-  panel.querySelector(".ear-heading > span").textContent =
-    pad(j + 1) + " / " + pad(lines.length);
-  panel.querySelectorAll(".segments button").forEach((b, k) => {
-    b.classList.toggle("past", k < j);
-    b.setAttribute("aria-current", String(k === j));
-  });
-  control("seek-prev").disabled = j === 0;
-  control("seek-next").disabled = j === lines.length - 1;
-  control("hear").innerHTML = playing >= 0 ? "■" : icon("play");
-  control("hear").setAttribute("aria-label", playing >= 0 ? "停止" : "播放本句");
-  const chain = playing >= 0 && audioState.activeAudio.includes(",");
-  control("chain").textContent = chain ? "停止" : "连播";
-  for (const [name, on] of Object.entries({
-    chain,
-    pace: slow,
-    script: uiState.showScript,
-    trans: uiState.showTrans,
-  })) {
-    control(name).setAttribute("aria-pressed", String(on));
-  }
-  listenExtras(panel, j);
-  const [jp, zh] = lines[j];
-  panel.querySelector(".ear-line").innerHTML =
-    (uiState.showScript ? `<div lang="ja">${passageText(jp)}</div>` : "") +
-    (uiState.showTrans ? `<div class="hint">${esc(zh)}</div>` : "");
-}
-
-export function reader(i, blind) {
-  const n = /^[0-5]$/.test(uiState.part) ? +uiState.part : 0;
-  if (!blind && episodes(i).length && n >= 4) return N5Study.exercise(i, n);
-  if (blind) return listeningPlayer(i, n);
-  if (episodes(i).length) return storyReader(6 * i + n);
-  const [cn, jp, gi, lines] = LESSONS[i],
-    num = pad(localId("l", i) + 1),
-    ref = owners.l[i] === 1 ? n4LessonMeta[localId("l", i)][0] : i + 1,
-    unit = pad(ref % 100),
-    volume = Math.floor(ref / 100),
-    series = ["starter", "elementary01", "elementary02"][volume],
-    prefix = ["X", "Y", "Z"][volume];
-  const sourcesHtml =
-    owners.l[i] < 2
-      ? '<div class="source-links">' +
-        ext(
-          "《彩》配套教材",
-          sourceUrl +
-            "/assets/data/" +
-            series +
-            "/pdf/" +
-            prefix +
-            "_L" +
-            unit +
-            ".pdf",
-        ) +
-        ext(
-          "基金会原声音频",
-          sourceUrl + "/" + series + "/audio/lesson" + unit + ".html",
-        ) +
-        "</div>"
-      : "";
-  return (
-    '<div class="narrow reader wide-study"><div class="reading-desk"><section class="panel story-panel" data-book="lesson-' +
-    i +
-    '"><div class="panel-head"><div><span class="en">LESSON ' +
-    num +
-    '</span><h2 lang="ja">' +
-    passageText(jp) +
-    "</h2></div>" +
-    '</div><div class="actions">' +
-    btn(icon("play") + "播放对话", "dialog:" + i, "primary") +
-    btn("慢速 0.75×", "slow:" + i) +
-    btn(uiState.showTrans ? "隐藏译文" : "显示译文", "trans") +
-    btn(uiState.showRuby ? "隐藏假名" : "显示假名", "ruby") +
-    '</div><div class="scene-lines">' +
-    lines
-      .map(
-        ([s, t], j) =>
-          '<div class="dialogline"><span class="speaker">' +
-          speakerRole(i, j).toUpperCase() +
-          "</span><div>" +
-          '<div class="jp" lang="ja">' +
-          passageText(s, [], uiState.showRuby) +
-          "</div>" +
-          (uiState.showTrans ? '<div class="hint">' + t + "</div>" : "") +
-          "</div>" +
-          aud("l" + i + "-" + j, "播放第" + (j + 1) + "句") +
-          "</div>",
-      )
-      .join("") +
-    '</div><div class="story-foot">' +
-    link("本课词句", "flash/lesson/" + i) +
-    nextButton(i, 2) +
-    "</div></section>" +
-    glossary(
-      "lesson-" + i,
-      lessonWords[i],
-      lines,
-      [],
-      listeningCue(i) + sourcesHtml,
-      true,
-    ) +
-    "</div></div>"
-  );
 }
 
 export function wordScene(id, preferred) {
@@ -594,181 +437,6 @@ export function wordScene(id, preferred) {
     "</div><small>" +
     zh +
     "</small></div>"
-  );
-}
-
-export function recall(i) {
-  if (!(typeof RECALL !== "undefined" ? RECALL : undefined)?.[i]) return "";
-  const [previous, note, line = FOCUS[previous][0]] = RECALL[i];
-  const g = RECALL[i][3];
-  const [jp, zh] =
-    g == null ? LESSONS[previous][3][line] : [GRAMMAR[g][3], GRAMMAR[g][2]];
-  return (
-    '<details class="phonetics recall"><summary>回听 ' +
-    unitName(previous) +
-    " · " +
-    LESSONS[previous][0] +
-    '</summary><div class="usage"><div lang="ja">' +
-    passageText(jp) +
-    aud(g == null ? "l" + previous + "-" + line : "g" + g, "回听旧课") +
-    "</div><small>" +
-    esc(zh) +
-    "</small></div><p>" +
-    esc(note) +
-    "</p></details>"
-  );
-}
-
-export function bridge(i) {
-  const pair = (typeof PAIRS !== "undefined" ? PAIRS : undefined)?.[i];
-  if (!pair) return "";
-  const [title, a, b, note, links] = pair;
-  return (
-    '<div class="compare"><h3>' +
-    title +
-    '</h3><p lang="ja">' +
-    passageText(a) +
-    '</p><p lang="ja">' +
-    passageText(b) +
-    "</p><small>" +
-    note +
-    "</small></div>" +
-    '<details class="phonetics"><summary>相关语法 · ' +
-    links.length +
-    "</summary>" +
-    links
-      .map((id) => {
-        const g = offsets[owners.l[i]].g + id,
-          [pat, desc, zh, jp] = GRAMMAR[g];
-        return (
-          '<div class="related"><strong>' +
-          esc(pat) +
-          "</strong><p>" +
-          mixedText(desc) +
-          '</p><div lang="ja">' +
-          passageText(jp) +
-          aud("g" + g) +
-          "</div><small>" +
-          zh +
-          "</small></div>"
-        );
-      })
-      .join("") +
-    "</details>"
-  );
-}
-
-export function lessonGrammar(i) {
-  if (episodes(i).length) {
-    const n = N5Study.section();
-    return N5Study.grammar(i, [0, 1, 2, 3].includes(n) ? n : 0);
-  }
-  const scene = sections[i][uiState.patternIndex]?.scene;
-  if (scene)
-    return applicationExplanation(
-      i * 6 + uiState.patternIndex,
-      scene,
-      grammarNavigation(i),
-    );
-  if (i === 0) return firstGrammar();
-  const [j, expr] = FOCUS[i],
-    [sentence, zh] = LESSONS[i][3][j],
-    gi = LESSONS[i][2],
-    g = GRAMMAR[gi];
-  return (
-    '<div class="narrow wide-study grammar-desk"><div class="rule-column"><section class="panel rule"><div class="panel-head"><h2 lang="ja">' +
-    mixedText(g[0]) +
-    "</h2>" +
-    star("g" + gi) +
-    '</div><div class="dialogline"><div><div class="jp" lang="ja">' +
-    passageText(sentence, [expr], false) +
-    '</div><p class="hint">' +
-    zh +
-    "</p></div>" +
-    aud("l" + i + "-" + j) +
-    "</div><p>" +
-    mixedText(_explainFocus(i)) +
-    (_explainFocus(i) === g[1] ? "" : "</p><p>" + esc(g[1])) +
-    '</p></section><div class="actions story-next">' +
-    btn("练习原句", "try-focus:" + i) +
-    nextButton(i, 3) +
-    '</div></div><section class="panel grammar-links">' +
-    bridge(i) +
-    recall(i) +
-    '<details class="phonetics"><summary>再看一个例句</summary><p lang="ja">' +
-    passageText(g[3]) +
-    aud("g" + gi) +
-    "</p><p>" +
-    esc(g[2]) +
-    "</p></details></section></div>"
-  );
-}
-
-export function verbGuide() {
-  const forms = [
-    ["買う", "買います", "買わない", "買って", "買った"],
-    ["書く", "書きます", "書かない", "書いて", "書いた"],
-    ["泳ぐ", "泳ぎます", "泳がない", "泳いで", "泳いだ"],
-    ["話す", "話します", "話さない", "話して", "話した"],
-    ["待つ", "待ちます", "待たない", "待って", "待った"],
-    ["死ぬ", "死にます", "死なない", "死んで", "死んだ"],
-    ["遊ぶ", "遊びます", "遊ばない", "遊んで", "遊んだ"],
-    ["読む", "読みます", "読まない", "読んで", "読んだ"],
-    ["帰る", "帰ります", "帰らない", "帰って", "帰った"],
-    ["行く", "行きます", "行かない", "行って", "行った"],
-    ["食べる", "食べます", "食べない", "食べて", "食べた"],
-    ["見る", "見ます", "見ない", "見て", "見た"],
-    ["する", "します", "しない", "して", "した"],
-    ["来る", "来ます", "来ない", "来て", "来た"],
-  ];
-  return (
-    '<details class="phonetics"><summary>动词变形速查</summary><p>一类动词按词尾变化。二类动词去掉最后的「る」再接词尾。三类动词「する、来る」要单独记。</p><div class="table-scroll"><table><thead><tr><th>辞书形</th><th>ます形</th><th>ない形</th><th>て形</th><th>た形</th></tr></thead><tbody>' +
-    forms
-      .map(
-        (row, i) =>
-          ([0, 10, 12].includes(i)
-            ? '<tr><th colspan="5">' +
-              (i === 0
-                ? "一类 · 五段"
-                : i === 10
-                  ? "二类 · 一段"
-                  : "三类 · 不规则") +
-              "</th></tr>"
-            : "") +
-          "<tr>" +
-          row
-            .map((word) => '<td lang="ja">' + wordLabel(word, row[0]) + "</td>")
-            .join("") +
-          "</tr>",
-      )
-      .join("") +
-    "</tbody></table></div><p>「行く」的て形是「行って」。来る读 くる，来ます读 きます，来ない读 こない。</p></details>"
-  );
-}
-
-export function point(i) {
-  const [p, desc, zh, ex] = GRAMMAR[i];
-  return (
-    '<div class="narrow">' +
-    back("语法手册", "grammar") +
-    head("语法研习", levelOf("g", i) + " · " + pad(localId("g", i) + 1)) +
-    '<div class="panel"><div class="panel-head"><h2>' +
-    mixedText(p) +
-    "</h2>" +
-    star("g" + i, true) +
-    "</div><p>" +
-    mixedText(desc) +
-    '</p><div class="dialogline"><div><div class="jp">' +
-    passageText(ex) +
-    '</div><p class="hint">' +
-    esc(zh) +
-    "</p></div>" +
-    aud("g" + i) +
-    "</div>" +
-    (i >= 30 && i <= 56 ? verbGuide() : "") +
-    '<div class="above">' +
-    link("练习这个语法点" + icon("arrow"), "quiz/point/" + i, "btn primary") +
-    "</div></div></div>"
   );
 }
 

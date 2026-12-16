@@ -95,16 +95,12 @@ export async function initMobilePreMount() {
 export async function initMobilePostMount() {
   await import("./offline");
   await import("./reminder");
-  const { refresh } = await import("./shell");
-  const { layout } = await import("./study");
   const { syncBackground } = await import("./feedback");
   const { setupRomajiPad } = await import("./romaji-pad");
 
   window.mobileUI = {
     setupRomajiPad,
     mount() {
-      refresh();
-      layout();
       syncBackground();
     },
   };
