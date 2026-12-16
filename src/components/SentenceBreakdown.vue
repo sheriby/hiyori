@@ -79,16 +79,13 @@ function isStarred(id) {
           @click.stop="selectBreakdownChunk(ci)"
         >
           <span class="chunk-jp" lang="ja" v-html="c.rubyHtml"></span>
-          <span class="chunk-bar" aria-hidden="true"></span>
-          <span class="chunk-tag" v-html="mixedText(c.label)"></span>
+          <span class="chunk-tag">
+            <span class="chunk-dot" aria-hidden="true"></span>
+            <span v-html="mixedText(c.label)"></span>
+          </span>
         </button>
       </div>
       <div class="line-meaning" v-html="mixedText(data.zh)"></div>
-      <div
-        v-if="data.focus && data.tip"
-        class="focus-note"
-        v-html="mixedText(data.tip)"
-      ></div>
       <div class="chunk-detail">
         <div class="chunk-detail-head">
           <span v-html="'分段详解 · ' + mixedText(data.pickedChunk?.text || '')"></span>
@@ -198,41 +195,46 @@ function isStarred(id) {
 }
 
 .line-meaning {
-  padding: 0 4px 12px;
-  font-size: 14.5px;
-  line-height: 1.6;
-  color: var(--subtle-text);
+  padding: 2px 2px 14px;
+  font-size: var(--font-size-control);
+  line-height: 1.65;
+  color: var(--text-secondary);
 }
 
 .chunk-flow {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 10px 2px;
-  padding: 6px 0 12px;
+  align-items: stretch;
+  gap: var(--gap-sm) 6px;
+  padding: 4px 0 12px;
 }
 
 .chunk {
-  --chunk-accent: var(--muted-dark);
+  --chunk-accent: var(--text-muted);
   display: inline-flex;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
+  justify-content: space-between;
+  gap: 4px;
   max-width: 100%;
-  padding: 4px 6px 5px;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-dark);
+  padding: 6px 10px 7px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-raised);
+  color: var(--text-primary);
   text-align: center;
   cursor: pointer;
-  transition: background-color 0.14s ease;
+  transition:
+    background-color var(--dur-fast) var(--ease-standard),
+    border-color var(--dur-fast) var(--ease-standard);
 
   &:hover {
-    background: var(--surface-raised);
+    background: var(--surface-hover);
   }
 
   &.active {
-    background: color-mix(in srgb, var(--chunk-accent) 11%, transparent);
+    background: color-mix(in srgb, var(--chunk-accent) 12%, var(--surface));
+    border-color: color-mix(in srgb, var(--chunk-accent) 52%, transparent);
   }
 
   &.role-topic {
@@ -257,10 +259,13 @@ function isStarred(id) {
 }
 
 .chunk-jp {
-  display: block;
-  font-size: 16.5px;
+  display: inline-flex;
+  align-items: flex-end;
+  justify-content: center;
+  min-height: 30px;
+  font-size: 15.5px;
   font-weight: 560;
-  line-height: 1.5;
+  line-height: 1.35;
   letter-spacing: 0.01em;
   word-break: keep-all;
 
@@ -275,37 +280,38 @@ function isStarred(id) {
   }
 }
 
-.chunk-bar {
-  width: 100%;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--chunk-accent);
-  opacity: 0.48;
-  transition: opacity 0.14s ease;
-}
-
-.chunk.active .chunk-bar {
-  height: 2.5px;
-  opacity: 1;
-}
-
 .chunk-tag {
-  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
   line-height: 1.25;
-  color: var(--chunk-accent);
+  color: var(--text-muted);
   font-weight: 500;
-  opacity: 0.85;
   white-space: nowrap;
 }
 
+.chunk-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--chunk-accent);
+  opacity: 0.72;
+}
+
 .chunk.active .chunk-tag {
-  opacity: 1;
+  color: var(--chunk-accent);
   font-weight: 600;
 }
 
+.chunk.active .chunk-dot {
+  opacity: 1;
+}
+
 .chunk-detail {
-  border-top: 1px solid var(--line-dark);
-  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 12px;
 }
 
 .chunk-detail-head {
