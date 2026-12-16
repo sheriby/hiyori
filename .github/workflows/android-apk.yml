@@ -26,6 +26,8 @@ jobs:
           java-version: 21
           cache: gradle
       - run: npm ci
+      - name: Ensure ffmpeg is available for Android audio optimization
+        run: command -v ffmpeg >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
       - run: npm run android:sync
       - run: cd android && ./gradlew :app:assembleRelease
       - name: Sign APK and verify signature

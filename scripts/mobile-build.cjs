@@ -44,8 +44,6 @@ for (const file of [
   "assets/avatar-kinoshita.jpg",
   "assets/mark-cat.svg",
   "assets/hiyori.svg",
-  "assets/coast.jpg",
-  "assets/study.jpg",
   "assets/checklist.svg",
   "assets/saved-book.svg",
   ...coverSheets,
@@ -65,7 +63,10 @@ for (const file of [
 }
 
 // 3. Package offline dictionary & SQLite WebWorker
-const dictionary = fs.readFileSync(path.join(root, "lexicon/ja-zh.sqlite.gz"));
+const { buildAndroidLexicon } = require("./android-lexicon.cjs");
+const dictionary = android
+  ? buildAndroidLexicon(root)
+  : fs.readFileSync(path.join(root, "lexicon/ja-zh.sqlite.gz"));
 fs.writeFileSync(
   path.join(out, "lookup.json"),
   JSON.stringify({
@@ -101,6 +102,7 @@ fs.copyFileSync(
 
 // 4. Bundle only released stages' offline VOICEVOX audio clips
 const { speechBytes } = require("./audio-bytes.cjs");
+const { copyAndroidAudio } = require("./android-audio.cjs");
 const releasedStages = meta.releasedStages || ["N5"];
 const bundled = [
   ...new Set(
@@ -110,32 +112,52 @@ const bundled = [
     }),
   ),
 ];
-for (const rel of bundled) {
-  const srcPath = path.join(root, rel);
-  if (!fs.existsSync(srcPath)) continue;
-  const dstPath = path.join(out, rel);
-  fs.mkdirSync(path.dirname(dstPath), { recursive: true });
-  fs.writeFileSync(dstPath, speechBytes(fs.readFileSync(srcPath)));
-}
-fs.writeFileSync(
-  path.join(out, "bundled.js"),
-  "window.bundledAudio=" + JSON.stringify(bundled) + ";",
-);
 
-let html = fs
-  .readFileSync(path.join(viteOut, "index.html"), "utf8")
-  .replace(
-    "<script src=\"data/core.js\"></script>",
-    "<script src=\"bundled.js\"></script>\n    <script src=\"data/core.js\"></script>",
+async function finalize() {
+  if (android) {
+    await copyAndroidAudio({ root, out, bundled });
+    // Minify static data scripts inside dist/data/ to trim APK size.
+    const dataOut = path.join(out, "data");
+    for (const file of fs.readdirSync(dataOut)) {
+      if (!file.endsWith(".js") || file === "core.js") continue;
+      const full = path.join(dataOut, file);
+      const src = fs.readFileSync(full, "utf8");
+      const min = esbuild.transformSync(src, {
+        minify: true,
+        charset: "utf8",
+        loader: "js",
+        target: "chrome105",
+      });
+      fs.writeFileSync(full, min.code);
+    }
+  } else {
+    for (const rel of bundled) {
+      const srcPath = path.join(root, rel);
+      if (!fs.existsSync(srcPath)) continue;
+      const dstPath = path.join(out, rel);
+      fs.mkdirSync(path.dirname(dstPath), { recursive: true });
+      fs.writeFileSync(dstPath, speechBytes(fs.readFileSync(srcPath)));
+    }
+  }
+  fs.writeFileSync(
+    path.join(out, "bundled.js"),
+    "window.bundledAudio=" + JSON.stringify(bundled) + ";",
   );
 
-if (android) {
-  execFileSync("java", ["-Djava.awt.headless=true", "scripts/AndroidArt.java"], {
-    cwd: root,
-    stdio: "inherit",
-  });
-  const androidCss =
-    `
+  let html = fs
+    .readFileSync(path.join(viteOut, "index.html"), "utf8")
+    .replace(
+      "<script src=\"data/core.js\"></script>",
+      "<script src=\"bundled.js\"></script>\n    <script src=\"data/core.js\"></script>",
+    );
+
+  if (android) {
+    execFileSync("java", ["-Djava.awt.headless=true", "scripts/AndroidArt.java"], {
+      cwd: root,
+      stdio: "inherit",
+    });
+    const androidCss =
+      `
 @media (max-width: 432px) {
   #app .dashboard .hero {
     background-image: linear-gradient(20deg, #071930ed, #10254666 40%, transparent 66%), url("../assets/coast-phone.jpg");
@@ -143,22 +165,28 @@ if (android) {
 }
 #app .album.n5-cover { background-size: cover; }
 ` +
-    Array.from(
-      { length: 27 },
-      (_, i) =>
-        `#app .album[data-cover="${i}"] { background-image: url("../assets/cover-${i}.jpg"); }`,
-    ).join("\n") +
-    "\n" +
-    Array.from(
-      { length: 27 },
-      (_, i) =>
-        `#app .album[data-cover="s1-${i}"] { background-image: url("../assets/cover-s1-${i}.jpg"); }`,
-    ).join("\n");
-  fs.writeFileSync(path.join(out, "data/android-art.css"), androidCss);
-  html = html.replace(
-    "</head>",
-    '    <link rel="stylesheet" href="data/android-art.css" />\n  </head>',
-  );
+      Array.from(
+        { length: 27 },
+        (_, i) =>
+          `#app .album[data-cover="${i}"] { background-image: url("../assets/cover-${i}.jpg"); }`,
+      ).join("\n") +
+      "\n" +
+      Array.from(
+        { length: 27 },
+        (_, i) =>
+          `#app .album[data-cover="s1-${i}"] { background-image: url("../assets/cover-s1-${i}.jpg"); }`,
+      ).join("\n");
+    fs.writeFileSync(path.join(out, "data/android-art.css"), androidCss);
+    html = html.replace(
+      "</head>",
+      '    <link rel="stylesheet" href="data/android-art.css" />\n  </head>',
+    );
+  }
+
+  fs.writeFileSync(path.join(out, "index.html"), html);
 }
 
-fs.writeFileSync(path.join(out, "index.html"), html);
+finalize().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

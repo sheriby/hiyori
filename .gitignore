@@ -13,6 +13,7 @@ assets/voices/*/w[2356]???.mp3
 lexicon/cache-*
 
 # Capacitor web bundle & Vite builds
+.cache/
 dist/
 dist-web/
 dist-mobile-vite/
