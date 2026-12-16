@@ -258,10 +258,7 @@ body #app:not(.study):has(.lex input:focus) {
 }
 
 /* While the offline course scripts load, avoid showing empty controls. */
-body:has(#app:empty) :is(header, #nav) {
-  visibility: hidden;
-}
-#app:empty::before {
+#vue-root:empty::before {
   content: "";
   position: fixed;
   inset: 0;

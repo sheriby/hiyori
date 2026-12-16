@@ -18,9 +18,7 @@ body :is(input, textarea, select, button, [lang="ja"], [data-word], .hero h1, .p
   font-family: sans-serif;
 }
 body header {
-  background: var(--bar-glass);
-  backdrop-filter: blur(18px) saturate(180%);
-  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  background: var(--canvas);
   border: none;
   box-shadow: none;
 }
@@ -63,6 +61,7 @@ body main + footer {
   display: inline-flex;
   align-items: center;
   gap: 3px;
+  transform: translateZ(0);
 }
 .account #course .icon {
   width: 14px;
