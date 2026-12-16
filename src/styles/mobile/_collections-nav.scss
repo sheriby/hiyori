@@ -6,7 +6,7 @@
   display: flex;
   gap: 2px;
   border: 0;
-  background: var(--surface-raised);
+  background: var(--control-track);
   border-radius: var(--border-radius-control);
   padding: 3px;
   width: 100%;
@@ -65,7 +65,7 @@
   width: 100%;
   flex: 1 0 100%;
   margin: 0;
-  background: var(--surface-raised);
+  background: var(--control-track);
   border: 0;
   border-radius: 13px;
   height: 42px;
