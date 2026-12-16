@@ -2,6 +2,7 @@
 import { computed, ref, watch } from "vue";
 import AppIcon from "../../components/AppIcon.vue";
 import { mixedText, pad, passageText } from "../../utils/text.js";
+import { renderMaterials } from "../../utils/studyPackFormat.ts";
 import { LESSONS } from "../../stores/courseStore.js";
 import { progressVersion, uiState } from "../../stores/useAppStore.ts";
 import {
@@ -85,8 +86,8 @@ const autoReadLabel = computed(() =>
 
 const materialsHtml = computed(() => {
   const q = currentQ.value;
-  if (!q?.blocks || typeof N5Study === "undefined") return "";
-  return N5Study.materials(q.blocks, uiState.showRuby);
+  if (!q?.blocks) return "";
+  return renderMaterials(q.blocks, uiState.showRuby);
 });
 
 const readingHtml = computed(() => {

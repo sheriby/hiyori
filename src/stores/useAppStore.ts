@@ -4,6 +4,8 @@ import type { Ref, ShallowRef } from "vue";
 import { defineStore } from "pinia";
 import { ensurePinia } from "./pinia.ts";
 import { platformAdapter } from "../platform/adapter.ts";
+import { Insights } from "../domain/insights.ts";
+import { Review } from "../domain/review.ts";
 // @ts-ignore Pure JS icon helper without declaration file.
 import { icon } from "../utils/icons.js";
 // @ts-ignore Pure JS text/date helpers without declaration file.
@@ -322,26 +324,19 @@ export function selectListeningSentence(index: number, onPrepareChapter?: () => 
   uiState.showTrans = false;
 }
 
-// Study time clock (lazily bound so Node ESM imports never crash without Insights)
-let _trackTime: TrackTimeFn | null = null;
-function getTrackTime(): TrackTimeFn {
-  if (_trackTime) return _trackTime;
-  if (typeof Insights === "undefined") return () => {};
-  const fn: TrackTimeFn = Insights.clock((start: number, end: number) => {
-    while (start < end) {
-      const date = new Date(start);
-      const key = day(date);
-      const next = Math.min(end, date.setHours(24, 0, 0, 0));
-      studyTimes[key] = (studyTimes[key] || 0) + next - start;
-      start = next;
-    }
-    if (typeof localStorage !== "undefined") {
-      try { localStorage.setItem(timeKey, JSON.stringify(studyTimes)); } catch {}
-    }
-  });
-  _trackTime = fn;
-  return fn;
-}
+// Study time clock
+const studyTimeClock: TrackTimeFn = Insights.clock((start: number, end: number) => {
+  while (start < end) {
+    const date = new Date(start);
+    const key = day(date);
+    const next = Math.min(end, date.setHours(24, 0, 0, 0));
+    studyTimes[key] = (studyTimes[key] || 0) + next - start;
+    start = next;
+  }
+  if (typeof localStorage !== "undefined") {
+    try { localStorage.setItem(timeKey, JSON.stringify(studyTimes)); } catch {}
+  }
+});
 
 export function studyVisible(): boolean {
   if (typeof document === "undefined") return false;
@@ -349,14 +344,14 @@ export function studyVisible(): boolean {
   return !document.hidden && document.hasFocus() && (Boolean(appEl?.classList.contains("study")) || uiState.route === "kana");
 }
 
-export function syncTime(): void { getTrackTime()(Date.now(), studyVisible()); }
+export function syncTime(): void { studyTimeClock(Date.now(), studyVisible()); }
 
 let lastInteraction = 0;
 export function studyInteraction(): void {
   const now = Date.now();
   if (now - lastInteraction < 1000 || !studyVisible()) return;
   lastInteraction = now;
-  getTrackTime()(now, true, true);
+  studyTimeClock(now, true, true);
 }
 
 export function bindTimeTracking(): void {
@@ -366,8 +361,8 @@ export function bindTimeTracking(): void {
   }
   document.addEventListener("visibilitychange", syncTime);
   window.addEventListener("focus", syncTime);
-  window.addEventListener("blur", () => getTrackTime()(Date.now(), false));
-  window.addEventListener("pagehide", () => getTrackTime()(Date.now(), false));
+  window.addEventListener("blur", () => studyTimeClock(Date.now(), false));
+  window.addEventListener("pagehide", () => studyTimeClock(Date.now(), false));
   window.addEventListener("storage", (e: StorageEvent) => {
     if (e.key === timeKey) {
       const next = readJSON<Record<string, number>>(timeKey) || {};

@@ -1,5 +1,8 @@
 // N5 Skill Drills (Dictation, Recall, Particle, Word Order, Verb Conjugation).
 import { $, range, shuffled } from "../utils/text.js";
+import { Review } from "../domain/review.ts";
+import { Drills } from "../domain/drills.ts";
+import { Romaji } from "../domain/romaji.ts";
 import {
   courseWords,
   PLAN,

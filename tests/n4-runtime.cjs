@@ -80,13 +80,11 @@ for (const name of ["words", "grammar", "levels", "context", "plan", "n5", "n4-p
 }
 vm.runInContext(
   initCode +
-    "\n" +
-    readData("n5-study") +
-    "\n;globalThis.__out = { COURSE_PACKS, StudyPack, WORDS, GRAMMAR, LESSONS, PLAN, offsets, owners, extraVoices, packMounted };",
+    "\n;globalThis.__out = { COURSE_PACKS, WORDS, GRAMMAR, LESSONS, PLAN, offsets, owners, extraVoices, packMounted };",
   sandbox,
 );
 
-const { COURSE_PACKS, StudyPack, WORDS, GRAMMAR, LESSONS, PLAN, offsets, owners, extraVoices, packMounted } =
+const { COURSE_PACKS, WORDS, GRAMMAR, LESSONS, PLAN, offsets, owners, extraVoices, packMounted } =
   sandbox.__out;
 
 assert.ok(packMounted.has(1), "Stage 1 (N4) must be mounted");
@@ -142,16 +140,24 @@ for (const w of COURSE_PACKS[1].contextual) {
 assert.equal(seenN4Grammar.size, 98, "All 98 N4_GRAMMAR covered");
 
 // Verify theme backlinks handle sparse themeUnits [0, 1, 3, 4, 5, 6, 7] (Unit 3 has no theme)
-const u1Html = StudyPack.grammar(24, 0); // L01 -> Unit 1 -> Theme 01 (idx 0)
-assert.ok(u1Html.includes("#topic/N4/0"), "N4 Unit 1 must link to #topic/N4/0");
-assert.ok(u1Html.includes("回看专题 01"), "N4 Unit 1 backlink label");
+globalThis.HIYORI_META = meta;
+for (const name of ["words", "grammar", "levels", "context", "plan", "n5", "n4-pack"]) {
+  vm.runInThisContext(readData(name), { filename: `data/${name}.js` });
+}
+const { resolvePackTheme } = require("../src/utils/studyPackFormat.ts");
 
-const u3Html = StudyPack.grammar(30, 0); // L07 -> Unit 3 -> NO theme
-assert.ok(!u3Html.includes("theme-backlink"), "N4 Unit 3 has no theme and must not render a backlink");
+const u1 = resolvePackTheme(COURSE_PACKS[1], 0); // L01 -> Unit 1 -> Theme 01 (idx 0)
+assert.ok(u1, "N4 Unit 1 must resolve a theme");
+assert.equal(u1.href, "#topic/N4/0", "N4 Unit 1 must link to #topic/N4/0");
+assert.ok(u1.label.startsWith("回看专题 01 · "), "N4 Unit 1 backlink label");
 
-const u4Html = StudyPack.grammar(33, 0); // L10 -> Unit 4 -> Theme 03 (idx 2)
-assert.ok(u4Html.includes("#topic/N4/2"), "N4 Unit 4 must link to #topic/N4/2 (not /3)");
-assert.ok(u4Html.includes("回看专题 03"), "N4 Unit 4 backlink label should be 专题 03");
+const u3 = resolvePackTheme(COURSE_PACKS[1], 6); // L07 -> Unit 3 -> NO theme
+assert.equal(u3, null, "N4 Unit 3 has no theme and must return null");
+
+const u4 = resolvePackTheme(COURSE_PACKS[1], 9); // L10 -> Unit 4 -> Theme 03 (idx 2)
+assert.ok(u4, "N4 Unit 4 must resolve a theme");
+assert.equal(u4.href, "#topic/N4/2", "N4 Unit 4 must link to #topic/N4/2 (not /3)");
+assert.ok(u4.label.startsWith("回看专题 03 · "), "N4 Unit 4 backlink label should be 专题 03");
 
 // Verify core/progress.ts validates N4 prefixed sentence stars
 const { openProgress } = require("../core/progress.ts");

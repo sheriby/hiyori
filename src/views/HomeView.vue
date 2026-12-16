@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from "vue";
 import AppIcon from "../components/AppIcon.vue";
+import { Insights } from "../domain/insights.ts";
 import {
   day,
   indexDay,

@@ -1,9 +1,27 @@
-// Verify Vue 3 + Vite modular engineering architecture (no monolithic app.js).
+// Verify Vue 3 + Vite modular engineering architecture and strict
+// Data / Domain / Platform / View separation guardrails.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
 const root = path.resolve(__dirname, "..");
+
+function collectFiles(dir, filter, acc = []) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) collectFiles(full, filter, acc);
+    else if (typeof filter === "function" ? filter(entry.name, full) : entry.name.endsWith(filter)) {
+      acc.push(full);
+    }
+  }
+  return acc;
+}
+
+function stripComments(source) {
+  return source
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/(^|\s)\/\/.*$/gm, "$1");
+}
 
 // 1. Monolithic app.js must be retired
 assert.equal(
@@ -12,15 +30,23 @@ assert.equal(
   "Monolithic app.js must be removed after Vue 3 + Vite refactor",
 );
 
-// 2. Required Vue 3 + Vite entry, stores, services, components, and views must exist
+// 2. Required Vue 3 + Vite entry, domain, utils, platform, stores, services, components, and views must exist
 const requiredFiles = [
   "vite.config.mjs",
   "src/main.ts",
   "src/App.vue",
   "src/bridge.js",
+  "src/domain/insights.ts",
+  "src/domain/romaji.ts",
+  "src/domain/fsrs.js",
+  "src/domain/review.ts",
+  "src/domain/study.ts",
+  "src/domain/drills.ts",
   "src/utils/icons.js",
   "src/utils/text.js",
   "src/utils/dom.ts",
+  "src/utils/romajiInput.ts",
+  "src/utils/studyPackFormat.ts",
   "src/platform/types.ts",
   "src/platform/adapter.ts",
   "src/router/hashHistory.ts",
@@ -42,6 +68,7 @@ const requiredFiles = [
   "src/services/drills.js",
   "src/services/renderer.js",
   "src/services/actions.js",
+  "src/services/touch.ts",
   "src/components/AppIcon.vue",
   "src/components/AppHeader.vue",
   "src/components/StageDialog.vue",
@@ -54,6 +81,7 @@ const requiredFiles = [
   "src/components/SessionResult.vue",
   "src/components/AppToast.vue",
   "src/components/SentenceBreakdown.vue",
+  "src/components/TopicsList.vue",
   "src/components/study/FlowHeader.vue",
   "src/components/study/GlossaryPanel.vue",
   "src/components/study/readerHelpers.js",
@@ -92,8 +120,12 @@ for (const rel of requiredFiles) {
   );
 }
 
-// 3. Enforce reasonable module size discipline (no new 1500+ line monoliths)
+// 3. Enforce reasonable module size discipline (no new 1000+ line authored monoliths)
+const vendoredFiles = new Set([
+  "src/domain/fsrs.js", // Vendored ts-fsrs 5.2.3 library
+]);
 for (const rel of requiredFiles) {
+  if (vendoredFiles.has(rel)) continue;
   const lines = fs.readFileSync(path.join(root, rel), "utf8").split("\n").length;
   assert.ok(
     lines < 1000,
@@ -101,87 +133,278 @@ for (const rel of requiredFiles) {
   );
 }
 
-// 4. index.html must mount Vue TypeScript entry and never reference app.js or raw <select>
+// 4. Entry HTML & TypeScript Entry Point hygiene
 const indexHtml = fs.readFileSync(path.join(root, "index.html"), "utf8");
 assert.ok(indexHtml.includes('src="/src/main.ts"'), "index.html must load /src/main.ts");
 assert.ok(!indexHtml.includes("app.js"), "index.html must not reference retired app.js");
 assert.ok(!/<select[ >]/i.test(indexHtml), "index.html must not use native <select>");
+assert.ok(!indexHtml.includes("<dialog"), "index.html must not contain imperative <dialog> shells");
 
-// 5. Verify no Vue SFC uses native <select>
-for (const rel of requiredFiles.filter((f) => f.endsWith(".vue"))) {
-  const src = fs.readFileSync(path.join(root, rel), "utf8");
-  assert.ok(!/<select[ >]/i.test(src), `${rel} must not use native <select>`);
-}
-
-// 6. Verify Vue-owned DOM ownership boundaries & Phase 4 Pinia/Platform hygiene
-const appStoreSrc = fs.readFileSync(path.join(root, "src/stores/useAppStore.ts"), "utf8");
-assert.ok(!appStoreSrc.includes('$("#course")'), "useAppStore must not mutate Vue-owned #course DOM");
-assert.ok(!appStoreSrc.includes('$("#toast")'), "useAppStore must not mutate Vue-owned #toast DOM");
 const mainTsSrc = fs.readFileSync(path.join(root, "src/main.ts"), "utf8");
-assert.ok(!/bind\w+Hooks/.test(mainTsSrc), "src/main.ts must not contain circular bind*Hooks wiring");
 assert.ok(mainTsSrc.includes("vueApp.use(pinia)"), "src/main.ts must install Pinia");
 assert.ok(mainTsSrc.includes("vueApp.use(router)"), "src/main.ts must install Vue Router");
-for (const retiredStore of [
+assert.ok(/\binitTouch\s*\(\)/.test(mainTsSrc), "src/main.ts must call initTouch()");
+assert.ok(!/\bbind\w+Hooks\b/.test(stripComments(mainTsSrc)), "src/main.ts must not contain circular bind*Hooks wiring");
+assert.ok(!mainTsSrc.includes("window.initHiyoriTouch"), "src/main.ts must not access retired window.initHiyoriTouch");
+
+// 5. Verify retired legacy files do NOT exist on disk (and retired data scripts are absent from index.html)
+const retiredLegacyFiles = [
   "src/main.js",
   "src/stores/progressStore.js",
   "src/stores/audioStore.js",
   "src/stores/sheetStore.js",
-]) {
+  "data/lexicon.js",
+  "data/results.js",
+  "src/services/quizEngine.js",
+  "src/views/DictionaryView.vue",
+  "src/views/LegacyStudyView.vue",
+  "mobile/shell.js",
+  "mobile/study.js",
+];
+for (const rel of retiredLegacyFiles) {
   assert.equal(
-    fs.existsSync(path.join(root, retiredStore)),
+    fs.existsSync(path.join(root, rel)),
     false,
-    `Legacy ${retiredStore} must be retired after Phase 4 Pinia/TS migration`,
+    `Retired legacy file ${rel} must not exist`,
+  );
+}
+assert.ok(!indexHtml.includes("lexicon.js"), "index.html must not load retired data/lexicon.js");
+assert.ok(!indexHtml.includes("results.js"), "index.html must not load retired data/results.js");
+
+const retiredPhase5DataScripts = [
+  "data/saved.js",
+  "data/touch.js",
+  "data/insights.js",
+  "data/romaji.js",
+  "data/fsrs.js",
+  "data/review.js",
+  "data/study.js",
+  "data/drills.js",
+  "data/n5-study.js",
+];
+for (const rel of retiredPhase5DataScripts) {
+  assert.equal(
+    fs.existsSync(path.join(root, rel)),
+    false,
+    `Retired Phase 5 script ${rel} must not exist on disk`,
+  );
+  assert.ok(
+    !indexHtml.includes(rel),
+    `index.html must not reference retired script ${rel}`,
   );
 }
 
-// 6b. Verify Phase 2 & 3 retirements (zero innerHTML study views, zero mobile DOM hijacking)
-assert.equal(fs.existsSync(path.join(root, "data/lexicon.js")), false, "data/lexicon.js must be retired into src/features/dictionary/");
-assert.equal(fs.existsSync(path.join(root, "data/results.js")), false, "data/results.js must be retired into SessionResult.vue");
-assert.equal(fs.existsSync(path.join(root, "src/services/quizEngine.js")), false, "src/services/quizEngine.js must be retired into src/features/quiz/");
-assert.equal(fs.existsSync(path.join(root, "src/views/DictionaryView.vue")), false, "Legacy src/views/DictionaryView.vue stub must be removed");
-assert.equal(fs.existsSync(path.join(root, "src/views/LegacyStudyView.vue")), false, "LegacyStudyView.vue must be retired after full Vue study migration");
-assert.equal(fs.existsSync(path.join(root, "mobile/shell.js")), false, "mobile/shell.js DOM hijacker must be retired");
-assert.equal(fs.existsSync(path.join(root, "mobile/study.js")), false, "mobile/study.js DOM hijacker must be retired");
-assert.ok(!indexHtml.includes("lexicon.js"), "index.html must not load retired data/lexicon.js");
-assert.ok(!indexHtml.includes("results.js"), "index.html must not load retired data/results.js");
-assert.ok(!indexHtml.includes("<dialog"), "index.html must not contain imperative <dialog> shells");
+// 6. Verify Vue-owned DOM ownership boundaries
+const appStoreSrc = fs.readFileSync(path.join(root, "src/stores/useAppStore.ts"), "utf8");
+assert.ok(!appStoreSrc.includes('$("#course")'), "useAppStore must not mutate Vue-owned #course DOM");
+assert.ok(!appStoreSrc.includes('$("#toast")'), "useAppStore must not mutate Vue-owned #toast DOM");
+
 const appVueSrc = fs.readFileSync(path.join(root, "src/App.vue"), "utf8");
 assert.ok(!appVueSrc.includes("<dialog"), "App.vue must not contain empty imperative <dialog> shells");
 assert.ok(!appVueSrc.includes("<Teleport"), "App.vue must not rely on global study Teleports");
 assert.ok(appVueSrc.includes("<RouterView"), "App.vue must render routes via <RouterView>");
+
 const rendererSrc = fs.readFileSync(path.join(root, "src/services/renderer.js"), "utf8");
 assert.ok(!rendererSrc.includes("mountStudyNodes"), "renderer.js must not mount imperative innerHTML study nodes");
 assert.ok(!rendererSrc.includes("data-study-node"), "renderer.js must not inject data-study-node elements");
 
 const breakdownSrc = fs.readFileSync(path.join(root, "src/components/SentenceBreakdown.vue"), "utf8");
-assert.ok(breakdownSrc.includes('v-html="mixedText('), "SentenceBreakdown.vue must render mixed Japanese notes via v-html=mixedText(...) to stay safe with MutationObserver");
+assert.ok(
+  breakdownSrc.includes('v-html="mixedText('),
+  "SentenceBreakdown.vue must render mixed Japanese notes via v-html=mixedText(...) to stay safe with MutationObserver",
+);
 
-// 7. Verify critical legacy bridge exports required by data/*.js and mobile/*.js (frozen: shrink-only)
+// 7. STRICT Data / Domain / Platform / View Separation Guardrails
+
+// 7a. Data Layer: index.html may only load allowlisted static curriculum data scripts,
+// and data/*.js (excluding generated data/core.js) must have ZERO DOM/view/framework coupling.
+const allowedIndexDataScripts = new Set([
+  "core",
+  "course-meta",
+  "words",
+  "grammar",
+  "levels",
+  "context",
+  "plan",
+  "n5",
+  "n4-pack",
+  "n3-pack",
+  "n2-pack",
+  "passages",
+  "voices",
+  "n5-tokens",
+]);
+const indexDataScriptRefs = [...indexHtml.matchAll(/<script\b[^>]*\bsrc="data\/([^"]+)"[^>]*>/g)].map((m) => m[1]);
+assert.ok(
+  indexDataScriptRefs.length > 0,
+  "index.html must reference static curriculum data scripts under data/",
+);
+for (const fileName of indexDataScriptRefs) {
+  assert.ok(
+    fileName.endsWith(".js") && allowedIndexDataScripts.has(fileName.slice(0, -3)),
+    `index.html references non-allowlisted data script: data/${fileName}`,
+  );
+}
+
+const staticDataFiles = fs
+  .readdirSync(path.join(root, "data"))
+  .filter((name) => name.endsWith(".js") && name !== "core.js");
+const forbiddenDataPatterns = [
+  { label: "document.", re: /\bdocument\./ },
+  { label: "addEventListener", re: /\baddEventListener\b/ },
+  { label: "querySelector", re: /\bquerySelector\b/ },
+  { label: "innerHTML", re: /\binnerHTML\b/ },
+  { label: "createElement", re: /\bcreateElement\b/ },
+  { label: 'from "vue"', re: /\bfrom\s+["']vue["']/ },
+];
+for (const name of staticDataFiles) {
+  const rel = path.join("data", name);
+  const src = fs.readFileSync(path.join(root, rel), "utf8");
+  for (const { label, re } of forbiddenDataPatterns) {
+    assert.ok(!re.test(src), `Data layer ${rel} must not contain DOM/view coupling (${label})`);
+  }
+}
+
+// 7b. Domain Layer (src/domain/*.{ts,js}): 100% pure business logic.
+const domainFiles = collectFiles(
+  path.join(root, "src/domain"),
+  (name) => name.endsWith(".ts") || name.endsWith(".js"),
+);
+assert.ok(domainFiles.length >= 6, `Expected >= 6 pure domain modules in src/domain/, found ${domainFiles.length}`);
+
+const forbiddenDomainPatterns = [
+  { label: "document.", re: /\bdocument\./ },
+  { label: "window.", re: /\bwindow\./ },
+  { label: "HTMLElement", re: /\bHTMLElement\b/ },
+  { label: "addEventListener", re: /\baddEventListener\b/ },
+  { label: "querySelector", re: /\bquerySelector\b/ },
+  { label: "innerHTML", re: /\binnerHTML\b/ },
+  { label: "localStorage", re: /\blocalStorage\b/ },
+  { label: "sessionStorage", re: /\bsessionStorage\b/ },
+  { label: 'from "vue"', re: /\bfrom\s+["']vue["']/ },
+  { label: 'from "pinia"', re: /\bfrom\s+["']pinia["']/ },
+  { label: 'from "vue-router"', re: /\bfrom\s+["']vue-router["']/ },
+  { label: "upward import into UI/app layers", re: /["'][^"']*\.\.\/(?:views|components|features|stores|services|platform|router)\// },
+];
+for (const full of domainFiles) {
+  const rel = path.relative(root, full);
+  const src = fs.readFileSync(full, "utf8");
+  for (const { label, re } of forbiddenDomainPatterns) {
+    assert.ok(!re.test(src), `Domain layer ${rel} must remain pure (forbidden: ${label})`);
+  }
+}
+
+// 7c. Platform Layer: All platform window bridges must go through src/platform/adapter.ts.
+const allSrcCodeFiles = collectFiles(
+  path.join(root, "src"),
+  (name) => name.endsWith(".ts") || name.endsWith(".js") || name.endsWith(".vue"),
+);
+const forbiddenPlatformGlobals = /\bwindow\.(mobileAudio|mobileUI|studyStorage|offlineLookup|initHiyoriTouch)\b/;
+for (const full of allSrcCodeFiles) {
+  const rel = path.relative(root, full).replace(/\\/g, "/");
+  const src = fs.readFileSync(full, "utf8");
+
+  // ZERO bind*Hooks anywhere in src/ code
+  assert.ok(
+    !/\bbind\w+Hooks\b/.test(stripComments(src)),
+    `${rel} must not contain circular bind*Hooks wiring`,
+  );
+
+  if (rel.startsWith("src/platform/") || rel === "src/bridge.js" || rel === "src/env.d.ts") {
+    continue;
+  }
+  const platformMatch = src.match(forbiddenPlatformGlobals);
+  assert.ok(
+    !platformMatch,
+    `${rel} must access platform capabilities via src/platform/adapter.ts, not ${platformMatch?.[0]}`,
+  );
+}
+
+// 7d. View Layer (*.vue): ZERO native <select>, ZERO innerHTML, ZERO retired global renderers,
+// and ZERO unimported global domain singletons.
+const allVueFiles = allSrcCodeFiles.filter((full) => full.endsWith(".vue"));
+assert.ok(allVueFiles.length >= 25, `Expected >= 25 Vue SFCs, found ${allVueFiles.length}`);
+
+const retiredGlobalRenderers = /\b(?:StudyPack\.|N5Study\.|window\.StudyPack\b|window\.N5Study\b)/;
+const domainSingletons = ["Insights", "Review", "Drills", "Romaji", "Hiyori"];
+
+for (const full of allVueFiles) {
+  const rel = path.relative(root, full).replace(/\\/g, "/");
+  const src = fs.readFileSync(full, "utf8");
+
+  assert.ok(!/<select[ >]/i.test(src), `${rel} must not use native <select>`);
+  assert.ok(!/\binnerHTML\b/.test(src), `View ${rel} must not assign or read innerHTML`);
+
+  const rendererMatch = src.match(retiredGlobalRenderers);
+  assert.ok(
+    !rendererMatch,
+    `View ${rel} must not reference retired global renderer (${rendererMatch?.[0]})`,
+  );
+
+  for (const singleton of domainSingletons) {
+    const usageRe = new RegExp(`\\b${singleton}\\.`);
+    if (usageRe.test(src)) {
+      const importRe = new RegExp(`import\\s+[^;]*\\b${singleton}\\b[^;]*from\\s+["'][^"']*\\/domain\\/`);
+      assert.ok(
+        importRe.test(src),
+        `View ${rel} uses ${singleton}. without explicitly importing ${singleton} from .../domain/...`,
+      );
+    }
+  }
+}
+
+// 8. Verify minimal compatibility bridge (src/bridge.js: shrink-only, <= 160 lines)
 const bridgeSrc = fs.readFileSync(path.join(root, "src/bridge.js"), "utf8");
 const bridgeLines = bridgeSrc.split("\n").length;
 assert.ok(
-  bridgeLines <= 360,
-  `src/bridge.js is frozen (shrink-only); expected <= 360 lines, got ${bridgeLines}`,
+  bridgeLines <= 160,
+  `src/bridge.js is frozen (shrink-only); expected <= 160 lines, got ${bridgeLines}`,
 );
 for (const symbol of [
-  "selectPattern",
-  "patternIndex",
-  "rememberSection",
-  "finishSection",
+  "db",
+  "save",
+  "render",
+  "Review",
+  "isPreviewClip",
+  "groupTest",
   "mkQ",
   "sceneIds",
-  "spellings",
-  "wordSection",
-  "answerExplanation",
   "drillWord",
   "preferences",
   "showVoices",
   "draftVoices",
+  "N5Study",
+  "stage",
+  "route",
+  "quiz",
+  "flash",
+  "drill",
+  "listening",
+  "voices",
 ]) {
-  assert.ok(bridgeSrc.includes(symbol), `src/bridge.js must bridge ${symbol}`);
+  assert.ok(
+    new RegExp(`\\b${symbol}\\b`).test(bridgeSrc),
+    `src/bridge.js must bridge ${symbol}`,
+  );
+}
+for (const retiredSymbol of [
+  "spellings",
+  "wordSection",
+  "answerExplanation",
+  "selectPattern",
+  "patternIndex",
+  "rememberSection",
+  "finishSection",
+  "startFlash",
+  "startQuiz",
+]) {
+  assert.ok(
+    !new RegExp(`\\b${retiredSymbol}\\b`).test(bridgeSrc),
+    `src/bridge.js must not re-introduce retired bridge symbol ${retiredSymbol}`,
+  );
 }
 
-// 8. Verify Phase 1 SCSS modularization: retired legacy CSS monoliths, strict file-size budget, and scoped SFC styles
+// 9. Verify Phase 1 SCSS modularization: retired legacy CSS monoliths, strict file-size budget, and scoped SFC styles
 const retiredCssFiles = [
   "style.css",
   "data/theme.css",
@@ -218,14 +441,6 @@ for (const rel of requiredScssFiles) {
   assert.ok(fs.existsSync(path.join(root, rel)), "Missing SCSS architecture file: " + rel);
 }
 
-function collectFiles(dir, ext, acc = []) {
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) collectFiles(full, ext, acc);
-    else if (entry.name.endsWith(ext)) acc.push(full);
-  }
-  return acc;
-}
 const allScss = collectFiles(path.join(root, "src/styles"), ".scss");
 assert.ok(allScss.length >= 25, `Expected modular SCSS partials (>= 25), found ${allScss.length}`);
 for (const full of allScss) {
@@ -253,5 +468,8 @@ for (const rel of scopedSfcs) {
 }
 
 console.log(
-  `Vue 3 + Vite + SCSS architecture OK: ${requiredFiles.length} core modules, ${allScss.length} modular SCSS files (<= 420 lines each), ${scopedSfcs.length} scoped SFCs verified`,
+  `Vue 3 + Vite + SCSS architecture & Data/Domain/Platform/View separation OK: ` +
+    `${requiredFiles.length} core modules, ${staticDataFiles.length} pure data files, ` +
+    `${domainFiles.length} pure domain modules, ${allVueFiles.length} Vue SFCs, ` +
+    `bridge ${bridgeLines} lines (<= 160), ${allScss.length} modular SCSS files (<= 420 lines each)`,
 );

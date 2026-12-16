@@ -1,4 +1,5 @@
 import { icon } from "./icons.js";
+import { Hiyori } from "../domain/study.ts";
 
 export const $ = (s) => document.querySelector(s);
 

@@ -17,6 +17,7 @@ import { closeVoiceDialog } from "./stores/useAudioStore.ts";
 import { closeSheet } from "./stores/useSheetStore.ts";
 import { initRenderer, render } from "./services/renderer.js";
 import { bindGlobalEvents } from "./services/actions.js";
+import { initTouch } from "./services/touch.ts";
 import { bindDictionaryEvents } from "./features/dictionary/dictionaryEvents.js";
 import { closeLexiconDialog } from "./features/dictionary/dictionaryController.js";
 import { installBridge } from "./bridge.js";
@@ -69,9 +70,7 @@ async function bootstrap(): Promise<void> {
   // Bind dictionary capture/bubble listeners BEFORE global actions to preserve dblclick/touch precedence
   bindDictionaryEvents();
   bindGlobalEvents();
-  if (typeof window.initHiyoriTouch === "function") {
-    window.initHiyoriTouch();
-  }
+  initTouch();
   readyForRouteRender = true;
   render(true);
   if (progress?.readOnly) toast("原进度无法读取，已暂停保存");

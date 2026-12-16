@@ -21,11 +21,8 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
-(function (global, factory) {
-  typeof exports === 'object' && typeof module !== 'undefined' ? factory(exports) :
-  typeof define === 'function' && define.amd ? define(['exports'], factory) :
-  (global = typeof globalThis !== 'undefined' ? globalThis : global || self, factory(global.FSRS = {}));
-})(this, (function (exports) { 'use strict';
+const FSRS = (() => {
+  "use strict";
 
   var State = /* @__PURE__ */ ((State2) => {
     State2[State2["New"] = 0] = "New";
@@ -1775,7 +1772,7 @@ SOFTWARE.
      * const recordLogItem = f.repeat(card, new Date(), Rating.Again, nextAfterHandler);
      * ```
      */
-    next(card, now, grade, afterHandler) {
+    next(card, now, grade, afterHandler = undefined) {
       const instance = this.getScheduler(card, now);
       const g = TypeConvert.rating(grade);
       if (g === Rating.Manual) {
@@ -2035,50 +2032,56 @@ SOFTWARE.
     return new FSRS(params || {});
   };
 
-  exports.AbstractScheduler = AbstractScheduler;
-  exports.BasicLearningStepsStrategy = BasicLearningStepsStrategy;
-  exports.CLAMP_PARAMETERS = CLAMP_PARAMETERS;
-  exports.ConvertStepUnitToMinutes = ConvertStepUnitToMinutes;
-  exports.DefaultInitSeedStrategy = DefaultInitSeedStrategy;
-  exports.FSRS = FSRS;
-  exports.FSRS5_DEFAULT_DECAY = FSRS5_DEFAULT_DECAY;
-  exports.FSRS6_DEFAULT_DECAY = FSRS6_DEFAULT_DECAY;
-  exports.FSRSAlgorithm = FSRSAlgorithm;
-  exports.FSRSVersion = FSRSVersion;
-  exports.GenSeedStrategyWithCardId = GenSeedStrategyWithCardId;
-  exports.Grades = Grades;
-  exports.INIT_S_MAX = INIT_S_MAX;
-  exports.Rating = Rating;
-  exports.S_MAX = S_MAX;
-  exports.S_MIN = S_MIN;
-  exports.State = State;
-  exports.StrategyMode = StrategyMode;
-  exports.TypeConvert = TypeConvert;
-  exports.W17_W18_Ceiling = W17_W18_Ceiling;
-  exports.checkParameters = checkParameters;
-  exports.clamp = clamp;
-  exports.clipParameters = clipParameters;
-  exports.computeDecayFactor = computeDecayFactor;
-  exports.createEmptyCard = createEmptyCard;
-  exports.dateDiffInDays = dateDiffInDays;
-  exports.date_diff = date_diff;
-  exports.date_scheduler = date_scheduler;
-  exports.default_enable_fuzz = default_enable_fuzz;
-  exports.default_enable_short_term = default_enable_short_term;
-  exports.default_learning_steps = default_learning_steps;
-  exports.default_maximum_interval = default_maximum_interval;
-  exports.default_relearning_steps = default_relearning_steps;
-  exports.default_request_retention = default_request_retention;
-  exports.default_w = default_w;
-  exports.fixDate = fixDate;
-  exports.fixRating = fixRating;
-  exports.fixState = fixState;
-  exports.forgetting_curve = forgetting_curve;
-  exports.formatDate = formatDate;
-  exports.fsrs = fsrs;
-  exports.generatorParameters = generatorParameters;
-  exports.get_fuzz_range = get_fuzz_range;
-  exports.migrateParameters = migrateParameters;
-  exports.show_diff_message = show_diff_message;
 
-}));
+  return {
+    AbstractScheduler,
+    BasicLearningStepsStrategy,
+    CLAMP_PARAMETERS,
+    ConvertStepUnitToMinutes,
+    DefaultInitSeedStrategy,
+    FSRS,
+    FSRS5_DEFAULT_DECAY,
+    FSRS6_DEFAULT_DECAY,
+    FSRSAlgorithm,
+    FSRSVersion,
+    GenSeedStrategyWithCardId,
+    Grades,
+    INIT_S_MAX,
+    Rating,
+    S_MAX,
+    S_MIN,
+    State,
+    StrategyMode,
+    TypeConvert,
+    W17_W18_Ceiling,
+    checkParameters,
+    clamp,
+    clipParameters,
+    computeDecayFactor,
+    createEmptyCard,
+    dateDiffInDays,
+    date_diff,
+    date_scheduler,
+    default_enable_fuzz,
+    default_enable_short_term,
+    default_learning_steps,
+    default_maximum_interval,
+    default_relearning_steps,
+    default_request_retention,
+    default_w,
+    fixDate,
+    fixRating,
+    fixState,
+    forgetting_curve,
+    formatDate,
+    fsrs,
+    generatorParameters,
+    get_fuzz_range,
+    migrateParameters,
+    show_diff_message,
+  };
+})();
+
+const { Rating, State, createEmptyCard, fsrs, generatorParameters } = FSRS;
+export { FSRS, Rating, State, createEmptyCard, fsrs, generatorParameters };
+export default FSRS;

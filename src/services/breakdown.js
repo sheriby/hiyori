@@ -1,6 +1,7 @@
 // Sentence Parsing & Single-Bunsetsu Breakdown Service.
 // Computes structured breakdown data for SentenceBreakdown.vue AND synchronizes dialogue highlights.
 import { nextTick } from "vue";
+import { Hiyori } from "../domain/study.ts";
 import {
   $,
   aud,

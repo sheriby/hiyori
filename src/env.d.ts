@@ -61,19 +61,11 @@ interface Window {
   };
   studyStorage?: Storage | { getItem(key: string): string | null; setItem?(k: string, v: string): void; removeItem?(k: string): void };
   offlineLookup?: (params: string | URLSearchParams) => Promise<any>;
-  initHiyoriTouch?: () => void;
   [key: string]: any;
 }
 
 declare const HiyoriCore: any;
 declare const HIYORI_META: any;
-declare const Insights: any;
-declare const Review: any;
-declare const Drills: any;
-declare const Romaji: any;
-declare const Hiyori: any;
-declare const StudyPack: any;
-declare const N5Study: any;
 declare const VOICE_STYLES: VoiceStyleItem[];
 declare const MAIN_SCENES: any;
 declare const N5_AUDIO: any;

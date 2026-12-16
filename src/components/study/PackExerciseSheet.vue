@@ -2,6 +2,7 @@
 import { computed, nextTick, reactive, ref, watch } from "vue";
 import AppIcon from "../AppIcon.vue";
 import { esc, mixedText, pad, passageText, ruby } from "../../utils/text.js";
+import { renderMaterials } from "../../utils/studyPackFormat.ts";
 import {
   episodes,
   packForLesson,
@@ -89,7 +90,7 @@ const readingBlocks = computed(() => {
 
 const originalHtml = computed(() =>
   isReading.value && story.value
-    ? N5Study.materials(readingBlocks.value, showRubyNow.value, story.value.gloss)
+    ? renderMaterials(readingBlocks.value, showRubyNow.value, story.value.gloss)
     : "",
 );
 

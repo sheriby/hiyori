@@ -1,4 +1,5 @@
 // Quiz Question Generation, Session State, Answer Grading, and Pure Formatters.
+import { Insights } from "../../domain/insights.ts";
 import {
   aud,
   esc,

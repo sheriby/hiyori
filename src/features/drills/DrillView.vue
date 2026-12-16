@@ -2,6 +2,8 @@
 import { computed, onBeforeUnmount, ref, toRaw, watch } from "vue";
 import AppIcon from "../../components/AppIcon.vue";
 import SessionResult from "../../components/SessionResult.vue";
+import { Drills } from "../../domain/drills.ts";
+import { bindRomajiInput } from "../../utils/romajiInput.ts";
 import { mixedText, passageText } from "../../utils/text.js";
 import { unitName } from "../../stores/courseStore.js";
 import { platform, uiState } from "../../stores/useAppStore.ts";
@@ -160,7 +162,7 @@ watch(
     if (input && HiyoriCore.isWordInput(q)) {
       if (!boundInputs.has(input)) {
         boundInputs.add(input);
-        Romaji.bind(input, HiyoriCore.usesKatakana(q));
+        bindRomajiInput(input, HiyoriCore.usesKatakana(q));
       }
       platform.setupRomajiPad(input);
       if (isMobile.value && narrowRef.value) {

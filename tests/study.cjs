@@ -1,10 +1,14 @@
 const fs = require("node:fs"),
   vm = require("node:vm"),
   assert = require("node:assert/strict");
-const { STORIES, N5_INDEX, Hiyori } = vm.runInNewContext(
-  ["words", "grammar", "plan", "context", "n5", "n5-tokens", "study"]
+const { Hiyori } = require("../src/domain/study.ts");
+const { Review } = require("../src/domain/review.ts");
+const { Drills } = require("../src/domain/drills.ts");
+const { Romaji } = require("../src/domain/romaji.ts");
+const { STORIES, N5_INDEX } = vm.runInNewContext(
+  ["words", "grammar", "plan", "context", "n5", "n5-tokens"]
     .map((name) => fs.readFileSync("data/" + name + ".js", "utf8"))
-    .join("\n") + "\n;({STORIES,N5_INDEX,Hiyori})",
+    .join("\n") + "\n;({STORIES,N5_INDEX})",
 );
 for (const [s, story] of STORIES.entries())
   for (const [j, [jp]] of story.lines.entries()) {
@@ -31,12 +35,6 @@ for (const [s, story] of STORIES.entries())
   }
 assert.equal(Hiyori.clean("　ハロー！"), "はろー");
 console.log("All N5 lines indexed");
-const Review = vm.runInNewContext(
-  fs.readFileSync("data/fsrs.js", "utf8") +
-    "\n" +
-    fs.readFileSync("data/review.js", "utf8") +
-    "\nReview",
-);
 const now = Date.UTC(2026, 1, 1);
 for (const old of [null, { level: 3, due: now }]) {
   const again = Review.grade(old, false, now);
@@ -46,12 +44,6 @@ for (const old of [null, { level: 3, due: now }]) {
   assert.ok(second.card.reps > good.card.reps && second.due > good.due);
   assert.equal(Review.due({ 1: again, 2: good }, again.due).join(","), "1");
 }
-const Drills = vm.runInNewContext(
-  fs.readFileSync("data/study.js", "utf8") +
-    "\n" +
-    fs.readFileSync("data/drills.js", "utf8") +
-    "\nDrills",
-);
 for (let i = 0; i < 24; i++)
   for (const mode of ["order", "particle"]) {
     const f = Drills.frame(i, mode);
@@ -93,9 +85,6 @@ for (const [jp, word, query] of [
   assert.equal(match?.query, query, jp);
 }
 
-const Romaji = vm.runInNewContext(
-  fs.readFileSync("data/romaji.js", "utf8") + "\nRomaji",
-);
 for (const [roman, expected] of [
   ["tenki", "てんき"],
   ["gakkou", "がっこう"],

@@ -1,6 +1,7 @@
 // Route State Coordinator (100% declarative Vue 3 rendering — zero innerHTML mounting).
 import { nextTick } from "vue";
 import { $ } from "../utils/text.js";
+import { Drills } from "../domain/drills.ts";
 import {
   episodes,
   GRAMMAR,
@@ -168,7 +169,6 @@ export function render(reset = true) {
   uiState.part = part;
 
   if (old !== route + "/" + arg + "/" + part) {
-    N5Study.leave();
     stopSound();
     setResumeClip(null);
     uiState.browsingSection = null;

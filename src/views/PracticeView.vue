@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from "vue";
 import AppIcon from "../components/AppIcon.vue";
+import { Drills } from "../domain/drills.ts";
 import { today } from "../utils/text.js";
 import {
   db,

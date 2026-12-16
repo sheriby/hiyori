@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from "vue";
 import AppIcon from "../../components/AppIcon.vue";
+import { Review } from "../../domain/review.ts";
 import { esc, wordLabel } from "../../utils/text.js";
 import { levelOf, owners, WORDS } from "../../stores/courseStore.js";
 import {

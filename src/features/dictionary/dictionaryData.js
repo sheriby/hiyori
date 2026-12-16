@@ -2,6 +2,7 @@
 // All functions accept `db` explicitly to avoid circular imports with useAppStore.ts.
 import { icon } from "../../utils/icons.js";
 import { aud, esc, wordLabel } from "../../utils/text.js";
+import { Review } from "../../domain/review.ts";
 
 export function lexiconState(db) {
   return (db.lexicon ??= { history: [] });

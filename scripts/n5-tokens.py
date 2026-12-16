@@ -67,9 +67,11 @@ def encode(line):
 rows=[ [encode(line[0]) for line in scene["lines"]] for scene in stories]
 # Index the other teaching surfaces with the same morphology as the N5 reader.
 # Store token IDs only. Sentence keys are reconstructed from their surfaces.
-course = json.loads(subprocess.check_output(["node", "-e", r"""
-const fs=require("fs"),vm=require("vm");
-const files=["words","grammar","n4","advanced","context","plan","n5","passages","drills"];
+course = json.loads(subprocess.check_output(["node", "--input-type=module", "-e", r"""
+import fs from "node:fs";
+import vm from "node:vm";
+import { Drills } from "./src/domain/drills.ts";
+const files=["words","grammar","n4","advanced","context","plan","n5","passages"];
 for (const p of ["n4-pack","n3-pack","n2-pack"]) if (fs.existsSync("data/"+p+".js")) files.push(p);
 const code=files.map(x=>fs.readFileSync("data/"+x+".js","utf8")).join("\n");
 const rows=vm.runInNewContext(code+`
@@ -105,7 +107,7 @@ const rows=vm.runInNewContext(code+`
    for(const block of paper.blocks||[])out.push(...block.lines);
  }
  return out.filter(t=>typeof t==="string");
-})()`);
+})()`, { Drills });
 console.log(JSON.stringify(rows));
 """]))
 chunks += ["わかんない", "何してんの", "すげえ", "やべえ", "マジで", "おばさん", "コーヒー"]

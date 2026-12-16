@@ -9,13 +9,19 @@ import {
   watch,
 } from "vue";
 import AppIcon from "../components/AppIcon.vue";
+import TopicsList from "../components/TopicsList.vue";
 import { mixedText, pad, passageText } from "../utils/text.js";
+import {
+  audioKey,
+  cleanPageTitle,
+  renderTopicBlocks,
+  shortTopicTab,
+} from "../utils/studyPackFormat.ts";
 import { offsets, packForStage, STAGES } from "../stores/courseStore.js";
 import {
   activity,
   db,
   platformMobileRef,
-  progressVersion,
   save,
   stageRef,
   toast,
@@ -80,31 +86,22 @@ const unitLabel = computed(() => {
 });
 
 const pageTitleHtml = computed(() =>
-  currentPage.value ? mixedText(StudyPack.cleanPageTitle(currentPage.value.title)) : "",
+  currentPage.value ? mixedText(cleanPageTitle(currentPage.value.title)) : "",
 );
 
 const blocksHtml = computed(() =>
-  currentPage.value ? StudyPack.renderTopicBlocks(currentPage.value) : "",
+  currentPage.value ? renderTopicBlocks(currentPage.value) : "",
 );
 
 const uniqueClips = computed(() => {
   const p = currentPage.value;
   if (!p) return [];
   const audioMap = p.audioMap || {};
-  const normKey =
-    typeof StudyPack !== "undefined" && StudyPack.audioKey
-      ? StudyPack.audioKey
-      : (raw) =>
-          String(raw || "")
-            .replace(/<br>/g, " ")
-            .replace(/\*+/g, "")
-            .replace(/`([^`]+)`/g, "$1")
-            .trim();
   return (p.clips || []).filter((c) => {
     const plain = String(c.jp || "")
       .replace(/\{([^|]+)\|[^}]+\}/g, "$1")
       .trim();
-    return !audioMap[normKey(plain)];
+    return !audioMap[audioKey(plain)];
   });
 });
 
@@ -129,15 +126,8 @@ const unitLessonHref = computed(() => {
   return "#flash/lesson/" + (off + t.unit * 3);
 });
 
-const fallbackHtml = computed(() => {
-  void progressVersion.value;
-  void uiState.renderTick;
-  if (theme.value) return "";
-  return N5Study.topicsList(resolved.value.reqStage);
-});
-
 function shortTab(title, i) {
-  return StudyPack.shortTopicTab(title, i);
+  return shortTopicTab(title, i);
 }
 
 function markTopicDone() {
@@ -418,10 +408,5 @@ onBeforeUnmount(() => {
     </div>
   </div>
 
-  <div
-    v-else
-    class="narrow lesson-sheet topic-overview"
-    data-vue-managed="1"
-    v-html="fallbackHtml"
-  ></div>
+  <TopicsList v-else :stage="resolved.reqStage" />
 </template>

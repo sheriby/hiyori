@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import AppIcon from "../components/AppIcon.vue";
+import TopicsList from "../components/TopicsList.vue";
 import {
   ext,
   mixedText,
@@ -73,13 +74,6 @@ function updateTabSlider() {
   }
   syncSlider(el, "a", ".active", "tabbar", tabContent);
 }
-
-const topicsHtml = computed(() => {
-  void progressVersion.value;
-  void uiState.renderTick;
-  if (uiState.route !== "topics") return "";
-  return N5Study.topicsList(stageRef.value);
-});
 
 const lessonUnits = computed(() => {
   void progressVersion.value;
@@ -407,7 +401,9 @@ onBeforeUnmount(() => {
   </div>
 
   <!-- Topics list view -->
-  <div v-else-if="uiState.route === 'topics'" id="results" v-html="topicsHtml"></div>
+  <div v-else-if="uiState.route === 'topics'" id="results">
+    <TopicsList :stage="stageRef" />
+  </div>
 
   <!-- Lessons / Words / Grammar catalog view -->
   <div v-else id="results">

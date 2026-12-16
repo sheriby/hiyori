@@ -71,13 +71,11 @@ for (const name of ["words", "grammar", "levels", "context", "plan", "n5", "n4-p
 }
 vm.runInContext(
   courseStoreCode() +
-    "\n" +
-    readData("n5-study") +
-    "\n;globalThis.__out = { COURSE_PACKS, StudyPack, WORDS, GRAMMAR, LESSONS, PLAN, offsets, owners, packMounted, isPreviewStage, loadLevel };",
+    "\n;globalThis.__out = { COURSE_PACKS, WORDS, GRAMMAR, LESSONS, PLAN, offsets, owners, packMounted, isPreviewStage, loadLevel };",
   sandbox,
 );
 
-const { COURSE_PACKS, StudyPack, WORDS, GRAMMAR, LESSONS, PLAN, offsets, owners, packMounted, isPreviewStage, loadLevel } =
+const { COURSE_PACKS, WORDS, GRAMMAR, LESSONS, PLAN, offsets, owners, packMounted, isPreviewStage, loadLevel } =
   sandbox.__out;
 
 assert.ok(packMounted.has(1) && packMounted.has(2) && packMounted.has(3), "N4, N3, N2 packs must all mount");
@@ -123,12 +121,6 @@ for (const [stage, level, startLesson, count, gCount, wBaseCount, extraCount] of
   }
   assert.equal(seenW.size, 360 + extraCount, `${level} must cover 360 core + ${extraCount} X words`);
   assert.equal(seenG.size, gCount, `${level} must cover 100% of ${gCount} grammar points`);
-
-  // Verify topic rendering & grammar backlinks for stage
-  const gHtml = StudyPack.grammar(startLesson, 0);
-  assert.ok(gHtml.includes(`#topic/${level}/0`), `${level} L01 must link to #topic/${level}/0`);
-  const tHtml = StudyPack.topicsList(stage);
-  assert.ok(tHtml.includes(`#topic/${level}/0`) && tHtml.includes(`#topic/${level}/5`), `${level} topics list must link T01..T06`);
 }
 
 // 4. Verify NO bundled VOICEVOX audio manifests exist for preview stages N4/N3/N2
@@ -222,18 +214,7 @@ for (const [label, file] of [
   }
 }
 
-// 6. P1-2 regression: verify N3/N2 topic tab labels never fall back to "第1节"
-for (const [stage, level] of [
-  [2, "N3"],
-  [3, "N2"],
-]) {
-  for (let ti = 0; ti < COURSE_PACKS[stage].themes.length; ti++) {
-    const html = StudyPack.topic(ti, stage);
-    assert.ok(!/第[12]节/.test(html), `${level} T0${ti + 1} topic tabs must not fall back to 第1节/第2节`);
-  }
-}
-
-// 7. P0-5 regression: verify audioStore short-circuits preview clips before audio.src / network fetch
+// 6. P0-5 regression: verify audioStore short-circuits preview clips before audio.src / network fetch
 const audioStoreSrc = fs.readFileSync(path.join(root, "src/stores/useAudioStore.ts"), "utf8");
 const previewCheckIdx = audioStoreSrc.indexOf("if (isPreviewClip(id))");
 const audioSrcIdx = audioStoreSrc.indexOf("audio.src = src;");
@@ -261,9 +242,43 @@ assert.ok(previewCheckIdx > 0 && previewCheckIdx < audioSrcIdx, "audioStore must
   };
   globalThis.Audio = class { addEventListener() {} pause() {} };
   // Load course globals onto globalThis so real ESM modules execute cleanly
-  for (const name of ["core", "course-meta", "words", "grammar", "levels", "context", "plan", "n5", "n4-pack", "n3-pack", "n2-pack", "passages", "voices", "n5-tokens", "study", "fsrs", "review", "romaji", "drills", "insights", "saved", "results", "n5-study"]) {
+  for (const name of ["core", "course-meta", "words", "grammar", "levels", "context", "plan", "n5", "n4-pack", "n3-pack", "n2-pack", "passages", "voices", "n5-tokens"]) {
     const p = path.join(root, "data", name + ".js");
     if (fs.existsSync(p)) vm.runInThisContext(fs.readFileSync(p, "utf8"), { filename: p });
+  }
+  const { resolvePackTheme, buildTopicsListModel, shortTopicTab, renderTopicBlocks } = await import(
+    pathToFileURL(path.join(root, "src/utils/studyPackFormat.ts")).href,
+  );
+  const fmt = {
+    esc: sandbox.esc,
+    mixedText: sandbox.mixedText,
+    passageText: sandbox.passageText,
+    ruby: sandbox.ruby,
+    aud: sandbox.aud,
+    icon: sandbox.icon,
+  };
+  // Verify topic rendering, grammar backlinks, and P1-2 topic tab labels for N3 & N2
+  for (const [stage, level] of [
+    [2, "N3"],
+    [3, "N2"],
+  ]) {
+    const th = resolvePackTheme(COURSE_PACKS[stage], 0);
+    assert.ok(th && th.href === `#topic/${level}/0`, `${level} L01 must link to #topic/${level}/0`);
+    const list = buildTopicsListModel(COURSE_PACKS[stage]);
+    assert.equal(list.items.length, 6, `${level} topics list must have 6 themes`);
+    for (let idx = 0; idx < 6; idx++) {
+      assert.equal(list.items[idx].href, `#topic/${level}/${idx}`, `${level} topics list must link T0${idx + 1}`);
+    }
+    for (let ti = 0; ti < COURSE_PACKS[stage].themes.length; ti++) {
+      for (let pi = 0; pi < COURSE_PACKS[stage].themes[ti].pages.length; pi++) {
+        const page = COURSE_PACKS[stage].themes[ti].pages[pi];
+        const tab = shortTopicTab(page.title, pi);
+        assert.ok(!/第[12]节/.test(tab), `${level} T0${ti + 1} P${pi + 1} topic tab must not fall back to 第1节/第2节: ${tab}`);
+        const html = renderTopicBlocks(page, fmt);
+        assert.ok(html.length > 0, `${level} T0${ti + 1} P${pi + 1} rendered HTML must be non-empty`);
+        assert.ok(!/第[12]节/.test(html), `${level} T0${ti + 1} P${pi + 1} topic HTML must not contain 第1节/第2节`);
+      }
+    }
   }
   const studyFlow = await import(pathToFileURL(path.join(root, "src/services/studyFlow.js")).href);
   // Assert ALL 36 N3 (48..65) & N2 (66..83) exams have oral === false on Q17..Q20 and valid kinds

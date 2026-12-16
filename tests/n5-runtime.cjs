@@ -46,26 +46,20 @@ const themesJson = JSON.stringify(state.N5_THEMES);
 assert.ok(!/1[79]\{日\|ひ\}|2[79]\{日\|ひ\}/.test(themesJson), "T02 日期不应错标为 {日|ひ}");
 assert.ok(!themesJson.includes('"jp":"は・へ・を"'), "T01 不应将孤立 は・へ・を 作为 TTS 朗读词条");
 // Every generated topic audioMap clip must be reachable in rendered topic HTML.
-const sandbox = {
-  route: "topic", part: 0, showRuby: true, db: { topics: [] }, location: { hash: "#topic/0" },
-  HIYORI_META: require("../data/course-meta.js"),
+vm.runInThisContext(source, { filename: "n5-runtime-globals.js" });
+const { renderTopicBlocks } = require("../src/utils/studyPackFormat.ts");
+const fmt = {
   esc: (s) => String(s || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c])),
-  pad: (n) => String(n).padStart(2, "0"),
-  link: (t, h, c) => `<a href="#${h}" class="${c || ""}">${t}</a>`,
-  btn: (t, a, c) => `<button data-do="${a}" class="${c || ""}">${t}</button>`,
-  icon: (k) => `<i class="ico-${k}"></i>`,
+  mixedText: (s) => String(s || ""),
+  passageText: (s) => String(s || ""),
+  ruby: (s) => String(s || ""),
   aud: (id, l) => `<button data-do="audio:${id}">${l}</button>`,
-  mixedText: (s) => String(s || ""), passageText: (s) => String(s || ""), ruby: (s) => String(s || ""),
-  star: () => "", coverStyle: () => "", stepUrl: () => "", episodes: () => [],
-  stopSound: () => {}, render: () => {}, toast: () => {}, activity: () => {}, save: () => {},
+  icon: (k) => `<i class="ico-${k}"></i>`,
 };
-vm.runInNewContext(source + "\n" + read("n5-study") + "\n;globalThis.__check = { N5_THEMES, N5Study };", sandbox);
-const { N5_THEMES, N5Study } = sandbox.__check;
+const { N5_THEMES } = state;
 for (let ti = 0; ti < N5_THEMES.length; ti++) {
   for (let pi = 0; pi < N5_THEMES[ti].pages.length; pi++) {
-    N5Study.topic(ti);
-    N5Study.topicAct("topic-page", pi);
-    const html = N5Study.topic(ti);
+    const html = renderTopicBlocks(N5_THEMES[ti].pages[pi], fmt);
     for (const [key, id] of Object.entries(N5_THEMES[ti].pages[pi].audioMap || {})) {
       assert.ok(html.includes(`data-do="audio:${id}"`), `专题 T0${ti + 1} P${pi + 1} 音频未接入前端: ${key} (${id})`);
     }

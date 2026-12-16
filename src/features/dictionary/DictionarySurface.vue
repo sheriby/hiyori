@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from "vue";
 import AppIcon from "../../components/AppIcon.vue";
+import { Review } from "../../domain/review.ts";
 import { aud, mixedText, passageText, wordLabel } from "../../utils/text.js";
 import { db, progressVersion, save, uiState } from "../../stores/useAppStore.ts";
 import { render } from "../../services/renderer.js";

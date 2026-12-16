@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, ref, watch } from "vue";
 import AppIcon from "../AppIcon.vue";
+import { Drills } from "../../domain/drills.ts";
 import { esc, pad, passageText, plain } from "../../utils/text.js";
 import {
   coverStyle,

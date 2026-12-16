@@ -1,5 +1,6 @@
 // Dictionary Lookup Transport & Course Cross-Reference Helpers.
 import { platformAdapter } from "../../platform/adapter.ts";
+import { Hiyori } from "../../domain/study.ts";
 import {
   levelOf,
   owners,

@@ -8,7 +8,13 @@ import {
   watch,
 } from "vue";
 import AppIcon from "../AppIcon.vue";
-import { esc, mixedText, pad, passageText } from "../../utils/text.js";
+import { esc, mixedText, passageText } from "../../utils/text.js";
+import {
+  cleanRuleHeading,
+  cleanRuleTab,
+  pointUrl,
+  resolvePackTheme,
+} from "../../utils/studyPackFormat.ts";
 import {
   episodes,
   packForLesson,
@@ -72,7 +78,7 @@ const localLesson = computed(() => packLocalLesson(props.lessonId));
 const packPrefix = computed(() => packInfo.value?.prefix || "");
 
 function cleanTab(raw) {
-  return StudyPack.cleanRuleTab(raw);
+  return cleanRuleTab(raw);
 }
 
 const packRuleParts = computed(() => {
@@ -80,7 +86,7 @@ const packRuleParts = computed(() => {
   if (!rule) return null;
   const [lead = "", ...notes] = rule.notes || [];
   const [form, ...intro] = lead.split("　");
-  const heading = StudyPack.cleanRuleHeading(intro.length ? form : rule.tab);
+  const heading = cleanRuleHeading(intro.length ? form : rule.tab);
   const explanation = intro.length ? intro.join("　") : lead;
   const topics = ruleIndex.value === 0 ? packStory.value?.topics || [] : [];
   const allNotes = [...notes, ...topics];
@@ -92,16 +98,9 @@ const packRuleParts = computed(() => {
   return { rule, heading, explanation, allNotes, source, sourceClip };
 });
 
-const packTheme = computed(() => {
-  const pack = packInfo.value;
-  if (!pack?.themes || ruleIndex.value !== 0) return null;
-  const unit = Math.floor(localLesson.value / 3);
-  const idx = pack.themes.findIndex((t) => t.unit === unit);
-  if (idx < 0) return null;
-  const theme = pack.themes[idx];
-  const href = pack.stage > 0 ? `#topic/${pack.level}/${idx}` : `#topic/${idx}`;
-  return { idx, theme, href };
-});
+const packTheme = computed(() =>
+  ruleIndex.value === 0 ? resolvePackTheme(packInfo.value, localLesson.value) : null,
+);
 
 const warmupRows = computed(() => {
   const pack = packInfo.value;
@@ -123,7 +122,7 @@ function packExampleClip(j) {
 
 function packTabHref(k) {
   return k < 4
-    ? "#" + N5Study.pointUrl(props.lessonId, k)
+    ? "#" + pointUrl(props.lessonId, k)
     : `#lesson/${props.lessonId}/${k}`;
 }
 
@@ -139,7 +138,7 @@ function onTurnRule(index) {
     history.replaceState(
       history.state,
       "",
-      "#" + N5Study.pointUrl(props.lessonId, packSection.value) + "/" + index,
+      "#" + pointUrl(props.lessonId, packSection.value) + "/" + index,
     );
   }
   nextTick(() => {
@@ -250,7 +249,8 @@ function cellHtml(cell) {
             <a class="section-link" :href="packTheme.href">
               <span
                 style="display: contents"
-                v-html="'回看专题 ' + pad(packTheme.idx + 1) + ' · ' + esc(packTheme.theme.title)"
+                data-no-lookup
+                v-html="esc(packTheme.label)"
               ></span><AppIcon name="chev" />
             </a>
           </div>

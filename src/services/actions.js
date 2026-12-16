@@ -1,6 +1,7 @@
 // Global Event Dispatcher, Keyboard Shortcuts, Lifecycle Handlers, and Japanese Auto-Annotator.
 import { icon } from "../utils/icons.js";
 import { $, annotateJapanese, plain } from "../utils/text.js";
+import { Drills } from "../domain/drills.ts";
 import {
   episodes,
   LESSONS,
@@ -228,25 +229,6 @@ export function bindGlobalEvents() {
     const [action, id] = el.dataset.do.split(":"),
       n = Number(id);
     switch (action) {
-      case "rule-page":
-        N5Study.turnRule(n);
-        break;
-      case "sheet-ruby":
-      case "sheet-reset":
-      case "sheet-pick":
-      case "sheet-speak":
-      case "sheet-retry":
-      case "sheet-next":
-      case "sheet-back":
-      case "sheet-done":
-        N5Study.act(action, n);
-        break;
-      case "topic-page":
-      case "topic-pick":
-      case "topic-submit":
-      case "topic-reset":
-        N5Study.topicAct(action, id);
-        break;
       case "tile-in":
       case "tile-out":
         moveDrillTile(el, n, action === "tile-in");

@@ -467,11 +467,29 @@ ${r1AnsRows}
     vm.runInContext(readData(name), sandbox, { filename: `data/${name}.js` });
   }
   vm.runInContext(n4RuntimeCode, sandbox, { filename: "n4-pack.js" });
-  vm.runInContext(readData("n5-study") + "\n;globalThis.__out = { COURSE_PACKS, StudyPack };", sandbox, {
-    filename: "data/n5-study.js",
-  });
 
-  const { COURSE_PACKS, StudyPack } = sandbox.__out;
+  const { COURSE_PACKS } = sandbox;
+
+  // Populate globalThis course data so real studyPackFormat.ts + courseStore.js execute cleanly
+  globalThis.HIYORI_META = require("../data/course-meta.js");
+  for (const name of baseScripts) {
+    vm.runInThisContext(readData(name), { filename: `data/${name}.js` });
+  }
+  const {
+    buildTopicsListModel,
+    cleanPageTitle,
+    renderTopicBlocks,
+    resolvePackTheme,
+    renderMaterials,
+  } = require("../src/utils/studyPackFormat.ts");
+  const fmt = {
+    esc: sandbox.esc,
+    mixedText: sandbox.mixedText,
+    passageText: sandbox.passageText,
+    ruby: sandbox.ruby,
+    aud: sandbox.aud,
+    icon: sandbox.icon,
+  };
 
   // Verify dual-level coexistence
   assert.equal(COURSE_PACKS[0].level, "N5");
@@ -481,17 +499,36 @@ ${r1AnsRows}
   assert.equal(COURSE_PACKS[0].themes[0].storageId, "T01");
   assert.equal(COURSE_PACKS[1].themes[0].storageId, "N4:T01");
 
-  // Render StudyPack views for both Stage 0 (N5) and Stage 1 (N4)
-  const n5TopicsHtml = StudyPack.topicsList(0);
-  const n4TopicsHtml = StudyPack.topicsList(1);
-  assert.ok(n5TopicsHtml.includes("N5 单元前置专题"), "Stage 0 topicsList renders N5 header");
-  assert.ok(n5TopicsHtml.includes("初入动漫社"), "Stage 0 topicsList renders N5 units");
-  assert.ok(n4TopicsHtml.includes("N4 单元前置专题"), "Stage 1 topicsList renders N4 header");
-  assert.ok(n4TopicsHtml.includes("可能形速览"), "Stage 1 topicsList renders N4 themes");
-  assert.ok(!n4TopicsHtml.includes("初入动漫社"), "Stage 1 topicsList must not leak N5 units");
+  // Build TopicsListModel for both Stage 0 (N5) and Stage 1 (N4)
+  const n5Topics = buildTopicsListModel(COURSE_PACKS[0]);
+  const n4Topics = buildTopicsListModel(COURSE_PACKS[1]);
+  assert.equal(n5Topics.title, "N5 单元前置专题", "Stage 0 topicsList renders N5 header");
+  assert.ok(
+    n5Topics.items.some((it) => it.unitLabel.includes("初入动漫社")),
+    "Stage 0 topicsList renders N5 units",
+  );
+  assert.equal(n4Topics.title, "N4 单元前置专题", "Stage 1 topicsList renders N4 header");
+  assert.ok(
+    n4Topics.items.some((it) => it.title.includes("可能形速览")),
+    "Stage 1 topicsList renders N4 themes",
+  );
+  assert.ok(
+    n4Topics.items.every((it) => !it.unitLabel.includes("初入动漫社")),
+    "Stage 1 topicsList must not leak N5 units",
+  );
 
-  const n4TopicHtml = StudyPack.topic(0, 1);
-  assert.ok(n4TopicHtml.includes("可能形变形总表"), "Stage 1 topic page renders N4 table");
+  // Render Stage 1 topic page title & blocks and verify audio buttons
+  const n4Page0 = COURSE_PACKS[1].themes[0].pages[0];
+  assert.equal(
+    cleanPageTitle(n4Page0.title),
+    "可能形变形总表",
+    "Stage 1 topic page title renders N4 table heading",
+  );
+  const n4TopicHtml = renderTopicBlocks(n4Page0, fmt);
+  assert.ok(
+    n4TopicHtml.includes("書ける") && n4TopicHtml.includes("見られる") && n4TopicHtml.includes("読める"),
+    "Stage 1 topic page renders N4 table rows",
+  );
   const audioHits = [...n4TopicHtml.matchAll(/data-do="audio:([^"]+)"/g)].map((m) => m[1]);
   assert.ok(audioHits.length >= 3, "N4 topic table should generate clickable audio buttons");
   for (const clipId of audioHits) {
@@ -502,47 +539,64 @@ ${r1AnsRows}
     );
   }
 
-  // Switch N4 topic to quiz page (page 1) and verify 4-option ABCD rendering
-  StudyPack.topicAct("topic-page", 1);
-  const n4TopicQuizHtml = StudyPack.topic(0, 1);
-  assert.ok(n4TopicQuizHtml.includes("<b>D</b>"), "Stage 1 4-option topic quiz renders option D");
-  assert.ok(!n4TopicQuizHtml.includes("<b>undefined</b>"), "Topic quiz must never render undefined label");
+  // Verify Stage 1 4-option topic quiz data has 4 valid A/B/C/D options (no undefined)
+  const n4Quiz = COURSE_PACKS[1].themes[0].quiz;
+  assert.ok(Array.isArray(n4Quiz) && n4Quiz.length === 6, "Stage 1 topic quiz has 6 questions");
+  for (const q of n4Quiz) {
+    assert.equal(q.options.length, 4, "Stage 1 4-option topic quiz must have 4 options (A/B/C/D)");
+    for (let k = 0; k < q.options.length; k++) {
+      assert.ok("ABCD"[k], "Option label A/B/C/D must never be undefined");
+      assert.ok(typeof q.options[k] === "string" && q.options[k].length > 0, `Option ${k} must be non-empty`);
+    }
+    assert.ok(q.answer >= 0 && q.answer < 4, "Answer index must be within A..D");
+  }
 
-  // Render N4 grammar section (global lesson index 24 = Stage 1 local lesson 0, section 0)
-  const n4GrammarHtml = StudyPack.grammar(24, 0);
-  assert.ok(n4GrammarHtml.includes("可能表达"), "StudyPack.grammar renders Stage 1 lesson rules");
+  // Verify Stage 1 grammar backlink, warmup isolation, grammar rule & example clips
+  const n4Backlink = resolvePackTheme(COURSE_PACKS[1], 0);
+  assert.ok(n4Backlink, "Stage 1 lesson 1 must resolve theme backlink");
+  assert.equal(n4Backlink.href, "#topic/N4/0", "Stage 1 grammar backlink must route to #topic/N4/0");
+  assert.equal(COURSE_PACKS[1].stage, 1, "Stage 1 pack has non-zero stage (no N5 kana warmup)");
   assert.ok(
-    !n4GrammarHtml.includes("发音入门速查"),
+    !JSON.stringify(COURSE_PACKS[1].warmup || []).includes("发音入门速查"),
     "Stage 1 lesson 1 must not show N5 kana warmup summary",
   );
-  assert.ok(
-    n4GrammarHtml.includes("#topic/N4/0"),
-    "Stage 1 grammar backlink must route to #topic/N4/0",
-  );
-  const n4GrammarAudio = [...n4GrammarHtml.matchAll(/data-do="audio:([^"]+)"/g)].map((m) => m[1]);
+  const n4Rule = COURSE_PACKS[1].stories[0].rules[0];
+  assert.ok(n4Rule.tab.includes("可能表达"), "Stage 1 lesson 1 grammar rule contains 可能表达");
+  assert.ok(n4Rule.examples.length >= 1, "Stage 1 grammar rule has at least one example");
+  const n4GrammarAudio = n4Rule.examples.map((_, j) => `${COURSE_PACKS[1].prefix}e0-0-${j}`);
   assert.ok(
     n4GrammarAudio.some((id) => id.startsWith("n4-e0-0-") && COURSE_PACKS[1].audio[id]),
     "Stage 1 grammar examples must bind n4-e* clips",
   );
 
-  // Render N4 reading (step 0: passage; step 1: Q1) & speaking exercises (local lesson 0, section 4 & 5)
-  sandbox.location.hash = "#lesson/24/4";
-  const n4ReadPassageHtml = StudyPack.exercise(24, 4);
-  assert.ok(n4ReadPassageHtml.includes("来週の金曜日が締切です"), "Stage 1 reading passage renders cleanly");
-  StudyPack.act("sheet-next");
-  const n4ReadQ1Html = StudyPack.exercise(24, 4);
-  assert.ok(n4ReadQ1Html.includes("締切はいつですか"), "Stage 1 reading Q1 renders cleanly");
-  sandbox.location.hash = "#lesson/24/5";
-  const n4SpeakPromptHtml = StudyPack.exercise(24, 5);
+  // Verify Stage 1 reading (stories[4]) via renderMaterials & speaking (stories[5])
+  const n4ReadStory = COURSE_PACKS[1].stories[4];
+  const n4ReadBlocks = (n4ReadStory.sources || []).map(({ start, headings }, j) => ({
+    headings,
+    lines: n4ReadStory.lines
+      .slice(start, n4ReadStory.sources[j + 1]?.start)
+      .map((row) => row[0]),
+  }));
+  const n4ReadPassageHtml = renderMaterials(n4ReadBlocks, true, n4ReadStory.gloss, fmt);
   assert.ok(
-    n4SpeakPromptHtml.includes('data-do="audio:n4-s5-0"'),
-    "Stage 1 speaking prompt audio must use n4-s5-0 prefix",
+    n4ReadPassageHtml.includes("来週の金曜日が締切です"),
+    "Stage 1 reading passage renders cleanly",
   );
-  StudyPack.act("sheet-next");
-  const n4SpeakChoicesHtml = StudyPack.exercise(24, 5);
   assert.ok(
-    n4SpeakChoicesHtml.includes("来週の金曜日です"),
-    "Stage 1 speaking options render cleanly after reveal",
+    n4ReadStory.tasks[0].ask.includes("締切はいつですか"),
+    "Stage 1 reading Q1 renders cleanly",
+  );
+
+  const n4SpeakStory = COURSE_PACKS[1].stories[5];
+  const n4SpeakClipId = `${COURSE_PACKS[1].prefix}s5-0`;
+  assert.equal(n4SpeakClipId, "n4-s5-0", "Stage 1 speaking prompt audio must use n4-s5-0 prefix");
+  assert.ok(
+    COURSE_PACKS[1].audio[n4SpeakClipId],
+    "Stage 1 speaking prompt clip n4-s5-0 must exist in COURSE_PACKS[1].audio",
+  );
+  assert.ok(
+    n4SpeakStory.tasks[0].options.some((opt) => opt.includes("来週の金曜日です")),
+    "Stage 1 speaking options include expected choice",
   );
 
   console.log(

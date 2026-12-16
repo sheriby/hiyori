@@ -1,7 +1,5 @@
 const assert = require("node:assert/strict");
-const { clock, track, progress, calendar } = require("node:vm").runInNewContext(
-  require("node:fs").readFileSync("data/insights.js", "utf8") + ";Insights",
-);
+const { clock, track, progress, calendar } = require("../src/domain/insights.ts");
 let duration = 0;
 const tick = clock((a, b) => (duration += b - a));
 tick(0, true);

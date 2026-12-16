@@ -17,6 +17,7 @@ import { settings, showSheet } from "../../stores/useSheetStore.ts";
 import { clearLine } from "../../services/breakdown.js";
 import { go } from "../../services/renderer.js";
 import { flowLabels, stepUrl, visited } from "../../services/studyFlow.js";
+import { pointUrl } from "../../utils/studyPackFormat.ts";
 import { pad } from "../../utils/text.js";
 
 const props = defineProps({
@@ -74,10 +75,9 @@ const localSection = computed(() => {
   if (props.sectionIndex != null && Number.isInteger(props.sectionIndex)) {
     return props.sectionIndex;
   }
-  if (typeof N5Study !== "undefined" && typeof N5Study.section === "function") {
-    return N5Study.section();
-  }
-  return 0;
+  return uiState.route === "point"
+    ? Number(location.hash.split("/")[3] || 0)
+    : Number(uiState.part || 0);
 });
 
 function tabDestination(j) {
@@ -86,10 +86,7 @@ function tabDestination(j) {
   if (!hasEpisodes.value || !local) return stepUrl(i, j);
   if (j === 2) {
     if (local < 4) {
-      return typeof N5Study !== "undefined" &&
-        typeof N5Study.pointUrl === "function"
-        ? N5Study.pointUrl(i, local)
-        : stepUrl(i, 2) + "/" + local;
+      return pointUrl(i, local);
     }
     return "lesson/" + i + "/" + local;
   }
