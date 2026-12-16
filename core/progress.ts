@@ -148,6 +148,220 @@ function decode(raw: string, limits?: Catalogue) {
   return state;
 }
 
+export function encodeProgress(state: ReturnType<typeof emptyProgress>) {
+  return encode(state);
+}
+
+export function decodeProgress(raw: string, limits?: Catalogue) {
+  try {
+    return decode(raw, limits);
+  } catch {
+    return null;
+  }
+}
+
+function unionStrings(a: readonly string[], b: readonly string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of [...a, ...b]) {
+    if (typeof item === "string" && !seen.has(item)) {
+      seen.add(item);
+      out.push(item);
+    }
+  }
+  return out;
+}
+
+function unionNumbers(a: readonly number[], b: readonly number[]): number[] {
+  return [...new Set([...a, ...b].filter(Number.isInteger))].sort((x, y) => x - y);
+}
+
+function cardRank(entry: unknown): [number, number, number] {
+  if (!record(entry)) return [0, 0, 0];
+  const c = record(entry.card) ? entry.card : null;
+  const rev = c && c.last_review != null
+    ? (c.last_review instanceof Date ? c.last_review.getTime() : Date.parse(String(c.last_review)))
+    : 0;
+  const reps = c && Number.isFinite(Number(c.reps)) ? Number(c.reps) : 0;
+  const due = Number.isFinite(Number(entry.due)) ? Number(entry.due) : 0;
+  return [Number.isFinite(rev) ? rev : 0, reps, due];
+}
+
+function pickCard(a: unknown, b: unknown): unknown {
+  if (a == null) return b;
+  if (b == null) return a;
+  const ra = cardRank(a);
+  const rb = cardRank(b);
+  for (let i = 0; i < 3; i++) {
+    if (rb[i] !== ra[i]) return rb[i] > ra[i] ? b : a;
+  }
+  return a;
+}
+
+function mergeCardTable(a: Fields, b: Fields): Fields {
+  const out: Fields = { ...a };
+  for (const [k, v] of Object.entries(b)) {
+    out[k] = pickCard(out[k], v);
+  }
+  return out;
+}
+
+function mergeNumberMap(a: Fields, b: Fields): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const src of [a, b]) {
+    for (const [k, v] of Object.entries(src)) {
+      const n = Number(v);
+      if (Number.isFinite(n) && n >= 0) {
+        out[k] = Math.max(out[k] ?? 0, n);
+      }
+    }
+  }
+  return out;
+}
+
+function sessionRank(s: unknown): [number, number, number] {
+  if (!record(s)) return [0, 0, 0];
+  const phases = ["words", "read", "grammar", "listen", "reply", "quiz"];
+  const phaseIdx = typeof s.phase === "string" ? phases.indexOf(s.phase) + 1 : 0;
+  const quizIdx = record(s.quiz) && Number.isFinite(Number(s.quiz.idx)) ? Number(s.quiz.idx) : 0;
+  const pos = Number.isFinite(Number(s.pos))
+    ? Number(s.pos)
+    : Number.isFinite(Number(s.sentence))
+      ? Number(s.sentence)
+      : Number.isFinite(Number(s.at))
+        ? Number(s.at)
+        : 0;
+  return [phaseIdx, quizIdx, pos];
+}
+
+function pickSession(a: unknown, b: unknown): unknown {
+  if (a == null) return b;
+  if (b == null) return a;
+  const ra = sessionRank(a);
+  const rb = sessionRank(b);
+  for (let i = 0; i < 3; i++) {
+    if (rb[i] !== ra[i]) return rb[i] > ra[i] ? b : a;
+  }
+  return b;
+}
+
+function mergeGroups(a: Fields, b: Fields): Fields {
+  const out: Fields = {};
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  for (const k of keys) {
+    const ga = record(a[k]) ? a[k] : null;
+    const gb = record(b[k]) ? b[k] : null;
+    if (!ga) { out[k] = gb; continue; }
+    if (!gb) { out[k] = ga; continue; }
+    const passedA = Array.isArray(ga.passed) ? (ga.passed as number[]) : [];
+    const passedB = Array.isArray(gb.passed) ? (gb.passed as number[]) : [];
+    const passed = unionNumbers(passedA, passedB);
+    const sessionsA = record(ga.sessions) ? ga.sessions : {};
+    const sessionsB = record(gb.sessions) ? gb.sessions : {};
+    const sessions: Fields = { ...sessionsA };
+    for (const [sk, sv] of Object.entries(sessionsB)) {
+      sessions[sk] = pickSession(sessions[sk], sv);
+    }
+    const active =
+      passedB.length > passedA.length
+        ? (gb.active ?? ga.active)
+        : passedA.length > passedB.length
+          ? (ga.active ?? gb.active)
+          : (gb.active ?? ga.active);
+    const merged: Fields = { passed, sessions };
+    if (active != null) merged.active = active;
+    out[k] = merged;
+  }
+  return out;
+}
+
+function mergeRecordByTimestamp(a: Fields, b: Fields): Fields {
+  const out: Fields = { ...a };
+  for (const [k, v] of Object.entries(b)) {
+    const prev = out[k];
+    if (!record(prev) || !record(v)) {
+      out[k] = v;
+      continue;
+    }
+    const ta = Number(prev.at ?? prev.time ?? 0);
+    const tb = Number(v.at ?? v.time ?? 0);
+    out[k] = tb >= ta ? v : prev;
+  }
+  return out;
+}
+
+function mergeWeak(a: Fields | undefined, b: Fields | undefined): Fields | undefined {
+  if (!record(a) && !record(b)) return undefined;
+  const out: Fields = {};
+  const keys = new Set([...Object.keys(a || {}), ...Object.keys(b || {})]);
+  for (const k of keys) {
+    const va = a && record(a[k]) ? a[k] : null;
+    const vb = b && record(b[k]) ? b[k] : null;
+    if (!va) { if (vb) out[k] = vb; continue; }
+    if (!vb) { out[k] = va; continue; }
+    const totalA = Number(va.miss ?? 0) + Number(va.hit ?? 0);
+    const totalB = Number(vb.miss ?? 0) + Number(vb.hit ?? 0);
+    out[k] = totalB >= totalA ? vb : va;
+  }
+  return out;
+}
+
+function mergeLexicon(a: unknown, b: unknown): Fields | undefined {
+  const la = record(a) ? a : null;
+  const lb = record(b) ? b : null;
+  if (!la && !lb) return undefined;
+  const ha = la && Array.isArray(la.history) ? (la.history as string[]) : [];
+  const hb = lb && Array.isArray(lb.history) ? (lb.history as string[]) : [];
+  const history = unionStrings(hb, ha).slice(0, 50);
+  const out: Fields = { history };
+  if ((la && record(la.review)) || (lb && record(lb.review))) {
+    out.review = mergeCardTable(
+      la && record(la.review) ? la.review : {},
+      lb && record(lb.review) ? lb.review : {},
+    );
+  }
+  return out;
+}
+
+export function mergeProgress(
+  a: ReturnType<typeof emptyProgress> & Fields,
+  b: ReturnType<typeof emptyProgress> & Fields,
+) {
+  const merged: ReturnType<typeof emptyProgress> & Fields = {
+    ...emptyProgress(),
+    version: 2,
+    stars: unionStrings(a.stars || [], b.stars || []),
+    done: unionNumbers(a.done || [], b.done || []),
+    points: unionNumbers(a.points || [], b.points || []),
+    heard: unionStrings(a.heard || [], b.heard || []),
+    topics: unionStrings(a.topics || [], b.topics || []),
+    skills: {
+      hear: mergeCardTable(a.skills?.hear || {}, b.skills?.hear || {}),
+      recall: mergeCardTable(a.skills?.recall || {}, b.skills?.recall || {}),
+    },
+    review: mergeCardTable(a.review || {}, b.review || {}),
+    grammarReview: mergeCardTable(a.grammarReview || {}, b.grammarReview || {}),
+    mistakes: { ...(a.mistakes || {}), ...(b.mistakes || {}) },
+    days: mergeNumberMap(a.days || {}, b.days || {}),
+    groups: mergeGroups(a.groups || {}, b.groups || {}),
+    daily: mergeRecordByTimestamp(a.daily || {}, b.daily || {}),
+    sessions: mergeRecordByTimestamp(a.sessions || {}, b.sessions || {}),
+    history: mergeRecordByTimestamp(a.history || {}, b.history || {}),
+  };
+  const weak = mergeWeak(record(a.weak) ? a.weak : undefined, record(b.weak) ? b.weak : undefined);
+  if (weak) merged.weak = weak;
+  const lexicon = mergeLexicon(a.lexicon, b.lexicon);
+  if (lexicon) merged.lexicon = lexicon;
+  return merged;
+}
+
+export function mergeStudyTimes(
+  a: Record<string, number> | null | undefined,
+  b: Record<string, number> | null | undefined,
+): Record<string, number> {
+  return mergeNumberMap(record(a) ? a : {}, record(b) ? b : {});
+}
+
 type Slot = "manual" | "previous";
 type Store = Pick<Storage, "getItem" | "setItem"> & { flush?(): Promise<void> };
 export function openProgress(storage: () => Store, key: string, limits?: Catalogue) {
@@ -215,6 +429,25 @@ export function openProgress(storage: () => Store, key: string, limits?: Catalog
       } catch { return false; }
     },
     backupTime(slot: Slot) { return protectedVersion ? null : snapshot(slot)?.time; },
+    exportRaw() {
+      try { return encode(state); }
+      catch { return null; }
+    },
+    importMerged(incomingRaw: string) {
+      try {
+        if (protectedVersion || !loaded) return null;
+        const incoming = decode(incomingRaw, limits);
+        if (!incoming) return null;
+        const merged = mergeProgress(state, incoming);
+        const encoded = encode(merged);
+        if (!commit(encoded)) return null;
+        // Followed by reload so all reactive views hydrate from the merged state.
+        conflict = true;
+        return encoded;
+      } catch {
+        return null;
+      }
+    },
     restore(slot: Slot) {
       try {
         const copy = snapshot(slot);

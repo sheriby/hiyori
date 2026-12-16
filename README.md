@@ -46,9 +46,9 @@ Open [Hiyori](http://127.0.0.1:5286/) in your browser. The desktop app needs no 
 3. Try [listening without the transcript](http://127.0.0.1:5286/#listen/0). Reveal the current line or its translation when needed.
 4. Open [practice](http://127.0.0.1:5286/#practice) for dictation, recall and quizzes. The word input converts romaji to kana. Android opens a built-in romaji keyboard by default. Tap the keyboard icon at the bottom left to use your own keyboard instead. Review mistakes after each session.
 
-Progress, favorites and voice settings live in browser storage. Use the same browser profile, hostname and port to resume. Clearing site data removes local records. Android keeps a separate history.
+Progress, favorites and voice settings live in local storage. Use the same browser profile, hostname and port to resume. Clearing site or app data removes local records.
 
-To back up your progress or restore a previous save, open **Progress Backup** from the desktop footer or the Android menu. Clearing app data removes both the original and the backups. Study time and preferences are stored separately.
+Open **Progress Backup** from the desktop footer or the Android menu to run **bidirectional LAN sync**, **export/import merged JSON backups**, or manage local snapshots. On a trusted Wi-Fi network, click **开启局域网同步** on desktop to get a one-time 8-digit pairing code, then enter the desktop IP and code on Android to merge completed lessons, FSRS review cards, favorites, and daily study time in both directions (a local previous snapshot is saved automatically before merging). Keep port 5287 off the public internet.
 
 Appearance follows the system by default. Use the half-shaded circle in the desktop toolbar or **… → Appearance** on Android to select light, dark, or system mode.
 

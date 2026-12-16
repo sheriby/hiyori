@@ -1,10 +1,12 @@
 const { speechBytes } = require("./scripts/audio-bytes.cjs");
 const prepareWord = require("./scripts/word-voice.cjs");
 const { styles, cacheClip } = require("./scripts/voice-data.cjs");
+const { createLanSync, readJsonBody } = require("./scripts/lan-sync.cjs");
 const meta = require("./data/course-meta.js");
 const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
+const lanSync = createLanSync();
 const bundled = new Set(
   (meta.releasedStages || ["N5"]).flatMap((stage) => {
     const p = path.join(__dirname, `assets/${stage.toLowerCase()}-audio.json`);
@@ -55,6 +57,41 @@ http
         return;
       }
       pathname = pathname.slice(pin.length + 1);
+    }
+    if (pathname === "/api/sync/lan" && !pin) {
+      res.setHeader("Content-Type", "application/json; charset=utf-8");
+      try {
+        if (req.method === "GET") {
+          const u = new URL(req.url, "http://localhost");
+          const sinceParam = u.searchParams.get("since");
+          const since = sinceParam != null ? Number(sinceParam) : NaN;
+          res.writeHead(200).end(JSON.stringify(lanSync.status(since)));
+          return;
+        }
+        if (req.method === "POST") {
+          const body = await readJsonBody(req);
+          if (body.action === "stop") {
+            res.writeHead(200).end(JSON.stringify(await lanSync.stop()));
+            return;
+          }
+          if (body.action === "start") {
+            const info = await lanSync.start({
+              progressRaw: body.progressRaw,
+              studyTimes: body.studyTimes,
+            });
+            res.writeHead(200).end(JSON.stringify(info));
+            return;
+          }
+          res.writeHead(400).end(JSON.stringify({ error: "未知同步指令" }));
+          return;
+        }
+        res.writeHead(405).end("{}");
+      } catch (error) {
+        res
+          .writeHead(error?.statusCode || 500)
+          .end(JSON.stringify({ error: error?.message || "同步服务异常" }));
+      }
+      return;
     }
     if (pathname === "/api/lexicon") {
       res.setHeader("Content-Type", "application/json; charset=utf-8");

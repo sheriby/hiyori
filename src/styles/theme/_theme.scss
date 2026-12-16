@@ -37,6 +37,120 @@ rt {
   background: var(--panel);
   color: var(--ink);
 }
+#backup-dialog {
+  width: min(392px, 92vw);
+}
+#backup-dialog .sync-section {
+  display: grid;
+  gap: 10px;
+  padding: 4px 2px 12px;
+}
+#backup-dialog .sync-head {
+  display: grid;
+  gap: 2px;
+}
+#backup-dialog .sync-head strong {
+  font-size: var(--font-size-body);
+  font-weight: 600;
+}
+#backup-dialog .sync-head span {
+  font-size: var(--font-size-meta);
+  color: var(--muted-dark);
+}
+#backup-dialog .sync-card {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+}
+#backup-dialog .sync-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+#backup-dialog .sync-label {
+  font-size: var(--font-size-control);
+  color: var(--muted-dark);
+  flex: none;
+}
+#backup-dialog .sync-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 14px;
+  color: var(--ink);
+  word-break: break-all;
+  text-align: right;
+}
+#backup-dialog .sync-pin {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--accent-text);
+  font-variant-numeric: tabular-nums;
+}
+#backup-dialog .sync-form {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 8px;
+}
+#backup-dialog .sync-form input {
+  min-width: 0;
+  height: 42px;
+  padding: 0 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface-raised);
+  color: var(--ink);
+  font-size: 14px;
+}
+#backup-dialog .sync-form input:focus,
+#backup-dialog .sync-form input:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  background: var(--surface);
+  box-shadow: var(--shadow-focus);
+}
+#backup-dialog .sync-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  color: var(--ink);
+  font-size: var(--font-size-control);
+  font-weight: 600;
+}
+#backup-dialog .sync-btn:hover:not(:disabled) {
+  filter: brightness(0.96);
+}
+#backup-dialog .sync-btn.primary {
+  background: var(--primary-fill);
+  color: var(--text-on-accent);
+}
+#backup-dialog .sync-files {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 0 2px 12px;
+}
+#backup-dialog .sync-status {
+  font-size: var(--font-size-meta);
+  color: var(--muted-dark);
+}
+#backup-dialog .sync-error {
+  font-size: var(--font-size-meta);
+  color: var(--negative);
+}
+#backup-dialog .backup-divider {
+  height: 1px;
+  background: var(--line);
+  margin: 2px 0 8px;
+}
 :is(#theme-dialog, #backup-dialog)::backdrop {
   background: var(--backdrop);
 }

@@ -77,9 +77,16 @@ export async function initMobilePreMount() {
     mount() {},
   };
   if (Capacitor.isNativePlatform()) {
+    const progressPlugin = registerPlugin("StudyProgress");
+    window.mobileSync = {
+      async sync(host, pin, body) {
+        const res = await progressPlugin.sync({ host, pin, body });
+        return res.body;
+      },
+    };
     try {
       window.studyStorage = await nativeProgress(
-        registerPlugin("StudyProgress"),
+        progressPlugin,
         localStorage,
       );
     } catch {

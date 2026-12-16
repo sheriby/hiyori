@@ -48,6 +48,8 @@ interface ProgressHandle {
   backup(): boolean;
   restore(slot: string): boolean;
   backupTime(slot: string): number | null;
+  exportRaw(): string | null;
+  importMerged(raw: string): string | null;
 }
 
 interface Window {
@@ -58,6 +60,9 @@ interface Window {
   mobileAudio?: {
     source(url: string): string | null | Promise<string | null>;
     stop(): void;
+  };
+  mobileSync?: {
+    sync(host: string, pin: string, body: string): Promise<string>;
   };
   studyStorage?: Storage | { getItem(key: string): string | null; setItem?(k: string, v: string): void; removeItem?(k: string): void };
   offlineLookup?: (params: string | URLSearchParams) => Promise<any>;
