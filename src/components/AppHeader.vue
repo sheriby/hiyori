@@ -101,8 +101,8 @@ function onDictClick(e) {
           id="voice-button"
           type="button"
           aria-haspopup="dialog"
-          aria-label="声线设置与音量"
-          title="声线与音量"
+          aria-label="播放设置"
+          title="播放设置"
           data-do="voices"
         >
           <AppIcon name="headphones" />

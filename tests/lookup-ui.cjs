@@ -90,7 +90,7 @@ const origin = process.env.HIYORI_URL || "http://127.0.0.1:5286/";
     await lookup(".quotejp [data-word]");
     await p.click("#voice-button");
     await audit();
-    await lookup("#voice-dialog .voice-roles [data-word]");
+    assert.equal(await p.locator("#voice-dialog .cast-chip").count(), 4);
     await p.keyboard.press("Escape");
     await p.evaluate(() => {
       db.stars = ["s0-1", "w0", "l0", "g0"];
@@ -123,7 +123,7 @@ const origin = process.env.HIYORI_URL || "http://127.0.0.1:5286/";
         await p.locator(".lex-title [data-word]").first().dblclick();
         await p.waitForSelector(".lex-title");
         await p.click("#voice-button");
-        await lookup("#voice-dialog .voice-roles [data-word]");
+        assert.equal(await p.locator("#voice-dialog .cast-chip").count(), 4);
         await p.keyboard.press("Escape");
         assert.equal(await p.inputValue(".lex input"), "食べる");
       }

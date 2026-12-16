@@ -107,7 +107,7 @@ export const useSheetStore = defineStore("sheet", () => {
           ] as SheetItemTuple[])
         : []),
       ["离线课程与提醒", offlineButton, "cards"],
-      ["声线与音量", document.querySelector("#voice-button"), "headphones"],
+      ["播放设置", document.querySelector("#voice-button"), "headphones"],
       [
         "外观 · " + HiyoriCore.theme.label,
         () =>

@@ -136,7 +136,7 @@ function openMoreSheet() {
     [
       "",
       settings().filter(
-        ([label]) => label.startsWith("离线") || label.startsWith("声线"),
+        ([label]) => label.startsWith("离线") || label.startsWith("播放"),
       ),
     ],
   ]);

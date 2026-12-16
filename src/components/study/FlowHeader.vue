@@ -165,7 +165,7 @@ function openMore() {
     ["收藏本课", starBtnRef.value, "bookmark", isStarred.value],
   ];
   const filteredSettings = settings().filter(
-    ([label]) => label.startsWith("离线") || label.startsWith("声线"),
+    ([label]) => label.startsWith("离线") || label.startsWith("播放"),
   );
   showSheet("更多", [
     ["", moreToolItems],

@@ -54,11 +54,8 @@ body #stage-dialog {
   color: var(--muted-dark);
 }
 body .voice-title h2 {
-  font-size: 20px;
+  font-size: 19px;
   letter-spacing: 0;
-}
-body .voice-title > div > span {
-  display: none;
 }
 body .voice-close,
 #lex-dialog .lex-close {
@@ -91,14 +88,6 @@ body .voice-close .icon,
 }
 #lex-dialog .lex-row[data-id] {
   border-radius: 14px;
-}
-body .voice-roles button {
-  border-radius: var(--radius-lg);
-  border: none;
-  background: var(--surface-raised);
-}
-body .voice-roles button[aria-pressed="true"] {
-  background: var(--accent-soft);
 }
 body #voice-form .btn {
   border-radius: var(--border-radius-pill);

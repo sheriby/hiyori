@@ -56,6 +56,7 @@ export interface VoiceDialogState {
   role: VoiceRole;
   showOptions: boolean;
   draft: VoicePreferences;
+  draftAutoRead: boolean;
   previousVolume: number;
   picks: Record<string, number>;
 }
@@ -536,7 +537,9 @@ export function toggleAudio(
     audioState.activeClip = id;
     updatePlayback();
     const speaker =
-      id === "demo" ? Number(preview.slice(6)) : voiceFor(id, prefs);
+      id === "demo"
+        ? Number(preview.slice(6))
+        : voiceFor(id, preview.startsWith("cast-") ? voiceDefaults : prefs);
 
     function fail(e?: unknown): void {
       if (token !== playToken || audioState.activeClip !== id) return;
@@ -690,6 +693,7 @@ export const voiceDialogState: VoiceDialogState = reactive<VoiceDialogState>({
   role: "reader",
   showOptions: false,
   draft: { ...voices },
+  draftAutoRead: audioState.autoRead,
   previousVolume: voices.volume || 100,
   picks: {},
 });
@@ -727,6 +731,7 @@ export function showVoices(): void {
   voiceDialogState.draft.b = voices.b;
   voiceDialogState.draft.speed = voices.speed;
   voiceDialogState.draft.volume = voices.volume;
+  voiceDialogState.draftAutoRead = audioState.autoRead;
   voiceDialogState.previousVolume = voices.volume || 100;
   seedDraftPicks();
   audio.volume = voiceDialogState.draft.volume / 100;
@@ -759,7 +764,21 @@ export function resetDraftVoices(): void {
   voiceDialogState.draft.reader = voiceDefaults.reader;
   voiceDialogState.draft.a = voiceDefaults.a;
   voiceDialogState.draft.b = voiceDefaults.b;
+  voiceDialogState.draft.speed = voiceDefaults.speed;
+  voiceDialogState.draft.volume = voiceDefaults.volume;
+  voiceDialogState.draftAutoRead = true;
+  voiceDialogState.previousVolume = voiceDefaults.volume;
+  audio.volume = voiceDefaults.volume / 100;
   seedDraftPicks();
+}
+
+export function toggleAutoReadDraft(): void {
+  voiceDialogState.draftAutoRead = !voiceDialogState.draftAutoRead;
+}
+
+export function previewCastClip(clipId: string, key: string): void {
+  audio.volume = voiceDialogState.draft.volume / 100;
+  toggleAudio([clipId], voiceDialogState.draft.speed, "cast-" + key);
 }
 
 export function setDraftVolume(value: number | string): void {
@@ -776,10 +795,16 @@ export function toggleMuteDraft(): void {
 }
 
 export function saveVoices(): void {
-  setVoices(draftVoices());
+  const next = draftVoices();
+  next.reader = voiceDefaults.reader;
+  next.a = voiceDefaults.a;
+  next.b = voiceDefaults.b;
+  setVoices(next);
+  audioState.autoRead = voiceDialogState.draftAutoRead;
   if (typeof localStorage !== "undefined") {
     try {
       localStorage.setItem("hiyori-voices", JSON.stringify(voices));
+      localStorage.setItem("hiyori-auto", audioState.autoRead ? "on" : "off");
     } catch {}
   }
   voiceDialogState.open = false;
@@ -793,7 +818,7 @@ export function saveVoices(): void {
   }
   audio.volume = voices.volume / 100;
   requestRender(false);
-  toast("声线设置已保存");
+  toast("播放设置已保存");
 }
 
 export function closeVoiceDialog(): void {
