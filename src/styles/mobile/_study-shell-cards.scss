@@ -1,5 +1,5 @@
 #app.study {
-  background: var(--surface, white);
+  background: var(--surface);
   width: 100%;
   max-width: 740px;
   padding: 0 18px 16px;
@@ -29,8 +29,8 @@
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: var(--surface-raised, #f3f3f7);
-  color: var(--text-dark, #16161a);
+  background: var(--surface-raised);
+  color: var(--text-dark);
 }
 .study-bar button:first-child .icon {
   transform: rotate(180deg);
@@ -57,23 +57,23 @@
   width: 17px;
   height: 17px;
   padding: 2px;
-  background: var(--surface-raised, #ececf0);
+  background: var(--surface-raised);
   border-radius: 50%;
   transform: rotate(90deg);
   stroke-width: 3;
-  color: var(--muted-dark, #696972);
+  color: var(--muted-dark);
 }
 #app .progressbar {
   height: 5px;
-  border-radius: 8px;
-  background: var(--surface-raised, #ededf2);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
 }
 #app .progressbar i {
   background: var(--primary-fill);
 }
 #app .progresslabel {
   font-size: 13px;
-  color: var(--muted-dark, #787881);
+  color: var(--muted-dark);
   margin: 0 0 8px;
 }
 #app .panel:has(> .word-card) {
@@ -90,19 +90,19 @@
 }
 #app .panel:has(.word-card) .round {
   border: 0;
-  color: var(--accent-text, #007aff);
+  color: var(--accent-text);
 }
 #app .word-card .big {
   font-size: clamp(24px, 7.6vw, 44px);
   font-weight: 650;
   line-height: 1.4;
-  color: var(--text-dark, #121214);
+  color: var(--text-dark);
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
 #app .word-card .sub {
   font-size: 20px;
-  color: var(--accent-text, #007aff);
+  color: var(--accent-text);
   margin-top: 4px;
 }
 #app .word-card .meaning {
@@ -116,17 +116,17 @@
   border-top: 1px solid var(--line);
   border-radius: 0;
   padding: 14px 0 0;
-  color: var(--text-dark, #1c1c21);
+  color: var(--text-dark);
 }
 #app .word-card .usage > div {
   font-size: 17px;
 }
 #app .word-card .usage small {
   font-size: var(--font-size-control);
-  color: var(--muted-dark, #797981);
+  color: var(--muted-dark);
 }
 #app .word-card .skill-time {
-  color: var(--muted-dark, #888891);
+  color: var(--muted-dark);
   font-size: var(--font-size-caption);
   margin-top: 16px;
 }
@@ -142,11 +142,11 @@
   font-size: var(--font-size-body);
 }
 #app .word-card .actions button:not(.primary) {
-  color: var(--accent-text, #007aff);
-  background: var(--surface-raised, #f2f2f7);
+  color: var(--accent-text);
+  background: var(--surface-raised);
 }
 #app .studybox .linkbtn {
-  color: var(--accent-text, #007aff);
+  color: var(--accent-text);
 }
 #app .reading-desk .story-panel {
   padding: 0;
@@ -192,8 +192,8 @@
   gap: var(--gap-sm);
 }
 #app .story-head .btn {
-  background: var(--accent-soft, #eaf4ff);
-  color: var(--accent-text, #007aff);
+  background: var(--accent-soft);
+  color: var(--accent-text);
   padding: 8px 13px;
   font-size: var(--font-size-control);
 }
@@ -204,20 +204,20 @@
 }
 #app .read-switches button {
   font-size: 13px;
-  color: var(--muted-dark, #707079);
-  background: var(--surface-raised, #f3f3f6);
-  border-radius: 20px;
+  color: var(--muted-dark);
+  background: var(--surface-raised);
+  border-radius: var(--radius-xl);
   padding: 7px 9px;
 }
 #app .read-switches button[aria-pressed="true"] {
-  color: var(--accent-text, #007aff);
-  background: var(--accent-soft, #eaf4ff);
+  color: var(--accent-text);
+  background: var(--accent-soft);
 }
 #app .scene-intro {
   flex: none;
   background: none;
   padding: 0;
-  color: var(--subtle-text, #646b78);
+  color: var(--subtle-text);
   font-size: 13px;
   margin: 0 0 8px;
   line-height: 1.5;
@@ -247,7 +247,7 @@
   transition: transform 0.16s ease;
 }
 #app .scene-intro + .scene-lines {
-  border-top: 1px solid var(--line-dark, #eee);
+  border-top: 1px solid var(--line-dark);
 }
 #app .scene-intro.collapsible.expanded {
   display: block;

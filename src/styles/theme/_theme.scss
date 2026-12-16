@@ -1,111 +1,82 @@
-:root {
-  --primary-fill: #316bdb;
-  --primary-hover: #235aba;
-  --font-size-caption: 12px;
-  --font-size-control: 14px;
-  --font-size-body: 16px;
-  --font-size-heading: 18px;
-  --border-radius-control: 12px;
-  --border-radius-action: 15px;
-  --border-radius-card: 21px;
-  --border-radius-pill: 24px;
-  --gap-xs: 4px;
-  --gap-sm: 8px;
-  --gap-md: 12px;
-  --gap-lg: 16px;
-  --gap-xl: 20px;
-}
-/* Light mode preserves platform-specific colours. Shared roles override them in dark mode. */
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --canvas: #0b0b0d;
-  --surface: #1c1c1e;
-  --surface-raised: #2c2c2e;
-  --line-dark: #38383a;
-  --disclosure: #838387;
-  --text-dark: #f5f5f7;
-  --muted-dark: #b6b6bc;
-  --subtle-text: #d6d6dc;
-  --accent-text: #72b8ff;
-  --accent-soft: #192f49;
-  --positive: #6adabd;
-  --positive-soft: #173c36;
-  --negative: #ffaca9;
-  --negative-soft: #48262f;
-  --warm: #ffc678;
-  --warm-soft: #413121;
-  --purple: #c3a8ff;
-  --purple-soft: #362d50;
-  --bar-glass: rgba(11, 11, 13, 0.82);
-  --floating: rgba(28, 28, 32, 0.90);
-  --floating-ring: rgba(255, 255, 255, 0.16);
-  --cover-start: #101c32f5;
-  --cover-mid: #101c32ce;
-  --key-face: #414957;
-  --key-bed: #171a21;
-  --key-modifier: #323846;
-  --bg: var(--canvas);
-  --panel: var(--surface);
-  --line: var(--line-dark);
-  --ink: var(--text-dark);
-  --muted: var(--muted-dark);
-  --dim: var(--muted-dark);
-  --blue: var(--accent-text);
-  --primary-hover: #285fc9;
-  --soft: var(--accent-soft);
-}
+// Global theme chrome, dark-mode surface adjustments, and theme/backup dialogs.
+// All concrete colors and shadows come from _design-tokens.scss.
+
 :root[data-theme="dark"] .wordmark {
   filter: brightness(0) invert(94%);
 }
 :root[data-theme="dark"] body:has(main.study.desktop) {
-  background: #111113;
+  background: var(--canvas-study);
 }
-:root[data-theme="dark"] input::placeholder { color: var(--muted); }
-:root[data-theme="dark"] rt { color: #a4ceff; }
+:root[data-theme="dark"] input::placeholder {
+  color: var(--muted);
+}
+rt {
+  color: var(--ruby-color);
+}
 :root[data-theme="dark"] #app .romaji-pad button:active {
-  background: #526b90;
+  background: var(--key-active);
 }
+
 #theme-button {
   width: 38px;
   height: 38px;
-  border-radius: 12px;
-  color: var(--subtle-text, #446083);
-  background: var(--surface-raised, #f0f4fa);
+  border-radius: var(--radius-md);
+  color: var(--subtle-text);
+  background: var(--surface-raised);
 }
-#theme-button:hover { color: var(--blue); }
+#theme-button:hover {
+  color: var(--blue);
+}
+
 :is(#theme-dialog, #backup-dialog) {
   width: min(320px, 92vw);
   border: 1px solid var(--line);
-  border-radius: 20px;
-  padding: 16px;
+  border-radius: var(--radius-xl);
+  padding: var(--gap-lg);
   background: var(--panel);
   color: var(--ink);
 }
-:is(#theme-dialog, #backup-dialog)::backdrop { background: #07132566; }
-:is(#theme-dialog, #backup-dialog) .voice-title { padding: 0 6px 10px; }
+:is(#theme-dialog, #backup-dialog)::backdrop {
+  background: var(--backdrop);
+}
+:is(#theme-dialog, #backup-dialog) .voice-title {
+  padding: 0 6px 10px;
+}
 :is(#theme-dialog, #backup-dialog) > button {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 12px;
+  padding: var(--gap-md);
   width: 100%;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
 }
-:is(#theme-dialog, #backup-dialog) > button:hover { background: var(--surface-raised, #f5f7fb); }
-:is(#theme-dialog, #backup-dialog) > button[aria-pressed=true] { background: var(--soft); color: var(--blue); }
+:is(#theme-dialog, #backup-dialog) > button:hover {
+  background: var(--surface-raised);
+}
+:is(#theme-dialog, #backup-dialog) > button[aria-pressed="true"] {
+  background: var(--soft);
+  color: var(--blue);
+}
 
 /* Keep lifted controls distinct through luminance, without a light rim. */
 :root[data-theme="dark"] body:not(:has(main.study)) #nav {
-  box-shadow: 0 6px 24px #0005;
+  box-shadow: var(--shadow-floating);
 }
-:root[data-theme="dark"] #nav .navlink:not(.active) { color: #d1d1d6; }
-:root[data-theme="dark"] #nav { --nav-highlight: #ffffff14; }
-:root[data-theme="dark"] header #nav .active { background: var(--nav-highlight); }
+:root[data-theme="dark"] #nav .navlink:not(.active) {
+  color: var(--text-secondary);
+}
+:root[data-theme="dark"] header #nav .active {
+  background: var(--nav-highlight);
+}
 :root[data-theme="dark"] :is(.phone-sheet, .sheet-title) {
   background: var(--canvas);
 }
-:root[data-theme="dark"] #app .daily-drill { background: var(--surface); }
-:root[data-theme="dark"] .stationery { display: none; }
+:root[data-theme="dark"] #app .daily-drill {
+  background: var(--surface);
+}
+:root[data-theme="dark"] .stationery {
+  display: none;
+}
 
 .desktop .daily-drill::before,
 #app:not(.desktop) .daily-drill::after {

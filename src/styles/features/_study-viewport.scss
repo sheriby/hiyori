@@ -51,8 +51,8 @@ main.study + footer {
 }
 .index-btn {
   padding-inline: 12px;
-  background: var(--surface-raised, #edf3fc);
-  color: var(--accent-text, #3563a4);
+  background: var(--surface-raised);
+  color: var(--accent-text);
   font-size: var(--font-size-control);
 }
 .lesson-tools .section-tools {
@@ -78,7 +78,7 @@ main.study + footer {
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: var(--line-dark, #cbd7e6) transparent;
+  scrollbar-color: var(--line-dark) transparent;
   padding: clamp(14px, 2.4dvh, 24px) clamp(15px, 3vw, 26px);
 }
 .study .panel.above {
@@ -119,7 +119,7 @@ main.study + footer {
   display: flex;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: var(--line-dark, #cbd7e6) transparent;
+  scrollbar-color: var(--line-dark) transparent;
 }
 .word-copy {
   width: 100%;
@@ -157,8 +157,8 @@ main.study + footer {
   max-height: 85dvh;
   overflow: hidden;
   padding: 0;
-  border: 1px solid var(--line-dark, #dbe7f5);
-  border-radius: 20px;
+  border: 1px solid var(--line-dark);
+  border-radius: var(--radius-xl);
   color: var(--ink);
 }
 #index-dialog[open] {
@@ -166,7 +166,7 @@ main.study + footer {
   flex-direction: column;
 }
 #index-dialog::backdrop {
-  background: #10264247;
+  background: var(--backdrop);
   backdrop-filter: blur(5px);
 }
 #index-dialog .voice-title {

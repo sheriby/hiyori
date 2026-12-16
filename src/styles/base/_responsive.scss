@@ -119,10 +119,10 @@
     z-index: -1;
     background: linear-gradient(
       90deg,
-      var(--cover-start, #f7fbffeb),
-      var(--cover-mid, #f4faffc4) 29%,
-      #f7fbff29 63%,
-      transparent
+      var(--cover-start),
+      var(--cover-mid) 29%,
+      color-mix(in srgb, var(--cover-start) 16%, transparent) 63%,
+      var(--cover-end)
     );
   }
   .hero-copy {

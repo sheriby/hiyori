@@ -45,7 +45,7 @@
 }
 .drill-grid .icon:last-child {
   margin-left: auto;
-  color: var(--muted-dark, #8496ad);
+  color: var(--muted-dark);
   width: 16px;
 }
 .saved-tools:has(+ .listrow) {
@@ -77,9 +77,9 @@
   gap: 6px;
 }
 .chunked > span {
-  background: var(--accent-soft, #edf4ff);
-  color: var(--accent-text, #265794);
-  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  border-radius: var(--radius-sm);
   padding: 1px 8px;
 }
 .study .role-play {
@@ -102,7 +102,7 @@
 }
 .role-play summary {
   cursor: pointer;
-  color: var(--accent-text, #265794);
+  color: var(--accent-text);
 }
 .role-play .actions {
   justify-content: center;

@@ -1,4 +1,6 @@
 // Deterministic SCSS cascade for mobile web / Capacitor Android build.
+@use "theme/design-tokens";
+@use "theme/mobile-tokens";
 @use "shared";
 @use "mobile/app";
 @use "mobile/shell-chrome";

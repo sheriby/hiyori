@@ -7,7 +7,7 @@
   color: var(--ink);
 }
 #downloads::backdrop {
-  background: #12244055;
+  background: var(--backdrop);
 }
 #downloads .pair,
 .packages > div,
@@ -22,10 +22,10 @@
 #downloads input[type="time"] {
   min-width: 0;
   border-radius: 10px;
-  border: 1px solid var(--line-dark, #dae4f1);
+  border: 1px solid var(--line-dark);
   padding: 10px;
-  background: var(--surface-raised, #f6f9fe);
-  color: var(--subtle-text, #21416d);
+  background: var(--surface-raised);
+  color: var(--subtle-text);
 }
 #downloads .pair input:first-child {
   width: 60%;
@@ -35,17 +35,17 @@
 }
 #downloads p {
   font-size: 13px;
-  color: var(--negative, #a1463c);
+  color: var(--negative);
 }
 .packages > div {
   font-size: 14px;
-  border-top: 1px solid var(--line-dark, #edf1f6);
+  border-top: 1px solid var(--line-dark);
 }
 .packages .btn {
   padding: 7px 9px;
   white-space: nowrap;
   font-size: 13px;
-  color: var(--accent-text, #2c60c6);
+  color: var(--accent-text);
 }
 .account button[aria-label="离线课程与提醒"] {
   padding: 0;
@@ -63,8 +63,8 @@
 .study .screen-listen {
   margin: 12px auto 0;
   display: flex;
-  color: var(--accent-text, #285dbe);
-  background: var(--accent-soft, #eef5ff);
+  color: var(--accent-text);
+  background: var(--accent-soft);
   border: none;
 }
 /* Separate WebView layers prevent the revealed example painting over the actions. */
@@ -72,5 +72,5 @@
 .word-card .word-body {
   transform: translateZ(0);
   isolation: isolate;
-  background: var(--card-face, white);
+  background: var(--card-face, var(--surface));
 }

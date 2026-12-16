@@ -184,7 +184,7 @@
 
 .study .lesson-tools .groupbar {
   flex: 0 1 auto;
-  background: var(--surface-raised, #eaf0f7);
+  background: var(--surface-raised);
   gap: var(--gap-xs);
   border-radius: var(--border-radius-control);
   padding: 4px;
@@ -195,14 +195,14 @@
   white-space: nowrap;
   min-width: 52px;
   background: transparent;
-  color: var(--subtle-text, #526783);
+  color: var(--subtle-text);
   border: 0;
   font-weight: 550;
 }
 .study .groupbar button.chosen {
-  color: var(--accent-text, #215bc5);
-  background: var(--surface, white);
-  box-shadow: 0 1px 4px #22467615;
+  color: var(--accent-text);
+  background: var(--surface);
+  box-shadow: var(--shadow-pill);
 }
 @media (min-width: 761px) and (max-width: 1150px) {
   .study .lesson-tools .groupbar:has(button:nth-child(6)) button {

@@ -2,8 +2,8 @@ header {
   position: sticky;
   top: 0;
   z-index: 5;
-  background: var(--surface, #fff);
-  border-bottom: 1px solid var(--line-dark, #e9eef2);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
 }
 .bar,
 .brand,
@@ -61,17 +61,17 @@ nav {
   height: 38px;
   padding: 0 clamp(8px, 1vw, 16px);
   border-radius: var(--border-radius-control);
-  color: var(--subtle-text, #536580);
+  color: var(--text-secondary);
   font-weight: 550;
   font-size: var(--font-size-control);
   white-space: nowrap;
 }
 .navlink:hover {
-  background: var(--surface-raised, #f5f8fd);
+  background: var(--surface-raised);
 }
 .navlink.active {
-  background: var(--accent-soft, #eaf2ff);
-  color: var(--accent-text, #2962cf);
+  background: var(--accent-soft);
+  color: var(--accent);
   font-weight: 650;
 }
 .account {
@@ -83,8 +83,8 @@ nav {
   width: 37px;
   height: 37px;
   border-radius: 50%;
-  background: var(--accent-soft, #e6effe);
-  color: var(--accent-text, #386cb6);
+  background: var(--accent-soft);
+  color: var(--accent);
   font:
     21px "Hiragino Mincho ProN",
     serif;
@@ -116,14 +116,14 @@ main {
 .en {
   font-size: 11px;
   letter-spacing: 1px;
-  color: var(--muted-dark, #6d8196);
+  color: var(--text-muted);
 }
 .heading > .en {
   display: none;
 }
 .minor {
   gap: var(--gap-sm);
-  color: var(--muted);
+  color: var(--text-muted);
   font-size: var(--font-size-control);
 }
 .minor .icon {

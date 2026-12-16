@@ -435,21 +435,48 @@ const requiredScssFiles = [
   "src/styles/_shared.scss",
   "src/styles/desktop.scss",
   "src/styles/mobile.scss",
+  "src/styles/theme/_design-tokens.scss",
+  "src/styles/theme/_mobile-tokens.scss",
   "src/styles/theme/_theme.scss",
 ];
 for (const rel of requiredScssFiles) {
   assert.ok(fs.existsSync(path.join(root, rel)), "Missing SCSS architecture file: " + rel);
 }
 
+const designTokensSrc = fs.readFileSync(
+  path.join(root, "src/styles/theme/_design-tokens.scss"),
+  "utf8",
+);
+assert.ok(
+  designTokensSrc.includes(":root {") && designTokensSrc.includes(':root[data-theme="dark"]'),
+  "src/styles/theme/_design-tokens.scss must define both light (:root) and dark (:root[data-theme=\"dark\"]) design tokens",
+);
+
 const allScss = collectFiles(path.join(root, "src/styles"), ".scss");
 assert.ok(allScss.length >= 25, `Expected modular SCSS partials (>= 25), found ${allScss.length}`);
 for (const full of allScss) {
-  const rel = path.relative(root, full);
-  const lines = fs.readFileSync(full, "utf8").split("\n").length;
+  const rel = path.relative(root, full).replace(/\\/g, "/");
+  const raw = fs.readFileSync(full, "utf8");
+  const lines = raw.split("\n").length;
   assert.ok(
     lines <= 420,
     `${rel} has ${lines} lines; keep modular SCSS files concise (<= 420 lines)`,
   );
+  if (!rel.startsWith("src/styles/theme/")) {
+    const cleanCss = raw.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+    assert.ok(
+      !/#[0-9a-fA-F]{3,8}\b/.test(cleanCss),
+      `${rel} must use unified CSS design tokens from src/styles/theme/_design-tokens.scss instead of raw hex colors`,
+    );
+    assert.ok(
+      !/\brgba?\s*\(/.test(cleanCss),
+      `${rel} must use unified CSS design tokens instead of raw rgb()/rgba() literals`,
+    );
+    assert.ok(
+      !/\[data-theme=["']?dark["']?\]/.test(cleanCss),
+      `${rel} must not declare scattered [data-theme="dark"] overrides (drive dark mode via _design-tokens.scss)`,
+    );
+  }
 }
 
 const scopedSfcs = [
@@ -467,9 +494,33 @@ for (const rel of scopedSfcs) {
   );
 }
 
+// Enforce unified CSS design tokens across ALL Vue SFC <style> blocks
+for (const full of allVueFiles) {
+  const rel = path.relative(root, full).replace(/\\/g, "/");
+  const src = fs.readFileSync(full, "utf8");
+  const styleBlocks = src.match(/<style[^>]*>([\s\S]*?)<\/style>/g);
+  if (!styleBlocks) continue;
+  const cleanCss = styleBlocks
+    .join("\n")
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/^\s*\/\/.*$/gm, "");
+  assert.ok(
+    !/#[0-9a-fA-F]{3,8}\b/.test(cleanCss),
+    `Vue SFC ${rel} <style> must use unified CSS design tokens instead of raw hex colors`,
+  );
+  assert.ok(
+    !/\brgba?\s*\(/.test(cleanCss),
+    `Vue SFC ${rel} <style> must use unified CSS design tokens instead of raw rgb()/rgba() literals`,
+  );
+  assert.ok(
+    !/\[data-theme=["']?dark["']?\]|prefers-color-scheme:\s*dark/.test(cleanCss),
+    `Vue SFC ${rel} <style> must not declare component-level dark overrides (drive dark mode via _design-tokens.scss)`,
+  );
+}
+
 console.log(
-  `Vue 3 + Vite + SCSS architecture & Data/Domain/Platform/View separation OK: ` +
+  `Vue 3 + Vite + SCSS architecture, UI Token Unity & Data/Domain/Platform/View separation OK: ` +
     `${requiredFiles.length} core modules, ${staticDataFiles.length} pure data files, ` +
     `${domainFiles.length} pure domain modules, ${allVueFiles.length} Vue SFCs, ` +
-    `bridge ${bridgeLines} lines (<= 160), ${allScss.length} modular SCSS files (<= 420 lines each)`,
+    `bridge ${bridgeLines} lines (<= 160), ${allScss.length} modular SCSS files (0 raw colors outside theme/)`,
 );

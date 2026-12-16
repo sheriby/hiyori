@@ -6,8 +6,8 @@
   gap: 14px;
   padding: 14px 16px;
   border-radius: 18px;
-  background: var(--surface, white);
-  border: 1px solid var(--line, #e6eaf1);
+  background: var(--surface);
+  border: 1px solid var(--border);
 }
 .topic-hero > div { min-width: 0; }
 .topic-hero h2 { margin: 0 0 4px; font-size: 18px; line-height: 1.3; }
@@ -18,7 +18,7 @@
   border-radius: 14px;
   flex-shrink: 0;
   display: block;
-  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--ink, #171719) 10%, transparent);
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--text-primary) 10%, transparent);
 }
 .topic-grid { display: grid; gap: 10px; }
 .topic-card { text-decoration: none; color: inherit; border-top: 0; padding: 15px 16px; }
@@ -38,7 +38,7 @@
   display: grid;
   place-items: center;
   background: var(--sheet-neutral);
-  color: var(--ink, #1d2b40);
+  color: var(--text-primary);
   text-decoration: none;
   flex-shrink: 0;
 }
@@ -56,7 +56,7 @@
   font-size: 16px;
   font-weight: 700;
   line-height: 1.32;
-  color: var(--ink, #1d2b40);
+  color: var(--text-primary);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -69,7 +69,7 @@
   color: var(--sheet-blue);
   background: var(--sheet-note);
   padding: 5px 10px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   white-space: nowrap;
 }
 
@@ -97,7 +97,7 @@
 .topic-sheet .topic-page-body h2 {
   font-size: 19px;
   font-weight: 700;
-  color: var(--ink, #1d2b40);
+  color: var(--text-primary);
   margin: 2px 0 2px;
   line-height: 1.4;
 }
@@ -118,7 +118,7 @@
   position: relative;
   display: grid;
   gap: 8px;
-  color: var(--ink, #171719);
+  color: var(--text-primary);
   background: var(--sheet-neutral);
   border-radius: 13px;
   padding: 13px 14px 13px 17px;
@@ -131,7 +131,7 @@
   bottom: 11px;
   width: 3px;
   border-radius: 3px;
-  background: var(--sheet-blue, #316bdb);
+  background: var(--sheet-blue);
 }
 .topic-sheet .topic-guide-stack {
   display: grid;
@@ -152,7 +152,7 @@
   bottom: 11px;
   width: 3px;
   border-radius: 3px;
-  background: var(--sheet-blue, #316bdb);
+  background: var(--sheet-blue);
 }
 .topic-sheet .topic-guide-item summary {
   list-style: none;
@@ -164,7 +164,7 @@
   padding: 10px 0;
   font-size: 14px;
   font-weight: 600;
-  color: var(--ink, #171719);
+  color: var(--text-primary);
   cursor: pointer;
 }
 .topic-sheet .topic-guide-item summary::-webkit-details-marker { display: none; }
@@ -178,7 +178,7 @@
   width: 7px;
   height: 7px;
   flex-shrink: 0;
-  border: solid var(--muted-dark, #7a869a);
+  border: solid var(--text-muted);
   border-width: 1.8px 1.8px 0 0;
   transform: rotate(45deg);
   transition: transform 0.16s ease;
@@ -193,7 +193,7 @@
   margin: 0;
   font-size: 13.5px;
   line-height: 1.65;
-  color: var(--subtle-text, #42526e);
+  color: var(--text-secondary);
 }
 .topic-sheet .topic-callout p {
   margin: 0;
@@ -226,7 +226,7 @@
 .topic-sheet .topic-more p {
   margin-top: 6px;
   font-size: 13.5px;
-  color: var(--subtle-text, var(--muted));
+  color: var(--text-secondary);
 }
 
 /* Interactive tap-to-speak affordance on tiles & rows */
@@ -274,7 +274,7 @@
   gap: 3px;
 }
 .topic-pair-tile.wide { width: 100%; }
-.topic-pair-tile .pair-main { font-size: 15.5px; font-weight: 600; line-height: 1.4; color: var(--ink, #1d2b40); }
+.topic-pair-tile .pair-main { font-size: 15.5px; font-weight: 600; line-height: 1.4; color: var(--text-primary); }
 .topic-pair-tile .pair-sub { font-size: 13px; color: var(--sheet-blue); line-height: 1.45; }
 
 /* Compact chip tiles (Weekdays, Months, Dates, Counters, Numbers 0-10) */
@@ -310,7 +310,7 @@
   gap: 3px;
   align-content: center;
 }
-.topic-chip-tile .chip-top { font-size: 15px; font-weight: 700; line-height: 1.35; color: var(--ink, #1d2b40); }
+.topic-chip-tile .chip-top { font-size: 15px; font-weight: 700; line-height: 1.35; color: var(--text-primary); }
 .topic-chip-tile .chip-sub { font-size: 12.5px; color: var(--sheet-blue); line-height: 1.35; }
 .topic-chip-tile .chip-sub.muted { color: var(--muted); font-size: 11.5px; }
 
@@ -320,7 +320,7 @@
 .topic-formula-card .formula-head {
   font-size: 13.5px;
   font-weight: 700;
-  color: var(--ink, #1d2b40);
+  color: var(--text-primary);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -348,7 +348,7 @@
 .topic-point-row .point-body {
   font-size: 14.5px;
   line-height: 1.65;
-  color: var(--ink, #1d2b40);
+  color: var(--text-primary);
 }
 
 /* Horizontal relative timeline cards (T02-3) */
@@ -379,7 +379,7 @@
   flex: 1 0 76px;
   min-width: 72px;
   padding: 9px 6px;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--sheet-neutral);
   display: grid;
   gap: 2px;
@@ -391,5 +391,5 @@
 }
 .topic-timeline-card .tl-slot { font-size: 11px; color: var(--muted); }
 .topic-timeline-card .tl-chip.is-now .tl-slot { color: var(--sheet-blue); font-weight: 700; }
-.topic-timeline-card .tl-main { font-size: 15px; font-weight: 700; color: var(--ink, #1d2b40); line-height: 1.35; }
+.topic-timeline-card .tl-main { font-size: 15px; font-weight: 700; color: var(--text-primary); line-height: 1.35; }
 .topic-timeline-card .tl-kana { font-size: 11.5px; color: var(--sheet-blue); line-height: 1.3; }

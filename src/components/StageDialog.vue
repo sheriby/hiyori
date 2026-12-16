@@ -114,13 +114,13 @@ function onNativeClose() {
     align-items: center;
     gap: 11px;
     position: relative;
-    background: var(--surface, #fff);
+    background: var(--surface);
     border: 1px solid var(--line);
     border-radius: var(--border-radius-action);
     overflow: hidden;
     flex: 1;
     padding: 14px 17px;
-    color: var(--subtle-text, #576c85);
+    color: var(--subtle-text);
     font-size: var(--font-size-control);
   }
 
@@ -134,21 +134,21 @@ function onNativeClose() {
   }
 
   .stage-badge {
-    font-family: var(--sans, system-ui, -apple-system, sans-serif);
+    font-family: var(--sans);
     font-style: normal;
     font-size: 11px;
     font-weight: 600;
     line-height: 1;
     padding: 4px 7px;
-    border-radius: 999px;
-    background: var(--surface-raised, #eef1f7);
-    color: var(--subtle-text, #5b6a82);
+    border-radius: var(--radius-full);
+    background: var(--surface-raised);
+    color: var(--subtle-text);
     letter-spacing: 0.01em;
   }
 
   button[aria-pressed="true"] .stage-badge {
-    background: color-mix(in srgb, var(--accent-text, #007aff) 14%, transparent);
-    color: var(--accent-text, #007aff);
+    background: color-mix(in srgb, var(--accent-text) 14%, transparent);
+    color: var(--accent-text);
   }
 
   small {
@@ -161,18 +161,18 @@ function onNativeClose() {
     height: 3px;
     left: 0;
     bottom: 0;
-    background: #62b69c;
+    background: var(--positive);
   }
 
   button:hover,
   button[aria-pressed="true"] {
-    border-color: color-mix(in srgb, var(--accent-text, #2156af) 48%, transparent);
-    background: var(--accent-soft, #edf5ff);
-    color: var(--accent-text, #2156af);
+    border-color: color-mix(in srgb, var(--accent-text) 48%, transparent);
+    background: var(--accent-soft);
+    color: var(--accent-text);
   }
 
   button[aria-pressed="true"] b {
-    color: var(--accent-text, #275fc0);
+    color: var(--accent-text);
   }
 }
 

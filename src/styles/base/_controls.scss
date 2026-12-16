@@ -5,17 +5,17 @@
   display: flex;
   align-items: center;
   border-radius: var(--border-radius-pill);
-  background: var(--accent-soft, #ecf6ff) url("@assets/coast.jpg") center 54% / cover;
+  background: var(--accent-soft) url("@assets/coast.jpg") center 54% / cover;
   overflow: hidden;
-  box-shadow: inset 0 0 0 1px #3b86af12;
+  box-shadow: inset 0 0 0 1px var(--floating-ring);
 }
 .hero-copy {
   padding: 30px 4%;
-  color: var(--subtle-text, #172f4d);
+  color: var(--text-secondary);
 }
 .eyebrow .tag {
   gap: 7px;
-  color: var(--accent-text, #2859a0);
+  color: var(--accent);
   font-size: var(--font-size-control);
   font-weight: 600;
 }
@@ -31,13 +31,13 @@
 .hero-sub {
   font-size: 17px;
   letter-spacing: 2px;
-  color: var(--subtle-text, #375673);
+  color: var(--text-secondary);
   margin-top: 1px;
 }
 .meta {
   gap: 10px;
   font-size: 13px;
-  color: var(--subtle-text, #4f6880);
+  color: var(--text-secondary);
   margin: 8px 0 24px;
 }
 .meta span + span:before {
@@ -53,10 +53,10 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: var(--subtle-text, #384f6a);
+  color: var(--text-secondary);
   gap: 9px;
-  border: 1px solid var(--line-dark, #dce4ee);
-  background: var(--surface, #fff);
+  border: 1px solid var(--border);
+  background: var(--surface);
   border-radius: var(--border-radius-control);
   font-weight: 600;
   font-size: var(--font-size-control);
@@ -69,7 +69,7 @@
 }
 .btn.primary {
   border-color: transparent;
-  color: white;
+  color: var(--text-on-accent);
   background: var(--primary-fill);
   box-shadow: none;
 }
@@ -80,8 +80,8 @@
 .round:hover,
 .tab:hover,
 .option:not([aria-disabled]):hover {
-  border-color: #90b4eb;
-  background: var(--surface-raised, #f4f8ff);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: var(--surface-raised);
 }
 .hero .btn {
   min-height: 46px;
@@ -93,15 +93,15 @@
   height: 46px;
   width: 46px;
   border-radius: 50%;
-  background: var(--floating, #ffffffc9);
-  border-color: var(--line-dark, #cddfea);
+  background: var(--floating);
+  border-color: var(--border);
 }
 .round.on,
 .linkbtn.on {
-  color: var(--accent-text, #2968ca);
+  color: var(--accent);
 }
 .round.on .icon {
-  fill: var(--muted-dark, #b7d0fd);
+  fill: var(--text-muted);
 }
 .hero .wavebox {
   display: flex;
@@ -111,9 +111,9 @@
   right: 20px;
   bottom: 18px;
   padding: 8px 14px;
-  border-radius: 30px;
-  background: var(--floating, #ffffffe6);
-  color: var(--subtle-text, #324b68);
+  border-radius: var(--radius-full);
+  background: var(--floating);
+  color: var(--text-secondary);
   font: 12px var(--mono);
   backdrop-filter: blur(9px);
 }
@@ -125,7 +125,7 @@
 }
 .wave i {
   width: 2px;
-  background: #4975b3;
+  background: var(--accent);
   border-radius: 2px;
 }
 .wavebox.playing .wave i {

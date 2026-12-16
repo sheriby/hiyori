@@ -58,7 +58,7 @@
 }
 .story-tabs {
   gap: var(--gap-xs);
-  background: var(--surface-raised, #eaf0f7);
+  background: var(--surface-raised);
   padding: 4px;
   border-radius: var(--border-radius-control);
 }
@@ -67,7 +67,7 @@
   padding: 6px clamp(10px, 1.3vw, 24px);
   border-radius: 9px;
   text-align: center;
-  color: var(--subtle-text, #526783);
+  color: var(--subtle-text);
   font-weight: 550;
   font-size: var(--font-size-control);
   white-space: nowrap;
@@ -79,9 +79,9 @@
   color: var(--blue);
 }
 .story-tabs :is(a, .btn).chosen {
-  color: var(--accent-text, #215bc5);
-  background: var(--surface, #fff);
-  box-shadow: 0 1px 4px #22467615;
+  color: var(--accent-text);
+  background: var(--surface);
+  box-shadow: var(--shadow-pill);
 }
 .reader .actions.story-next,
 .story-next {
@@ -138,20 +138,20 @@
 .read-switches {
   padding: 3px;
   border-radius: 10px;
-  background: var(--surface-raised, #eff3f8);
+  background: var(--surface-raised);
   gap: 2px;
   margin: 0 4px;
 }
 .read-switches button {
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   padding: 4px 10px;
   font-size: 13px;
-  color: var(--subtle-text, #526681);
+  color: var(--subtle-text);
 }
 .read-switches button[aria-pressed="true"] {
-  background: var(--surface, white);
-  box-shadow: 0 1px 3px #1b345520;
-  color: var(--accent-text, #245ec6);
+  background: var(--surface);
+  box-shadow: var(--shadow-pill);
+  color: var(--accent-text);
 }
 .scene-intro {
   color: var(--muted);
@@ -165,7 +165,7 @@
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  border-top: 1px solid var(--line-dark, #e7edf5);
+  border-top: 1px solid var(--line-dark);
 }
 .page-body > [hidden],
 .page-turn[hidden] {
@@ -182,8 +182,8 @@
   border: none;
 }
 .scene-lines .turn-1:not(.current) .speaker {
-  background: var(--positive-soft, #e4f6ef);
-  color: var(--positive, #147961);
+  background: var(--positive-soft);
+  color: var(--positive);
 }
 .scene-lines .jp,
 .example-deck .jp {
@@ -211,19 +211,19 @@
 .reader-tools button {
   padding: 5px 10px;
   border-radius: 9px;
-  background: var(--surface-raised, #eef4fc);
-  color: var(--accent-text, #2c5796);
+  background: var(--surface-raised);
+  color: var(--accent-text);
   font-size: 13px;
 }
 .reader-tools button:hover,
 .page-turn button:not(:disabled):hover {
-  background: var(--accent-soft, #dfeeff);
+  background: var(--accent-soft);
 }
 .page-turn {
   margin-left: auto;
   gap: 5px;
   flex: none;
-  color: var(--subtle-text, #59718c);
+  color: var(--subtle-text);
 }
 .page-turn span {
   font: 13px var(--mono);
@@ -257,14 +257,14 @@
   gap: 7px;
 }
 .book-title .icon {
-  color: var(--accent-text, #3063c2);
+  color: var(--accent-text);
 }
 .book-title small {
-  color: var(--muted-dark, #627995);
+  color: var(--muted-dark);
   font-size: 13px;
-  background: var(--surface-raised, #f1f5fb);
+  background: var(--surface-raised);
   padding: 1px 7px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 .wide-study .glossary {
   padding-inline: clamp(14px, 1.35vw, 22px);
@@ -276,7 +276,7 @@
   gap: var(--gap-sm);
 }
 .gloss-list > div {
-  border-bottom: 1px solid var(--line-dark, #edf1f7);
+  border-bottom: 1px solid var(--line-dark);
 }
 .gloss-list > div > :first-child {
   justify-content: space-between;
@@ -288,12 +288,12 @@
 }
 .gloss-list > div:hover,
 .gloss-list .linked {
-  background: var(--surface-raised, #f0f6ff);
+  background: var(--surface-raised);
   border-radius: 9px;
 }
 .gloss-list .linked b,
 .gloss-list > div:hover b {
-  color: var(--accent-text, #215bc5);
+  color: var(--accent-text);
 }
 .gloss-list [lang] {
   display: flex;
@@ -307,7 +307,7 @@
 }
 .gloss-list small {
   font-size: var(--font-size-caption);
-  color: var(--subtle-text, #51719a);
+  color: var(--subtle-text);
 }
 .gloss-list span + span {
   font-size: 13px;

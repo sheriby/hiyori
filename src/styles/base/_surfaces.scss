@@ -14,7 +14,7 @@ section.block {
   align-items: center;
   gap: var(--gap-xs);
   font-size: 13px;
-  color: var(--muted);
+  color: var(--text-muted);
 }
 .section-link .icon {
   width: 15px;
@@ -29,10 +29,10 @@ section.block {
 .module,
 .panel,
 .tile {
-  border: 1px solid var(--line);
-  background: var(--surface, white);
+  border: 1px solid var(--border);
+  background: var(--surface);
   border-radius: 18px;
-  box-shadow: 0 4px 16px #23406405;
+  box-shadow: var(--shadow-card);
 }
 .module {
   position: relative;
@@ -47,12 +47,12 @@ section.block {
   line-height: 1.55;
 }
 .module p {
-  color: var(--muted-dark, #657890);
+  color: var(--text-muted);
   font-size: 13px;
   margin: 5px 0 22px;
 }
 .module > .icon {
-  color: var(--muted-dark, #6a86a8);
+  color: var(--text-muted);
   display: block;
   width: 20px;
   height: 20px;
@@ -80,8 +80,8 @@ section.block {
 .module:hover,
 .tile:hover {
   transform: translateY(-3px);
-  border-color: var(--line-dark, #bbd0e9);
-  box-shadow: 0 7px 17px #203b6010;
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-md);
 }
 .panel {
   padding: 24px 26px;
@@ -94,7 +94,7 @@ section.block {
   align-items: center;
   padding: 13px 0;
   gap: 14px;
-  border-top: 1px solid var(--line-dark, #edf1f5);
+  border-top: 1px solid var(--border-subtle);
 }
 button.route-item {
   width: 100%;
@@ -120,7 +120,7 @@ button.route-item {
   min-height: 52px;
   padding: 9px 0;
 }
-.section-entry small { color: var(--accent-text, #235ab9); }
+.section-entry small { color: var(--accent); }
 .route-item:not(.panel):last-child {
   padding-bottom: 0;
 }
@@ -134,19 +134,19 @@ button.route-item {
     24px "Hiragino Mincho ProN",
     "Songti SC",
     serif;
-  color: var(--accent-text, #3f6bc8);
-  background: var(--accent-soft, #edf4ff);
+  color: var(--accent);
+  background: var(--accent-soft);
 }
 .route-item:nth-child(3) .kana-icon {
-  color: var(--positive, #268c7a);
-  background: var(--positive-soft, #e6f7f2);
+  color: var(--positive);
+  background: var(--positive-soft);
 }
 .route-item strong {
   font-size: 15px;
 }
 .route-item small {
   display: block;
-  color: var(--muted);
+  color: var(--text-muted);
   font-size: var(--font-size-caption);
 }
 .route-item .end {
@@ -154,17 +154,17 @@ button.route-item {
   display: flex;
   align-items: center;
   gap: var(--gap-md);
-  color: var(--muted-dark, #8a9bad);
+  color: var(--text-muted);
 }
 .tiny {
   font-size: var(--font-size-caption);
-  color: var(--accent-text, #426eb0);
+  color: var(--accent);
 }
 .daily-phrase h2 {
   flex: none;
   font-size: 13px;
   font-weight: 600;
-  color: var(--accent-text, #3666b6);
+  color: var(--accent);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -172,7 +172,7 @@ button.route-item {
 .daily-phrase h2::before {
   content: "“";
   height: 24px;
-  color: var(--accent-text, #80a7ec);
+  color: var(--accent);
   font:
     bold 34px/1 Georgia,
     serif;
@@ -189,33 +189,33 @@ button.route-item {
     600 18px/1.6 "Hiragino Mincho ProN",
     "Songti SC",
     serif;
-  color: var(--subtle-text, #243e5f);
+  color: var(--text-secondary);
 }
 .daily-copy p {
   font-size: 13px;
-  color: var(--muted);
+  color: var(--text-muted);
 }
 .progressbar {
   height: 5px;
-  background: var(--surface-raised, #e5ecf4);
+  background: var(--surface-raised);
   border-radius: 5px;
   overflow: hidden;
 }
 .progressbar i {
   display: block;
   height: 100%;
-  background: var(--primary-fill, var(--blue));
+  background: var(--primary-fill);
 }
 .progresslabel {
   font-size: 13px;
-  color: var(--muted);
+  color: var(--text-muted);
   margin-bottom: 8px;
 }
 footer {
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--border);
   display: flex;
   justify-content: space-between;
   font-size: var(--font-size-caption);
-  color: var(--muted-dark, #718095);
+  color: var(--text-muted);
   padding: 18px 0 24px;
 }

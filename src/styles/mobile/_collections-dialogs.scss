@@ -27,15 +27,15 @@ body
 }
 body #downloads,
 body #stage-dialog {
-  background: var(--surface-raised, #f2f2f7);
+  background: var(--surface-raised);
 }
 #downloads .packages {
   border-radius: 18px;
-  background: var(--surface, white);
+  background: var(--surface);
   padding: 0 14px;
 }
 #downloads .pair input {
-  background: var(--surface, white);
+  background: var(--surface);
   border: 0;
   font-size: 15px;
 }
@@ -44,14 +44,14 @@ body #stage-dialog {
 }
 #downloads .packages .btn,
 #downloads #reminder button {
-  color: var(--accent-text, #007aff);
-  background: var(--accent-soft, #edf5ff);
+  color: var(--accent-text);
+  background: var(--accent-soft);
   border: 0;
-  border-radius: 20px;
+  border-radius: var(--radius-xl);
 }
 #downloads .packages .btn:disabled {
   background: none;
-  color: var(--muted-dark, #707078);
+  color: var(--muted-dark);
 }
 body .voice-title h2 {
   font-size: 20px;
@@ -64,8 +64,8 @@ body .voice-close,
 #lex-dialog .lex-close {
   position: relative;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--ink, #171719) 8%, transparent);
-  color: var(--muted-dark, #64646d);
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  color: var(--muted-dark);
   display: grid;
   place-items: center;
   padding: 0;
@@ -93,12 +93,12 @@ body .voice-close .icon,
   border-radius: 14px;
 }
 body .voice-roles button {
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   border: none;
-  background: var(--surface-raised, #f3f3f7);
+  background: var(--surface-raised);
 }
 body .voice-roles button[aria-pressed="true"] {
-  background: var(--accent-soft, #eaf4ff);
+  background: var(--accent-soft);
 }
 body #voice-form .btn {
   border-radius: var(--border-radius-pill);
@@ -111,7 +111,7 @@ body #toast {
   white-space: normal;
   text-align: center;
   max-width: calc(100vw - 32px);
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.22);
+  box-shadow: var(--shadow-floating);
 }
 @media (prefers-reduced-motion: no-preference) {
   dialog[open] {
@@ -146,8 +146,8 @@ body #toast {
   place-content: center;
   height: 42px;
   border-radius: 13px;
-  color: var(--accent-text, #1572df);
-  background: var(--accent-soft, #edf5ff);
+  color: var(--accent-text);
+  background: var(--accent-soft);
   font:
     600 17px/1.1 system-ui,
     sans-serif;
@@ -161,9 +161,9 @@ body #toast {
   vertical-align: middle;
   font: 600 11px/18px system-ui;
   padding: 0 6px;
-  border-radius: 6px;
-  color: var(--subtle-text, #43669a);
-  background: var(--surface-raised, #edf3fc);
+  border-radius: var(--radius-xs);
+  color: var(--subtle-text);
+  background: var(--surface-raised);
 }
 .lesson-number .icon {
   position: absolute;
@@ -172,16 +172,16 @@ body #toast {
   width: 17px;
   height: 17px;
   padding: 2px;
-  border: 1px solid var(--surface, white);
+  border: 1px solid var(--surface);
   border-radius: 50%;
-  background: #23b573;
-  color: white;
+  background: var(--positive);
+  color: var(--surface);
   stroke-width: 3;
 }
 .practice-review {
   grid-column: 1/-1;
   margin-top: 14px;
-  background: var(--surface-raised, #f5f6fa);
+  background: var(--surface-raised);
   border-radius: var(--border-radius-action);
   padding: 0 15px;
 }
@@ -198,10 +198,10 @@ body #toast {
   font-weight: 500;
 }
 #app .practice-review a + a {
-  border-top: 1px solid var(--line-dark, #e6e6ec);
+  border-top: 1px solid var(--line-dark);
 }
 .practice-review b {
-  background: var(--surface-raised, #e9edf6);
+  background: var(--surface-raised);
   text-align: center;
   min-width: 24px;
   padding: 3px 7px;
@@ -209,16 +209,16 @@ body #toast {
   margin-left: auto;
   font-size: 15px;
   font-weight: 550;
-  color: var(--subtle-text, #516582);
+  color: var(--subtle-text);
   font-variant-numeric: tabular-nums;
 }
 .practice-review .icon:first-child {
-  color: var(--accent-text, #007aff);
+  color: var(--accent-text);
   width: 21px;
   height: 21px;
 }
 .practice-review .icon:last-child {
-  color: var(--disclosure, #bdbdc4);
+  color: var(--disclosure);
   width: 16px;
   height: 16px;
   stroke-width: 2.5;
@@ -237,7 +237,7 @@ body #toast {
 }
 #app > .lex .lex-top label,
 #app > .lex .lex-picks button {
-  background: var(--surface, white);
+  background: var(--surface);
 }
 #app > .lex :is(.lex-list, .lex-detail) {
   padding-inline: 2px;
@@ -278,7 +278,7 @@ body:has(#app > .lex input:focus) #nav {
   height: 40px;
   padding: 0;
   line-height: 0;
-  color: var(--accent-text, #007aff);
+  color: var(--accent-text);
   flex-shrink: 0;
 }
 .lex[data-view] [data-lex="results"] .icon {

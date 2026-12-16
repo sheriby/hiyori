@@ -53,15 +53,15 @@
 .rule-column .pattern-form {
   display: block;
   font-size: clamp(22px, 2vw, 32px);
-  color: var(--accent-text, #255ec6);
+  color: var(--accent-text);
   margin-block: 0 16px;
 }
 .rule-column .rule p {
   line-height: 1.9;
 }
 .contrast {
-  background: var(--surface-raised, #eff7f6);
-  color: var(--positive, #22665d);
+  background: var(--surface-raised);
+  color: var(--positive);
   border-radius: var(--border-radius-control);
   padding: 13px 16px;
   margin-top: 18px;
@@ -75,14 +75,14 @@
   display: flex;
   align-items: flex-start;
   gap: 15px;
-  border-bottom: 1px solid var(--line-dark, #e8eef6);
+  border-bottom: 1px solid var(--line-dark);
   padding: calc(7px + var(--row-space, 0px)) 0;
 }
 .example-deck article > small {
   font: 13px var(--mono);
-  color: var(--accent-text, #4870ac);
-  border-radius: 8px;
-  background: var(--accent-soft, #eff5ff);
+  color: var(--accent-text);
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
   padding: 6px;
   margin-top: 4px;
 }
@@ -102,18 +102,18 @@
   margin-top: 4px;
 }
 .example-deck .hint {
-  color: var(--subtle-text, #567191);
+  color: var(--subtle-text);
 }
 #study-dialog {
   color: var(--ink);
   width: min(540px, 88vw);
   padding: 24px 28px;
   border: 1px solid var(--line);
-  border-radius: 20px;
-  box-shadow: 0 16px 64px #18355c25;
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-dialog);
 }
 #study-dialog::backdrop {
-  background: #1b345338;
+  background: var(--backdrop);
   backdrop-filter: blur(4px);
 }
 #study-dialog .voice-title {
@@ -128,7 +128,7 @@
 }
 .scene-reply details,
 .scene-tips p + p {
-  background: var(--surface-raised, #f1f6fc);
+  background: var(--surface-raised);
   padding: 14px;
   border-radius: var(--border-radius-control);
 }
@@ -195,11 +195,11 @@
 .gloss-grammar {
   font-size: 13px;
   line-height: 1.7;
-  color: var(--subtle-text, #546b88);
+  color: var(--subtle-text);
   margin-top: 10px;
 }
 .gloss-grammar b {
-  color: var(--accent-text, #285cb4);
+  color: var(--accent-text);
 }
 .glossary .source-links {
   font-size: var(--font-size-caption);
@@ -223,13 +223,13 @@
 }
 
 .read-controls .autoread[aria-pressed="true"] {
-  color: var(--positive, #137262);
-  background: var(--positive-soft, #e5f7f3);
-  border-color: var(--line-dark, #dbf0ec);
+  color: var(--positive);
+  background: var(--positive-soft);
+  border-color: var(--positive-border);
 }
 
 .scene-lines {
   --row-space: clamp(6px, 1vh, 12px);
-  scrollbar-color: var(--line-dark, #ccd9eb) transparent;
+  scrollbar-color: var(--line-dark) transparent;
   padding-right: 6px;
 }

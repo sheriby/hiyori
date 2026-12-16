@@ -8,7 +8,7 @@
   font-weight: 600;
 }
 .studybox .sub {
-  color: var(--accent-text, #335e9b);
+  color: var(--accent-text);
   font-size: 21px;
 }
 .studybox .meaning {
@@ -37,9 +37,9 @@
 }
 .option {
   padding: 13px 16px;
-  border: 1px solid var(--line-dark, #dce5f0);
+  border: 1px solid var(--line-dark);
   border-radius: 9px;
-  background: var(--surface-raised, #f5f8fc);
+  background: var(--surface-raised);
   text-align: left;
   display: flex;
   align-items: center;
@@ -51,18 +51,18 @@
   width: 23px;
   height: 23px;
   flex: none;
-  background: var(--accent-soft, #eaf2ff);
+  background: var(--accent-soft);
   border-radius: 5px;
   font: 11px var(--mono);
-  color: var(--accent-text, #335e9b);
+  color: var(--accent-text);
 }
 .option.good {
-  background: var(--positive-soft, #e5f9ed);
-  border-color: #558575;
+  background: var(--positive-soft);
+  border-color: var(--positive-border);
 }
 .option.bad {
-  background: var(--negative-soft, #ffece8);
-  border-color: #97585d;
+  background: var(--negative-soft);
+  border-color: var(--negative-border);
 }
 .option:disabled {
   opacity: 1;
@@ -82,10 +82,10 @@
 .speaker {
   display: grid;
   place-items: center;
-  border: 1px solid var(--line-dark, #c9dcf7);
+  border: 1px solid var(--line-dark);
   border-radius: 9px;
-  background: var(--accent-soft, #eaf2ff);
-  color: var(--accent-text, #335e9b);
+  background: var(--accent-soft);
+  color: var(--accent-text);
   width: 30px;
   height: 30px;
   flex: none;
@@ -106,7 +106,7 @@ ruby {
 }
 rt {
   font-size: 0.48em;
-  color: var(--accent-text, #335e9b);
+  color: var(--accent-text);
   font-weight: 400;
   letter-spacing: -0.02em;
 }
@@ -127,19 +127,19 @@ rt {
   margin: 15px 0;
 }
 .kanacell {
-  border: 1px solid var(--line-dark, #dce5f0);
-  border-radius: 8px;
-  background: var(--surface-raised, #f5f8fc);
+  border: 1px solid var(--line-dark);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
   padding: 8px;
   font-size: 24px;
 }
 .kanacell small {
   display: block;
-  color: var(--accent-text, #335e9b);
+  color: var(--accent-text);
   font-size: 11px;
 }
 .kanacell.heard {
-  border-color: #2e6bd8;
+  border-color: var(--accent);
 }
 .empty {
   padding: 26px;
@@ -147,7 +147,7 @@ rt {
   color: var(--muted);
 }
 .tiny-dot {
-  color: var(--purple, #756a83);
+  color: var(--purple);
 }
 .stats {
   display: flex;
@@ -155,7 +155,7 @@ rt {
   flex-wrap: wrap;
 }
 .stats b {
-  color: var(--accent-text, #335e9b);
+  color: var(--accent-text);
 }
 .steps {
   margin-top: 20px;
@@ -174,7 +174,7 @@ rt {
   color: var(--muted);
 }
 .route-num {
-  color: var(--accent-text, #335e9b);
+  color: var(--accent-text);
   font: 15px var(--mono);
 }
 .wide {
@@ -187,8 +187,8 @@ rt {
   margin-top: 20px;
 }
 .quiz-media {
-  background: var(--surface-raised, #f5f8fc);
-  border-radius: 8px;
+  background: var(--surface-raised);
+  border-radius: var(--radius-sm);
   padding: 13px;
   margin: 12px 0;
 }
@@ -207,7 +207,7 @@ rt {
   gap: 15px;
   font-size: var(--font-size-caption);
   margin: 16px 0;
-  color: var(--accent-text, #335e9b);
+  color: var(--accent-text);
 }
 .mini {
   font-size: 11px;
@@ -225,7 +225,7 @@ rt {
 }
 .section-link:hover,
 .navlink:hover {
-  color: var(--accent-text, #2e6bd8);
+  color: var(--accent-text);
 }
 .focuswords {
   display: flex;
@@ -239,13 +239,13 @@ rt {
   justify-content: center;
   align-items: center;
   gap: 5px;
-  background: var(--surface-raised, #f5f8fc);
-  border: 1px solid var(--line-dark, #dce5f0);
+  background: var(--surface-raised);
+  border: 1px solid var(--line-dark);
   border-radius: 10px;
   padding: 13px 10px;
 }
 .focuswords button:hover {
-  background: var(--accent-soft, #eaf2ff);
+  background: var(--accent-soft);
 }
 .focuswords button span {
   font-size: 17px;
@@ -256,22 +256,22 @@ rt {
 }
 .dialogline.current .jp,
 .dialogline.current .linkbtn {
-  color: var(--accent-text, #2e6bd8);
+  color: var(--accent-text);
 }
 .dialogline.current .speaker {
-  background: #2e6bd8;
-  color: #fff;
+  background: var(--primary-fill);
+  color: var(--text-on-accent);
 }
 .kanagrid .kanacell:hover {
-  background: var(--accent-soft, #eaf2ff);
+  background: var(--accent-soft);
 }
 .phonetics {
   margin: 14px 0;
   padding: 12px 14px;
   border-radius: 14px;
-  background: var(--surface, #fff);
-  border: 1px solid var(--line-dark, #e8edf5);
-  color: var(--subtle-text, #50627a);
+  background: var(--surface);
+  border: 1px solid var(--line-dark);
+  color: var(--subtle-text);
   font-size: var(--font-size-control);
   line-height: 1.65;
 }
@@ -283,7 +283,7 @@ rt {
   gap: 8px;
   cursor: pointer;
   font-weight: 600;
-  color: var(--accent-text, #1c57b8);
+  color: var(--accent-text);
 }
 .phonetics summary::-webkit-details-marker {
   display: none;
@@ -307,7 +307,7 @@ rt {
 }
 summary {
   cursor: pointer;
-  color: var(--accent-text, #335e9b);
+  color: var(--accent-text);
   font-size: var(--font-size-control);
 }
 .phonetics p,
@@ -330,19 +330,19 @@ td,
 th {
   padding: 8px;
   text-align: left;
-  border-bottom: 1px solid var(--line-dark, #dce5f0);
+  border-bottom: 1px solid var(--line-dark);
 }
 th {
   font-weight: 600;
-  color: var(--accent-text, #335e9b);
+  color: var(--accent-text);
 }
 .daily-task {
-  color: var(--accent-text, #335e9b);
+  color: var(--accent-text);
 }
 button.playing:not(.btn) {
-  background: var(--accent-soft, #deeeff);
-  color: var(--accent-text, #175ac5);
-  box-shadow: 0 0 0 3px var(--line-dark, #ddecff);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  box-shadow: 0 0 0 3px var(--line-dark);
   border-radius: 10px;
 }
 /* Audio icons must not inherit the line height of Japanese text and ruby. */
@@ -358,17 +358,17 @@ button.linkbtn[data-do^="audio:"] {
   border-radius: 50%;
 }
 button.linkbtn[data-do^="audio:"]:hover {
-  background: var(--accent-soft, #e5efff);
+  background: var(--accent-soft);
 }
 button.linkbtn[data-do^="audio:"].playing {
-  background: var(--accent-soft, #d9e9ff);
-  color: var(--accent-text, #1857bf);
+  background: var(--accent-soft);
+  color: var(--accent-text);
   box-shadow: none;
 }
 .btn.playing {
-  background: #234f9b;
-  color: white;
+  background: var(--primary-hover);
+  color: var(--text-on-accent);
 }
 .dialogline.current {
-  background: var(--surface-raised, #f3f8ff);
+  background: var(--surface-raised);
 }

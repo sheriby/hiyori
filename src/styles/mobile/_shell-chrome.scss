@@ -9,15 +9,8 @@
   width: 0;
   height: 0;
 }
-:root {
-  --ink: #171719;
-  --blue: #087aff;
-  --muted: #74747d;
-  --line: #e6e6ec;
-  --soft: #f2f2f7;
-}
 html body {
-  background: var(--canvas, #f5f5f9);
+  background: var(--canvas);
   color: var(--ink);
   font-family: sans-serif;
 }
@@ -25,7 +18,7 @@ body :is(input, textarea, select, button, [lang="ja"], [data-word], .hero h1, .p
   font-family: sans-serif;
 }
 body header {
-  background: var(--bar-glass, rgba(245, 245, 249, 0.72));
+  background: var(--bar-glass);
   backdrop-filter: blur(18px) saturate(180%);
   -webkit-backdrop-filter: blur(18px) saturate(180%);
   border: none;
@@ -62,9 +55,9 @@ body main + footer {
   padding: 0 11px 0 13px;
   border: 0;
   border-radius: 19px;
-  background: var(--surface, white);
-  box-shadow: 0 1px 4px #17172309;
-  color: var(--text-dark, #151518);
+  background: var(--surface);
+  box-shadow: var(--shadow-pill);
+  color: var(--text-dark);
   font-size: 14px;
   font-weight: 650;
   display: inline-flex;
@@ -75,7 +68,7 @@ body main + footer {
   width: 14px;
   height: 14px;
   transform: rotate(90deg);
-  color: var(--muted-dark, #696972);
+  color: var(--muted-dark);
 }
 .account .dict-link,
 .profile-menu {
@@ -83,12 +76,12 @@ body main + footer {
   height: 38px;
   border: 0;
   border-radius: 50%;
-  background: var(--surface, white);
+  background: var(--surface);
   display: grid;
   place-items: center;
   padding: 0;
-  box-shadow: 0 1px 4px #17172309;
-  color: var(--text-dark, #151518);
+  box-shadow: var(--shadow-pill);
+  color: var(--text-dark);
 }
 .account .dict-link.active {
   display: none;
@@ -109,7 +102,7 @@ body:has(main.study) header {
 }
 body:has(main.study) {
   grid-template-rows: minmax(0, 1fr);
-  background: var(--surface, white);
+  background: var(--surface);
 }
 body:not(:has(main.study)) {
   padding-bottom: 0;
@@ -122,7 +115,7 @@ body:not(:has(main.study))::after {
   height: 22px;
   pointer-events: none;
   z-index: 20;
-  background: linear-gradient(to top, var(--canvas, #f5f5f9), transparent);
+  background: linear-gradient(to top, var(--canvas), transparent);
 }
 body:not(:has(main.study)) #nav {
   position: fixed;
@@ -137,13 +130,11 @@ body:not(:has(main.study)) #nav {
   gap: var(--nav-gap);
   border-radius: 38px;
   box-shadow:
-    0 10px 32px rgba(15, 23, 42, 0.14),
-    0 1px 2px rgba(15, 23, 42, 0.06),
-    inset 0 1px 0 var(--floating-ring, rgba(255, 255, 255, 0.92)),
-    inset 0 0 0 1px var(--floating-ring, rgba(255, 255, 255, 0.55));
+    var(--shadow-floating),
+    0 0 0 1px var(--floating-ring);
   backdrop-filter: blur(22px) saturate(180%);
   -webkit-backdrop-filter: blur(22px) saturate(180%);
-  background: var(--floating, rgba(255, 255, 255, 0.90));
+  background: var(--floating);
   border: none;
   z-index: 30;
 }
@@ -155,7 +146,7 @@ body #nav:has(.active)::before {
   inset: var(--nav-inset) auto var(--nav-inset) var(--nav-inset);
   width: calc((100% - 2 * var(--nav-inset) - 3 * var(--nav-gap)) / 4);
   border-radius: 32px;
-  background: var(--nav-highlight, rgba(0, 122, 255, 0.12));
+  background: var(--nav-highlight);
   transform: translateX(calc(var(--nav-index, 0) * (100% + var(--nav-gap))));
 }
 body #nav:has(.active:nth-child(2)) { --nav-index: 1; }
@@ -169,7 +160,7 @@ body #nav .navlink {
   height: 100%;
   flex-direction: column;
   gap: 3px;
-  color: var(--text-dark, #1c1c1f);
+  color: var(--text-dark);
   font-weight: 600;
   font-size: 11px;
   border-radius: 32px;
@@ -177,7 +168,7 @@ body #nav .navlink {
   padding: 0;
 }
 body #nav .active {
-  color: var(--accent-text, #007aff);
+  color: var(--accent-text);
 }
 body #nav .icon {
   width: 24px;
@@ -207,7 +198,7 @@ body #app:not(.study) {
 }
 #app .primary {
   background: var(--primary-fill);
-  color: white;
+  color: var(--text-on-accent);
 }
 #app .home-main,
 #app .dashboard,
@@ -222,11 +213,11 @@ body #app:not(.study) {
   border: 0;
   border-radius: 25px;
   background:
-    linear-gradient(18deg, #061326f5 0%, #0b1c36b8 42%, transparent 72%),
+    linear-gradient(18deg, var(--cover-hero-end) 0%, var(--cover-hero-mid) 42%, transparent 72%),
     url("@assets/coast.jpg") 84% center/cover;
   height: clamp(216px, 28svh, 318px);
   min-height: 0;
-  box-shadow: 0 8px 20px #29374a18;
+  box-shadow: var(--shadow-md);
 }
 #app .hero:before {
   display: none;
@@ -246,12 +237,12 @@ body #app:not(.study) {
   inset: 16px auto auto 16px;
 }
 #app .hero .tag {
-  color: #ffffffeb;
-  background: #0c1b3070;
+  color: var(--text-on-media);
+  background: var(--glass-chip);
   backdrop-filter: blur(12px);
   padding: 5px 10px;
   font-size: var(--font-size-caption);
-  border-radius: 20px;
+  border-radius: var(--radius-xl);
 }
 #app .hero .tag svg,
 #app .hero .hero-sub {
@@ -260,11 +251,11 @@ body #app:not(.study) {
 #app .hero h1 {
   font: 700 clamp(22px, 6.2vw, 30px)/1.3 system-ui;
   margin: 0 0 5px;
-  color: white;
+  color: var(--text-on-media);
   letter-spacing: 0;
   width: calc(100% - 68px);
   text-wrap: balance;
-  text-shadow: 0 1px 6px #1b1b1b44;
+  text-shadow: var(--shadow-text);
 }
 #app .hero h1.long {
   font-size: 21px;
@@ -275,17 +266,17 @@ body #app:not(.study) {
   flex-direction: column;
   gap: 11px;
   width: calc(100% - 68px);
-  color: #fff;
+  color: var(--text-on-media);
   margin: 0;
   font-size: 13px;
 }
 #app .hero .progressbar {
   height: 4px;
   width: 100%;
-  background: #ffffff60;
+  background: color-mix(in srgb, var(--text-on-media) 38%, transparent);
 }
 #app .hero .progressbar i {
-  background: white;
+  background: var(--text-on-media);
 }
 #app .hero .actions {
   display: contents;
@@ -299,8 +290,8 @@ body #app:not(.study) {
   width: 50px;
   height: 50px;
   border-radius: 50%;
-  background: white;
-  color: black;
+  background: var(--glass-light-chip);
+  color: var(--ink);
   min-width: 0;
   min-height: 0;
 }
@@ -313,9 +304,9 @@ body #app:not(.study) {
   bottom: auto;
   width: 36px;
   height: 36px;
-  background: #15213570;
+  background: var(--glass-chip);
   backdrop-filter: blur(16px);
-  color: white;
+  color: var(--text-on-media);
   font-size: 0;
   gap: 0;
 }

@@ -66,7 +66,7 @@
   padding: 11px 4px;
 }
 #app .study-bar .lesson-picker {
-  color: var(--text-dark, #161619);
+  color: var(--text-dark);
 }
 #app .story-head .read-switches {
   flex-wrap: nowrap;
@@ -86,7 +86,7 @@
   padding-top: 14px;
 }
 #app.study .narrow > .back {
-  color: var(--accent-text, #007aff);
+  color: var(--accent-text);
   margin-bottom: 10px;
   padding: 6px 0;
 }
@@ -99,12 +99,12 @@
 }
 #app.study .options button {
   border: 0;
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   min-height: 58px;
   font-size: 17px;
 }
 #app.study .options button:not(:disabled) {
-  background: var(--surface-raised, #f4f4f8);
+  background: var(--surface-raised);
 }
 #app.study .options button span:first-child {
   border-radius: 50%;
@@ -114,8 +114,8 @@
   margin: 18px 0;
 }
 #app.study .quiz-media {
-  border-radius: 16px;
-  background: var(--surface-raised, #f5f5f9);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
 }
 @media (max-width: 360px) {
   #app .story-head {
@@ -141,7 +141,7 @@ body:is([data-page="quiz"], [data-page="train"]) #app.study {
 #app .practice-bar .back {
   display: grid;
   place-items: center;
-  background: var(--surface-raised, #f3f3f7);
+  background: var(--surface-raised);
   color: var(--ink);
   border-radius: 50%;
   width: 40px;
@@ -169,13 +169,13 @@ body:is([data-page="quiz"], [data-page="train"]) #app.study {
 #app.study .practice-actions button {
   flex: 1;
   padding: 8px;
-  background: var(--accent-soft, #eef4ff);
-  color: var(--accent-text, #076cd6);
+  background: var(--accent-soft);
+  color: var(--accent-text);
 }
 #app.study .practice-actions button.primary {
   flex: 2;
   background: var(--primary-fill);
-  color: white;
+  color: var(--text-on-accent);
 }
 #app.study .narrow > .panel.drill {
   padding: clamp(4px, 5dvh, 42px) 4px 12px;
@@ -184,15 +184,15 @@ body:is([data-page="quiz"], [data-page="train"]) #app.study {
   font-size: 21px;
 }
 #app.study .drill-input {
-  background: var(--surface-raised, #f4f4f8);
+  background: var(--surface-raised);
   border: 0;
   padding: 14px;
   font-size: 20px;
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
 }
 #app.study .feedback {
   border: none;
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   padding: 14px;
 }
 @media (max-height: 490px) {
@@ -205,10 +205,10 @@ body:is([data-page="quiz"], [data-page="train"]) #app.study {
 }
 #app.study .drill-input:focus {
   outline: none;
-  box-shadow: inset 0 0 0 2px #78b5ff;
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
 #app .panel:has(> .word-card) {
-  --card-face: var(--surface, white);
+  --card-face: var(--surface);
   background: var(--card-face);
   overflow: clip;
 }
@@ -227,11 +227,11 @@ body:is([data-page="quiz"], [data-page="train"]) #app.study {
   height: 44px;
   min-height: 44px;
   padding: 0;
-  background: var(--surface-raised, #f2f2f7);
+  background: var(--surface-raised);
   border-radius: 50%;
 }
 #app .word-card .card-tools .round.on {
-  background: var(--accent-soft, #dcecff);
+  background: var(--accent-soft);
 }
 #app .word-card .usage [lang=ja] {
   line-break: strict;
@@ -242,12 +242,12 @@ body:is([data-page="quiz"], [data-page="train"]) #app.study {
   gap: 6px;
   justify-content: center;
   flex-wrap: wrap;
-  color: var(--text-dark, #555967);
+  color: var(--text-dark);
   font-size: 13px;
 }
 #app .word-card .skill-time span {
   padding: 3px 8px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: transparent;
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -259,10 +259,10 @@ body:is([data-page="quiz"], [data-page="train"]) #app.study {
   position: sticky;
   top: 0;
   z-index: 1;
-  background: var(--surface, white);
+  background: var(--surface);
 }
 #app .explain-nav .pattern-tabs {
-  background: var(--surface-raised, #f0f1f6);
+  background: var(--surface-raised);
   border-radius: 13px;
 }
 #app .explain-nav .pattern-tabs .btn {
@@ -288,7 +288,7 @@ body:is([data-page="quiz"], [data-page="train"]) #app.study {
 #app .grammar-desk .contrast {
   border-radius: 14px;
   padding: 14px;
-  color: var(--positive, #146454);
+  color: var(--positive);
 }
 #app .grammar-desk .example-deck article {
   padding: 17px 0;
@@ -315,8 +315,8 @@ body:is([data-page="quiz"], [data-page="train"]) #app.study {
 #app .scene-lines .dialogline .chat-avatar.guest-avatar {
   display: grid;
   place-items: center;
-  background: var(--accent-soft, #eaf2ff);
-  color: var(--accent-text, #2258ab);
+  background: var(--accent-soft);
+  color: var(--accent-text);
   font-size: 10.5px;
   line-height: 1.15;
   font-weight: 600;
@@ -333,8 +333,8 @@ body:is([data-page="quiz"], [data-page="train"]) #app.study {
   gap: var(--gap-md);
   padding: 12px 0;
   margin: 0;
-  background: var(--surface, white);
-  border-top: 1px solid var(--line-dark, #ececf1);
+  background: var(--surface);
+  border-top: 1px solid var(--line-dark);
 }
 #app :is(.section-next, .grammar-desk .story-next) [data-do^="section-"],
 #app .section-next [data-do="start-section"] {

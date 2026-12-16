@@ -1,8 +1,8 @@
 #app.study > .lesson-sheet {
-  --sheet-blue: var(--accent-text,#235ab9);
-  --sheet-note: var(--accent-soft,#eaf2ff);
-  --sheet-neutral: var(--surface-raised,#f4f6fa);
-  --sheet-line: var(--line-dark,#e6eaf1);
+  --sheet-blue: var(--accent-text);
+  --sheet-note: var(--accent-soft);
+  --sheet-neutral: var(--surface-raised);
+  --sheet-line: var(--border);
   max-width: 720px;
   min-height: 0;
   gap: 0;
@@ -39,14 +39,14 @@
 .rule-example small { color: var(--muted); font-size: 14px; line-height: 1.6; grid-column: 1/-1; }
 .lesson-sheet .source-note {
   padding: 14px 16px;
-  border-radius: 15px;
+  border-radius: var(--border-radius-action);
   background: var(--sheet-note);
   margin: 10px 0 14px;
 }
 .source-note h3 { color: var(--sheet-blue); font-size: 14px; margin-bottom: 10px; }
 .source-note .reading-line { margin: 4px 0; }
 .source-note .reading-line.is-bullet { padding-left: 1.15em; text-indent: -1.15em; margin-top: 7px; }
-.source-note .reading-line.is-note { margin-top: 10px; font-size: 14.5px; color: var(--subtle-text, var(--muted)); }
+.source-note .reading-line.is-note { margin-top: 10px; font-size: 14.5px; color: var(--text-secondary); }
 .lesson-sheet .sheet-count { color: var(--sheet-blue); font-weight: 600; margin: 20px 0 12px; }
 .sheet-ref summary { color: var(--sheet-blue); font-size: 14px; cursor: pointer; padding: 10px 0; }
 .sheet-choices { display: grid; gap: 10px; margin: 18px 0; }
@@ -65,10 +65,10 @@
 }
 .sheet-choices b { color: var(--muted); font-size: 14px; }
 .sheet-choices .choice[aria-pressed=true]:not(.correct):not(.incorrect) { background: var(--sheet-note); border-color: var(--sheet-blue); color: var(--sheet-blue); }
-.sheet-choices .choice.correct, .sheet-right { color: var(--positive,#09664a); }
-.sheet-choices .choice.correct { background: var(--positive-soft,#e3f7ee); border-color: color-mix(in srgb, var(--positive, #09664a) 38%, transparent); }
-.sheet-choices .choice.incorrect, .sheet-wrong { color: var(--negative,#a52b19); }
-.sheet-choices .choice.incorrect { background: var(--negative-soft,#fcece8); border-color: currentColor; }
+.sheet-choices .choice.correct, .sheet-right { color: var(--positive); }
+.sheet-choices .choice.correct { background: var(--positive-soft); border-color: color-mix(in srgb, var(--positive) 38%, transparent); }
+.sheet-choices .choice.incorrect, .sheet-wrong { color: var(--negative); }
+.sheet-choices .choice.incorrect { background: var(--negative-soft); border-color: currentColor; }
 .sheet-choices.is-answered .choice.is-dimmed { padding: 8px 14px; opacity: 0.5; font-size: 14px; }
 .choice svg { margin-left: auto; flex-shrink: 0; }
 .turn-prompt, .turn-gap {
@@ -103,8 +103,8 @@
   z-index: 0;
   inset: var(--slider-pad) auto var(--slider-pad) var(--slider-pad);
   border-radius: 11px;
-  background: var(--surface, white);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08), 0 0 0 0.5px rgba(0, 0, 0, 0.03);
+  background: var(--surface);
+  box-shadow: var(--shadow-pill);
 }
 .rule-slider button {
   position: relative;
@@ -123,8 +123,8 @@
 }
 .rule-slider button[aria-pressed=true] {
   color: var(--sheet-blue);
-  background: var(--surface, white);
-  box-shadow: 0 1px 3px #1b34551c;
+  background: var(--surface);
+  box-shadow: var(--shadow-pill);
 }
 .rule-slider[data-slider] button[aria-pressed=true] {
   background: transparent;
@@ -138,14 +138,14 @@
 .rule-examples .rule-example { background: none; padding: 12px 3px; border-radius: 0; }
 .rule-examples .rule-example + .rule-example { border-top: 1px solid var(--sheet-line); }
 .lesson-sheet .rule-note {
-  color: var(--positive,#006955);
+  color: var(--positive);
   padding: 11px 14px;
   border-radius: 13px;
   background: var(--sheet-neutral);
   margin-top: 4px;
 }
 .lesson-sheet .rule-note-list {
-  color: var(--text-dark, #1c1c21);
+  color: var(--text-primary);
   background: var(--sheet-neutral);
   border-radius: 13px;
   padding: 2px 14px;
@@ -162,12 +162,12 @@
 }
 .turn-schedule {
   padding: 12px 14px 8px;
-  background: var(--accent-soft, #eaf2ff);
+  background: var(--accent-soft);
   border-radius: 14px;
   margin-bottom: 14px;
   text-align: left;
 }
-.turn-schedule h3 { font-size: 14px; color: var(--accent-text, #235ab9); margin: 0 0 6px; }
+.turn-schedule h3 { font-size: 14px; color: var(--accent-text); margin: 0 0 6px; }
 .turn-schedule > div[lang="ja"] {
   display: grid;
   grid-template-columns: 3.3em 3em 1fr;
@@ -180,7 +180,7 @@
 #app .word-card .extension-label {
   display: block;
   margin-top: 18px;
-  color: var(--accent-text,#245abb);
+  color: var(--accent-text);
   font-size: 14px;
   font-weight: 600;
 }
@@ -193,7 +193,7 @@
 }
 #app .word-card .extension-example p {
   margin-top: 12px;
-  color: var(--text-dark,#263a54);
+  color: var(--text-primary);
   text-align: center;
 }
 #app .word-card.extension-card .big { padding-inline: 0; font-size: clamp(25px, 9.2vw, 45px); }
@@ -236,7 +236,7 @@
   .lesson-sheet .sheet-reference .sheet-sources { display: block; }
   .lesson-sheet .sheet-body > :is(.sheet-reference,.sheet-task,.turn-context,.source-note),
   .lesson-sheet .rule-main, .lesson-sheet .rule-examples {
-    background: var(--surface, white);
+    background: var(--surface);
     border: 1px solid var(--sheet-line);
     border-radius: 18px;
     min-width: 0;
@@ -264,7 +264,7 @@
     border-bottom: 1px solid var(--sheet-line);
     padding-bottom: 12px;
   }
-  .lesson-sheet .rule-note { margin: 0; padding: 16px 20px; background: var(--surface,white); border: 1px solid var(--sheet-line); }
+  .lesson-sheet .rule-note { margin: 0; padding: 16px 20px; background: var(--surface); border: 1px solid var(--sheet-line); }
   .lesson-sheet .rule-source { margin-top: 18px; }
   .lesson-sheet .rule-example { padding-block: 16px; }
   .lesson-sheet .sheet-body > .source-note { background: var(--sheet-note); border: 0; }
@@ -309,7 +309,7 @@
 .lesson-sheet .turn-prompt strong { font-size: 13px; color: var(--sheet-blue); }
 .lesson-sheet .turn-avatar { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; }
 .lesson-sheet .turn-mission { margin-top: 12px; font-size: 15px; line-height: 1.65; }
-.lesson-sheet .turn-hint { margin: 14px 0 0; font-size: 14px; color: var(--subtle-text, var(--muted)); }
+.lesson-sheet .turn-hint { margin: 14px 0 0; font-size: 14px; color: var(--text-secondary); }
 .lesson-sheet .theme-backlink { margin: 2px 0 10px; }
 .lesson-sheet .reading-gloss { font-size: 13px; color: var(--muted); margin: 8px 2px 0; line-height: 1.6; }
 .lesson-sheet .reading-summary {
@@ -327,8 +327,8 @@
   padding: 14px 16px;
   border-radius: 14px;
 }
-.lesson-sheet .speak-feedback.is-right { background: var(--positive-soft, #e3f7ee); }
-.lesson-sheet .speak-feedback.is-wrong { background: var(--negative-soft, #fcece8); }
+.lesson-sheet .speak-feedback.is-right { background: var(--positive-soft); }
+.lesson-sheet .speak-feedback.is-wrong { background: var(--negative-soft); }
 .lesson-sheet .speak-feedback .turn-prompt { background: transparent; padding: 6px 0; margin: 4px 0 8px; border-radius: 0; }
 .lesson-sheet .speak-drill { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--sheet-line); }
 .lesson-sheet .speak-drill summary { color: var(--sheet-blue); font-size: 14px; cursor: pointer; font-weight: 600; }

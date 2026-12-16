@@ -13,13 +13,13 @@ const innerHtml = sources()
 <style scoped lang="scss">
 .resources {
   :deep(a) {
-    color: var(--accent-text, #335e9b);
+    color: var(--accent-text);
     overflow-wrap: anywhere;
   }
 
   :deep(p) {
     margin: 12px 0;
-    color: var(--subtle-text, #50627a);
+    color: var(--subtle-text);
   }
 }
 </style>

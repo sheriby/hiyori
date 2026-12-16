@@ -1,0 +1,268 @@
+// Single source of truth for Hiyori's UI design tokens (Light + Dark).
+// All concrete color, shadow, surface, border, typography, spacing, radius,
+// z-index, and motion values live here (and platform-specific light overrides
+// in _mobile-tokens.scss). Feature/component stylesheets must consume var(--*)
+// without inline hardcoded hex fallbacks.
+
+:root {
+  color-scheme: light;
+
+  /* ── 1. Typography ─────────────────────────────────────────── */
+  --sans:
+    "DM Sans", -apple-system, BlinkMacSystemFont, "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+
+  --font-size-caption: 12px;
+  --font-size-sm: 13px;
+  --font-size-control: 14px;
+  --font-size-md: 15px;
+  --font-size-body: 16px;
+  --font-size-heading: 18px;
+  --font-size-title: 22px;
+
+  /* ── 2. Spacing Scale ──────────────────────────────────────── */
+  --gap-xs: 4px;
+  --gap-sm: 8px;
+  --gap-md: 12px;
+  --gap-lg: 16px;
+  --gap-xl: 20px;
+  --gap-2xl: 24px;
+
+  /* ── 3. Radius Scale ───────────────────────────────────────── */
+  --radius-2xs: 4px;
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-pill: 24px;
+  --radius-full: 999px;
+
+  --border-radius-control: var(--radius-md);
+  --border-radius-action: 15px;
+  --border-radius-card: 21px;
+  --border-radius-pill: var(--radius-pill);
+
+  /* ── 4. Z-Index & Motion ───────────────────────────────────── */
+  --z-sticky: 10;
+  --z-header: 20;
+  --z-floating: 30;
+  --z-sheet: 40;
+  --z-toast: 60;
+
+  --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 140ms;
+  --dur-base: 220ms;
+  --dur-slow: 320ms;
+
+  /* ── 5. Surfaces & Glass (Light) ───────────────────────────── */
+  --canvas: #f8fafc;
+  --canvas-study: #f4f7fb;
+  --surface: #ffffff;
+  --surface-raised: #f3f6fb;
+  --surface-subtle: #f7f9fd;
+  --surface-hover: #ebf1fa;
+  --surface-muted: #eef2f7;
+  --surface-overlay: rgba(255, 255, 255, 0.88);
+  --bar-glass: rgba(255, 255, 255, 0.84);
+  --floating: rgba(255, 255, 255, 0.9);
+  --floating-ring: rgba(25, 46, 70, 0.08);
+  --backdrop: rgba(7, 19, 37, 0.4);
+  --scrim: rgba(15, 29, 52, 0.32);
+  --nav-highlight: rgba(49, 107, 219, 0.1);
+  --cover-start: #f6fafff5;
+  --cover-mid: #f4faffc4;
+  --cover-end: rgba(246, 250, 255, 0);
+  --cover-hero-start: rgba(13, 25, 48, 0.08);
+  --cover-hero-mid: rgba(13, 25, 48, 0.42);
+  --cover-hero-end: rgba(13, 25, 48, 0.78);
+  --glass-chip: rgba(16, 30, 52, 0.46);
+  --glass-chip-border: rgba(255, 255, 255, 0.24);
+  --glass-light-chip: rgba(255, 255, 255, 0.92);
+
+  /* ── 6. Borders & Dividers (Light) ─────────────────────────── */
+  --border: #e1e8ef;
+  --border-strong: #c8d7ea;
+  --border-subtle: #edf1f5;
+  --border-accent: #c9dcf7;
+  --disclosure: #bdbdc4;
+
+  /* ── 7. Text Hierarchy (Light) ─────────────────────────────── */
+  --text-primary: #192e46;
+  --text-secondary: #446083;
+  --text-muted: #65758a;
+  --text-dim: #76879c;
+  --text-on-accent: #ffffff;
+  --text-on-media: #ffffff;
+  --text-on-media-muted: rgba(255, 255, 255, 0.84);
+  --ruby-color: #5b7391;
+
+  /* ── 8. Brand & Semantic Status (Light) ────────────────────── */
+  --primary-fill: #316bdb;
+  --primary-hover: #235aba;
+  --accent: #316bdb;
+  --accent-strong: #235ab9;
+  --accent-soft: #eaf2ff;
+  --accent-tint: #dceaff;
+
+  --positive: #167967;
+  --positive-soft: #e6f7f2;
+  --positive-border: #b7e4d8;
+
+  --negative: #a5372b;
+  --negative-soft: #fcece8;
+  --negative-border: #f2c4ba;
+
+  --warm: #b56816;
+  --warm-soft: #fff2dc;
+  --warm-border: #f0d7ac;
+
+  --purple: #7852b5;
+  --purple-soft: #f1ecfc;
+  --purple-border: #d9cbf5;
+
+  --gold: #d99b18;
+  --gold-soft: #fff6dc;
+
+  /* ── 9. Syntax Breakdown Roles (Light) ─────────────────────── */
+  --role-topic: var(--accent);
+  --role-obj: var(--positive);
+  --role-mod: #5856d6;
+  --role-pred: #d97706;
+  --role-interj: var(--text-muted);
+
+  /* ── 10. Keyboard / Romaji Pad (Light) ─────────────────────── */
+  --key-face: #ffffff;
+  --key-bed: #e1e4ea;
+  --key-modifier: #d1d6e0;
+  --key-active: #dce6f6;
+
+  /* ── 11. Elevation / Shadows (Light) ───────────────────────── */
+  --shadow-xs: 0 1px 2px rgba(20, 38, 64, 0.05);
+  --shadow-sm: 0 2px 8px rgba(20, 38, 64, 0.06);
+  --shadow-md: 0 6px 20px rgba(20, 38, 64, 0.08);
+  --shadow-lg: 0 14px 36px rgba(15, 32, 58, 0.14);
+  --shadow-card: 0 4px 16px rgba(25, 46, 70, 0.06);
+  --shadow-floating: 0 6px 24px rgba(20, 38, 64, 0.12);
+  --shadow-dialog: 0 20px 50px rgba(11, 24, 44, 0.22);
+  --shadow-focus: 0 0 0 3px rgba(49, 107, 219, 0.18);
+  --shadow-accent: 0 6px 18px rgba(49, 107, 219, 0.24);
+  --shadow-pill: 0 1px 4px rgba(23, 23, 35, 0.06);
+  --shadow-text: 0 1px 3px rgba(10, 20, 36, 0.36);
+
+  /* ── 12. Canonical Semantic Aliases ────────────────────────── */
+  --bg: var(--canvas);
+  --panel: var(--surface);
+  --line: var(--border);
+  --line-dark: var(--border);
+  --ink: var(--text-primary);
+  --text-dark: var(--text-primary);
+  --subtle-text: var(--text-secondary);
+  --muted: var(--text-muted);
+  --muted-dark: var(--text-muted);
+  --dim: var(--text-dim);
+  --blue: var(--accent);
+  --accent-text: var(--accent);
+  --soft: var(--accent-soft);
+  --sheet-blue: var(--primary-fill);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* ── Surfaces & Glass (Dark) ───────────────────────────────── */
+  --canvas: #0b0b0d;
+  --canvas-study: #111113;
+  --surface: #1c1c1e;
+  --surface-raised: #2c2c2e;
+  --surface-subtle: #232326;
+  --surface-hover: #353539;
+  --surface-muted: #262629;
+  --surface-overlay: rgba(28, 28, 30, 0.9);
+  --bar-glass: rgba(11, 11, 13, 0.82);
+  --floating: rgba(28, 28, 32, 0.9);
+  --floating-ring: rgba(255, 255, 255, 0.16);
+  --backdrop: rgba(0, 0, 0, 0.62);
+  --scrim: rgba(0, 0, 0, 0.56);
+  --nav-highlight: rgba(255, 255, 255, 0.08);
+  --cover-start: #101c32f5;
+  --cover-mid: #101c32ce;
+  --cover-end: rgba(16, 28, 50, 0);
+  --cover-hero-start: rgba(8, 14, 26, 0.18);
+  --cover-hero-mid: rgba(8, 14, 26, 0.52);
+  --cover-hero-end: rgba(8, 14, 26, 0.86);
+  --glass-chip: rgba(12, 18, 30, 0.64);
+  --glass-chip-border: rgba(255, 255, 255, 0.2);
+  --glass-light-chip: rgba(34, 34, 38, 0.92);
+
+  /* ── Borders & Dividers (Dark) ─────────────────────────────── */
+  --border: #38383a;
+  --border-strong: #4a4a4e;
+  --border-subtle: #2a2a2d;
+  --border-accent: #2c4a72;
+  --disclosure: #838387;
+
+  /* ── Text Hierarchy (Dark) ─────────────────────────────────── */
+  --text-primary: #f5f5f7;
+  --text-secondary: #d6d6dc;
+  --text-muted: #b6b6bc;
+  --text-dim: #98989f;
+  --text-on-accent: #ffffff;
+  --text-on-media: #ffffff;
+  --text-on-media-muted: rgba(255, 255, 255, 0.82);
+  --ruby-color: #a4ceff;
+
+  /* ── Brand & Semantic Status (Dark) ────────────────────────── */
+  --primary-fill: #316bdb;
+  --primary-hover: #285fc9;
+  --accent: #72b8ff;
+  --accent-strong: #93caff;
+  --accent-soft: #192f49;
+  --accent-tint: #203c5e;
+
+  --positive: #6adabd;
+  --positive-soft: #173c36;
+  --positive-border: #255c52;
+
+  --negative: #ffaca9;
+  --negative-soft: #48262f;
+  --negative-border: #6e3946;
+
+  --warm: #ffc678;
+  --warm-soft: #413121;
+  --warm-border: #634a31;
+
+  --purple: #c3a8ff;
+  --purple-soft: #362d50;
+  --purple-border: #514478;
+
+  --gold: #f5c24c;
+  --gold-soft: #3c311b;
+
+  /* ── Syntax Breakdown Roles (Dark) ─────────────────────────── */
+  --role-topic: var(--accent);
+  --role-obj: var(--positive);
+  --role-mod: #a78bfa;
+  --role-pred: #fbbf24;
+  --role-interj: var(--text-muted);
+
+  /* ── Keyboard / Romaji Pad (Dark) ──────────────────────────── */
+  --key-face: #414957;
+  --key-bed: #171a21;
+  --key-modifier: #323846;
+  --key-active: #526b90;
+
+  /* ── Elevation / Shadows (Dark) ────────────────────────────── */
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.34);
+  --shadow-md: 0 6px 24px rgba(0, 0, 0, 0.42);
+  --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.56);
+  --shadow-card: 0 4px 18px rgba(0, 0, 0, 0.36);
+  --shadow-floating: 0 6px 24px rgba(0, 0, 0, 0.36);
+  --shadow-dialog: 0 24px 56px rgba(0, 0, 0, 0.64);
+  --shadow-focus: 0 0 0 3px rgba(114, 184, 255, 0.28);
+  --shadow-accent: 0 6px 18px rgba(0, 0, 0, 0.42);
+  --shadow-pill: 0 1px 4px rgba(0, 0, 0, 0.3);
+  --shadow-text: 0 1px 4px rgba(0, 0, 0, 0.52);
+}

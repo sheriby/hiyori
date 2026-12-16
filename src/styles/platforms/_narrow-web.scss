@@ -20,8 +20,8 @@
     inset: auto 0 0;
     display: flex;
     height: 62px;
-    border-top: 1px solid var(--line-dark, #e6edf8);
-    background: var(--surface, white);
+    border-top: 1px solid var(--border);
+    background: var(--surface);
     padding: 5px 12px;
     gap: 6px;
   }
@@ -45,7 +45,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .dashboard .hero-copy {
-    background: linear-gradient(90deg, var(--cover-mid, #f4faffbf), transparent);
+    background: linear-gradient(90deg, var(--cover-mid), transparent);
   }
   .dashboard h1 {
     font-size: clamp(25px, 7.4vw, 34px);
@@ -136,7 +136,7 @@
     inset: 0 0 60px;
     z-index: 3;
     overflow: auto;
-    box-shadow: 0 8px 22px #23335424;
+    box-shadow: var(--shadow-floating);
   }
   .reader-tools .touch-gloss {
     display: inline-flex;
@@ -155,12 +155,12 @@
     margin: 10px 0;
     border: none;
     border-radius: 14px;
-    background: var(--surface-raised, #f3f7fc);
+    background: var(--surface-raised);
     width: 94%;
   }
   .scene-lines .dialogline.turn-1 {
     margin-left: auto;
-    background: var(--positive-soft, #eef9f6);
+    background: var(--positive-soft);
   }
   .scene-lines .dialogline .speaker {
     justify-self: start;
@@ -184,7 +184,7 @@
     width: 100%;
     inset: auto 0 0;
     height: 80dvh;
-    border-radius: 20px 20px 0 0;
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
   }
 }
 
@@ -208,11 +208,11 @@
   margin: 0;
   padding: 0;
   border: none;
-  border-radius: 20px 20px 0 0;
-  border-top: 1px solid var(--line-dark, #eee);
-  box-shadow: 0 -6px 24px #10111b14;
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  border-top: 1px solid var(--border);
+  box-shadow: var(--shadow-floating);
   box-sizing: border-box;
-  background: var(--surface, white);
+  background: var(--surface);
   color: inherit;
   overflow: hidden;
 }
@@ -243,8 +243,8 @@
   transform: translateX(-50%);
   width: 36px;
   height: 4px;
-  border-radius: 4px;
-  background: var(--line-dark, #d6dbe4);
+  border-radius: var(--radius-2xs);
+  background: var(--border-strong);
 }
 .gloss-sheet .gloss-dismiss {
   display: grid;
@@ -254,8 +254,8 @@
   padding: 0;
   line-height: 0;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--ink, #171719) 8%, transparent);
-  color: var(--muted-dark, #64646a);
+  background: color-mix(in srgb, var(--text-primary) 8%, transparent);
+  color: var(--text-muted);
   flex-shrink: 0;
 }
 .gloss-sheet .gloss-dismiss .icon {

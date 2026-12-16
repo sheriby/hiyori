@@ -10,7 +10,7 @@
 .topic-quad-card .quad-head {
   font-size: 15px;
   font-weight: 700;
-  color: var(--ink, #1d2b40);
+  color: var(--text-primary);
 }
 .topic-quad-card .quad-grid {
   display: grid;
@@ -19,13 +19,13 @@
 }
 .topic-quad-card .quad-cell {
   padding: 10px 12px;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--sheet-neutral);
   display: grid;
   gap: 3px;
 }
 .topic-quad-card .quad-label { font-size: 11.5px; color: var(--muted); font-weight: 600; }
-.topic-quad-card .quad-plain { font-size: 15.5px; font-weight: 700; color: var(--ink, #1d2b40); line-height: 1.4; }
+.topic-quad-card .quad-plain { font-size: 15.5px; font-weight: 700; color: var(--text-primary); line-height: 1.4; }
 .topic-quad-card .quad-polite { font-size: 12.5px; color: var(--sheet-blue); line-height: 1.4; }
 
 /* Natural tappable greeting rows — zero robotic field labels */
@@ -54,7 +54,7 @@
 .topic-greet-row .greet-jp {
   font-size: 16.5px;
   font-weight: 700;
-  color: var(--ink, #1d2b40);
+  color: var(--text-primary);
 }
 .topic-greet-row .greet-read {
   font-size: 12.5px;
@@ -62,7 +62,7 @@
   color: var(--sheet-blue);
   background: var(--sheet-note);
   padding: 1px 8px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
 }
 .topic-greet-row .greet-zh {
   margin-left: auto;
@@ -97,7 +97,7 @@
   border-radius: 10px;
   background: var(--sheet-neutral);
   border: 1px solid var(--sheet-line);
-  color: var(--ink, #1d2b40);
+  color: var(--text-primary);
   font-size: 14px;
   font-weight: 600;
   line-height: 1.35;
@@ -160,7 +160,7 @@
   background: var(--sheet-neutral);
   font-size: 13px;
   line-height: 1.55;
-  color: var(--subtle-text, var(--muted));
+  color: var(--text-secondary);
 }
 
 /* Unified stacked learning rows for 3-4 column explanatory tables (crisp on both mobile & desktop) */
@@ -188,7 +188,7 @@
 .topic-sheet .topic-prose-wrap td:first-child {
   font-size: 16px;
   font-weight: 700;
-  color: var(--ink, #1d2b40);
+  color: var(--text-primary);
 }
 .topic-sheet .topic-prose-wrap td:nth-child(2).is-pill {
   font-size: 13px;
@@ -227,24 +227,24 @@
   align-items: center;
   gap: 6px;
   font-size: 14.5px;
-  color: var(--ink, #1d2b40);
+  color: var(--text-primary);
 }
 .topic-sheet .topic-prose-wrap td:nth-child(n + 3) {
   flex: 1 0 100%;
   font-size: 14.5px;
   line-height: 1.65;
-  color: var(--subtle-text, #4d5c72);
+  color: var(--text-secondary);
 }
 .topic-sheet .topic-prose-wrap td[data-label]::before {
   content: attr(data-label);
   display: inline-block;
   margin-right: 6px;
   padding: 2px 7px;
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   font-size: 11.5px;
   font-weight: 600;
   background: var(--sheet-neutral);
-  color: var(--subtle-text, var(--muted));
+  color: var(--text-secondary);
 }
 
 /* Wide 5+ column comparative matrices */
@@ -303,7 +303,7 @@
   .topic-sheet .topic-page-body,
   .topic-sheet .topic-clips,
   .topic-sheet .topic-quiz {
-    background: var(--surface, white);
+    background: var(--surface);
     border: 1px solid var(--sheet-line);
     border-radius: 18px;
     padding: var(--sheet-pad);
@@ -324,7 +324,7 @@
   }
   .topic-sheet .topic-clips h3 {
     font-size: 16px;
-    color: var(--ink, #1d2b40);
+    color: var(--text-primary);
     padding-bottom: 12px;
     margin-bottom: 4px;
     border-bottom: 1px solid var(--sheet-line);
@@ -346,10 +346,10 @@
   overflow: hidden;
   padding: 9px 12px;
   margin: 0 0 8px;
-  border-radius: 12px;
-  background: var(--surface-raised, #f4f6fa);
-  border: 1px solid var(--line-dark, #e8edf5);
-  color: var(--subtle-text, #42526e);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
   text-decoration: none;
   font-size: 13px;
   font-weight: 560;
@@ -371,6 +371,6 @@
   line-height: 1.4;
   white-space: normal;
 }
-.unitgroup .unit-topic > span:first-child svg { color: var(--accent-text, #235ab9); width: 15px; height: 15px; flex-shrink: 0; }
-.unitgroup .unit-topic small { font-weight: 500; color: var(--accent-text, #235ab9); white-space: nowrap; flex-shrink: 0; opacity: 0.85; }
+.unitgroup .unit-topic > span:first-child svg { color: var(--accent-text); width: 15px; height: 15px; flex-shrink: 0; }
+.unitgroup .unit-topic small { font-weight: 500; color: var(--accent-text); white-space: nowrap; flex-shrink: 0; opacity: 0.85; }
 .unitgroup .unit-topic svg { flex-shrink: 0; }

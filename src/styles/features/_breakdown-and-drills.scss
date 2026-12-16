@@ -5,7 +5,7 @@
   cursor: pointer;
 }
 .scene-lines .dialogline.selected {
-  background: var(--surface-raised, #f1f6ff);
+  background: var(--surface-raised);
   border-radius: 10px;
 }
 @media (hover: hover) {
@@ -32,15 +32,15 @@
   display: inline-flex;
   align-items: center;
   font-size: 13px;
-  color: var(--accent-text, #007aff);
+  color: var(--accent-text);
   margin-left: 2px;
 }
 .detail-close-icon {
   display: none;
 }
 .focus-note {
-  background: var(--positive-soft, #edf8f5);
-  color: var(--positive, #226454);
+  background: var(--positive-soft);
+  color: var(--positive);
   font-size: var(--font-size-control);
   padding: 10px 12px;
   border-radius: var(--border-radius-control);
@@ -52,7 +52,7 @@
 }
 .skill-time {
   display: block;
-  color: var(--muted-dark, #647a93);
+  color: var(--text-muted);
   font-size: var(--font-size-caption);
   margin-top: 9px;
 }
@@ -66,14 +66,14 @@
 }
 .drill p {
   font-size: 15px;
-  color: var(--subtle-text, #506986);
+  color: var(--text-secondary);
 }
 .drill-input {
-  background: var(--surface-raised, #f7faff);
+  background: var(--surface-raised);
   color: var(--ink);
   padding: 14px 22px;
   font-size: 22px;
-  border: 1px solid var(--line-dark, #dce6f6);
+  border: 1px solid var(--border);
   border-radius: 14px;
   text-align: center;
   margin: 20px auto;
@@ -81,7 +81,7 @@
   display: block;
 }
 .drill-input:focus {
-  outline: 2px solid #accbff;
+  outline: 2px solid color-mix(in srgb, var(--accent) 50%, transparent);
 }
 .tiles {
   display: flex;
@@ -94,18 +94,18 @@
 }
 .tiles button {
   font-size: 17px;
-  background: var(--accent-soft, #eaf2ff);
-  color: var(--accent-text, #2359aa);
+  background: var(--accent-soft);
+  color: var(--accent-text);
   border-radius: 10px;
   padding: 7px 13px;
 }
 .tiles.placed {
-  border: 1px dashed var(--line-dark, #c8d9ed);
+  border: 1px dashed var(--border);
   border-radius: var(--border-radius-control);
 }
 .tiles.placed button {
-  background: var(--positive-soft, #e1f5ef);
-  color: var(--positive, #117663);
+  background: var(--positive-soft);
+  color: var(--positive);
 }
 .drill-result {
   margin: 10px auto 20px;
@@ -118,12 +118,12 @@
   border-radius: var(--border-radius-action);
 }
 [data-correct="true"] {
-  color: var(--positive, #126348);
-  background: var(--positive-soft, #e6f7ef);
+  color: var(--positive);
+  background: var(--positive-soft);
 }
 [data-correct="false"] {
-  color: var(--negative, #963e29);
-  background: var(--negative-soft, #fff1ec);
+  color: var(--negative);
+  background: var(--negative-soft);
 }
 [data-correct] > p {
   color: inherit;
@@ -140,7 +140,7 @@
   padding-left: 38px;
 }
 .spoken-pair small {
-  color: var(--muted-dark, #67819e);
+  color: var(--text-muted);
 }
 .spoken-pair p[lang] {
   font-size: 20px;

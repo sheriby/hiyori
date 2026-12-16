@@ -29,20 +29,20 @@
   padding: 10px 16px;
   border-radius: 14px;
   border: 1px solid var(--line);
-  background: var(--surface-raised, #f8fafc);
+  background: var(--surface-raised);
   color: var(--muted);
 }
 .voice-roles button[aria-pressed="true"] {
-  background: var(--accent-soft, #edf5ff);
-  color: var(--accent-text, #2155b1);
-  border-color: #88b0f7;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  border-color: var(--border-accent);
 }
 .voice-roles button[aria-pressed="true"] small:before {
   content: "";
   display: inline-block;
   width: 7px;
   height: 7px;
-  background: #316bdb;
+  background: var(--accent);
   border-radius: 50%;
   margin-right: 6px;
 }
@@ -78,7 +78,7 @@
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: var(--line-dark, #cad8ec) transparent;
+  scrollbar-color: var(--line-dark) transparent;
   padding: 3px 8px 3px 3px;
 }
 .voice-grid {
@@ -97,7 +97,7 @@
   border: 1px solid var(--line);
 }
 .voice-grid section:has(.playing) {
-  border-color: #a3c2fa;
+  border-color: var(--border-accent);
 }
 .voice-grid section > div:first-child {
   justify-content: space-between;
@@ -110,19 +110,19 @@
   padding: 4px 8px;
 }
 .voice-grid [data-use]:disabled {
-  background: var(--positive-soft, #e3f7f2);
-  border-radius: 8px;
-  color: var(--positive, #067761);
+  background: var(--positive-soft);
+  border-radius: var(--radius-sm);
+  color: var(--positive);
   opacity: 1;
 }
 .voice-tones {
   flex-wrap: wrap;
 }
 .voice-tones button {
-  color: var(--subtle-text, #526884);
+  color: var(--subtle-text);
   font-size: 13px;
-  background: var(--surface-raised, #f4f7fb);
-  border-radius: 20px;
+  background: var(--surface-raised);
+  border-radius: var(--radius-xl);
   padding: 6px 11px;
   gap: 5px;
 }
@@ -139,12 +139,12 @@
 }
 .voice-tones button:hover,
 .voice-tones button.chosen {
-  background: var(--accent-soft, #eaf3ff);
-  color: var(--accent-text, #235cbf);
+  background: var(--accent-soft);
+  color: var(--accent-text);
 }
 .voice-tones button.playing {
-  color: white;
-  background: var(--primary-fill, var(--blue));
+  color: var(--text-on-accent);
+  background: var(--primary-fill);
 }
 #voice-form .voice-actions {
   padding-top: 12px;

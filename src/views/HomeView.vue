@@ -502,39 +502,39 @@ const weakItems = computed(() => {
   gap: var(--gap-xs);
 
   [aria-current] {
-    outline: 1.5px solid #598bde;
+    outline: 1.5px solid var(--accent);
     outline-offset: 0;
   }
 
   [data-heat]:hover {
-    outline: 2px solid #6da5ff;
+    outline: 2px solid var(--accent-strong);
   }
 }
 
 .heatmap i,
 .heat-key i {
   aspect-ratio: 1;
-  border-radius: 4px;
+  border-radius: var(--radius-2xs);
 }
 
 [data-heat="0"] {
-  background: var(--surface-raised, #edf2f8);
+  background: var(--surface-raised);
 }
 
 [data-heat="1"] {
-  background: var(--accent-soft, #c8e1ff);
+  background: var(--accent-soft);
 }
 
 [data-heat="2"] {
-  background: #91bfff;
+  background: color-mix(in srgb, var(--accent) 45%, var(--surface));
 }
 
 [data-heat="3"] {
-  background: #5893f8;
+  background: color-mix(in srgb, var(--accent) 72%, var(--surface));
 }
 
 [data-heat="4"] {
-  background: #3167d8;
+  background: var(--accent);
 }
 
 .heat-key {
@@ -585,7 +585,7 @@ const weakItems = computed(() => {
   display: flex;
   height: 9px;
   border-radius: 10px;
-  background: var(--surface-raised, #edf2f8);
+  background: var(--surface-raised);
   overflow: hidden;
 }
 
@@ -606,17 +606,17 @@ const weakItems = computed(() => {
 
 .stage-meter i:first-child,
 .meter-key span:first-child:before {
-  background: #3b74df;
+  background: var(--accent);
 }
 
 .stage-meter i:nth-child(2),
 .meter-key span:nth-child(2):before {
-  background: #53c4af;
+  background: var(--positive);
 }
 
 .stage-meter i:last-child,
 .meter-key span:last-child:before {
-  background: var(--accent-soft, #b9d6fc);
+  background: var(--accent-soft);
 }
 
 .home-weak {
@@ -629,13 +629,13 @@ const weakItems = computed(() => {
 }
 
 .weak-link {
-  background: var(--surface-raised, #f5f8fc);
+  background: var(--surface-raised);
   gap: 10px;
   padding: 7px 12px;
   border-radius: 10px;
 
   &:hover {
-    background: var(--accent-soft, #eaf2ff);
+    background: var(--accent-soft);
   }
 
   small {

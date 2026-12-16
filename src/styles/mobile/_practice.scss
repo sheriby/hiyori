@@ -1,10 +1,10 @@
 #app.study .options .option.good {
-  background: var(--positive-soft, #e6f7ef);
-  color: var(--positive, #126348);
+  background: var(--positive-soft);
+  color: var(--positive);
 }
 #app.study .options .option.bad {
-  background: var(--negative-soft, #fff1ec);
-  color: var(--negative, #963e29);
+  background: var(--negative-soft);
+  color: var(--negative);
 }
 #app .option:is(.good,.bad) b {
   background: transparent;
@@ -21,7 +21,7 @@
 }
 #app .drill-result {
   padding: 15px;
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   text-align: left;
   font-size: 17px;
   overflow-wrap: anywhere;
@@ -36,8 +36,8 @@
 }
 #app .drill .placed {
   min-height: 74px;
-  background: var(--surface-raised, #f6f7fa);
-  border: 1px dashed var(--line-dark, #c7d2e2);
+  background: var(--surface-raised);
+  border: 1px dashed var(--line-dark);
   border-radius: 18px;
 }
 #app .tiles button {
@@ -46,13 +46,13 @@
   border-radius: 13px;
 }
 #app .tiles.placed button {
-  background: var(--surface, #fff);
-  color: var(--accent-text, #155db4);
-  box-shadow: 0 1px 4px #182f5620;
+  background: var(--surface);
+  color: var(--accent-text);
+  box-shadow: var(--shadow-pill);
 }
 #app .dictate form { align-items: center; }
 #app .dictate input {
-  background: var(--surface-raised, #f4f4f8);
+  background: var(--surface-raised);
   padding: 12px;
   border-radius: 14px;
   height: 48px;
@@ -60,11 +60,11 @@
 }
 #app .dictate input:focus {
   outline: none;
-  box-shadow: inset 0 0 0 2px #78b5ff;
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
 #app .dictate .btn {
   background: var(--primary-fill);
-  color: white;
+  color: var(--text-on-accent);
   height: 46px;
 }
 #app.study .narrow > .panel.session-result {
@@ -76,7 +76,7 @@
 #app .session-result .actions {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  background: var(--surface, white);
+  background: var(--surface);
   padding: 12px 0 0;
   gap: var(--gap-sm);
   margin: 20px 0 0;
@@ -90,8 +90,8 @@
   font-size: var(--font-size-body);
 }
 #app .session-result .actions > :not(.primary) {
-  color: var(--accent-text, #345d99);
-  background: var(--surface-raised, #f2f5fb);
+  color: var(--accent-text);
+  background: var(--surface-raised);
 }
 #app .session-result .actions .primary { order: -1; }
 
@@ -103,12 +103,12 @@
   margin: 0 auto;
   padding: 10px 16px;
   font-size: var(--font-size-control);
-  color: var(--accent-text, #076cd6);
+  color: var(--accent-text);
   background: transparent;
 }
 #app .romaji-pad:not([hidden]) {
   margin: 16px -18px -16px;
-  background: var(--key-bed, #e1e4ea);
+  background: var(--key-bed);
   padding: 12px 5px max(12px, env(safe-area-inset-bottom));
   display: grid;
   gap: clamp(6px, 1.2dvh, 10px);
@@ -127,15 +127,15 @@
   padding: 0;
   border: none;
   border-radius: 7px;
-  background: var(--key-face, white);
+  background: var(--key-face);
   color: var(--ink);
-  box-shadow: 0 1px 1px #14264b30;
+  box-shadow: var(--shadow-xs);
   font-size: 19px;
   font-weight: 500;
 }
 #app .romaji-pad > div:nth-child(3) button:is(:first-child, :last-child) {
   flex-grow: 1;
-  background: var(--key-modifier, #c4cad4);
+  background: var(--key-modifier);
 }
 #app .romaji-pad > div:last-child button {
   flex: 1;
@@ -143,15 +143,15 @@
 }
 #app .romaji-pad > div:last-child .romaji-switch {
   flex: 2;
-  background: var(--key-modifier, #c4cad4);
+  background: var(--key-modifier);
 }
 #app .romaji-pad > div:last-child button:nth-child(3) {
   flex: 4;
 }
 #app .romaji-pad > div:last-child button:last-child {
   flex: 2;
-  color: white;
-  background: #1677ed;
+  color: var(--text-on-accent);
+  background: var(--primary-fill);
 }
 #app .romaji-pad .icon {
   display: block;
@@ -160,5 +160,5 @@
   height: 23px;
 }
 #app .romaji-pad button:active {
-  background: var(--accent-soft, #cee3ff);
+  background: var(--accent-soft);
 }

@@ -20,7 +20,7 @@ main:has(.dashboard) + footer {
 }
 .dashboard .panel {
   padding: 19px 23px;
-  border-radius: 20px;
+  border-radius: var(--radius-xl);
 }
 .dashboard h2 {
   font-size: var(--font-size-heading);
@@ -43,10 +43,10 @@ main:has(.dashboard) + footer {
 .dashboard .hero {
   min-height: clamp(292px, 23vw, 340px);
   background-image:
-    linear-gradient(90deg, var(--cover-start, #f6fafff5) 0%, var(--cover-mid, #f6faffbf) 28%, #f6faff00 62%),
+    linear-gradient(90deg, var(--cover-start) 0%, var(--cover-mid) 28%, var(--cover-end) 62%),
     url("@assets/coast.jpg");
   background-position: 75% 53%;
-  border-radius: 20px;
+  border-radius: var(--radius-xl);
 }
 .dashboard .hero-copy {
   padding: 24px 4.6%;
@@ -64,11 +64,11 @@ main:has(.dashboard) + footer {
   margin: 14px 0 22px;
   gap: var(--gap-md);
   font-size: 13px;
-  color: var(--subtle-text, #3d5877);
+  color: var(--text-secondary);
 }
 .lesson-completion .progressbar {
   width: 112px;
-  background: var(--accent-soft, #cfdeee);
+  background: var(--accent-soft);
 }
 .home-review {
   display: flex;
@@ -83,7 +83,7 @@ main:has(.dashboard) + footer {
   min-height: 47px;
 }
 .home-task + .home-task {
-  border-top: 1px solid var(--line-dark, #eef2f7);
+  border-top: 1px solid var(--border);
 }
 .home-task strong {
   font-size: var(--font-size-control);
@@ -95,11 +95,11 @@ main:has(.dashboard) + footer {
 .home-task > span:nth-child(3) {
   margin-left: auto;
   font-size: 13px;
-  color: var(--subtle-text, #466999);
+  color: var(--text-secondary);
 }
 .home-task > .icon {
   width: 15px;
-  color: var(--muted-dark, #88a0bd);
+  color: var(--text-muted);
 }
 .task-icon {
   display: grid;
@@ -107,24 +107,24 @@ main:has(.dashboard) + footer {
   width: 33px;
   height: 33px;
   border-radius: 11px;
-  color: var(--accent-text, #346eda);
-  background: var(--accent-soft, #ebf3ff);
+  color: var(--accent-text);
+  background: var(--accent-soft);
 }
 .task-icon.grammar {
-  background: var(--positive-soft, #e2f7f1);
-  color: var(--positive, #208677);
+  background: var(--positive-soft);
+  color: var(--positive);
 }
 .task-icon.headphones {
-  background: var(--purple-soft, #f0edff);
-  color: var(--purple, #8060cf);
+  background: var(--purple-soft);
+  color: var(--purple);
 }
 .task-icon.bookmark {
-  background: var(--negative-soft, #ffebef);
-  color: var(--negative, #dc6184);
+  background: var(--negative-soft);
+  color: var(--negative);
 }
 .task-icon.pen {
-  background: var(--warm-soft, #fff2dc);
-  color: var(--warm, #be7929);
+  background: var(--warm-soft);
+  color: var(--warm);
 }
 .daily-phrase {
   display: flex;
@@ -132,9 +132,9 @@ main:has(.dashboard) + footer {
   align-items: center;
   gap: var(--gap-lg);
   padding: 13px 24px;
-  background: linear-gradient(110deg, var(--accent-soft, #edf4ff), var(--surface-raised, #f2f7ff) 45%, var(--surface-raised, #eef8fb));
-  border: 1px solid var(--line-dark, #e0ebfa);
-  border-radius: 16px;
+  background: linear-gradient(110deg, var(--accent-soft), var(--surface-raised) 45%, var(--surface-raised));
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
 }
 .dashboard .daily-phrase h2 {
   margin: 0;

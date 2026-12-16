@@ -4,8 +4,8 @@
   gap: 7px;
   padding: 0 12px;
   height: 38px;
-  background: var(--surface-raised, #f0f4fa);
-  color: var(--subtle-text, #35547c);
+  background: var(--surface-raised);
+  color: var(--subtle-text);
   border-radius: var(--border-radius-control);
   font-weight: 650;
 }
@@ -18,7 +18,7 @@
   transform: rotate(90deg);
 }
 .level:hover {
-  background: var(--accent-soft, #e4eeff);
+  background: var(--accent-soft);
 }
 .flowtabs,
 .scopes {
@@ -26,7 +26,7 @@
   gap: var(--gap-sm);
 }
 #stage-dialog {
-  background: var(--panel, #fff);
+  background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 22px;
   width: min(380px, 92vw);
@@ -38,19 +38,19 @@
   align-items: center;
   gap: 4px;
   min-height: 44px;
-  color: var(--accent-text, #007aff);
+  color: var(--accent-text);
   font-size: var(--font-size-control);
   font-weight: 560;
 }
 #stage-dialog::backdrop {
-  background: #152b4a44;
+  background: var(--backdrop);
   backdrop-filter: blur(4px);
 }
 .flowtabs {
   padding: 9px;
   border: 1px solid var(--line);
-  background: var(--surface, white);
-  border-radius: 16px;
+  background: var(--surface);
+  border-radius: var(--radius-lg);
   margin: 14px 0 22px;
 }
 .flowtabs a {
@@ -62,18 +62,18 @@
   flex: 1;
   border-radius: 11px;
   font-weight: 570;
-  color: var(--muted-dark, #60748c);
+  color: var(--muted-dark);
 }
 .flowtabs b {
   font: 500 13px var(--mono);
-  color: var(--muted-dark, #718bac);
+  color: var(--muted-dark);
 }
 .flowtabs a:hover {
-  background: var(--surface-raised, #f4f8fc);
+  background: var(--surface-raised);
 }
 .flowtabs a.chosen {
-  color: var(--accent-text, #225abe);
-  background: var(--accent-soft, #e9f2ff);
+  color: var(--accent-text);
+  background: var(--accent-soft);
 }
 .chosen b {
   color: var(--blue);
@@ -121,8 +121,8 @@
   border-radius: var(--border-radius-control);
 }
 .unitgroup .route-item.current .route-num {
-  background: #3872d8;
-  color: #fff;
+  background: var(--primary-fill);
+  color: var(--text-on-accent);
 }
 .lessonmap {
   display: grid;
@@ -135,11 +135,11 @@
   max-width: 14em;
 }
 .hero .softplay {
-  background: var(--floating, #ffffffd9);
-  color: var(--accent-text, #2359a8);
+  background: var(--floating);
+  color: var(--accent-text);
 }
 .hero .softplay.playing {
-  background: var(--accent-soft, #e4eeff);
+  background: var(--accent-soft);
 }
 .hero-copy {
   max-width: 58%;
@@ -153,17 +153,17 @@
   font-size: 13px;
   padding: 6px 14px;
   border-radius: var(--border-radius-control);
-  background: var(--surface, white);
+  background: var(--surface);
   border: 1px solid var(--line);
 }
 .scopes button[aria-pressed="true"] {
-  background: #275ec2;
-  color: #fff;
-  border-color: #275ec2;
+  background: var(--primary-fill);
+  color: var(--text-on-accent);
+  border-color: var(--primary-fill);
 }
 mark {
-  background: var(--accent-soft, #dfefff);
-  color: var(--accent-text, #1853a6);
+  background: var(--accent-soft);
+  color: var(--accent-text);
   border-radius: 5px;
   padding: 2px 0;
 }

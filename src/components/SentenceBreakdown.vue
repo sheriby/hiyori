@@ -162,8 +162,8 @@ function isStarred(id) {
     padding: 0;
     margin: 0;
     border-radius: 50%;
-    background: var(--surface-raised, #f2f2f7);
-    color: var(--subtle-text, #4a5568);
+    background: var(--surface-raised);
+    color: var(--subtle-text);
   }
 
   button.linkbtn {
@@ -183,8 +183,8 @@ function isStarred(id) {
     &:hover,
     &.playing,
     &.on {
-      background: var(--accent-soft, #e5efff);
-      color: var(--accent-text, #007aff);
+      background: var(--accent-soft);
+      color: var(--accent-text);
     }
   }
 }
@@ -194,14 +194,14 @@ function isStarred(id) {
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: var(--line-dark, #ccd9eb) transparent;
+  scrollbar-color: var(--line-dark) transparent;
 }
 
 .line-meaning {
   padding: 0 4px 12px;
   font-size: 14.5px;
   line-height: 1.6;
-  color: var(--subtle-text, #4a5568);
+  color: var(--subtle-text);
 }
 
 .chunk-flow {
@@ -213,22 +213,22 @@ function isStarred(id) {
 }
 
 .chunk {
-  --chunk-accent: var(--muted-dark, #64748b);
+  --chunk-accent: var(--muted-dark);
   display: inline-flex;
   flex-direction: column;
   align-items: center;
   gap: 3px;
   max-width: 100%;
   padding: 4px 6px 5px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--text-dark, #16161a);
+  color: var(--text-dark);
   text-align: center;
   cursor: pointer;
   transition: background-color 0.14s ease;
 
   &:hover {
-    background: var(--surface-raised, #f2f4f8);
+    background: var(--surface-raised);
   }
 
   &.active {
@@ -236,45 +236,23 @@ function isStarred(id) {
   }
 
   &.role-topic {
-    --chunk-accent: var(--accent-text, #007aff);
+    --chunk-accent: var(--role-topic);
   }
 
   &.role-obj {
-    --chunk-accent: var(--positive, #1f8a70);
+    --chunk-accent: var(--role-obj);
   }
 
   &.role-mod {
-    --chunk-accent: #5856d6;
+    --chunk-accent: var(--role-mod);
   }
 
   &.role-pred {
-    --chunk-accent: #d97706;
+    --chunk-accent: var(--role-pred);
   }
 
   &.role-interj {
-    --chunk-accent: var(--muted-dark, #787885);
-  }
-}
-
-:root[data-theme="dark"] {
-  .chunk.role-mod {
-    --chunk-accent: #a78bfa;
-  }
-
-  .chunk.role-pred {
-    --chunk-accent: #fbbf24;
-  }
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    .chunk.role-mod {
-      --chunk-accent: #a78bfa;
-    }
-
-    .chunk.role-pred {
-      --chunk-accent: #fbbf24;
-    }
+    --chunk-accent: var(--role-interj);
   }
 }
 
@@ -326,7 +304,7 @@ function isStarred(id) {
 }
 
 .chunk-detail {
-  border-top: 1px solid var(--line-dark, #e8edf5);
+  border-top: 1px solid var(--line-dark);
   padding-top: 10px;
 }
 
@@ -334,16 +312,16 @@ function isStarred(id) {
   padding: 0 4px 6px;
   font-size: 12px;
   font-weight: 500;
-  color: var(--muted-dark, #657d9c);
+  color: var(--muted-dark);
 }
 
 .chunk-note {
   margin: 0 0 6px;
   padding: 2px 4px 10px;
-  border-bottom: 1px solid var(--line-dark, #edf1f7);
+  border-bottom: 1px solid var(--line-dark);
   font-size: 14px;
   line-height: 1.65;
-  color: var(--text-dark, #1c1c20);
+  color: var(--text-dark);
 
   &:last-child {
     border-bottom: 0;
@@ -353,7 +331,7 @@ function isStarred(id) {
 
 .term {
   padding: 10px 4px;
-  border-bottom: 1px solid var(--line-dark, #edf1f7);
+  border-bottom: 1px solid var(--line-dark);
 
   &:last-child {
     border-bottom: 0;
@@ -361,7 +339,7 @@ function isStarred(id) {
 
   p {
     font-size: var(--font-size-control);
-    color: var(--subtle-text, #405879);
+    color: var(--subtle-text);
     line-height: 1.55;
     margin: 4px 0 2px;
   }
@@ -381,8 +359,8 @@ function isStarred(id) {
 .term-pos {
   padding: 1px 6px;
   border-radius: 5px;
-  background: var(--surface-raised, #f2f2f7);
-  color: var(--muted-dark, #657d9c);
+  background: var(--surface-raised);
+  color: var(--muted-dark);
   font-size: 11px;
   font-weight: 500;
 }
@@ -416,7 +394,7 @@ function isStarred(id) {
 .term-change,
 .term-meta {
   display: block;
-  color: var(--muted-dark, #657d9c);
+  color: var(--muted-dark);
   font-size: var(--font-size-caption);
   margin-top: 3px;
 }

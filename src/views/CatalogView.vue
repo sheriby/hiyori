@@ -530,9 +530,9 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  border-radius: 999px;
-  background: var(--surface-raised, #eef3fa);
-  border: 1px solid var(--line-dark, #e2e8f2);
+  border-radius: var(--radius-full);
+  background: var(--surface-raised);
+  border: 1px solid var(--line-dark);
   padding: 2px 4px 2px 12px;
   min-height: 40px;
 }
@@ -551,7 +551,7 @@ onBeforeUnmount(() => {
   height: 34px;
   border-radius: 50%;
   background: transparent;
-  color: var(--accent-text, #007aff);
+  color: var(--accent-text);
   padding: 0;
 
   &::after {
