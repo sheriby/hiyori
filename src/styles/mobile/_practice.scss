@@ -6,8 +6,12 @@
   background: var(--negative-soft);
   color: var(--negative);
 }
-#app .option:is(.good,.bad) b {
-  background: transparent;
+#app .option.good b {
+  background: color-mix(in srgb, var(--positive) 16%, transparent);
+  color: inherit;
+}
+#app .option.bad b {
+  background: color-mix(in srgb, var(--negative) 16%, transparent);
   color: inherit;
 }
 #app .option:is(.good,.bad)::after {

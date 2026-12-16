@@ -46,9 +46,42 @@
 .source-note h3 { color: var(--sheet-blue); font-size: 14px; margin-bottom: 10px; }
 .source-note .reading-line { margin: 4px 0; }
 .source-note .reading-line.is-bullet { padding-left: 1.15em; text-indent: -1.15em; margin-top: 7px; }
-.source-note .reading-line.is-note { margin-top: 10px; font-size: 14.5px; color: var(--text-secondary); }
+.source-note .reading-line.is-note {
+  margin-top: 10px;
+  padding-left: 1.4em;
+  text-indent: -1.4em;
+  font-size: 14.5px;
+  color: var(--text-secondary);
+}
 .lesson-sheet .sheet-count { color: var(--sheet-blue); font-weight: 600; margin: 20px 0 12px; }
-.sheet-ref summary { color: var(--sheet-blue); font-size: 14px; cursor: pointer; padding: 10px 0; }
+.lesson-sheet :is(.sheet-ref, .speak-drill details, .rule-main details) > summary {
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  color: var(--sheet-blue);
+  font-size: var(--font-size-control);
+  font-weight: 600;
+  cursor: pointer;
+  padding: 6px 0;
+}
+.lesson-sheet :is(.sheet-ref, .speak-drill details, .rule-main details) > summary::-webkit-details-marker {
+  display: none;
+}
+.lesson-sheet :is(.sheet-ref, .speak-drill details, .rule-main details) > summary::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border: solid currentColor;
+  border-width: 1.6px 1.6px 0 0;
+  transform: rotate(45deg);
+  transition: transform var(--dur-fast) var(--ease-standard);
+}
+.lesson-sheet :is(.sheet-ref, .speak-drill details, .rule-main details)[open] > summary::after {
+  transform: rotate(135deg);
+}
 .sheet-choices { display: grid; gap: 10px; margin: 18px 0; }
 .sheet-choices .choice {
   display: flex;

@@ -297,12 +297,15 @@
   border-radius: 11px;
   font-size: var(--font-size-control);
   color: var(--muted-dark);
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
   padding: 8px 12px;
   min-height: 40px;
 }
 #app .panel .filters .tab.active {
   background: var(--accent-soft);
   color: var(--accent-text);
+  box-shadow: none;
 }
 #app .panel .kanacell {
   border: 0;
