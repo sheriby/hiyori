@@ -134,6 +134,8 @@
 .lesson-sheet .lesson-rule h2 { font-size: 23px; }
 .lesson-rule .panel-head { margin: 0 0 10px; }
 .lesson-rule .panel-head + h3 { font-size: 16px; }
+.lesson-sheet .rule-source { margin-top: var(--gap-lg); }
+.lesson-sheet .rule-examples { margin-top: var(--gap-lg); }
 .rule-source .rule-example { background: var(--sheet-note); padding: 12px 14px; }
 .rule-examples .rule-example { background: none; padding: 12px 3px; border-radius: 0; }
 .rule-examples .rule-example + .rule-example { border-top: 1px solid var(--sheet-line); }
@@ -142,14 +144,48 @@
   padding: 11px 14px;
   border-radius: 13px;
   background: var(--sheet-neutral);
-  margin-top: 4px;
+  margin: var(--gap-sm) 0 0;
+}
+.lesson-sheet .rule-notes-drawer {
+  margin-top: var(--gap-md);
+  background: var(--sheet-neutral);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+.lesson-sheet .rule-notes-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  font-size: var(--font-size-control);
+  font-weight: 600;
+  color: var(--sheet-blue);
+  text-align: left;
+}
+.lesson-sheet .rule-notes-toggle .icon {
+  width: 16px;
+  height: 16px;
+  color: var(--text-muted);
+  transition: transform var(--dur-fast) var(--ease-standard);
+  transform: rotate(90deg);
+}
+.lesson-sheet .rule-notes-drawer.is-open .rule-notes-toggle .icon {
+  transform: rotate(-90deg);
+}
+.lesson-sheet .rule-notes-drawer .rule-note-list {
+  margin-top: 0;
+  border-radius: 0;
+  border-top: 1px solid var(--sheet-line);
+  padding: 2px 14px 4px;
 }
 .lesson-sheet .rule-note-list {
   color: var(--text-primary);
   background: var(--sheet-neutral);
   border-radius: 13px;
   padding: 2px 14px;
-  margin-top: 6px;
+  margin-top: var(--gap-sm);
 }
 .lesson-sheet .rule-note-list p {
   margin: 0;

@@ -52,6 +52,7 @@ const props = defineProps({
 const sliderRef = ref(null);
 const sheetBodyRef = ref(null);
 const ruleIndex = ref(0);
+const notesOpen = ref(!platformMobileRef.value);
 
 const packSection = computed(() =>
   [0, 1, 2, 3].includes(props.section) ? props.section : 0,
@@ -71,6 +72,10 @@ watch(
   },
   { immediate: true, flush: "sync" },
 );
+
+watch([() => props.lessonId, packSection, ruleIndex, platformMobileRef], () => {
+  notesOpen.value = !platformMobileRef.value;
+});
 
 const packRule = computed(() => packRules.value[ruleIndex.value] || null);
 const packInfo = computed(() => packForLesson(props.lessonId));
@@ -287,12 +292,28 @@ function cellHtml(cell) {
             class="rule-note"
             v-html="mixedText(packRuleParts.allNotes[0])"
           ></p>
-          <div v-else-if="packRuleParts.allNotes.length > 1" class="rule-note-list">
-            <p
-              v-for="(note, ni) in packRuleParts.allNotes"
-              :key="ni"
-              v-html="mixedText(note)"
-            ></p>
+          <div
+            v-else-if="packRuleParts.allNotes.length > 1"
+            class="rule-notes-drawer"
+            :class="{ 'is-open': notesOpen }"
+          >
+            <button
+              type="button"
+              class="rule-notes-toggle"
+              data-no-lookup
+              :aria-expanded="String(notesOpen)"
+              @click.stop="notesOpen = !notesOpen"
+            >
+              <span>{{ notesOpen ? '收起详解' : '展开详解' }} · {{ packRuleParts.allNotes.length }} 条</span>
+              <AppIcon name="chev" />
+            </button>
+            <div v-show="notesOpen" class="rule-note-list">
+              <p
+                v-for="(note, ni) in packRuleParts.allNotes"
+                :key="ni"
+                v-html="mixedText(note)"
+              ></p>
+            </div>
           </div>
 
           <div v-if="packRuleParts.source" class="rule-source">
