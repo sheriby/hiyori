@@ -1,25 +1,6 @@
 /* Independent Pre-Topic Overview & Study Sheet */
-.topic-overview { display: grid; gap: 16px; }
-.topic-hero {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 14px 16px;
-  border-radius: 18px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-}
-.topic-hero > div { min-width: 0; }
-.topic-hero h2 { margin: 0 0 4px; font-size: 18px; line-height: 1.3; }
-.topic-hero p { margin: 0; font-size: 13.5px; color: var(--muted); line-height: 1.45; }
-.topic-cover {
-  width: 64px;
-  height: 64px;
-  border-radius: 14px;
-  flex-shrink: 0;
-  display: block;
-  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--text-primary) 10%, transparent);
-}
+.topic-overview { display: grid; gap: 12px; }
+.desktop .topic-overview { margin-top: 20px; }
 .topic-grid { display: grid; gap: 10px; }
 .topic-card { text-decoration: none; color: inherit; border-top: 0; padding: 15px 16px; }
 

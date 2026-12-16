@@ -48,6 +48,8 @@ export interface TopicsListModel {
   lessonOffset: number;
   title: string;
   description: string;
+  doneCount: number;
+  totalCount: number;
   coverStyleArg: CoverStyleArg | null;
   items: TopicListItem[];
 }
@@ -239,12 +241,16 @@ export function buildTopicsListModel(
     };
   });
 
+  const doneCount = items.reduce((acc, item) => acc + (item.done ? 1 : 0), 0);
+
   return {
     level,
     stage,
     lessonOffset,
     title: `${level} 单元前置专题`,
     description: "每单元前先学基础规则与速练",
+    doneCount,
+    totalCount: items.length,
     coverStyleArg: heroCover,
     items,
   };

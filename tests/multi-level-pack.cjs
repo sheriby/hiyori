@@ -500,14 +500,18 @@ ${r1AnsRows}
   assert.equal(COURSE_PACKS[1].themes[0].storageId, "N4:T01");
 
   // Build TopicsListModel for both Stage 0 (N5) and Stage 1 (N4)
-  const n5Topics = buildTopicsListModel(COURSE_PACKS[0]);
+  const n5Topics = buildTopicsListModel(COURSE_PACKS[0], ["T01"]);
   const n4Topics = buildTopicsListModel(COURSE_PACKS[1]);
   assert.equal(n5Topics.title, "N5 单元前置专题", "Stage 0 topicsList renders N5 header");
+  assert.equal(n5Topics.totalCount, 7, "Stage 0 topicsList exposes totalCount");
+  assert.equal(n5Topics.doneCount, 1, "Stage 0 topicsList counts completed topics");
   assert.ok(
     n5Topics.items.some((it) => it.unitLabel.includes("初入动漫社")),
     "Stage 0 topicsList renders N5 units",
   );
   assert.equal(n4Topics.title, "N4 单元前置专题", "Stage 1 topicsList renders N4 header");
+  assert.equal(n4Topics.totalCount, 1, "Stage 1 topicsList exposes totalCount");
+  assert.equal(n4Topics.doneCount, 0, "Stage 1 topicsList counts zero done by default");
   assert.ok(
     n4Topics.items.some((it) => it.title.includes("可能形速览")),
     "Stage 1 topicsList renders N4 themes",

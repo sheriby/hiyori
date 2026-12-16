@@ -440,9 +440,17 @@ export const firstWords = [...new Set(lessonWords.flat())];
 
 export const n5Art = (typeof HIYORI_META !== "undefined" ? HIYORI_META : undefined)?.n5Covers?.lessons || [];
 export function coverStyle(id, covers = (typeof HIYORI_META !== "undefined" ? HIYORI_META : undefined)?.n5Covers) {
-  const cell = id % 9;
   const sheets = covers?.sheets || (typeof HIYORI_META !== "undefined" ? HIYORI_META : undefined)?.n5Covers?.sheets || [];
   const sheet = sheets[Math.floor(id / 9)] || sheets[0] || "";
+  if (typeof ANDROID_ART !== "undefined" && ANDROID_ART && id >= 0 && id < 27) {
+    if (sheet.startsWith("n5-v3-")) {
+      return `background-image:url(assets/cover-${id}.jpg);background-size:cover;background-position:center`;
+    }
+    if (sheet.startsWith("n4-v2-")) {
+      return `background-image:url(assets/cover-s1-${id}.jpg);background-size:cover;background-position:center`;
+    }
+  }
+  const cell = id % 9;
   return `background-image:url(assets/${sheet});background-size:300% 300%;background-position:${(cell % 3) * 50}% ${Math.floor(cell / 3) * 50}%`;
 }
 

@@ -19,3 +19,18 @@ for (const path of require("../assets/n5-audio.json")) {
   const original = fs.readFileSync(path);
   assert.ok(fs.readFileSync("dist/" + path).equals(speechBytes(original)), path);
 }
+
+// Verify Android bundle maps coverStyle sheets to individual cut covers and omits topic-cover
+const appJs = fs
+  .readdirSync("dist/app")
+  .filter((f) => f.endsWith(".js"))
+  .map((f) => fs.readFileSync("dist/app/" + f, "utf8"))
+  .join("\n");
+assert.ok(
+  appJs.includes("assets/cover-") && appJs.includes("assets/cover-s1-"),
+  "Android JS bundle must resolve N5/N4/N3/N2 covers to individual assets/cover-*.jpg files",
+);
+assert.ok(
+  !appJs.includes("topic-cover"),
+  "TopicsList must not render the deprecated topic-cover thumbnail",
+);
