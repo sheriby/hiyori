@@ -115,44 +115,22 @@
   line-height: 1.6;
 }
 .topic-sheet .topic-callout {
-  position: relative;
   display: grid;
-  gap: 8px;
+  gap: var(--gap-sm);
   color: var(--text-primary);
-  background: var(--sheet-neutral);
-  border-radius: 13px;
-  padding: 13px 14px 13px 17px;
-}
-.topic-sheet .topic-callout::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 11px;
-  bottom: 11px;
-  width: 3px;
-  border-radius: 3px;
-  background: var(--sheet-blue);
+  background: var(--sheet-note);
+  border-radius: var(--radius-md);
+  padding: 13px 15px;
 }
 .topic-sheet .topic-guide-stack {
   display: grid;
   grid-auto-rows: max-content;
-  gap: 8px;
+  gap: var(--gap-sm);
 }
 .topic-sheet .topic-guide-item {
-  position: relative;
   background: var(--sheet-neutral);
-  border-radius: 13px;
-  padding: 0 14px 0 17px;
-}
-.topic-sheet .topic-guide-item::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 11px;
-  bottom: 11px;
-  width: 3px;
-  border-radius: 3px;
-  background: var(--sheet-blue);
+  border-radius: var(--radius-md);
+  padding: 0 14px;
 }
 .topic-sheet .topic-guide-item summary {
   list-style: none;
