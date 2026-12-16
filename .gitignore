@@ -1,5 +1,6 @@
 .DS_Store
 .voicevox/
+.sbv2/
 node_modules/
 __pycache__/
 *.pyc

@@ -50,12 +50,31 @@ def synthesize(actor, number, word, kana, pack):
     # Use the standalone reading while keeping the original pause.
     if actor == 2 and text.startswith(("うん。", "うん！", "うん、")):
         query.accent_phrases[0].moras = engine.create_audio_query("うん", actor).accent_phrases[0].moras
+    # Open JTalk marks いいえ as accent=3 (rising to ~420 Hz on え), which triggers
+    # a piercing 4.1 kHz vocoder whistle on Amehale Hau (actor 10). Use natural L-H-L (accent=2).
+    iie_fixed = False
+    for phrase in query.accent_phrases:
+        if "".join(m.text for m in phrase.moras) == "イイエ" and phrase.accent != 2:
+            phrase.accent = 2
+            iie_fixed = True
+    if iie_fixed:
+        query.accent_phrases = engine.replace_mora_pitch(query.accent_phrases, actor)
+        if actor == 10:
+            for phrase in query.accent_phrases:
+                if "".join(m.text for m in phrase.moras) == "イイエ":
+                    for mora in phrase.moras:
+                        if mora.pitch > 0:
+                            mora.pitch -= 0.08
     if number.startswith(("w", "k")):
         query.speed_scale = 0.9
     elif number.startswith("s"):
-        query.speed_scale = 1.0 if number.startswith("s5-") else 0.94
+        query.speed_scale = 1.0 if number.startswith("s5-") else 0.98
+        query.pause_length_scale = 0.72
+        query.intonation_scale = 1.24 if "！" in text else 1.15
     elif number.startswith("p") and int(number[1:].split("-")[0]) < 144:
-        query.speed_scale = 0.94
+        query.speed_scale = 0.96
+        query.pause_length_scale = 0.75
+        query.intonation_scale = 1.15
     query.pre_phoneme_length = 0.085
     query.post_phoneme_length = 0.115
     if len(query.accent_phrases) == 1 and len(query.accent_phrases[0].moras) == 1:
@@ -64,6 +83,14 @@ def synthesize(actor, number, word, kana, pack):
     with wave.open(io.BytesIO(engine.synthesis(query, actor, enable_interrogative_upspeak=True)), "rb") as audio:
         assert audio.getframerate() == 24000
         samples = np.frombuffer(audio.readframes(audio.getnframes()), "<i2").astype(float)
+    if actor == 10:
+        # Attenuate Amehale Hau's 4.0-4.3 kHz HiFi-GAN resonance peak without dulling speech.
+        spec = np.fft.rfft(samples)
+        freqs = np.fft.rfftfreq(len(samples), 1.0 / 24000)
+        notch_db = -6.5 * np.exp(-0.5 * ((freqs - 4100.0) / 650.0) ** 2)
+        shelf_db = -2.0 / (1.0 + np.exp(-(freqs - 6500.0) / 600.0))
+        spec *= 10.0 ** ((notch_db + shelf_db) / 20.0)
+        samples = np.fft.irfft(spec, n=len(samples))
     peak = np.max(np.abs(samples))
     if peak < 100:
         raise ValueError("silent clip")

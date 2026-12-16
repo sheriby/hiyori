@@ -127,13 +127,18 @@ http
     if (name.startsWith("assets/voices/")) {
       const actor = name.split("/")[2],
         clip = path.basename(name, ".mp3");
-      const target = cacheClip(clip);
-      const dir = path.join(__dirname, ".voicevox/cache", actor);
-      const cached = path.join(dir, target + ".mp3");
-      if (!fs.existsSync(file) || (target.endsWith("_rise1") && !bundled.has(name))) {
-        if (!fs.existsSync(cached)) await prepareWord(name);
-        if (fs.existsSync(cached)) file = cached;
-        else if (!fs.existsSync(file)) file = path.join(dir, clip + ".mp3");
+      const sbvOverride = path.join(__dirname, ".sbv2/cache", actor, clip + ".mp3");
+      if (fs.existsSync(sbvOverride)) {
+        file = sbvOverride;
+      } else {
+        const target = cacheClip(clip);
+        const dir = path.join(__dirname, ".voicevox/cache", actor);
+        const cached = path.join(dir, target + ".mp3");
+        if (!fs.existsSync(file) || (target.endsWith("_rise1") && !bundled.has(name))) {
+          if (!fs.existsSync(cached)) await prepareWord(name);
+          if (fs.existsSync(cached)) file = cached;
+          else if (!fs.existsSync(file)) file = path.join(dir, clip + ".mp3");
+        }
       }
     }
     function send(err, data) {
@@ -147,6 +152,9 @@ http
         "Content-Type": types[path.extname(file)] || "application/octet-stream",
         "Accept-Ranges": "bytes",
       };
+      if (name.startsWith("assets/voices/")) {
+        headers["Cache-Control"] = "no-store";
+      }
       const range = req.headers.range?.match(/^bytes=(\d+)-(\d*)$/);
       const start = range ? Number(range[1]) : 0,
         end =
