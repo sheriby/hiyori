@@ -40,7 +40,7 @@ const { chromium } = require("playwright");
     assert.equal(await page.locator("#voice-dialog .cast-chip").count(), 4);
     await page.locator("#voice-dialog .cast-chip").first().click();
     assert.ok(await page.evaluate(() => starts >= 1), "cast audition starts playback");
-    const autoSwitch = page.locator('#voice-dialog [role="switch"]');
+    const autoSwitch = page.locator('#voice-dialog [role="switch"][aria-label="词卡自动朗读"]');
     assert.equal(await autoSwitch.getAttribute("aria-checked"), "true");
     await autoSwitch.click();
     assert.equal(await autoSwitch.getAttribute("aria-checked"), "false");

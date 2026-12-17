@@ -1,4 +1,5 @@
 import { icon } from "../src/utils/icons.js";
+import { triggerKeyFeedback } from "../src/utils/keyboardFeedback.ts";
 
 // Set inputMode before focus so Android doesn't open the IME over the pad.
 export function setupRomajiPad(input) {
@@ -55,7 +56,19 @@ export function setupRomajiPad(input) {
   input.addEventListener("focus", () => {
     if (input.inputMode === "none") pad.hidden = false;
   });
-  pad.onpointerdown = (event) => event.preventDefault();
+  pad.onpointerdown = (event) => {
+    event.preventDefault();
+    const key = event.target.closest("button");
+    if (!key) return;
+    const label = key.value;
+    const kind =
+      label === "⌫"
+        ? "delete"
+        : key === toggle || label === "空格" || label === "收起" || label === "、" || label === "。"
+          ? "mod"
+          : "key";
+    triggerKeyFeedback(kind);
+  };
   pad.onclick = (event) => {
     const key = event.target.closest("button");
     if (!key || key === toggle) return;

@@ -1,50 +1,58 @@
 <script setup>
-import { nextTick, ref, watch } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
 import AppIcon from "./AppIcon.vue";
+import { platform } from "../stores/useAppStore.ts";
 import {
   audioState,
   closeVoiceDialog,
   previewCastClip,
+  previewKeyboardSoundDraft,
   resetDraftVoices,
   saveVoices,
   setDraftVolume,
+  setKeyboardHapticDraft,
+  setKeyboardSoundVolumeDraft,
   speeds,
   stopSound,
   toggleAutoReadDraft,
+  toggleKeyboardSoundDraft,
   toggleMuteDraft,
   voiceDialogState,
 } from "../stores/useAudioStore.ts";
 
 const dialogRef = ref(null);
+const isMobile = computed(() => platform.mobile);
+const hapticOptions = [
+  ["off", "关"],
+  ["light", "轻"],
+  ["medium", "中"],
+  ["strong", "强"],
+];
 
 const castSamples = [
   {
     key: "kohane",
     name: "心羽",
-    role: "高一 · 主角",
     avatar: "assets/avatar-kohane.jpg",
     clip: "s0-4",
   },
   {
     key: "yuzuha",
     name: "柚叶",
-    role: "高一 · 同桌",
     avatar: "assets/avatar-yuzuha.jpg",
     clip: "s0-5",
   },
   {
     key: "nanase",
     name: "七濑学姐",
-    role: "社长 · 领读",
     avatar: "assets/avatar-nanase.jpg",
     clip: "s7-1",
   },
   {
-    key: "hoshino",
-    name: "星野老师",
-    role: "顾问老师",
-    avatar: "assets/avatar-hoshino.jpg",
-    clip: "s15-5",
+    key: "miori",
+    name: "美织",
+    avatar: "assets/avatar-miori.jpg",
+    clip: "s140-7",
   },
 ];
 
@@ -174,6 +182,59 @@ watch(
         </button>
       </div>
 
+      <section v-if="isMobile" class="kb-feedback-group" aria-label="内置键盘手感">
+        <div class="kb-head">
+          <span>内置键盘手感</span>
+          <small>罗马音键盘音效与振动</small>
+        </div>
+        <div class="kb-card">
+          <div class="kb-row">
+            <strong>按键音效</strong>
+            <button
+              type="button"
+              class="ios-switch"
+              role="switch"
+              aria-label="按键音效"
+              :aria-checked="String(voiceDialogState.draftKeyboard.sound)"
+              @click="toggleKeyboardSoundDraft"
+            >
+              <span class="ios-switch-thumb"></span>
+            </button>
+          </div>
+          <div v-if="voiceDialogState.draftKeyboard.sound" class="kb-vol-row">
+            <label for="kb-sound-volume">音效音量</label>
+            <input
+              id="kb-sound-volume"
+              type="range"
+              min="0"
+              max="100"
+              :value="voiceDialogState.draftKeyboard.soundVolume"
+              :style="{ '--level': voiceDialogState.draftKeyboard.soundVolume + '%' }"
+              :aria-valuetext="voiceDialogState.draftKeyboard.soundVolume + '%'"
+              @input="setKeyboardSoundVolumeDraft(+$event.target.value)"
+              @change="previewKeyboardSoundDraft"
+            />
+            <output for="kb-sound-volume">{{ voiceDialogState.draftKeyboard.soundVolume }}%</output>
+          </div>
+          <div class="kb-haptic-row">
+            <span>按键振动</span>
+            <div class="kb-haptic-pills" role="radiogroup" aria-label="按键振动强度">
+              <button
+                v-for="[val, label] in hapticOptions"
+                :key="val"
+                type="button"
+                role="radio"
+                :aria-checked="String(voiceDialogState.draftKeyboard.haptic === val)"
+                :class="{ active: voiceDialogState.draftKeyboard.haptic === val }"
+                @click="setKeyboardHapticDraft(val)"
+              >
+                {{ label }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <section class="cast-audition" aria-label="角色试听">
         <div class="cast-head">
           <span>角色试听</span>
@@ -193,7 +254,6 @@ watch(
             <img :src="c.avatar" :alt="c.name" class="cast-avatar" />
             <span class="cast-meta">
               <strong>{{ c.name }}</strong>
-              <small>{{ c.role }}</small>
             </span>
             <span class="cast-play" aria-hidden="true">
               <template v-if="isPlayingCast(c.key)">■</template>

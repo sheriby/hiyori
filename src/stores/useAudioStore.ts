@@ -4,6 +4,14 @@ import type { Ref } from "vue";
 import { defineStore } from "pinia";
 import { platformAdapter } from "../platform/adapter.ts";
 import { followLine } from "../utils/dom.ts";
+import {
+  DEFAULT_KEYBOARD_PREFS,
+  playIosKeyClick,
+  readKeyboardPrefs,
+  saveKeyboardPrefs,
+  triggerKeyHaptic,
+} from "../utils/keyboardFeedback.ts";
+import type { HapticLevel, KeyboardFeedbackPrefs } from "../utils/keyboardFeedback.ts";
 // @ts-ignore Pure JS icon helper without TypeScript declarations.
 import { icon } from "../utils/icons.js";
 import { ensurePinia } from "./pinia.ts";
@@ -57,6 +65,7 @@ export interface VoiceDialogState {
   showOptions: boolean;
   draft: VoicePreferences;
   draftAutoRead: boolean;
+  draftKeyboard: KeyboardFeedbackPrefs;
   previousVolume: number;
   picks: Record<string, number>;
 }
@@ -694,6 +703,7 @@ export const voiceDialogState: VoiceDialogState = reactive<VoiceDialogState>({
   showOptions: false,
   draft: { ...voices },
   draftAutoRead: audioState.autoRead,
+  draftKeyboard: readKeyboardPrefs(),
   previousVolume: voices.volume || 100,
   picks: {},
 });
@@ -732,6 +742,10 @@ export function showVoices(): void {
   voiceDialogState.draft.speed = voices.speed;
   voiceDialogState.draft.volume = voices.volume;
   voiceDialogState.draftAutoRead = audioState.autoRead;
+  const kb = readKeyboardPrefs();
+  voiceDialogState.draftKeyboard.sound = kb.sound;
+  voiceDialogState.draftKeyboard.soundVolume = kb.soundVolume;
+  voiceDialogState.draftKeyboard.haptic = kb.haptic;
   voiceDialogState.previousVolume = voices.volume || 100;
   seedDraftPicks();
   audio.volume = voiceDialogState.draft.volume / 100;
@@ -767,6 +781,9 @@ export function resetDraftVoices(): void {
   voiceDialogState.draft.speed = voiceDefaults.speed;
   voiceDialogState.draft.volume = voiceDefaults.volume;
   voiceDialogState.draftAutoRead = true;
+  voiceDialogState.draftKeyboard.sound = DEFAULT_KEYBOARD_PREFS.sound;
+  voiceDialogState.draftKeyboard.soundVolume = DEFAULT_KEYBOARD_PREFS.soundVolume;
+  voiceDialogState.draftKeyboard.haptic = DEFAULT_KEYBOARD_PREFS.haptic;
   voiceDialogState.previousVolume = voiceDefaults.volume;
   audio.volume = voiceDefaults.volume / 100;
   seedDraftPicks();
@@ -774,6 +791,29 @@ export function resetDraftVoices(): void {
 
 export function toggleAutoReadDraft(): void {
   voiceDialogState.draftAutoRead = !voiceDialogState.draftAutoRead;
+}
+
+export function toggleKeyboardSoundDraft(): void {
+  voiceDialogState.draftKeyboard.sound = !voiceDialogState.draftKeyboard.sound;
+  if (voiceDialogState.draftKeyboard.sound && voiceDialogState.draftKeyboard.soundVolume > 0) {
+    playIosKeyClick("key", voiceDialogState.draftKeyboard.soundVolume);
+  }
+}
+
+export function setKeyboardSoundVolumeDraft(value: number | string): void {
+  const next = Math.max(0, Math.min(100, Math.round(Number(value) || 0)));
+  voiceDialogState.draftKeyboard.soundVolume = next;
+}
+
+export function previewKeyboardSoundDraft(): void {
+  if (voiceDialogState.draftKeyboard.sound && voiceDialogState.draftKeyboard.soundVolume > 0) {
+    playIosKeyClick("key", voiceDialogState.draftKeyboard.soundVolume);
+  }
+}
+
+export function setKeyboardHapticDraft(level: HapticLevel): void {
+  voiceDialogState.draftKeyboard.haptic = level;
+  if (level !== "off") triggerKeyHaptic(level);
 }
 
 export function previewCastClip(clipId: string, key: string): void {
@@ -801,6 +841,7 @@ export function saveVoices(): void {
   next.b = voiceDefaults.b;
   setVoices(next);
   audioState.autoRead = voiceDialogState.draftAutoRead;
+  saveKeyboardPrefs(voiceDialogState.draftKeyboard);
   if (typeof localStorage !== "undefined") {
     try {
       localStorage.setItem("hiyori-voices", JSON.stringify(voices));

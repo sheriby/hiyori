@@ -4,6 +4,7 @@ const feedback = registerPlugin("StudyFeedback");
 function pulse(kind) {
   if (Capacitor.isNativePlatform()) feedback.pulse({ kind }).catch(() => {});
 }
+window.mobileFeedback = { pulse };
 
 // Both swipes and taps dispatch the same grading actions.
 document.addEventListener("click", (event) => {
