@@ -42,6 +42,8 @@ for (const file of [
   "assets/avatar-miori.jpg",
   "assets/avatar-hoshino.jpg",
   "assets/avatar-kinoshita.jpg",
+  "assets/avatar-guest-m.jpg",
+  "assets/avatar-guest-f.jpg",
   "assets/mark-cat.svg",
   "assets/hiyori.svg",
   "assets/checklist.svg",

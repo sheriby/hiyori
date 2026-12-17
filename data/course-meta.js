@@ -196,7 +196,11 @@ const HIYORI_META = (() => {
     if (exact) return cast[exact].avatar;
     const norm = normalizeSpeaker(raw);
     const id = roleAliases[norm] || resolveKnownCast(raw);
-    return id ? cast[id].avatar : null;
+    if (id) return cast[id].avatar;
+    const voice = voiceKeyFor(raw);
+    if (voice === 11) return "assets/avatar-guest-m.jpg";
+    if (voice === 14) return "assets/avatar-guest-f.jpg";
+    return null;
   }
 
   function voiceKeyFor(raw) {
