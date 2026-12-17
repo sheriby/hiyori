@@ -219,11 +219,17 @@ function mergeNumberMap(a: Fields, b: Fields): Record<string, number> {
   return out;
 }
 
-function sessionRank(s: unknown): [number, number, number] {
-  if (!record(s)) return [0, 0, 0];
-  const phases = ["words", "read", "grammar", "listen", "reply", "quiz"];
-  const phaseIdx = typeof s.phase === "string" ? phases.indexOf(s.phase) + 1 : 0;
+function sessionRank(s: unknown): [number, number, number, number] {
+  if (!record(s)) return [0, 0, 0, 0];
+  let phaseRank = 0;
+  if (record(s.quiz) || s.phase === "quiz") phaseRank = 6;
+  else if (s.phase === "reply" || s.phase === "comprehension") phaseRank = 5;
+  else if (s.phase === "listen") phaseRank = 4;
+  else if (s.phase === "grammar") phaseRank = 3;
+  else if (s.phase === "read") phaseRank = 2;
+  else if (s.phase === "words" || Number(s.pos) > 0 || s.flip === true) phaseRank = 1;
   const quizIdx = record(s.quiz) && Number.isFinite(Number(s.quiz.idx)) ? Number(s.quiz.idx) : 0;
+  const quizAns = record(s.quiz) && Array.isArray(s.quiz.answers) ? s.quiz.answers.length : 0;
   const pos = Number.isFinite(Number(s.pos))
     ? Number(s.pos)
     : Number.isFinite(Number(s.sentence))
@@ -231,7 +237,7 @@ function sessionRank(s: unknown): [number, number, number] {
       : Number.isFinite(Number(s.at))
         ? Number(s.at)
         : 0;
-  return [phaseIdx, quizIdx, pos];
+  return [phaseRank, quizIdx, quizAns, pos];
 }
 
 function pickSession(a: unknown, b: unknown): unknown {
@@ -239,10 +245,10 @@ function pickSession(a: unknown, b: unknown): unknown {
   if (b == null) return a;
   const ra = sessionRank(a);
   const rb = sessionRank(b);
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 4; i++) {
     if (rb[i] !== ra[i]) return rb[i] > ra[i] ? b : a;
   }
-  return b;
+  return a;
 }
 
 function mergeGroups(a: Fields, b: Fields): Fields {
@@ -256,18 +262,29 @@ function mergeGroups(a: Fields, b: Fields): Fields {
     const passedA = Array.isArray(ga.passed) ? (ga.passed as number[]) : [];
     const passedB = Array.isArray(gb.passed) ? (gb.passed as number[]) : [];
     const passed = unionNumbers(passedA, passedB);
+    const passedSet = new Set(passed);
     const sessionsA = record(ga.sessions) ? ga.sessions : {};
     const sessionsB = record(gb.sessions) ? gb.sessions : {};
     const sessions: Fields = { ...sessionsA };
     for (const [sk, sv] of Object.entries(sessionsB)) {
       sessions[sk] = pickSession(sessions[sk], sv);
     }
-    const active =
-      passedB.length > passedA.length
-        ? (gb.active ?? ga.active)
-        : passedA.length > passedB.length
-          ? (ga.active ?? gb.active)
-          : (gb.active ?? ga.active);
+    const actA = typeof ga.active === "number" ? ga.active : null;
+    const actB = typeof gb.active === "number" ? gb.active : null;
+    let active: number | null = null;
+    if (actA != null && actB != null) {
+      const aUnpassed = !passedSet.has(actA);
+      const bUnpassed = !passedSet.has(actB);
+      if (aUnpassed !== bUnpassed) {
+        active = aUnpassed ? actA : actB;
+      } else if (passedA.length !== passedB.length) {
+        active = passedB.length > passedA.length ? actB : actA;
+      } else {
+        active = Math.max(actA, actB);
+      }
+    } else {
+      active = actA ?? actB;
+    }
     const merged: Fields = { passed, sessions };
     if (active != null) merged.active = active;
     out[k] = merged;
@@ -275,7 +292,21 @@ function mergeGroups(a: Fields, b: Fields): Fields {
   return out;
 }
 
-function mergeRecordByTimestamp(a: Fields, b: Fields): Fields {
+function mergeDays(a: Fields, b: Fields): Fields {
+  const out: Fields = {};
+  for (const src of [a, b]) {
+    for (const [k, v] of Object.entries(src)) {
+      if (v === true) {
+        if (typeof out[k] !== "number") out[k] = true;
+      } else if (typeof v === "number" && Number.isFinite(v) && v > 0) {
+        out[k] = typeof out[k] === "number" ? Math.max(out[k] as number, v) : v;
+      }
+    }
+  }
+  return out;
+}
+
+function mergeDaily(a: Fields, b: Fields): Fields {
   const out: Fields = { ...a };
   for (const [k, v] of Object.entries(b)) {
     const prev = out[k];
@@ -283,9 +314,96 @@ function mergeRecordByTimestamp(a: Fields, b: Fields): Fields {
       out[k] = v;
       continue;
     }
+    if (prev.completed && !v.completed) continue;
+    if (v.completed && !prev.completed) {
+      out[k] = v;
+      continue;
+    }
     const ta = Number(prev.at ?? prev.time ?? 0);
     const tb = Number(v.at ?? v.time ?? 0);
-    out[k] = tb >= ta ? v : prev;
+    if (ta || tb) {
+      out[k] = tb >= ta ? v : prev;
+      continue;
+    }
+    const la = Array.isArray(prev.answers) ? prev.answers.length : Number(prev.idx ?? 0);
+    const lb = Array.isArray(v.answers) ? v.answers.length : Number(v.idx ?? 0);
+    out[k] = lb > la ? v : prev;
+  }
+  return out;
+}
+
+function mergeTopSessions(a: Fields, b: Fields, doneSet: Set<number>): Fields {
+  const out: Fields = {};
+  for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
+    const m = /^[qf](\d+)$/.exec(k);
+    if (m && doneSet.has(Number(m[1]))) continue;
+    const va = record(a[k]) ? a[k] : null;
+    const vb = record(b[k]) ? b[k] : null;
+    if (!va) { if (vb) out[k] = vb; continue; }
+    if (!vb) { out[k] = va; continue; }
+    const ta = Number(va.at ?? va.time ?? 0);
+    const tb = Number(vb.at ?? vb.time ?? 0);
+    if (ta || tb) {
+      out[k] = tb >= ta ? vb : va;
+      continue;
+    }
+    const rankA = [
+      Number.isFinite(Number(va.idx)) ? Number(va.idx) : 0,
+      Array.isArray(va.answers) ? va.answers.length : 0,
+      Number.isFinite(Number(va.pos)) ? Number(va.pos) : 0,
+    ];
+    const rankB = [
+      Number.isFinite(Number(vb.idx)) ? Number(vb.idx) : 0,
+      Array.isArray(vb.answers) ? vb.answers.length : 0,
+      Number.isFinite(Number(vb.pos)) ? Number(vb.pos) : 0,
+    ];
+    let pickB = false;
+    for (let i = 0; i < 3; i++) {
+      if (rankB[i] !== rankA[i]) { pickB = rankB[i] > rankA[i]; break; }
+    }
+    out[k] = pickB ? vb : va;
+  }
+  return out;
+}
+
+function mergeHistory(a: Fields, b: Fields, doneSet: Set<number>, mergedGroups: Fields): Fields {
+  const out: Fields = {};
+  for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
+    const va = record(a[k]) ? a[k] : null;
+    const vb = record(b[k]) ? b[k] : null;
+    if (!va) { if (vb) out[k] = vb; continue; }
+    if (!vb) { out[k] = va; continue; }
+    const ia = Number(va.i ?? -1);
+    const ib = Number(vb.i ?? -1);
+    const aDone = doneSet.has(ia);
+    const bDone = doneSet.has(ib);
+    if (aDone !== bDone) {
+      out[k] = aDone ? vb : va;
+      continue;
+    }
+    const ta = Number(va.at ?? va.time ?? 0);
+    const tb = Number(vb.at ?? vb.time ?? 0);
+    if (ta > 0 && tb > 0 && ta !== tb) {
+      out[k] = tb > ta ? vb : va;
+      continue;
+    }
+    if (ib !== ia) {
+      out[k] = ib > ia ? vb : va;
+      continue;
+    }
+    const sa = Number(va.step ?? 0);
+    const sb = Number(vb.step ?? 0);
+    if (sb !== sa) {
+      out[k] = sb > sa ? vb : va;
+      continue;
+    }
+    const ga = record(mergedGroups[String(ia)]) && Array.isArray((mergedGroups[String(ia)] as Fields).passed)
+      ? ((mergedGroups[String(ia)] as Fields).passed as number[]).length
+      : 0;
+    const gb = record(mergedGroups[String(ib)]) && Array.isArray((mergedGroups[String(ib)] as Fields).passed)
+      ? ((mergedGroups[String(ib)] as Fields).passed as number[]).length
+      : 0;
+    out[k] = gb > ga ? vb : va;
   }
   return out;
 }
@@ -327,11 +445,14 @@ export function mergeProgress(
   a: ReturnType<typeof emptyProgress> & Fields,
   b: ReturnType<typeof emptyProgress> & Fields,
 ) {
+  const done = unionNumbers(a.done || [], b.done || []);
+  const doneSet = new Set(done);
+  const groups = mergeGroups(a.groups || {}, b.groups || {});
   const merged: ReturnType<typeof emptyProgress> & Fields = {
     ...emptyProgress(),
     version: 2,
     stars: unionStrings(a.stars || [], b.stars || []),
-    done: unionNumbers(a.done || [], b.done || []),
+    done,
     points: unionNumbers(a.points || [], b.points || []),
     heard: unionStrings(a.heard || [], b.heard || []),
     topics: unionStrings(a.topics || [], b.topics || []),
@@ -342,11 +463,11 @@ export function mergeProgress(
     review: mergeCardTable(a.review || {}, b.review || {}),
     grammarReview: mergeCardTable(a.grammarReview || {}, b.grammarReview || {}),
     mistakes: { ...(a.mistakes || {}), ...(b.mistakes || {}) },
-    days: mergeNumberMap(a.days || {}, b.days || {}),
-    groups: mergeGroups(a.groups || {}, b.groups || {}),
-    daily: mergeRecordByTimestamp(a.daily || {}, b.daily || {}),
-    sessions: mergeRecordByTimestamp(a.sessions || {}, b.sessions || {}),
-    history: mergeRecordByTimestamp(a.history || {}, b.history || {}),
+    days: mergeDays(a.days || {}, b.days || {}),
+    groups,
+    daily: mergeDaily(a.daily || {}, b.daily || {}),
+    sessions: mergeTopSessions(a.sessions || {}, b.sessions || {}, doneSet),
+    history: mergeHistory(a.history || {}, b.history || {}, doneSet, groups),
   };
   const weak = mergeWeak(record(a.weak) ? a.weak : undefined, record(b.weak) ? b.weak : undefined);
   if (weak) merged.weak = weak;

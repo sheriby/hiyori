@@ -103,6 +103,52 @@ assert.equal(merged.history[0].i, 2);
 assert.equal(merged.lexicon.review["天気"].card.reps, 2);
 assert.deepEqual(new Set(merged.lexicon.history), new Set(["天気", "学校", "猫"]));
 
+// Regression: fresh phone on Lesson 1 (no timestamps on history/daily/sessions) must never
+// overwrite PC's further lesson pointer, active section, quiz session, or completed daily challenge.
+const pcAdvanced = decodeProgress(
+  JSON.stringify({
+    version: 1,
+    done: [0],
+    days: { "2026-12-17": true },
+    groups: {
+      0: { passed: [0, 1, 2, 3, 4, 5], active: 5, sessions: {} },
+      1: {
+        passed: [0, 1],
+        active: 2,
+        sessions: { 2: { pos: 0, flip: false, quiz: { qs: [{}], idx: 2, answers: [0, 1] } } },
+      },
+    },
+    history: { 0: { i: 1, step: 0 } },
+    daily: { "2026-12-17": { completed: true } },
+    sessions: { q1: { idx: 4, answers: [0, 1, 2, 3] } },
+  }),
+);
+const phoneFresh = decodeProgress(
+  JSON.stringify({
+    version: 1,
+    done: [],
+    days: {},
+    groups: {
+      0: { passed: [], active: 0, sessions: { 0: { pos: 0, flip: false } } },
+      1: { passed: [0, 1], active: 0, sessions: { 2: { pos: 1, flip: false } } },
+    },
+    history: { 0: { i: 0, step: 0 } },
+    daily: { "2026-12-17": { completed: false } },
+    sessions: { q0: { idx: 0, answers: [] }, q1: { idx: 1, answers: [0] } },
+  }),
+);
+for (const m of [mergeProgress(pcAdvanced, phoneFresh), mergeProgress(phoneFresh, pcAdvanced)]) {
+  assert.equal(m.history[0].i, 1, "history must stay on Lesson 2, not jump back to Lesson 1");
+  assert.deepEqual(m.done, [0]);
+  assert.deepEqual(m.groups[0].passed, [0, 1, 2, 3, 4, 5]);
+  assert.equal(m.groups[1].active, 2, "active section must not regress to already-passed 0");
+  assert.equal(m.groups[1].sessions[2].quiz.idx, 2, "in-progress quiz must not be overwritten by pos:1");
+  assert.equal(m.daily["2026-12-17"].completed, true, "completed daily must not be overwritten");
+  assert.equal(m.sessions.q0, undefined, "stale quiz session for finished Lesson 1 must be dropped");
+  assert.equal(m.sessions.q1.idx, 4, "further quiz session must win");
+  assert.equal(m.days["2026-12-17"], true, "boolean days entry preserved");
+}
+
 // Encode/decode roundtrip preserves merged FSRS cards cleanly.
 const encoded = encodeProgress(merged);
 const roundtrip = decodeProgress(encoded);
