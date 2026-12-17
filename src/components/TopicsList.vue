@@ -44,5 +44,47 @@ const model = computed(() => {
         <AppIcon name="chev" />
       </a>
     </div>
+
+    <div v-if="props.stage === 0" class="topic-appendix" data-no-lookup>
+      <h3 class="topic-appendix-title">词类速查整理</h3>
+      <div class="topic-grid">
+        <a class="panel route-item guide-card" href="#guide/verbs">
+          <span class="route-num" data-no-lookup>动</span>
+          <span>
+            <small data-no-lookup>N5 附录 · 109 词</small>
+            <strong>常用动词分类与活用整理</strong>
+            <small data-no-lookup>按场景速记、三类活用、特殊一类与自他/反义对照</small>
+          </span>
+          <span class="push"></span>
+          <AppIcon name="chev" />
+        </a>
+        <a class="panel route-item guide-card" href="#guide/adjectives">
+          <span class="route-num" data-no-lookup>形</span>
+          <span>
+            <small data-no-lookup>N5 附录 · 78 词</small>
+            <strong>常用形容词与反义词整理</strong>
+            <small data-no-lookup>高频反义词配对、い/な形容词活用与假い形陷阱</small>
+          </span>
+          <span class="push"></span>
+          <AppIcon name="chev" />
+        </a>
+      </div>
+    </div>
   </div>
 </template>
+
+<style scoped lang="scss">
+.topic-appendix {
+  display: grid;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.topic-appendix-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--subtle-text);
+  padding-left: 2px;
+}
+</style>

@@ -16,6 +16,7 @@ import QuizView from "../features/quiz/QuizView.vue";
 import SourcesView from "../views/SourcesView.vue";
 import TopicView from "../views/TopicView.vue";
 import StudyLessonView from "../views/StudyLessonView.vue";
+import WordGuideView from "../views/WordGuideView.vue";
 
 declare module "vue-router" {
   interface RouteMeta {
@@ -62,6 +63,7 @@ const routes: RouteRecordRaw[] = [
   { path: "/quiz/:arg?/:part?", name: "quiz", component: QuizView, meta: { route: "quiz", surface: "study" } },
   { path: "/train/:arg?/:part?", name: "train", component: DrillView, meta: { route: "train", surface: "study" } },
   { path: "/topic/:arg?/:part?", name: "topic", component: TopicView, meta: { route: "topic", surface: "study" } },
+  { path: "/guide/:arg?", name: "guide", component: WordGuideView, meta: { route: "guide", surface: "study" } },
   { path: "/:pathMatch(.*)*", name: "not-found", component: HomeView, meta: { route: "home", surface: "browse" } },
 ];
 

@@ -14,7 +14,7 @@ import LexiconDialog from "./features/dictionary/LexiconDialog.vue";
 import { platformMobileRef, uiState } from "./stores/useAppStore.ts";
 
 const isStudy = computed(() =>
-  ["flash", "lesson", "listen", "point", "quiz", "train", "topic"].includes(
+  ["flash", "lesson", "listen", "point", "quiz", "train", "topic", "guide"].includes(
     uiState.route,
   ),
 );

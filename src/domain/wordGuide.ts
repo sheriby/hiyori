@@ -1,0 +1,364 @@
+// Pure domain data and conjugation engine for N5 verb & adjective reference.
+
+export type WordPosKind = "all" | "verb" | "adj" | "other";
+export type VerbSubKind = "v1" | "v2" | "v3";
+export type AdjSubKind = "adj-i" | "adj-na";
+export type WordSubKind = VerbSubKind | AdjSubKind;
+
+export interface WordClassification {
+  pos: Exclude<WordPosKind, "all">;
+  sub?: WordSubKind;
+  badge?: string;
+  tricky?: string;
+}
+
+export interface VerbForms {
+  masu: string;
+  te: string;
+  nai: string;
+  ta: string;
+}
+
+export interface AdjForms {
+  neg: string;
+  past: string;
+  mod: string;
+}
+
+export interface WordPair {
+  left: number;
+  right: number;
+  note?: string;
+}
+
+export interface WordGroupSpec {
+  id: string;
+  title: string;
+  desc: string;
+  ids: readonly number[];
+}
+
+export interface PairGroupSpec {
+  id: string;
+  title: string;
+  pairs: readonly WordPair[];
+}
+
+// Verified against data/words.js (N5_WORDS indices 0..673) and JMdict POS tags.
+export const N5_VERB_V1_IDS = new Set<number>([
+  0, 7, 16, 37, 39, 40, 44, 47, 71, 79, 82, 102, 108, 133, 135, 144, 145, 146,
+  147, 149, 153, 180, 196, 210, 220, 250, 263, 265, 285, 288, 302, 307, 320,
+  323, 359, 360, 364, 376, 384, 387, 389, 436, 437, 442, 443, 448, 449, 457,
+  458, 460, 470, 476, 478, 479, 484, 486, 490, 494, 498, 504, 508, 519, 520,
+  539, 547, 579, 584, 591, 617, 627, 630, 644, 645, 668, 671, 672,
+]);
+
+export const N5_VERB_V2_IDS = new Set<number>([
+  8, 9, 31, 70, 72, 80, 101, 107, 129, 134, 151, 169, 179, 197, 239, 289, 290,
+  368, 385, 390, 391, 399, 401, 407, 459, 474, 510, 596, 604, 669,
+]);
+
+export const N5_VERB_V3_IDS = new Set<number>([214, 249, 322]);
+
+export const N5_ADJ_I_IDS = new Set<number>([
+  2, 4, 5, 17, 19, 21, 22, 23, 32, 33, 42, 53, 54, 77, 93, 94, 95, 109, 131,
+  132, 167, 170, 174, 178, 183, 211, 217, 268, 304, 311, 314, 329, 356, 363,
+  373, 375, 392, 393, 394, 422, 447, 471, 505, 506, 521, 534, 545, 548, 564,
+  566, 580, 588, 593, 608, 624, 625, 648, 667, 673,
+]);
+
+export const N5_ADJ_NA_IDS = new Set<number>([
+  68, 74, 195, 198, 221, 225, 279, 298, 299, 309, 351, 352, 353, 463, 552, 559,
+  585, 635, 654,
+]);
+
+// Godan verbs ending in -iru / -eru that learners often mistake for Ichidan.
+export const N5_TRICKY_GODAN_IDS = new Set<number>([
+  71, // 要る (いる)
+  146, // 帰る (かえる)
+  196, // 切る (きる)
+  302, // 知る (しる)
+  484, // 入る (はいる)
+  494, // 走る (はしる)
+]);
+
+// Na-adjectives ending in -i that learners often mistake for i-adjectives.
+export const N5_TRICKY_NA_IDS = new Set<number>([
+  195, // 嫌い (きらい)
+  198, // きれい
+]);
+
+const GODAN_I: Record<string, string> = {
+  う: "い",
+  く: "き",
+  ぐ: "ぎ",
+  す: "し",
+  つ: "ち",
+  ぬ: "に",
+  ぶ: "び",
+  む: "み",
+  る: "り",
+};
+
+const GODAN_A: Record<string, string> = {
+  う: "わ",
+  く: "か",
+  ぐ: "が",
+  す: "さ",
+  つ: "た",
+  ぬ: "な",
+  ぶ: "ば",
+  む: "ま",
+  る: "ら",
+};
+
+const GODAN_TE: Record<string, [string, string]> = {
+  う: ["って", "った"],
+  つ: ["って", "った"],
+  る: ["って", "った"],
+  ぶ: ["んで", "んだ"],
+  む: ["んで", "んだ"],
+  ぬ: ["んで", "んだ"],
+  く: ["いて", "いた"],
+  ぐ: ["いで", "いだ"],
+  す: ["して", "した"],
+};
+
+export function classifyN5Word(id: number): WordClassification {
+  if (N5_VERB_V1_IDS.has(id)) {
+    return {
+      pos: "verb",
+      sub: "v1",
+      badge: "一类",
+      tricky: N5_TRICKY_GODAN_IDS.has(id) ? "特殊一类" : undefined,
+    };
+  }
+  if (N5_VERB_V2_IDS.has(id)) {
+    return { pos: "verb", sub: "v2", badge: "二类" };
+  }
+  if (N5_VERB_V3_IDS.has(id)) {
+    return { pos: "verb", sub: "v3", badge: "三类" };
+  }
+  if (N5_ADJ_I_IDS.has(id)) {
+    return { pos: "adj", sub: "adj-i", badge: "い形" };
+  }
+  if (N5_ADJ_NA_IDS.has(id)) {
+    return {
+      pos: "adj",
+      sub: "adj-na",
+      badge: "な形",
+      tricky: N5_TRICKY_NA_IDS.has(id) ? "假い形" : undefined,
+    };
+  }
+  return { pos: "other" };
+}
+
+export function conjugateVerb(
+  jp: string,
+  kana: string,
+  sub: VerbSubKind,
+): VerbForms {
+  if (sub === "v3") {
+    if (jp === "来る" || kana === "くる") {
+      return { masu: "来ます", te: "来て", nai: "来ない", ta: "来た" };
+    }
+    if (jp.endsWith("する")) {
+      const stem = jp.slice(0, -2);
+      return {
+        masu: stem + "します",
+        te: stem + "して",
+        nai: stem + "しない",
+        ta: stem + "した",
+      };
+    }
+  }
+  if (sub === "v2") {
+    const stem = jp.slice(0, -1);
+    return {
+      masu: stem + "ます",
+      te: stem + "て",
+      nai: stem + "ない",
+      ta: stem + "た",
+    };
+  }
+  // Godan (v1)
+  if (jp === "ある" || kana === "ある") {
+    return { masu: "あります", te: "あって", nai: "ない", ta: "あった" };
+  }
+  if (jp === "行く" || kana === "いく") {
+    const stem = jp.slice(0, -1);
+    return {
+      masu: stem + "きます",
+      te: stem + "って",
+      nai: stem + "かない",
+      ta: stem + "った",
+    };
+  }
+  const last = jp.slice(-1);
+  const stem = jp.slice(0, -1);
+  const [te, ta] = GODAN_TE[last] || ["て", "た"];
+  return {
+    masu: stem + (GODAN_I[last] || last) + "ます",
+    te: stem + te,
+    nai: stem + (GODAN_A[last] || last) + "ない",
+    ta: stem + ta,
+  };
+}
+
+export function conjugateAdj(
+  jp: string,
+  kana: string,
+  sub: AdjSubKind,
+): AdjForms {
+  if (sub === "adj-na") {
+    return {
+      neg: jp + "じゃない",
+      past: jp + "だった",
+      mod: jp + "な＋名",
+    };
+  }
+  if (jp === "いい" || kana === "いい") {
+    return { neg: "よくない", past: "よかった", mod: "いい＋名" };
+  }
+  const stem = jp.slice(0, -1);
+  return {
+    neg: stem + "くない",
+    past: stem + "かった",
+    mod: jp + "＋名",
+  };
+}
+
+// Curated N5 Verb Guide: grouped by everyday life scenes.
+export const VERB_SCENE_GROUPS: readonly WordGroupSpec[] = [
+  {
+    id: "move",
+    title: "出行与移动",
+    desc: "去、来、回、乘车与进出场所最常用的一组",
+    ids: [47, 214, 146, 40, 494, 479, 134, 484, 407, 399, 387, 437, 579, 672],
+  },
+  {
+    id: "daily",
+    title: "日常起居与穿戴",
+    desc: "从起床、洗漱、穿衣到休息睡觉的高频动作",
+    ids: [101, 474, 37, 31, 591, 197, 486, 470, 323, 360, 627, 385, 320, 498],
+  },
+  {
+    id: "eat-shop",
+    title: "饮食、购物与拥有",
+    desc: "点餐、买东西、做饭和表示存在与需要",
+    ids: [368, 478, 389, 144, 82, 39, 70, 71, 147, 617, 384, 153, 169, 145],
+  },
+  {
+    id: "study-talk",
+    title: "学习、交流与感官",
+    desc: "课堂、社团和朋友聊天离不开的动词",
+    ids: [604, 180, 504, 44, 645, 149, 107, 457, 129, 669, 668, 302, 239, 0, 584, 644],
+  },
+  {
+    id: "action",
+    title: "开关、操作与天气",
+    desc: "教室设备操作、递交物品和天气变化",
+    ids: [7, 8, 288, 290, 390, 179, 220, 72, 359, 102, 108, 442, 443, 510, 210, 547, 322],
+  },
+];
+
+// High-frequency N5 verb pairs (antonyms & transitive/intransitive).
+export const VERB_PAIR_GROUPS: readonly PairGroupSpec[] = [
+  {
+    id: "transitivity",
+    title: "常见自他动词对（门窗与电器）",
+    pairs: [
+      { left: 7, right: 8, note: "自动（自己开）↔ 他动（人去开）" },
+      { left: 288, right: 290, note: "自动（自己关）↔ 他动（人去关）" },
+      { left: 179, right: 220, note: "自动（熄灭/消失）↔ 他动（关掉/擦掉）" },
+      { left: 458, right: 459, note: "自动（排队）↔ 他动（摆放整齐）" },
+    ],
+  },
+  {
+    id: "antonyms",
+    title: "高频反义动词对",
+    pairs: [
+      { left: 47, right: 214, note: "去 ↔ 来" },
+      { left: 484, right: 407, note: "进去 ↔ 出去" },
+      { left: 479, right: 134, note: "上车 ↔ 下车" },
+      { left: 101, right: 474, note: "起床 ↔ 睡觉" },
+      { left: 144, right: 82, note: "买 ↔ 卖" },
+      { left: 153, right: 169, note: "借出 ↔ 借入" },
+      { left: 107, right: 457, note: "教 ↔ 学" },
+      { left: 129, right: 669, note: "记住 ↔ 忘记" },
+      { left: 490, right: 135, note: "开始 ↔ 结束" },
+      { left: 360, right: 323, note: "站立 ↔ 坐下" },
+      { left: 197, right: 470, note: "穿（上衣）↔ 脱" },
+      { left: 72, right: 359, note: "放入 ↔ 拿出" },
+    ],
+  },
+];
+
+// Curated N5 Adjective Antonym Pair Groups.
+export const ADJ_PAIR_GROUPS: readonly PairGroupSpec[] = [
+  {
+    id: "size",
+    title: "大小、长短与空间",
+    pairs: [
+      { left: 95, right: 373 }, // 大きい ↔ 小さい
+      { left: 534, right: 329 }, // 広い ↔ 狭い
+      { left: 447, right: 593 }, // 長い ↔ 短い
+      { left: 356, right: 521 }, // 高い ↔ 低い
+      { left: 545, right: 566 }, // 太い ↔ 細い
+      { left: 21, right: 77 }, // 厚い ↔ 薄い
+      { left: 375, right: 422 }, // 近い ↔ 遠い
+      { left: 131, right: 170 }, // 重い ↔ 軽い
+      { left: 94, right: 311 }, // 多い ↔ 少ない
+    ],
+  },
+  {
+    id: "temp-light",
+    title: "温度、光线与新旧",
+    pairs: [
+      { left: 22, right: 268 }, // 暑い ↔ 寒い
+      { left: 23, right: 393 }, // 熱い ↔ 冷たい
+      { left: 17, right: 314 }, // 暖かい ↔ 涼しい
+      { left: 5, right: 211 }, // 明るい ↔ 暗い
+      { left: 19, right: 548 }, // 新しい ↔ 古い
+      { left: 304, right: 217 }, // 白い ↔ 黒い
+    ],
+  },
+  {
+    id: "eval",
+    title: "评价、难易与速度",
+    pairs: [
+      { left: 42, right: 673 }, // いい ↔ 悪い
+      { left: 356, right: 625 }, // 高い ↔ 安い
+      { left: 608, right: 624 }, // 難しい ↔ 易しい
+      { left: 93, right: 580 }, // おいしい ↔ まずい
+      { left: 132, right: 392 }, // おもしろい ↔ つまらない
+      { left: 505, right: 109 }, // 早い ↔ 遅い
+      { left: 394, right: 648 }, // 強い ↔ 弱い
+      { left: 198, right: 183 }, // きれい ↔ 汚い
+    ],
+  },
+  {
+    id: "na-pairs",
+    title: "常用な形容词对照",
+    pairs: [
+      { left: 309, right: 195 }, // 好き ↔ 嫌い
+      { left: 298, right: 552 }, // 上手 ↔ 下手
+      { left: 279, right: 463 }, // 静か ↔ 賑やか
+    ],
+  },
+];
+
+export const VERB_TRICKY_LIST: readonly number[] = [146, 484, 196, 494, 302, 71];
+export const ADJ_TRICKY_NA_LIST: readonly number[] = [198, 195];
+export const COMMON_SURU_NOUNS: readonly [string, string, string][] = [
+  ["勉強する", "べんきょうする", "学习"],
+  ["練習する", "れんしゅうする", "练习"],
+  ["散歩する", "さんぽする", "散步"],
+  ["掃除する", "そうじする", "打扫"],
+  ["料理する", "りょうりする", "做饭"],
+  ["洗濯する", "せんたくする", "洗衣服"],
+  ["買い物する", "かいものする", "购物"],
+  ["旅行する", "りょこうする", "旅行"],
+  ["質問する", "しつもんする", "提问"],
+  ["結婚する", "けっこんする", "结婚"],
+];

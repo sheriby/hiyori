@@ -41,6 +41,7 @@ const LESSON_ROUTES = [
   "kana",
   "topics",
   "topic",
+  "guide",
   "words",
   "grammar",
   "point",

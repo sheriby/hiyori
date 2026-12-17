@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import AppIcon from "../components/AppIcon.vue";
 import TopicsList from "../components/TopicsList.vue";
+import WordPosBar from "../components/WordPosBar.vue";
 import {
   ext,
   mixedText,
@@ -39,6 +40,11 @@ import {
 } from "../stores/useAppStore.ts";
 import { updatePlayback } from "../stores/useAudioStore.ts";
 import { syncSlider } from "../composables/useSegmentedSlider.js";
+import {
+  classifyN5Word,
+  conjugateAdj,
+  conjugateVerb,
+} from "../domain/wordGuide.ts";
 
 const tabs = [
   ["lessons", "课程"],
@@ -50,6 +56,8 @@ const tabs = [
 
 const PAGE_SIZE = 40;
 const visibleLimit = ref(PAGE_SIZE);
+const wordPosFilter = ref("all");
+const wordSubFilter = ref("all");
 const activePage = ref(0);
 const pageHeights = ref({});
 const tabbarRef = ref(null);
@@ -185,31 +193,116 @@ const lessonUnits = computed(() => {
     .filter(Boolean);
 });
 
+const showN5WordPos = computed(
+  () => uiState.route === "words" && stageRef.value === 0,
+);
+
+const wordPosTabs = computed(() => {
+  if (!showN5WordPos.value) return [];
+  const all = inStage("w", 0);
+  let verbs = 0;
+  let adjs = 0;
+  let others = 0;
+  for (const id of all) {
+    const pos = classifyN5Word(id).pos;
+    if (pos === "verb") verbs++;
+    else if (pos === "adj") adjs++;
+    else others++;
+  }
+  return [
+    { key: "all", label: "全部", count: all.length },
+    { key: "verb", label: "动词", count: verbs },
+    { key: "adj", label: "形容词", count: adjs },
+    { key: "other", label: "其他", count: others },
+  ];
+});
+
+const wordSubTabs = computed(() => {
+  if (!showN5WordPos.value) return [];
+  if (wordPosFilter.value === "verb") {
+    return [
+      { key: "all", label: "全部" },
+      { key: "v1", label: "一类" },
+      { key: "v2", label: "二类" },
+      { key: "v3", label: "三类" },
+    ];
+  }
+  if (wordPosFilter.value === "adj") {
+    return [
+      { key: "all", label: "全部" },
+      { key: "adj-i", label: "い形容词" },
+      { key: "adj-na", label: "な形容词" },
+    ];
+  }
+  return [];
+});
+
+function setWordPos(key) {
+  wordPosFilter.value = key;
+  wordSubFilter.value = "all";
+  visibleLimit.value = PAGE_SIZE;
+  activePage.value = 0;
+}
+
+function setWordSub(key) {
+  wordSubFilter.value = key;
+  visibleLimit.value = PAGE_SIZE;
+  activePage.value = 0;
+}
+
 const filteredWordIds = computed(() => {
   void uiState.renderTick;
   if (uiState.route !== "words") return [];
   const s = stageRef.value;
   const q = uiState.query;
-  const ids = inStage("w", s);
+  let ids = inStage("w", s);
+  if (s === 0 && wordPosFilter.value !== "all") {
+    const posTarget = wordPosFilter.value;
+    const subTarget = wordSubFilter.value;
+    ids = ids.filter((i) => {
+      const c = classifyN5Word(i);
+      if (c.pos !== posTarget) return false;
+      if (subTarget !== "all" && c.sub !== subTarget) return false;
+      return true;
+    });
+  }
   return q ? ids.filter((i) => WORDS[i].join("").includes(q)) : ids;
 });
 
 const wordPages = computed(() => {
   void progressVersion.value;
   const list = filteredWordIds.value.slice(0, visibleLimit.value);
+  const showMeta =
+    stageRef.value === 0 &&
+    (wordPosFilter.value === "verb" || wordPosFilter.value === "adj");
   const pages = [];
   for (let start = 0; start < list.length; start += PAGE_SIZE) {
     const idx = pages.length;
     pages.push({
       idx,
       items: isPageMounted(idx)
-        ? list.slice(start, start + PAGE_SIZE).map((i) => ({
-            id: i,
-            wordHtml: wordLabel(WORDS[i][0], WORDS[i][0], WORDS[i][1]),
-            readingHtml: wordLabel(WORDS[i][1], WORDS[i][0], WORDS[i][1]),
-            gloss: WORDS[i][2],
-            starred: db.stars.includes("w" + i),
-          }))
+        ? list.slice(start, start + PAGE_SIZE).map((i) => {
+            const [jp, kanaStr, gloss] = WORDS[i];
+            const cls = showMeta ? classifyN5Word(i) : null;
+            let forms = "";
+            if (cls?.pos === "verb" && cls.sub) {
+              const f = conjugateVerb(jp, kanaStr, cls.sub);
+              forms = `ます ${f.masu} · て ${f.te} · ない ${f.nai} · た ${f.ta}`;
+            } else if (cls?.pos === "adj" && cls.sub) {
+              const f = conjugateAdj(jp, kanaStr, cls.sub);
+              forms = `否定 ${f.neg} · 过去 ${f.past} · 修饰 ${f.mod}`;
+            }
+            return {
+              id: i,
+              wordHtml: wordLabel(jp, jp, kanaStr),
+              readingHtml: wordLabel(kanaStr, jp, kanaStr),
+              gloss,
+              starred: db.stars.includes("w" + i),
+              badge: cls?.badge || "",
+              tricky: cls?.tricky || "",
+              forms,
+            };
+          })
         : [],
     });
   }
@@ -530,6 +623,15 @@ onBeforeUnmount(() => {
     </div>
 
     <template v-else-if="uiState.route === 'words'">
+      <WordPosBar
+        v-if="showN5WordPos"
+        :pos-tabs="wordPosTabs"
+        :sub-tabs="wordSubTabs"
+        :pos-filter="wordPosFilter"
+        :sub-filter="wordSubFilter"
+        @update:pos="setWordPos"
+        @update:sub="setWordSub"
+      />
       <div v-if="wordPages.length" class="panel word-list" data-pages>
         <div
           v-for="pg in wordPages"
@@ -539,10 +641,20 @@ onBeforeUnmount(() => {
           :style="pagePlaceholderStyle(pg.idx)"
           class="catalog-page"
         >
-          <div v-for="w in pg.items" :key="w.id" class="listrow">
-            <div>
-              <div class="word" lang="ja" v-html="w.wordHtml"></div>
+          <div
+            v-for="w in pg.items"
+            :key="w.id"
+            class="listrow"
+            :class="{ 'has-forms': !!w.forms }"
+          >
+            <div class="word-main">
+              <div class="word-head-line">
+                <div class="word" lang="ja" v-html="w.wordHtml"></div>
+                <span v-if="w.badge" class="pos-tag" data-no-lookup>{{ w.badge }}</span>
+                <span v-if="w.tricky" class="pos-tag tricky" data-no-lookup>{{ w.tricky }}</span>
+              </div>
               <span class="reading" v-html="w.readingHtml"></span>
+              <span v-if="w.forms" class="word-forms" lang="ja" data-no-lookup>{{ w.forms }}</span>
             </div>
             <span class="gloss">{{ w.gloss }}</span>
             <span class="push"></span>
@@ -674,5 +786,48 @@ onBeforeUnmount(() => {
   .unit-review {
     font-size: 11px;
   }
+}
+
+.word-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.word-head-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pos-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: var(--radius-full);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+
+  &.tricky {
+    background: var(--gold-soft);
+    color: var(--gold);
+  }
+}
+
+.word-forms {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--muted-dark);
+  line-height: 1.45;
+}
+
+.listrow.has-forms {
+  align-items: flex-start;
 }
 </style>
