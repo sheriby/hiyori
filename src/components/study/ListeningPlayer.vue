@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import AppIcon from "../AppIcon.vue";
 import { Drills } from "../../domain/drills.ts";
+import { clean } from "../../domain/study.ts";
 import { convertRomaji } from "../../domain/romaji.ts";
 import { bindRomajiInput } from "../../utils/romajiInput.ts";
 import { esc, pad, passageText } from "../../utils/text.js";
@@ -58,6 +59,9 @@ const props = defineProps({
 const rootRef = ref(null);
 const dictateInputRef = ref(null);
 const dictateText = ref("");
+const dictateSlotValues = ref([]);
+const activeSlotIndex = ref(0);
+const activeSlotCursor = ref(0);
 const dictateResult = ref("");
 const dictateOk = ref(null);
 const dictateDiff = ref([]);
@@ -114,22 +118,154 @@ function resizeDictate() {
   el.style.overflowY = needed > maxH ? "auto" : "hidden";
 }
 
+function currentRawSlots() {
+  const src = lines.value[idx.value]?.[0] || "";
+  return src ? Drills.dictationWordSlots(src) : [];
+}
+function ensureSlotValues(count) {
+  if (dictateSlotValues.value.length !== count) {
+    dictateSlotValues.value = Array.from({ length: count }, (_, i) => dictateSlotValues.value[i] || "");
+  }
+  if (activeSlotIndex.value >= count) activeSlotIndex.value = Math.max(0, count - 1);
+}
+function syncJoinedDictateText() {
+  dictateText.value = dictateSlotValues.value.join("");
+}
+function focusSlotInput(val, pos = val.length) {
+  const el = dictateInputRef.value;
+  const clampedPos = Math.max(0, Math.min(val.length, pos));
+  activeSlotCursor.value = clampedPos;
+  if (!el) return;
+  if (el.value !== val) el.value = val;
+  el.setSelectionRange(clampedPos, clampedPos);
+  el.focus({ preventScroll: true });
+}
+function selectDictateSlot(si, charPos) {
+  const rawSlots = currentRawSlots();
+  if (!rawSlots.length) return;
+  ensureSlotValues(rawSlots.length);
+  const clamped = Math.max(0, Math.min(rawSlots.length - 1, si));
+  activeSlotIndex.value = clamped;
+  const val = dictateSlotValues.value[clamped] || "";
+  focusSlotInput(val, typeof charPos === "number" ? charPos : val.length);
+}
+function syncSlotCursor() {
+  const el = dictateInputRef.value;
+  if (!el) return;
+  const val = dictateSlotValues.value[activeSlotIndex.value] || "";
+  activeSlotCursor.value = Math.max(0, Math.min(val.length, el.selectionStart ?? val.length));
+}
+function applySlotInput(rawVal) {
+  const rawSlots = currentRawSlots();
+  if (!rawSlots.length) { dictateText.value = rawVal; return; }
+  ensureSlotValues(rawSlots.length);
+  let si = activeSlotIndex.value;
+  if (/\s$/.test(rawVal) && rawVal.trim().length > 0 && si < rawSlots.length - 1) {
+    dictateSlotValues.value[si] = rawVal.trim();
+    activeSlotIndex.value = si + 1;
+    syncJoinedDictateText();
+    focusSlotInput(dictateSlotValues.value[si + 1] || "");
+    return;
+  }
+  const trimmed = rawVal.replace(/\s+/g, "");
+  const chars = [...trimmed];
+  const slotLen = rawSlots[si].kanaLen;
+  const hasTrailingAscii = /[a-zA-Z]$/.test(trimmed);
+  if (!hasTrailingAscii && chars.length > slotLen && si < rawSlots.length - 1) {
+    let rest = chars;
+    while (rest.length > 0 && si < rawSlots.length) {
+      const cap = rawSlots[si].kanaLen;
+      if (si === rawSlots.length - 1) { dictateSlotValues.value[si] = rest.join(""); break; }
+      dictateSlotValues.value[si] = rest.slice(0, cap).join("");
+      rest = rest.slice(cap);
+      if (rest.length > 0) si++;
+    }
+    activeSlotIndex.value = si;
+    syncJoinedDictateText();
+    focusSlotInput(dictateSlotValues.value[si] || "");
+    return;
+  }
+  dictateSlotValues.value[si] = trimmed;
+  syncJoinedDictateText();
+  const el = dictateInputRef.value;
+  const cursorPos = el && el.value === trimmed ? (el.selectionStart ?? trimmed.length) : trimmed.length;
+  activeSlotCursor.value = Math.max(0, Math.min(trimmed.length, cursorPos));
+  if (!hasTrailingAscii && cursorPos >= trimmed.length && chars.length === slotLen && si < rawSlots.length - 1 && !dictateSlotValues.value[si + 1]) {
+    activeSlotIndex.value = si + 1;
+    focusSlotInput("", 0);
+  }
+}
+
 function onDictateInput(event) {
-  dictateText.value = event.target.value;
+  applySlotInput(event.target.value);
   resizeDictate();
 }
 
 function onDictateKeydown(event) {
-  if (event.isComposing || event.shiftKey) return;
-  event.preventDefault();
-  checkDictation();
+  if (event.isComposing) return;
+  if (event.key === "Backspace") {
+    const cur = dictateSlotValues.value[activeSlotIndex.value] || "";
+    const pos = dictateInputRef.value?.selectionStart ?? cur.length;
+    if ((!cur || pos === 0) && activeSlotIndex.value > 0) {
+      event.preventDefault();
+      const prevIdx = activeSlotIndex.value - 1;
+      const prevChars = [...(dictateSlotValues.value[prevIdx] || "")];
+      if (prevChars.length) prevChars.pop();
+      const nextVal = prevChars.join("");
+      dictateSlotValues.value[prevIdx] = nextVal;
+      activeSlotIndex.value = prevIdx;
+      syncJoinedDictateText();
+      focusSlotInput(nextVal, nextVal.length);
+    }
+    return;
+  }
+  if (event.key === "Enter" && !event.shiftKey) {
+    event.preventDefault();
+    checkDictation();
+    return;
+  }
+  if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+    requestAnimationFrame(syncSlotCursor);
+  }
+}
+
+function onDictateClearSlot() {
+  const rawSlots = currentRawSlots();
+  if (!rawSlots.length) return;
+  ensureSlotValues(rawSlots.length);
+  const si = activeSlotIndex.value;
+  dictateSlotValues.value[si] = "";
+  dictateResult.value = "";
+  dictateOk.value = null;
+  dictateDiff.value = [];
+  syncJoinedDictateText();
+  focusSlotInput("");
+}
+
+function onDictateHintSlot() {
+  const rawSlots = currentRawSlots();
+  if (!rawSlots.length) return;
+  ensureSlotValues(rawSlots.length);
+  const si = activeSlotIndex.value;
+  dictateSlotValues.value[si] = rawSlots[si].kana;
+  dictateResult.value = "";
+  dictateOk.value = null;
+  dictateDiff.value = [];
+  syncJoinedDictateText();
+  const nextEmpty = dictateSlotValues.value.findIndex((v, i) => i > si && !v);
+  if (nextEmpty >= 0) {
+    activeSlotIndex.value = nextEmpty;
+    focusSlotInput("");
+  } else {
+    focusSlotInput(dictateSlotValues.value[si]);
+  }
 }
 
 onMounted(() => {
   const input = dictateInputRef.value;
   if (input) {
     bindRomajiInput(input, false, (val) => {
-      dictateText.value = val;
+      applySlotInput(val);
       resizeDictate();
     });
   }
@@ -245,9 +381,12 @@ watch(
 
 watch([idx, storyIndex], () => {
   dictateText.value = "";
+  dictateSlotValues.value = [];
+  activeSlotIndex.value = 0;
   dictateResult.value = "";
   dictateOk.value = null;
   dictateDiff.value = [];
+  if (dictateInputRef.value) dictateInputRef.value.value = "";
   nextTick(resizeDictate);
 });
 
@@ -294,6 +433,33 @@ const earLineHtml = computed(() => {
     (uiState.showTrans ? `<div class="hint">${esc(zh)}</div>` : "")
   );
 });
+
+const dictateSlots = computed(() => {
+  const src = lines.value[idx.value]?.[0] || "";
+  if (!src) return [];
+  const rawSlots = Drills.dictationWordSlots(src);
+  if (!rawSlots.length) return [];
+  const vals = dictateSlotValues.value;
+  const curIdx = Math.max(0, Math.min(rawSlots.length - 1, activeSlotIndex.value));
+  return rawSlots.map((slot, si) => {
+    const filled = vals[si] || "";
+    const chars = [...filled];
+    const isActive = si === curIdx;
+    const caretPos = isActive ? Math.max(0, Math.min(chars.length, activeSlotCursor.value)) : -1;
+    const isDone = !isActive && [...clean(convertRomaji(filled, false))].length >= slot.kanaLen;
+    return {
+      kanaLen: slot.kanaLen,
+      filled,
+      chars,
+      caretPos,
+      punct: slot.punctAfter,
+      isActive,
+      isDone,
+    };
+  });
+});
+
+const activeSlotHasValue = computed(() => Boolean(dictateSlotValues.value[activeSlotIndex.value]));
 
 const desktopCoverStyle = computed(() => {
   if (platformMobileRef.value) return "";
@@ -443,12 +609,11 @@ function checkDictation() {
   const cur = uiState.listening;
   if (!cur || !cur.lines[cur.index]) return;
   clearAdvance();
-  const raw = dictateInputRef.value?.value ?? dictateText.value;
-  const converted = convertRomaji(raw, false);
+  const joined = dictateSlotValues.value.length
+    ? dictateSlotValues.value.join("")
+    : (dictateInputRef.value?.value ?? dictateText.value);
+  const converted = convertRomaji(joined, false);
   dictateText.value = converted;
-  if (dictateInputRef.value && dictateInputRef.value.value !== converted) {
-    dictateInputRef.value.value = converted;
-  }
   resizeDictate();
   const src = cur.lines[cur.index][0];
   const diff = Drills.diffDictation(src, converted);
@@ -538,12 +703,13 @@ function onScreenListen() {
             ><AppIcon name="bookmark" /></button>
           </div>
           <span aria-live="polite">{{ pad(idx + 1) }} / {{ pad(lines.length) }}</span>
-          <a
-            v-if="platformMobileRef && nextTarget"
+          <button
+            v-if="platformMobileRef"
+            type="button"
             class="phone-next ear-next"
-            :href="'#' + nextTarget.href"
-            :aria-label="nextTarget.label"
-          ><span>下一节</span><AppIcon name="chev" /></a>
+            :aria-pressed="String(Boolean(l?.write))"
+            @click.stop="onToggleWrite"
+          >{{ l?.write ? "盲听" : "听写" }}</button>
         </div>
 
         <div class="segments">
@@ -677,20 +843,104 @@ function onScreenListen() {
         </div>
 
         <div class="dictate" :hidden="!l?.write">
+          <div class="dictate-toolbar">
+            <div class="dictate-nav">
+              <button
+                type="button"
+                class="d-icon-btn d-prev"
+                aria-label="上一句"
+                :disabled="idx === 0"
+                @click.stop="onSeek(idx - 1)"
+              ><AppIcon name="chev" /></button>
+              <button
+                type="button"
+                class="d-icon-btn d-play"
+                :aria-label="isHearing ? '停止' : '重听本句'"
+                @click.stop="onPlay('hear')"
+              >
+                <template v-if="isHearing">■</template>
+                <AppIcon v-else name="play" />
+              </button>
+              <button
+                type="button"
+                class="d-icon-btn"
+                aria-label="下一句"
+                :disabled="idx >= lines.length - 1"
+                @click.stop="onSeek(idx + 1)"
+              ><AppIcon name="chev" /></button>
+            </div>
+            <div class="dictate-toggles">
+              <button
+                type="button"
+                class="d-text-btn"
+                :aria-pressed="String(Boolean(l?.slow))"
+                @click.stop="onTogglePace"
+              >慢速</button>
+              <button
+                type="button"
+                class="d-text-btn"
+                :aria-pressed="String(uiState.showScript)"
+                @click.stop="onToggleScript"
+              >原文</button>
+              <button
+                type="button"
+                class="d-text-btn"
+                :aria-pressed="String(uiState.showTrans)"
+                @click.stop="onToggleTrans"
+              >译文</button>
+            </div>
+          </div>
           <form @submit.prevent.stop="checkDictation">
-            <textarea
-              ref="dictateInputRef"
-              rows="1"
-              :value="dictateText"
-              lang="ja"
-              aria-label="听写本句"
-              autocomplete="off"
-              spellcheck="false"
-              placeholder="听写本句（罗马音转假名，, . 转 、。）"
-              @input="onDictateInput"
-              @keydown.enter="onDictateKeydown"
-            ></textarea>
-            <button type="submit" class="btn">核对</button>
+            <div class="dictate-stage">
+              <div class="dictate-card-head">
+                <span class="d-card-label"><i class="d-bars" aria-hidden="true"><b></b><b></b><b></b></i>听音练习</span>
+                <div class="d-card-actions">
+                  <button type="button" class="d-hint-btn" @click.stop="onDictateHintSlot">提示</button>
+                  <span class="d-vsep" aria-hidden="true"></span>
+                  <button
+                    type="button"
+                    class="d-clear-btn"
+                    :disabled="!activeSlotHasValue"
+                    @click.stop="onDictateClearSlot"
+                  >清空</button>
+                </div>
+              </div>
+              <div class="dictate-canvas" @click="selectDictateSlot(activeSlotIndex)">
+                <textarea
+                  ref="dictateInputRef"
+                  rows="1"
+                  lang="ja"
+                  aria-label="听写本句"
+                  autocomplete="off"
+                  spellcheck="false"
+                  placeholder="听音输入假名"
+                  @input="onDictateInput"
+                  @keydown="onDictateKeydown"
+                  @keyup="syncSlotCursor"
+                ></textarea>
+                <div
+                  v-if="dictateSlots.length"
+                  class="dictate-guide"
+                  lang="ja"
+                  aria-label="句子分词听写区"
+                >
+                  <template v-for="(slot, si) in dictateSlots" :key="si">
+                    <div
+                      role="textbox"
+                      tabindex="-1"
+                      class="d-slot"
+                      :class="{ active: slot.isActive, done: slot.isDone, empty: !slot.filled }"
+                      :style="{ '--slots': slot.kanaLen }"
+                      @click.stop="selectDictateSlot(si, slot.chars.length)"
+                    ><span v-if="slot.caretPos === 0" class="d-caret" aria-hidden="true"></span><template v-for="(ch, ci) in slot.chars" :key="ci"><span
+                        class="d-ch"
+                        @click.stop="selectDictateSlot(si, ci + 1)"
+                      >{{ ch }}</span><span v-if="slot.caretPos === ci + 1" class="d-caret" aria-hidden="true"></span></template></div><span v-if="slot.punct" class="d-punct-mark">{{ slot.punct }}</span>
+                  </template>
+                </div>
+              </div>
+            </div>
+            <button type="submit" class="btn dictate-submit">核对</button>
           </form>
           <p
             v-if="dictateResult"

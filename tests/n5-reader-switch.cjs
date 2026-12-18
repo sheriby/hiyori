@@ -56,7 +56,7 @@ const assert=require("node:assert/strict");
           const title=head.querySelector("h2");
           return [
             bar.isConnected && bar.innerText.includes("第 " + (n + 1) + " 节"),
-            head.clientHeight<=50 && head.scrollWidth<=head.clientWidth+1 &&
+            head.clientHeight<=96 && head.scrollWidth<=head.clientWidth+1 &&
               title.scrollWidth<=title.clientWidth+1 && play.offsetWidth>=34,
             document.querySelectorAll(".touch-gloss").length===1 &&
               document.querySelector(".story-foot .phone-next").hash==="#lesson/0/"+(n+1)

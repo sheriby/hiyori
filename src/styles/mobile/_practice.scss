@@ -55,49 +55,60 @@
   box-shadow: var(--shadow-pill);
 }
 #app .dictate {
-  margin-top: 2px;
+  margin-top: 4px;
 }
 #app .dictate form {
-  margin-top: 6px;
-  align-items: flex-end;
-  gap: 10px;
+  margin-top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  border: 0;
 }
-#app .dictate textarea,
-#app .dictate input {
-  background: var(--surface-raised);
-  padding: 11px 14px;
-  border-radius: 14px;
-  min-height: 48px;
-  max-height: 156px;
-  line-height: 1.5;
-  resize: none;
-  overflow-y: hidden;
-  scrollbar-width: none;
-  border: 1.5px solid transparent;
-  color: var(--ink);
-  font-size: 16px;
-}
-#app .dictate textarea:focus,
-#app .dictate textarea:focus-visible,
-#app .dictate input:focus,
-#app .dictate input:focus-visible {
-  outline: none;
-  border-color: var(--accent);
-  background: var(--surface);
-  box-shadow: var(--shadow-focus);
-}
-#app .dictate textarea::-webkit-scrollbar {
-  display: none;
+#app .dictate form:focus-within {
+  border: 0;
+  background: transparent;
 }
 #app .dictate .btn {
   background: var(--primary-fill);
   color: var(--text-on-accent);
-  height: 48px;
+  min-height: 0;
+  width: 100%;
+  height: 44px;
   padding: 0 20px;
   border-radius: 14px;
   font-size: 15px;
   font-weight: 600;
   flex: none;
+}
+/* In Dictation mode, hide the giant music player (< ▶ > + 4-button bar) so Dictation is the true Hero! */
+#app .ear:has(.dictate:not([hidden])) .transport,
+#app .ear:has(.dictate:not([hidden])) .ear-controls {
+  display: none;
+}
+#app .ear:has(.dictate:not([hidden])) .ear-heading {
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+#app .ear:has(.dictate:not([hidden])) .ear-heading h2 {
+  flex: 1 1 auto;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--subtle-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#app .ear:has(.dictate:not([hidden])) .ear-heading .sentence-save {
+  display: none;
+}
+#app .ear:has(.dictate:not([hidden])) .ear-heading > span {
+  flex: none;
+  margin-right: 0;
+  font-size: 13px;
 }
 #app .dictate .romaji-switch {
   display: block;

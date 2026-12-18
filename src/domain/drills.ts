@@ -125,7 +125,13 @@ export function frame(
 
 export interface DictationDiffChunk {
   text: string;
-  kind: "ok" | "wrong" | "miss" | "punct";
+  kind: "ok" | "wrong" | "miss" | "punct" | "sep";
+}
+
+export interface DictationWordSlot {
+  kana: string;
+  kanaLen: number;
+  punctAfter: string;
 }
 
 export interface DictationDiffResult {
@@ -139,6 +145,85 @@ export const reading = (s: string): string =>
 
 const plainOf = (s: string): string =>
   s.replace(/\{([^|]+)\|[^}]+\}/g, "$1");
+
+const ATTACH_PARTICLE_RE = /^(?:は|が|を|に|で|の|と|も|へ|か|よ|ね|な|や|ぞ|わ|さ|さん|くん|ちゃん|たち|から|まで|より|ごろ|ぐらい|くらい|ほど|だけ|しか|など|です|ます|でした|ました|ですか|ますか|ましたか|でしたか|ですよ|ますよ|ですね|ますね|じゃない|じゃありません|ではありません|ません|ませんでした|ない|なかった|て|って|ている|ています|ていた|ていました|てる|てた|たい|たかった|した|して|します|しました|しません|したか|しよう|ましょう|ください)$/;
+const PUNCT_ONLY_RE = /^[\s、。！？…・「」『』（）(),.!?~〜]+$/;
+
+let jaWordSegmenter: Intl.Segmenter | null | undefined;
+function getJaSegmenter(): Intl.Segmenter | null {
+  if (jaWordSegmenter !== undefined) return jaWordSegmenter;
+  try {
+    jaWordSegmenter =
+      typeof Intl !== "undefined" && typeof Intl.Segmenter === "function"
+        ? new Intl.Segmenter("ja", { granularity: "word" })
+        : null;
+  } catch {
+    jaWordSegmenter = null;
+  }
+  return jaWordSegmenter;
+}
+
+export function dictationWordSlots(src: string): DictationWordSlot[] {
+  const tokens: Array<{ kana: string; isPunct: boolean; raw: string }> = [];
+  const seg = getJaSegmenter();
+  for (const m of src.matchAll(/\{([^|{}]+)\|([^{}]+)\}|([^{}]+)/gu)) {
+    if (m[3] === undefined) {
+      const k = clean(m[2]);
+      if (k) tokens.push({ kana: k, isPunct: false, raw: m[2] });
+      continue;
+    }
+    const piece = m[3];
+    if (seg) {
+      for (const part of seg.segment(piece)) {
+        const raw = part.segment;
+        if (!raw) continue;
+        if (PUNCT_ONLY_RE.test(raw)) {
+          tokens.push({ kana: "", isPunct: true, raw: raw.trim() });
+        } else {
+          const k = clean(raw);
+          if (k) tokens.push({ kana: k, isPunct: false, raw });
+        }
+      }
+    } else {
+      for (const part of piece.split(/([、。！？…・「」『』（）()\s]+)/u)) {
+        if (!part) continue;
+        if (PUNCT_ONLY_RE.test(part)) {
+          tokens.push({ kana: "", isPunct: true, raw: part.trim() });
+        } else {
+          const k = clean(part);
+          if (k) tokens.push({ kana: k, isPunct: false, raw: part });
+        }
+      }
+    }
+  }
+
+  // Merge trailing particles/copulas into the preceding content word (natural bunsetsu chunks)
+  const slots: DictationWordSlot[] = [];
+  for (const tok of tokens) {
+    if (tok.isPunct) {
+      if (tok.raw && slots.length) {
+        slots[slots.length - 1].punctAfter += tok.raw;
+      }
+      continue;
+    }
+    const len = [...tok.kana].length;
+    const prev = slots[slots.length - 1];
+    const shouldMerge =
+      prev &&
+      !prev.punctAfter &&
+      prev.kanaLen + len <= 9 &&
+      (ATTACH_PARTICLE_RE.test(tok.kana) ||
+        len === 1 ||
+        prev.kanaLen === 1);
+    if (shouldMerge) {
+      prev.kana += tok.kana;
+      prev.kanaLen += len;
+    } else {
+      slots.push({ kana: tok.kana, kanaLen: len, punctAfter: "" });
+    }
+  }
+  return slots;
+}
 
 function dictationSegments(src: string): string[][] {
   const segs: string[][] = [];
@@ -196,12 +281,14 @@ function lcsAlign(u: readonly string[], t: readonly string[]) {
     }
   }
   const matched = new Uint8Array(n);
+  const matchedTarget = new Int32Array(n).fill(-1);
   const missAfter = new Set<number>();
   let i = 0;
   let j = 0;
   while (i < n && j < m) {
     if (u[i] === t[j]) {
       matched[i] = 1;
+      matchedTarget[i] = j;
       i++;
       j++;
     } else if (dp[(i + 1) * w + j] >= dp[i * w + j + 1]) {
@@ -212,7 +299,7 @@ function lcsAlign(u: readonly string[], t: readonly string[]) {
     }
   }
   if (j < m) missAfter.add(n - 1);
-  return { lcs: dp[0], matched, missAfter };
+  return { lcs: dp[0], matched, matchedTarget, missAfter };
 }
 
 export function diffDictation(src: string, input: string): DictationDiffResult {
@@ -245,19 +332,32 @@ export function diffDictation(src: string, input: string): DictationDiffResult {
       bestTarget = t;
     }
   }
+  // Map word/bunsetsu end indices in the kana target so diff output has clear word spacing
+  const wordEndTargets = new Set<number>();
+  if (bestTarget.length === [...clean(reading(src))].length) {
+    let acc = 0;
+    const slots = dictationWordSlots(src);
+    for (let si = 0; si < slots.length - 1; si++) {
+      acc += slots[si].kanaLen;
+      if (acc > 0) wordEndTargets.add(acc - 1);
+    }
+  }
   const chunks: DictationDiffChunk[] = [];
   const push = (text: string, kind: DictationDiffChunk["kind"]) => {
     if (!text) return;
     const last = chunks[chunks.length - 1];
+    if (kind === "sep" && (!last || last.kind === "sep" || last.kind === "punct")) return;
     if (last && last.kind === kind) {
-      if (kind !== "miss") last.text += text;
+      if (kind !== "miss" && kind !== "sep") last.text += text;
     } else {
       chunks.push({ text, kind });
     }
   };
   let ui = 0;
   let leadingMissDone = false;
-  for (const ch of [...input]) {
+  const inputChars = [...input];
+  for (let idx = 0; idx < inputChars.length; idx++) {
+    const ch = inputChars[idx];
     const c = clean(ch);
     if (!c) {
       push(ch, "punct");
@@ -272,9 +372,16 @@ export function diffDictation(src: string, input: string): DictationDiffResult {
       if (!best.matched[ui + k]) allOk = false;
     }
     push(ch, allOk ? "ok" : "wrong");
+    const lastU = ui + c.length - 1;
     ui += c.length;
     if (best.missAfter.has(ui - 1)) {
       push("＿", "miss");
+    }
+    const tPos = best.matchedTarget[lastU];
+    const nextCh = inputChars[idx + 1];
+    const nextIsPunct = nextCh !== undefined && !clean(nextCh);
+    if (tPos >= 0 && wordEndTargets.has(tPos) && !nextIsPunct && idx < inputChars.length - 1) {
+      push(" ", "sep");
     }
   }
   const denom = Math.max(bestTarget.length, u.length, 1);
@@ -312,4 +419,5 @@ export const Drills = {
   accepts,
   matchDictation,
   diffDictation,
+  dictationWordSlots,
 };

@@ -140,26 +140,30 @@
   stroke-width: 2.6;
 }
 #app .story-panel:has(.phone-next, [data-do^="story:"]) .read-controls {
-  display: contents;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 #app .story-panel:has(.phone-next, [data-do^="story:"]) .story-head .read-switches {
-  margin: 0 0 0 auto;
+  margin: 0;
   flex: none;
   gap: 6px;
 }
 #app .story-head .btn[data-do^="story-slow"] {
-  display: none;
+  display: inline-flex;
 }
 #app .story-head .btn[data-do^="story:"] {
-  font-size: 0;
+  font-size: 13px;
+  font-weight: 600;
   flex: none;
-  padding: 0;
-  width: 40px;
-  height: 40px;
-  gap: 0;
+  min-width: 74px;
+  padding: 0 12px;
+  width: auto;
+  height: 32px;
+  gap: 5px;
   background: var(--primary-fill);
   color: var(--text-on-accent);
-  border-radius: 50%;
+  border-radius: var(--radius-xl);
 }
 #app .reading-desk .glossary,
 #app .reading-desk .detail-pane {
@@ -247,17 +251,26 @@
   display: none;
 }
 #app .ear-heading {
-  gap: var(--gap-sm);
-  justify-content: start;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  justify-content: flex-start;
 }
 #app .ear-heading h2 {
-  font-size: 24px;
-  line-height: 1.4;
-  margin-right: auto;
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.35;
+  margin: 0 auto 0 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 #app .ear-heading .phone-next {
-  height: 32px;
-  width: 32px;
+  height: 30px;
+  width: 30px;
 }
 #app .ear-heading .phone-next.ear-next {
   position: relative;
@@ -265,24 +278,38 @@
   align-items: center;
   justify-content: center;
   width: auto;
-  height: 34px;
-  padding: 0 9px 0 12px;
-  gap: 3px;
+  height: 30px;
+  margin-left: 0;
+  padding: 0 12px;
+  gap: 2px;
   border-radius: var(--radius-full);
   font-size: 13px;
   font-weight: 600;
   color: var(--accent-text);
   background: var(--accent-soft);
   white-space: nowrap;
+  flex: none;
 }
 #app .ear-heading .phone-next.ear-next::after {
   content: "";
   position: absolute;
   inset: -5px 0;
 }
+#app .ear-heading .sentence-save {
+  margin-left: 0;
+  flex: none;
+}
 #app .ear-heading .linkbtn {
   position: relative;
+  margin-left: 0;
   color: var(--accent-text);
+}
+#app .ear-heading > span {
+  flex: none;
+  margin-right: 0;
+  font-size: 13px;
+  color: var(--muted-dark);
+  white-space: nowrap;
 }
 #app .ear-heading .linkbtn::after {
   content: "";
@@ -313,21 +340,35 @@
   height: 66px;
 }
 #app .ear-controls {
-  display: flex;
-  justify-content: space-evenly;
-  gap: var(--gap-xs);
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  background: var(--surface-raised);
+  border-radius: 12px;
 }
 #app .ear-controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   margin: 0;
-  font-size: 15px;
-  padding: 9px 14px;
-  background: var(--surface-raised);
-  color: var(--text-dark);
-  border-radius: 22px;
+  height: 32px;
+  min-height: 0;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  padding: 0 6px;
+  background: transparent;
+  color: var(--subtle-text);
+  border-radius: 9px;
+  transition: background 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
 }
 #app .ear-controls button[aria-pressed="true"] {
   color: var(--accent-text);
-  background: var(--accent-soft);
+  background: var(--surface);
+  font-weight: 600;
+  box-shadow: var(--shadow-pill);
 }
 #app:has(.study-bar) .ear-controls button:nth-child(n + 5) {
   display: none;

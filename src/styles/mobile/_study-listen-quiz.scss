@@ -79,8 +79,8 @@
 }
 #app .story-head .btn[data-do^="story:"] .icon {
   flex: none;
-  width: 18px;
-  height: 18px;
+  width: 13px;
+  height: 13px;
 }
 #app.study:not(:has(.flowhead)) {
   padding-top: 14px;
@@ -119,14 +119,15 @@
 }
 @media (max-width: 360px) {
   #app .story-head {
-    gap: 4px;
+    gap: 6px;
   }
   #app .story-head .btn[data-do^="story:"] {
-    width: 36px;
-    height: 36px;
+    padding: 0 10px;
+    font-size: 12px;
   }
+  #app .story-head .btn,
   #app .read-switches button {
-    padding: 8px 5px;
+    padding: 0 8px;
     font-size: 12px;
   }
 }

@@ -286,7 +286,7 @@ onMounted(() => syncSceneState());
                   :aria-pressed="String(isPlaying)"
                 >
                   <AppIcon :name="isPlaying ? 'stop' : 'play'" />
-                  {{ isPlaying ? "停止连播" : "连播" }}
+                  {{ isPlaying ? "停止" : "连播" }}
                 </button>
                 <button
                   type="button"
@@ -296,7 +296,7 @@ onMounted(() => syncSceneState());
                   data-vue-managed="1"
                   :aria-pressed="String(isSlowPlaying)"
                 >
-                  {{ isSlowPlaying ? "■ 停止" : "慢速" }}
+                  {{ isSlowPlaying ? "停止" : "慢速" }}
                 </button>
               </div>
               <div class="read-switches">

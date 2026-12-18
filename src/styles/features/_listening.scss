@@ -164,56 +164,14 @@
   color: var(--text-on-accent);
 }
 .dictate form {
-  margin-top: 14px;
+  margin-top: 8px;
   display: flex;
-  align-items: flex-end;
-  gap: 10px;
-}
-.dictate textarea,
-.dictate input {
-  min-width: 0;
-  flex: 1;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 9px 14px;
-  min-height: 42px;
-  max-height: 240px;
-  line-height: 1.55;
-  resize: none;
-  overflow-y: hidden;
-  scrollbar-width: thin;
-  scrollbar-color: var(--border-strong) transparent;
-  background: var(--surface-subtle);
-  color: var(--ink);
-  font: inherit;
-  font-size: var(--font-size-body);
-  transition:
-    border-color var(--dur-fast) ease,
-    box-shadow var(--dur-fast) ease,
-    background-color var(--dur-fast) ease;
-}
-.dictate textarea:focus,
-.dictate textarea:focus-visible,
-.dictate input:focus,
-.dictate input:focus-visible {
-  outline: none;
-  border-color: var(--accent);
-  background: var(--surface);
-  box-shadow: var(--shadow-focus);
-}
-.dictate textarea::-webkit-scrollbar {
-  width: 6px;
-}
-.dictate textarea::-webkit-scrollbar-track {
-  background: transparent;
-  margin: 6px 0;
-}
-.dictate textarea::-webkit-scrollbar-thumb {
-  background: var(--border-strong);
-  border-radius: 999px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
 }
 .dictate .btn {
-  min-height: 42px;
+  min-height: 44px;
   flex: none;
 }
 .dictate p {
@@ -230,6 +188,179 @@
 .dictate p.wrong {
   color: var(--negative);
 }
+.dictate-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px 16px 22px;
+  border-radius: 20px;
+  background: var(--surface-subtle);
+  border: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
+  box-shadow: var(--shadow-sm);
+}
+.dictate-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.d-card-label { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--muted-dark); }
+.d-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 12px; }
+.d-bars b { width: 2.5px; border-radius: 2px; background: var(--accent); }
+.d-bars b:nth-child(1) { height: 6px; }
+.d-bars b:nth-child(2) { height: 12px; }
+.d-bars b:nth-child(3) { height: 8px; }
+.d-card-actions { display: inline-flex; align-items: center; gap: 10px; }
+.d-card-actions button { padding: 2px 4px; font-size: 13px; font-weight: 500; background: transparent; }
+.d-card-actions .d-hint-btn { color: var(--accent-text); font-weight: 600; }
+.d-card-actions .d-clear-btn { color: var(--muted-dark); }
+.d-card-actions .d-clear-btn:disabled { opacity: 0.35; }
+.d-vsep { width: 1px; height: 12px; background: var(--line-dark); }
+.dictate-canvas { position: relative; min-height: 84px; cursor: text; }
+.dictate-canvas textarea {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  color: transparent;
+  caret-color: transparent;
+  background: transparent;
+  border: 0;
+  resize: none;
+  margin: 0;
+  padding: 0;
+}
+.dictate-guide {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 14px 10px;
+  width: 100%;
+  text-align: left;
+  font-size: 21px;
+  line-height: 1;
+}
+.dictate-guide .d-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  height: 36px;
+  min-width: calc(var(--slots, 2) * 0.96em);
+  padding: 0 2px;
+  border: 0;
+  border-radius: 0;
+  border-bottom: 2px solid var(--line-dark);
+  background: transparent;
+  color: var(--ink);
+  font-weight: 600;
+  cursor: text;
+  transition: border-color 0.14s ease;
+}
+.dictate-guide .d-slot.active {
+  background: transparent;
+  border-bottom-color: var(--accent);
+}
+.dictate-guide .d-slot.done {
+  background: transparent;
+  border-bottom-color: var(--line);
+}
+.dictate-guide .d-ch {
+  display: inline-block;
+  cursor: text;
+}
+.dictate-guide .d-filled {
+  color: var(--ink);
+  font-weight: 600;
+}
+.dictate-guide .d-slot.active .d-filled {
+  color: var(--accent-text);
+}
+.dictate-guide .d-caret {
+  display: inline-block;
+  width: 2px;
+  height: 1.05em;
+  margin-left: 1px;
+  vertical-align: -0.14em;
+  border-radius: 1px;
+  background: var(--accent);
+  animation: hiyori-caret-blink 1.05s steps(1) infinite;
+}
+@keyframes hiyori-caret-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+.dictate-guide .d-punct-mark {
+  color: var(--muted-dark);
+  font-size: 20px;
+  margin-left: -6px;
+}
+.dictate-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.dictate-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.dictate-nav .d-icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+  flex: none;
+}
+.dictate-nav .d-icon-btn:disabled {
+  opacity: 0.28;
+}
+.dictate-nav .d-icon-btn .icon {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2.4;
+}
+.dictate-nav .d-prev .icon {
+  transform: rotate(180deg);
+}
+.dictate-nav .d-play {
+  background: var(--surface-raised);
+  color: var(--ink);
+}
+.dictate-nav .d-play .icon {
+  width: 14px;
+  height: 14px;
+}
+.dictate-toggles {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+}
+.dictate-toggles .d-text-btn {
+  position: relative;
+  padding: 6px 2px;
+  background: transparent;
+  color: var(--muted-dark);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.dictate-toggles .d-text-btn::after {
+  content: "";
+  position: absolute;
+  inset: -4px -6px;
+}
+.dictate-toggles .d-text-btn[aria-pressed="true"] {
+  color: var(--accent-text);
+  font-weight: 600;
+}
+.dictate-submit {
+  width: 100%;
+  margin-top: 12px;
+}
 .dictate-diff {
   margin-top: 8px;
   padding: 10px 14px;
@@ -245,6 +376,10 @@
 }
 .dictate-diff .d-punct {
   color: var(--muted-dark);
+}
+.dictate-diff .d-sep {
+  display: inline-block;
+  width: 0.45em;
 }
 .dictate-diff .d-wrong {
   color: var(--negative);

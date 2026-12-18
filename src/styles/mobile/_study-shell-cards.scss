@@ -164,54 +164,93 @@
 #app .story-head {
   flex: none;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  row-gap: 6px;
-  column-gap: 8px;
-  margin: 4px 0 8px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  margin: 2px 0 8px;
 }
 #app .story-head h2 {
-  flex: 1 0 auto;
+  flex: none;
   min-width: 0;
   max-width: 100%;
-  font-size: clamp(16px, 4.4vw, 19px);
+  font-size: clamp(18px, 4.8vw, 20px);
   font-weight: 700;
-  line-height: 1.45;
+  line-height: 1.4;
   white-space: normal;
   overflow-wrap: anywhere;
 }
 #app .story-head .story-actions {
-  display: inline-flex;
+  display: flex;
+  width: 100%;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
-  margin-left: auto;
+  margin-left: 0;
   flex: none;
 }
 #app .story-head .read-controls {
+  display: inline-flex;
+  align-items: center;
   margin-left: 0;
-  gap: var(--gap-sm);
+  gap: 6px;
+  flex: none;
 }
 #app .story-head .btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 74px;
+  min-height: 0;
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-xl);
+  background: var(--surface-raised);
+  color: var(--muted-dark);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+}
+#app .story-head .btn::after,
+#app .read-switches button::after {
+  content: "";
+  position: absolute;
+  inset: -5px -3px;
+}
+#app .story-head .btn[aria-pressed="true"] {
   background: var(--accent-soft);
   color: var(--accent-text);
-  padding: 8px 13px;
-  font-size: var(--font-size-control);
+  font-weight: 600;
 }
 #app .read-switches {
+  display: inline-flex;
+  align-items: center;
   background: none;
-  gap: var(--gap-sm);
+  gap: 6px;
   padding: 0;
+  margin: 0;
+  flex: none;
 }
 #app .read-switches button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
   font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
   color: var(--muted-dark);
   background: var(--surface-raised);
   border-radius: var(--radius-xl);
-  padding: 7px 9px;
+  padding: 0 11px;
 }
 #app .read-switches button[aria-pressed="true"] {
   color: var(--accent-text);
   background: var(--accent-soft);
+  font-weight: 600;
 }
 #app .scene-intro {
   flex: none;
