@@ -1,6 +1,8 @@
 <script setup>
 import { computed } from "vue";
 import AppIcon from "../../components/AppIcon.vue";
+import PitchAccent from "../../components/PitchAccent.vue";
+import { lookupPitch } from "../../utils/pitch.ts";
 import { Review } from "../../domain/review.ts";
 import { esc, wordLabel } from "../../utils/text.js";
 import { levelOf, owners, WORDS } from "../../stores/courseStore.js";
@@ -63,6 +65,8 @@ const entry = computed(() => {
 const word = computed(() => entry.value[0] || "");
 const reading = computed(() => entry.value[1] || "");
 const meaning = computed(() => entry.value[2] || "");
+
+const hasPitch = computed(() => lookupPitch(word.value, reading.value) != null);
 
 const showReading = computed(
   () => Boolean(reading.value) && word.value !== reading.value,
@@ -151,12 +155,17 @@ const leftLabel = computed(() => (props.revealed ? "还不熟" : "查看释义")
 
         <template v-if="!isMobile">
           <div class="sub">
+            <PitchAccent
+              v-if="hasPitch"
+              :word="word"
+              :reading="reading || word"
+            />
             <span
-              v-if="showReading"
+              v-else-if="showReading"
               style="display: contents"
               v-html="readingHtml"
             ></span>
-            <template v-if="showReading">{{ " " }}</template>
+            <template v-if="hasPitch || showReading">{{ " " }}</template>
             <button
               type="button"
               class="linkbtn"
@@ -170,7 +179,10 @@ const leftLabel = computed(() => (props.revealed ? "还不熟" : "查看释义")
         </template>
 
         <template v-else>
-          <div v-if="showReading" class="sub" v-html="readingHtml"></div>
+          <div v-if="hasPitch" class="sub">
+            <PitchAccent :word="word" :reading="reading || word" />
+          </div>
+          <div v-else-if="showReading" class="sub" v-html="readingHtml"></div>
           <div class="card-tools">
             <button
               type="button"

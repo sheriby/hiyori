@@ -1,6 +1,8 @@
 <script setup>
 import { computed } from "vue";
 import AppIcon from "../../components/AppIcon.vue";
+import PitchAccent from "../../components/PitchAccent.vue";
+import { lookupPitch } from "../../utils/pitch.ts";
 import { Review } from "../../domain/review.ts";
 import { aud, mixedText, passageText, wordLabel } from "../../utils/text.js";
 import { db, progressVersion, save, uiState } from "../../stores/useAppStore.ts";
@@ -210,7 +212,10 @@ function onSurfaceClick(e) {
             @click="surface.selectEntry(x.id)"
           >
             <strong lang="ja" v-html="wordLabel(x.word, x.word, x.kana, x.id)"></strong>
-            <small v-html="wordLabel(x.kana, x.word, x.kana, x.id)"></small>
+            <small>
+              <span v-html="wordLabel(x.kana, x.word, x.kana, x.id)"></span>
+              <PitchAccent :word="x.word" :reading="x.kana" compact />
+            </small>
             <span v-html="mixedText(x.zh)"></span>
           </button>
         </template>
@@ -260,7 +265,10 @@ function onSurfaceClick(e) {
             </div>
           </div>
 
-          <div class="lex-reading" v-html="wordLabel(entry.kana, entry.word, entry.kana, entry.id)"></div>
+          <div class="lex-reading">
+            <PitchAccent v-if="lookupPitch(entry.word, entry.kana) != null" :word="entry.word" :reading="entry.kana" />
+            <span v-else v-html="wordLabel(entry.kana, entry.word, entry.kana, entry.id)"></span>
+          </div>
           <p v-if="hintHtml" class="lex-note" v-html="hintHtml"></p>
 
           <div v-if="courseLoc && courseClocks" class="lex-course">
