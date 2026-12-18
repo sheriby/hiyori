@@ -83,7 +83,11 @@ export function setupRomajiPad(input) {
     const end = input.selectionEnd;
     let start = input.selectionStart;
     if (erase && start === end) {
-      if (!start) return;
+      if (!start) {
+        input.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true, cancelable: true }));
+        input.focus({ preventScroll: true });
+        return;
+      }
       start -= Array.from(input.value.slice(0, start)).pop().length;
     }
     input.setRangeText(erase ? "" : letter, start, end, "end");

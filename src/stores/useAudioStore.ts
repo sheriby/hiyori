@@ -11,7 +11,7 @@ import {
   saveKeyboardPrefs,
   triggerKeyHaptic,
 } from "../utils/keyboardFeedback.ts";
-import type { HapticLevel, KeyboardFeedbackPrefs } from "../utils/keyboardFeedback.ts";
+import type { HapticLevel, KeyboardFeedbackPrefs, KeySoundStyle } from "../utils/keyboardFeedback.ts";
 // @ts-ignore Pure JS icon helper without TypeScript declarations.
 import { icon } from "../utils/icons.js";
 import { ensurePinia } from "./pinia.ts";
@@ -744,6 +744,7 @@ export function showVoices(): void {
   voiceDialogState.draftAutoRead = audioState.autoRead;
   const kb = readKeyboardPrefs();
   voiceDialogState.draftKeyboard.sound = kb.sound;
+  voiceDialogState.draftKeyboard.soundStyle = kb.soundStyle;
   voiceDialogState.draftKeyboard.soundVolume = kb.soundVolume;
   voiceDialogState.draftKeyboard.haptic = kb.haptic;
   voiceDialogState.previousVolume = voices.volume || 100;
@@ -782,6 +783,7 @@ export function resetDraftVoices(): void {
   voiceDialogState.draft.volume = voiceDefaults.volume;
   voiceDialogState.draftAutoRead = true;
   voiceDialogState.draftKeyboard.sound = DEFAULT_KEYBOARD_PREFS.sound;
+  voiceDialogState.draftKeyboard.soundStyle = DEFAULT_KEYBOARD_PREFS.soundStyle;
   voiceDialogState.draftKeyboard.soundVolume = DEFAULT_KEYBOARD_PREFS.soundVolume;
   voiceDialogState.draftKeyboard.haptic = DEFAULT_KEYBOARD_PREFS.haptic;
   voiceDialogState.previousVolume = voiceDefaults.volume;
@@ -796,7 +798,16 @@ export function toggleAutoReadDraft(): void {
 export function toggleKeyboardSoundDraft(): void {
   voiceDialogState.draftKeyboard.sound = !voiceDialogState.draftKeyboard.sound;
   if (voiceDialogState.draftKeyboard.sound && voiceDialogState.draftKeyboard.soundVolume > 0) {
-    playIosKeyClick("key", voiceDialogState.draftKeyboard.soundVolume);
+    playIosKeyClick("key", voiceDialogState.draftKeyboard.soundVolume, voiceDialogState.draftKeyboard.soundStyle);
+  }
+}
+
+export function setKeyboardSoundStyleDraft(style: KeySoundStyle): void {
+  voiceDialogState.draftKeyboard.soundStyle = style;
+  if (voiceDialogState.draftKeyboard.sound && voiceDialogState.draftKeyboard.soundVolume > 0) {
+    const vol = voiceDialogState.draftKeyboard.soundVolume;
+    playIosKeyClick("key", vol, style);
+    setTimeout(() => playIosKeyClick("key", vol, style), 120);
   }
 }
 
@@ -807,7 +818,7 @@ export function setKeyboardSoundVolumeDraft(value: number | string): void {
 
 export function previewKeyboardSoundDraft(): void {
   if (voiceDialogState.draftKeyboard.sound && voiceDialogState.draftKeyboard.soundVolume > 0) {
-    playIosKeyClick("key", voiceDialogState.draftKeyboard.soundVolume);
+    playIosKeyClick("key", voiceDialogState.draftKeyboard.soundVolume, voiceDialogState.draftKeyboard.soundStyle);
   }
 }
 

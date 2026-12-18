@@ -11,6 +11,7 @@ import {
   saveVoices,
   setDraftVolume,
   setKeyboardHapticDraft,
+  setKeyboardSoundStyleDraft,
   setKeyboardSoundVolumeDraft,
   speeds,
   stopSound,
@@ -27,6 +28,12 @@ const hapticOptions = [
   ["light", "轻"],
   ["medium", "中"],
   ["strong", "强"],
+];
+const soundStyleOptions = [
+  ["ios", "iOS 哒哒"],
+  ["crisp", "清脆轴"],
+  ["thock", "麻将音"],
+  ["wood", "柔和木"],
 ];
 
 const castSamples = [
@@ -200,6 +207,22 @@ watch(
             >
               <span class="ios-switch-thumb"></span>
             </button>
+          </div>
+          <div v-if="voiceDialogState.draftKeyboard.sound" class="kb-haptic-row">
+            <span>音效风格</span>
+            <div class="kb-haptic-pills" role="radiogroup" aria-label="键盘音效风格">
+              <button
+                v-for="[val, label] in soundStyleOptions"
+                :key="val"
+                type="button"
+                role="radio"
+                :aria-checked="String(voiceDialogState.draftKeyboard.soundStyle === val)"
+                :class="{ active: voiceDialogState.draftKeyboard.soundStyle === val }"
+                @click="setKeyboardSoundStyleDraft(val)"
+              >
+                {{ label }}
+              </button>
+            </div>
           </div>
           <div v-if="voiceDialogState.draftKeyboard.sound" class="kb-vol-row">
             <label for="kb-sound-volume">音效音量</label>

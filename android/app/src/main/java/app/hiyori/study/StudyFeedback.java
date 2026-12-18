@@ -1,7 +1,9 @@
 package app.hiyori.study;
 
 import android.content.Context;
+import android.media.AudioAttributes;
 import android.os.Build;
+import android.os.VibrationAttributes;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
@@ -35,14 +37,29 @@ public class StudyFeedback extends Plugin {
     @PluginMethod public void pulse(PluginCall call) {
         String kind = call.getString("kind", "tick");
         if ("key-light".equals(kind) || "key-medium".equals(kind) || "key-strong".equals(kind)) {
-            long ms = "key-light".equals(kind) ? 8L : "key-strong".equals(kind) ? 18L : 12L;
-            int amp = "key-light".equals(kind) ? 48 : "key-strong".equals(kind) ? 200 : 115;
+            long ms = "key-light".equals(kind) ? 9L : "key-strong".equals(kind) ? 22L : 14L;
+            int amp = "key-light".equals(kind) ? 95 : "key-strong".equals(kind) ? 245 : 175;
             try {
                 Vibrator v = getVibrator();
                 if (v != null && v.hasVibrator()) {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        VibrationEffect effect = v.hasAmplitudeControl()
+                            ? VibrationEffect.createOneShot(ms, amp)
+                            : VibrationEffect.createPredefined(
+                                "key-light".equals(kind) ? VibrationEffect.EFFECT_TICK
+                                    : "key-strong".equals(kind) ? VibrationEffect.EFFECT_HEAVY_CLICK
+                                    : VibrationEffect.EFFECT_CLICK);
+                        VibrationAttributes attrs = new VibrationAttributes.Builder()
+                            .setUsage(VibrationAttributes.USAGE_TOUCH)
+                            .build();
+                        v.vibrate(effect, attrs);
+                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                         int useAmp = v.hasAmplitudeControl() ? amp : VibrationEffect.DEFAULT_AMPLITUDE;
-                        v.vibrate(VibrationEffect.createOneShot(ms, useAmp));
+                        AudioAttributes attrs = new AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                            .build();
+                        v.vibrate(VibrationEffect.createOneShot(ms, useAmp), attrs);
                     } else {
                         v.vibrate(ms);
                     }
@@ -53,7 +70,10 @@ public class StudyFeedback extends Plugin {
                 // Fall back to view haptic feedback below.
             }
             getActivity().runOnUiThread(() -> {
-                getBridge().getWebView().performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                getBridge().getWebView().performHapticFeedback(
+                    HapticFeedbackConstants.KEYBOARD_TAP,
+                    HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING
+                );
                 call.resolve();
             });
             return;
