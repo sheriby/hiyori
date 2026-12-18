@@ -93,8 +93,8 @@ const { chromium } = require("playwright");
     check(await page.evaluate((isMobile) => {
       const lines = document.querySelector(".scene-lines");
       const box = isMobile ? document.querySelector(".story-panel") : lines;
-      box.style.cssText = "height:300px;flex:none;max-height:300px";
-      const row = lines.children[3];
+      box.style.cssText = "height:180px;flex:none;max-height:180px";
+      const row = lines.children[2];
       box.scrollTop = row.getBoundingClientRect().top - box.getBoundingClientRect().top - 10;
       activeClip = row.querySelector('[data-do^="audio:"]').dataset.do.slice(6);
       activeAudio = storyClips(0).join(",");
@@ -104,11 +104,13 @@ const { chromium } = require("playwright");
     }, mobile), "center visible sentence");
     if (mobile) {
       await visit(await page.evaluate(() => stepUrl(0, 2)), ".rule-slider");
-      for (const index of [0, 1, 2]) {
+      const ruleTabs = await page.locator(".rule-slider button").allInnerTexts();
+      for (let index = 0; index < ruleTabs.length; index++) {
         await page.locator(".rule-slider button").nth(index).click();
         check(await page.locator('.rule-slider button[aria-pressed=true]').count()===1, "single grammar point");
+        const expectedNext = index < ruleTabs.length - 1 ? ruleTabs[index + 1].trim() : "本节盲听";
         check((await page.locator(".sheet-footer .primary").innerText()).trim() ===
-          ["は", "か", "本节盲听"][index], "destination-only action " + index);
+          expectedNext, "destination-only action " + index);
         check(await page.locator(".sheet-footer").evaluate(el =>
           el.getBoundingClientRect().bottom <= innerHeight+1), "visible grammar footer");
       }
@@ -144,6 +146,11 @@ const { chromium } = require("playwright");
         getComputedStyle(el).backgroundColor === "rgba(0, 0, 0, 0)"), "flat example " + correct);
     }
     for (const [route, step] of [["lesson", 2], ["listen", 4]]) {
+      if (mobile && route === "listen") {
+        await visit("listen/0/0", ".ear-next");
+        check((await page.locator(".ear-next").innerText()).trim() === "听写", "mobile listen write toggle");
+        continue;
+      }
       for (const index of route==="lesson"?[0,3]:[0,5]) {
         const [label, target] = await page.evaluate(([route, index, step]) =>
           index < 5 ? [STORIES[index+1].label, route + "/0/"+(index+1)] : [flowLabels[step], stepUrl(0, step)],

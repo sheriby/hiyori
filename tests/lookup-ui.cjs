@@ -143,7 +143,7 @@ const origin = process.env.HIYORI_URL || "http://127.0.0.1:5286/";
           const copy=m.cloneNode(true);
           copy.querySelectorAll("rt").forEach(rt=>rt.remove());
           return copy.textContent;
-        }), "四時からです");
+        }), "だれですか");
         await p.click('[data-do="tips:3"]');
         await audit();
         await p.keyboard.press("Escape");

@@ -97,6 +97,7 @@ const heroData = computed(() => {
     titleHtml: passageText(unit[1]),
     isLong: plain(unit[1]).length > 8,
     sub: unit[0],
+    subHtml: passageText(unit[0]),
     passedCount: n,
     totalCount: total,
     pct: total ? (n / total) * 100 : 0,
@@ -292,7 +293,7 @@ const weakItems = computed(() => {
             :class="{ long: heroData.isLong }"
             v-html="heroData.titleHtml"
           ></h1>
-          <p class="hero-sub">{{ heroData.sub }}</p>
+          <p class="hero-sub" v-html="heroData.subHtml"></p>
           <div class="lesson-completion">
             <span v-if="isMobile">
               {{ heroData.label }}　·　{{ heroData.passedCount }} / {{ heroData.totalCount }} 节

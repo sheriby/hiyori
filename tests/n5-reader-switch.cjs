@@ -76,7 +76,7 @@ const assert=require("node:assert/strict");
         if(width===412 && n===5) await checkLookup(".turn-prompt",false);
       }
       if(width===412){
-        await page.goto(base+"#point/26/0/1/0");
+        await page.goto(base+"#point/0/0/0/0");
         // A word inside an action must never consume or delay its click.
         const clicks=await page.evaluate(()=>{
           const source=document.querySelector(".rule-source .rule-example [lang=ja]");

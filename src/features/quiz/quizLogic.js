@@ -111,10 +111,15 @@ export function explainFocus(i) {
 
 export function mkQ(type, i, r = Math.random, katakana = false, lesson = null) {
   if (["read", "focus", "listen"].includes(type) && episodes(i).length) {
-    const pool = packQuestions(i, 4).filter(
-      (q) => q.kind === { read: "阅读理解", focus: "语法", listen: "听力" }[type],
-    );
-    return pool[Math.floor(r() * pool.length)];
+    const kindMatch = {
+      read: (k) => k === "阅读理解" || k === "阅读",
+      focus: (k) => k === "语法",
+      listen: (k) => k === "听力",
+    }[type];
+    const all = packQuestions(i, 4);
+    const pool = kindMatch ? all.filter((q) => kindMatch(q.kind)) : all;
+    const src = pool.length ? pool : all;
+    return src[Math.floor(r() * src.length)];
   }
   let stem,
     ans,

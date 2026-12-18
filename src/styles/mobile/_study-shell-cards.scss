@@ -217,7 +217,7 @@
 #app .read-switches button::after {
   content: "";
   position: absolute;
-  inset: -5px -3px;
+  inset: -5px 0;
 }
 #app .story-head .btn[aria-pressed="true"] {
   background: var(--accent-soft);

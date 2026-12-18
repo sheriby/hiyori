@@ -149,30 +149,25 @@ const lessonUnits = computed(() => {
         .slice(n * 3, n * 3 + 3)
         .filter((i) => visible.has(i));
       if (!unitLessons.length) return null;
-      const themeIdx = pack?.themes
-        ? pack.themes.findIndex((t) => t.unit === n)
-        : -1;
-      const theme = themeIdx >= 0 ? pack.themes[themeIdx] : null;
-      const themeKey = theme ? theme.storageId || theme.id : "";
-      const themeDone = theme ? doneTopics.has(themeKey) : false;
-      const themeHref =
-        s === 0
-          ? "#topic/" + themeIdx
-          : "#topic/" + STAGES[s] + "/" + themeIdx;
+      const unitThemes = (pack?.themes || [])
+        .map((theme, themeIdx) => ({ theme, themeIdx }))
+        .filter(({ theme }) => theme.unit === n)
+        .map(({ theme, themeIdx }) => {
+          const themeKey = theme.storageId || theme.id;
+          return {
+            num: pad(themeIdx + 1),
+            title: theme.title,
+            done: doneTopics.has(themeKey),
+            href: s === 0 ? "#topic/" + themeIdx : "#topic/" + STAGES[s] + "/" + themeIdx,
+          };
+        });
       return {
         n,
         stageName: STAGES[s],
         num: pad(n + 1),
         name,
         reviewHref: "#quiz/unit/" + (offsets[s].l + n * 3),
-        theme: theme
-          ? {
-              num: pad(themeIdx + 1),
-              title: theme.title,
-              done: themeDone,
-              href: themeHref,
-            }
-          : null,
+        themes: unitThemes,
         lessons: unitLessons.map((i) => {
           const done = finished(i);
           const current = i === active && !done;
@@ -580,15 +575,20 @@ onBeforeUnmount(() => {
             <span class="unit-title">{{ u.name }}</span>
             <a class="section-link unit-review" :href="u.reviewHref">单元复习</a>
           </h3>
-          <a v-if="u.theme" class="unit-topic" :href="u.theme.href">
+          <a
+            v-for="th in u.themes"
+            :key="th.href"
+            class="unit-topic"
+            :href="th.href"
+          >
             <span>
-              <AppIcon :name="u.theme.done ? 'check' : 'book'" />
+              <AppIcon :name="th.done ? 'check' : 'book'" />
               <span class="topic-entry-text">
-                专题 {{ u.theme.num }}：{{ u.theme.title }}
+                专题 {{ th.num }}：{{ th.title }}
               </span>
             </span>
             <span class="push"></span>
-            <small v-if="u.theme.done">已学 · 回看</small>
+            <small v-if="th.done">已学 · 回看</small>
             <AppIcon name="chev" />
           </a>
           <button

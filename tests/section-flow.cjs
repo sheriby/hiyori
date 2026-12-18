@@ -22,7 +22,7 @@ module.exports = async function sectionFlow(browser, mobile) {
   await page.waitForSelector(".rule-main");
   await page.reload();
   await page.waitForSelector(".rule-main");
-  await click("rule-page:2");
+  await page.locator('[data-do^="rule-page:"]').last().click();
   const forward = page.locator('[data-do="section-listen"]');
   const bounds = await forward.boundingBox();
   assert.ok(bounds.y + bounds.height <= page.viewportSize().height, "Listening button within viewport");
