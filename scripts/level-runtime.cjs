@@ -148,9 +148,20 @@ function buildLevelPack(dir) {
       const rules = s.rules.map((rule, k) => {
         const g = grammarId(s.grammar[k] ?? (k >= s.grammar.length ? s.grammar.at(-1) : null));
         const examples = rule.examples.map(([jp, zh]) => [annotate(jp), zh]);
-        const phrases = Array.from(rule.notes.join(" ").matchAll(/「([^」]+)」/g), (m) =>
-          m[1].replace(/[。？！]$/, ""),
-        );
+        const phrases = [
+          ...String(rule.tab || "")
+            .split(/[・／＋\s（()）〜]+/)
+            .filter((t) => t.length >= 2 && /[ぁ-んァ-ヶ一-龯]/.test(t) && !/^(?:さん|です|ます)$/.test(t)),
+          ...Array.from(rule.notes.join(" ").matchAll(/「([^」]+)」/g), (m) =>
+            m[1].replace(/[。？！]$/, ""),
+          ).filter((t) => t.length >= 2 && !/^(?:さん|くん|ちゃん)$/.test(t)),
+          ...rule.examples.flatMap(([jp]) =>
+            String(jp || "")
+              .replace(/[。？！]/g, "")
+              .split(/[、，　\s]+/)
+              .filter((t) => t.length >= 2),
+          ),
+        ];
         const phrase = phrases.find(
           (t) => t?.length > 1 && s.lines.some(([, jp]) => jp.includes(t)),
         );
@@ -254,6 +265,7 @@ function buildLevelPack(dir) {
     }
 
     // Section 5: Reading
+    const readingWordIds = (l.reading.words || []).map(idx);
     const lines = [];
     const sources = [];
     for (const block of l.reading.blocks) {
@@ -267,6 +279,7 @@ function buildLevelPack(dir) {
       taskTitle: "阅读理解",
       lines,
       sources,
+      words: readingWordIds,
       gloss: l.reading.gloss,
       translation: l.reading.translation,
       focus: [],
@@ -310,7 +323,8 @@ function buildLevelPack(dir) {
       opening.rules[0].tab.replace(/`/g, ""),
       cueNote.replace(/`/g, "").replace(/[：:]\s*$/, "。"),
     ]);
-    listen.push(first(l.exam.questions[Math.min(12, l.exam.questions.length - 1)]));
+    const listenIdx = manifest.examAudioRange?.[0] ? manifest.examAudioRange[0] - 1 : 12;
+    listen.push(first(l.exam.questions[Math.min(listenIdx, l.exam.questions.length - 1)]));
   }
 
   const annotatedReviews = reviews.map((r) => ({
@@ -328,7 +342,11 @@ function buildLevelPack(dir) {
   ].filter((w) => !introduced.has(w));
 
   const glossLesson = Object.fromEntries(
-    lessons.flatMap((l, i) => l.dialogues.flatMap((d) => d.gloss.map((w) => [idx(w), i]))),
+    lessons.flatMap((l, i) => [
+      ...l.dialogues.flatMap((d) => d.gloss.map((w) => [idx(w), i])),
+      ...(l.reading.words || []).map((w) => [idx(w), i]),
+      ...(l.reading.extraGloss || []).map((w) => [idx(w), i]),
+    ]),
   );
   const warmup = themes[0]?.pages[0]?.blocks.find((b) => b.type === "table")?.rows.slice(1) || [];
 

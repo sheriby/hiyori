@@ -506,7 +506,7 @@ ${r1AnsRows}
   assert.equal(n5Topics.totalCount, 7, "Stage 0 topicsList exposes totalCount");
   assert.equal(n5Topics.doneCount, 1, "Stage 0 topicsList counts completed topics");
   assert.ok(
-    n5Topics.items.some((it) => it.unitLabel.includes("初入动漫社")),
+    n5Topics.items.some((it) => it.unitLabel.includes("初遇星川与图书室")),
     "Stage 0 topicsList renders N5 units",
   );
   assert.equal(n4Topics.title, "N4 单元前置专题", "Stage 1 topicsList renders N4 header");
@@ -517,7 +517,7 @@ ${r1AnsRows}
     "Stage 1 topicsList renders N4 themes",
   );
   assert.ok(
-    n4Topics.items.every((it) => !it.unitLabel.includes("初入动漫社")),
+    n4Topics.items.every((it) => !it.unitLabel.includes("初遇星川与图书室")),
     "Stage 1 topicsList must not leak N5 units",
   );
 

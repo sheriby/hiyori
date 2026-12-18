@@ -16,13 +16,13 @@ const python = path.join(root, ".voicevox/bin/python");
 const workerScript = path.join(root, "scripts/word-voice.py");
 
 function parseArgs(argv) {
-  let dir = "docs/n5/v3";
+  let dir = "docs/n5/v4";
   let force = [];
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === "--dir") dir = argv[++i];
     else if (argv[i] === "--level") {
       const lv = String(argv[++i] || "n5").toLowerCase();
-      dir = meta.levelSources?.[lv.toUpperCase()] || (lv === "n5" ? "docs/n5/v3" : `docs/${lv}/v1`);
+      dir = meta.levelSources?.[lv.toUpperCase()] || (lv === "n5" ? "docs/n5/v4" : `docs/${lv}/v1`);
     } else if (argv[i].startsWith("--force-words=")) {
       force = argv[i].slice(14).split(",").filter(Boolean);
     }
@@ -69,6 +69,7 @@ function requiredBundledFiles(dir) {
       for (const d of l.dialogues) {
         for (const id of [...d.words, ...d.gloss]) usedIds.add(id);
       }
+      for (const id of [...(l.reading.words || []), ...(l.reading.extraGloss || [])]) usedIds.add(id);
     }
     for (const id of usedIds) {
       const slot = id.startsWith("W")
@@ -82,6 +83,7 @@ function requiredBundledFiles(dir) {
       for (const d of l.dialogues) {
         for (const id of [...d.words, ...d.gloss]) usedIds.add(id);
       }
+      for (const id of [...(l.reading.words || []), ...(l.reading.extraGloss || [])]) usedIds.add(id);
     }
     const extraById = new Map(pkg.extra.map((e) => [e.id, e]));
     const extraBase = 10000 + manifest.stage * 1000;

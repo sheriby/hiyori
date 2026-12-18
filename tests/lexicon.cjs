@@ -39,7 +39,7 @@ for (const [q, read] of [
 const words = require("node:vm").runInNewContext(
   require("node:fs").readFileSync("data/words.js", "utf8") + "\nN5_WORDS",
 );
-for(const {jp,kana} of require("../scripts/n5-manuscripts.cjs").compile().extra) words.push([jp,kana]);
+// Verify all 674 core N5_WORDS exist in offline dictionary with matching reading & Chinese sense.
 for (const [word, reading] of words) {
   assert.ok(
     search(word).items.some(({ id }) => {

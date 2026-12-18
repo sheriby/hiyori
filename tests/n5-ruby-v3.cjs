@@ -49,9 +49,9 @@ for (const [src, want] of rubyCases) {
   assert.equal(annotate(src), want, `Ruby mismatch for: ${src}`);
 }
 
-// 3. Scan every Japanese dialogue, reading, speaking & quiz option line across all 56 v3 lesson/quiz/review files!
-const v3Dir = path.resolve(__dirname, "../docs/n5/v3");
-const cnFilter = /阅读辅助注|换词练参考|随文注|本课语法目标|先完成|范围|区分|表示|后面|用于|例如|固定|提醒|原则|提示|句型|规则|场景|任务|选项|解析|答案|说明|总结|参考|注意|单元|前置：/;
+// 3. Scan every Japanese dialogue, reading, speaking & quiz option line across all 56 v4 lesson/quiz/review files!
+const v3Dir = path.resolve(__dirname, "../docs/n5/v4");
+const cnFilter = /阅读辅助注|换词练参考|随文注|本课语法目标|先完成|范围|区分|表示|后面|用于|例如|固定|提醒|原则|提示|句型|规则|场景|任务|选项|解析|答案|说明|总结|参考|注意|单元|前置：|解锁译文|本课随用专题|本节阅读专属词卡|试答说明|原文盲听|复习目标/;
 let totalLines = 0;
 const unannotated = [];
 for (const fn of fs.readdirSync(v3Dir).sort()) {
@@ -68,7 +68,7 @@ for (const fn of fs.readdirSync(v3Dir).sort()) {
     if (inDialogue && !/^\|\s*---/.test(line)) {
       const cols = line.split("|").map(s => s.trim());
       jp = (cols[2] || "").replace(/\*\([^)]*\)\*/g, "").trim();
-    } else if (/^>\s*/.test(line) && !cnFilter.test(line)) {
+    } else if (/^>\s*/.test(line) && !/^>\s*-\s+/.test(line) && !cnFilter.test(line)) {
       const s = line.replace(/^>\s*/, "").replace(/\\$/, "").trim();
       if (/[ぁ-んァ-ヶ]/.test(s) && !/[的是在有和了把被将给让请从这那们个没不都也还又就很太最只吗吧呢啊]/.test(s)) jp = s;
     } else if (/^(?:-\s*)?[A-D]\s+/.test(line) && !cnFilter.test(line)) {

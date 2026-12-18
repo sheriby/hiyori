@@ -25,7 +25,8 @@ const cleanJp = (text) =>
     // Strip inline Chinese stage directions like "*(坐下开动)* " from spoken Japanese
     .replace(/\*\([^)]*\)\*\s*/g, "")
     // Strip inline Chinese gloss parens inside Japanese lines
-    .replace(/（(?:展区|装在[^）]*|怎么|在找什么)）/g, "")
+    .replace(/（[^）]*＝[^）]*）/g, "")
+    .replace(/（(?:展区|装在[^）]*|怎么|在找什么|大厅|拖鞋|海报|拉杆)）/g, "")
     // Replace ASCII spaces with full-width Japanese spaces so MeCab token offsets align 1:1
     .replace(/ +/g, "　")
     .trim();
@@ -423,7 +424,12 @@ function parseAudioTurns(script, label) {
   return turns;
 }
 
-function parseQuiz(lessonId, quizText) {
+function parseQuiz(lessonId, quizText, opts = {}) {
+  const sectionQuizCount = opts.sectionQuizCount ?? 8;
+  const sectionAudioSlot = String(opts.sectionAudioSlot ?? 7).padStart(2, "0");
+  const examCount = opts.examCount ?? 20;
+  const [readStart, readEnd] = opts.examReadingRange ?? [10, 12];
+  const [audioStart, audioEnd] = opts.examAudioRange ?? [13, 16];
   const [student, teacher] = quizText.split(/^## 教师页[^\n]*\n/m);
   assert(teacher, `${lessonId}-quiz 缺少教师页`);
 
@@ -434,10 +440,10 @@ function parseQuiz(lessonId, quizText) {
     audioMap.set(key, parseAudioTurns(m[2], `${lessonId} ${key}`));
   }
 
-  // 2. Parse section answer matrix (8 rows x 4 sections)
+  // 2. Parse section answer matrix (sectionQuizCount rows x 4 sections)
   const secAnsBlock = teacher.split(/^### 分节小测/m)[1].split(/^### 整课测验/m)[0];
   const secAnsRows = parseTableRows(secAnsBlock).filter(([no]) => /^\d\d$/.test(no));
-  assert.equal(secAnsRows.length, 8, `${lessonId}-quiz 分节答案矩阵应为 8 行`);
+  assert.equal(secAnsRows.length, sectionQuizCount, `${lessonId}-quiz 分节答案矩阵应为 ${sectionQuizCount} 行`);
 
   const sectionSets = [];
   for (let s = 1; s <= 4; s++) {
@@ -446,7 +452,7 @@ function parseQuiz(lessonId, quizText) {
     const m = student.match(secRe);
     assert(m, `${lessonId}-quiz 缺少 ${secKey} 小测`);
     const qRows = parseTableRows(m[1]).filter(([no]) => /^\d\d$/.test(no));
-    assert.equal(qRows.length, 8, `${secKey} 应有 8 题`);
+    assert.equal(qRows.length, sectionQuizCount, `${secKey} 应有 ${sectionQuizCount} 题`);
 
     const questions = qRows.map(([no, ask, ...opts], idx) => {
       const options = opts.map(stripTicks);
@@ -455,32 +461,35 @@ function parseQuiz(lessonId, quizText) {
       assert(am, `${secKey}-${no} 答案解析格式错误: ${cell}`);
       const answer = "ABCD".indexOf(am[1]);
       assert(answer >= 0 && answer < options.length, `${secKey}-${no} 正解越界`);
-      const turns = no === "07" ? audioMap.get(`${secKey}-07`) : undefined;
-      if (no === "07") assert(turns, `${secKey}-07 缺少听力脚本`);
+      const turns = no === sectionAudioSlot ? audioMap.get(`${secKey}-${sectionAudioSlot}`) : undefined;
+      if (no === sectionAudioSlot) assert(turns, `${secKey}-${sectionAudioSlot} 缺少听力脚本`);
       return { ask: clean(ask), options, answer, why: clean(am[2]), turns };
     });
     sectionSets.push({ questions });
   }
 
-  // 3. Parse exam (20 questions + reading material blocks)
+  // 3. Parse exam (examCount questions + reading material blocks)
   const examPart = student.split(/^## 整课测验[^\n]*\n/m)[1];
   assert(examPart, `${lessonId}-quiz 缺少整课测验`);
-  const beforeAudio = examPart.split(/^### 13～16/m)[0];
-  const readingStart = beforeAudio.search(/^### 10～12/m);
+  const pad2 = (n) => String(n).padStart(2, "0");
+  const audioRe = new RegExp(`^### ${pad2(audioStart)}～${pad2(audioEnd)}`, "m");
+  const readRe = new RegExp(`^### ${pad2(readStart)}～${pad2(readEnd)}`, "m");
+  const beforeAudio = examPart.split(audioRe)[0];
+  const readingStart = beforeAudio.search(readRe);
   const examBlocksRaw = readingStart >= 0 ? beforeAudio.slice(readingStart) : beforeAudio;
   const { blocks: rawBlocks, gloss } = parseMaterials(examBlocksRaw);
   const isChineseIntro = (b) =>
     b.headings.length === 0 &&
-    b.lines.every((l) => /^(?:共[\s　]*20[\s　]*题|范围[：:]|说明[：:]|标题中的|先遮住)/.test(l));
+    b.lines.every((l) => /^(?:共[\s　]*\d+[\s　]*题|范围[：:]|说明[：:]|标题中的|先遮住)/.test(l));
   const blocks = rawBlocks.filter((b) => !isChineseIntro(b));
   assert(blocks.length > 0, `${lessonId}-quiz 整课测验缺少阅读材料`);
 
   const examRows = parseTableRows(examPart).filter(([no]) => /^\d\d$/.test(no));
-  assert.equal(examRows.length, 20, `${lessonId}-quiz 整课测验应为 20 题`);
+  assert.equal(examRows.length, examCount, `${lessonId}-quiz 整课测验应为 ${examCount} 题`);
 
   const examAnsBlock = teacher.split(/^### 整课测验/m)[1];
   const examAnsRows = parseTableRows(examAnsBlock).filter(([no]) => /^\d\d$/.test(no));
-  assert.equal(examAnsRows.length, 20, `${lessonId}-quiz 整课答案应为 20 行`);
+  assert.equal(examAnsRows.length, examCount, `${lessonId}-quiz 整课答案应为 ${examCount} 行`);
 
   const examQuestions = examRows.map(([no, ask, ...opts], idx) => {
     const options = opts.map(stripTicks);
@@ -489,8 +498,9 @@ function parseQuiz(lessonId, quizText) {
     assert(am, `${lessonId} 整课 ${no} 答案格式错误: ${ansCell}`);
     const answer = "ABCD".indexOf(am[1]);
     assert(answer >= 0 && answer < options.length, `${lessonId} 整课 ${no} 正解越界`);
-    const turns = +no >= 13 && +no <= 16 ? audioMap.get(`整课 ${no}`) : undefined;
-    if (+no >= 13 && +no <= 16) assert(turns, `${lessonId} 整课 ${no} 缺少听力脚本`);
+    const isAudio = +no >= audioStart && +no <= audioEnd;
+    const turns = isAudio ? audioMap.get(`整课 ${no}`) : undefined;
+    if (isAudio) assert(turns, `${lessonId} 整课 ${no} 缺少听力脚本`);
     return { ask: clean(ask), options, answer, why: clean(whyCell), turns };
   });
 
@@ -502,8 +512,8 @@ function parseReview(id, reviewText) {
   const [student, teacher] = reviewText.split(/^## 教师页[^\n]*\n/m);
   assert(teacher, `${id} 缺少教师页`);
 
-  // Reading material blocks: start strictly from the reading material heading (### 资料 / ## 07～08)
-  const matStart = student.search(/^(?:### 资料|## 07～08)/m);
+  // Reading material blocks: start strictly from the reading material heading (### 资料 / ## 07～08 / ## 一、综合阅读)
+  const matStart = student.search(/^(?:### 资料|## 07～08|## 一、综合阅读)/m);
   const matSection = matStart >= 0 ? student.slice(matStart) : student;
   const { blocks: rawBlocks, gloss } = parseMaterials(matSection);
   const blocks = rawBlocks.filter(
@@ -511,28 +521,38 @@ function parseReview(id, reviewText) {
       !(
         b.headings.length === 0 &&
         b.lines.every((l) =>
-          /^(?:范围[：:]|说明[：:]|标题中的|你是|周六你要|周末同好|先遮住|共[\s　]*20[\s　]*题)/.test(l),
+          /^(?:范围[：:]|说明[：:]|复习目标[：:]|标题中的|你是|周六你要|周末同好|先遮住|共[\s　]*\d+[\s　]*题)/.test(l),
         )
       ),
   );
   assert(blocks.length > 0, `${id} 缺少阅读材料`);
 
-  // Audio scripts (09, 10)
+  // Audio scripts: v3 ("代读 09/10") or v4 ("R1-05".."R1-08")
   const audioMap = new Map();
+  let v4Audio = false;
   for (const m of teacher.matchAll(/^- \*\*代读 (\d\d)\*\*[　 ]+(.+)$/gm)) {
     audioMap.set(m[1], parseAudioTurns(m[2], `${id} 代读 ${m[1]}`));
   }
+  for (const m of teacher.matchAll(/^- \*\*R\d+-(\d\d)\*\*[　 ]+(.+)$/gm)) {
+    v4Audio = true;
+    audioMap.set(m[1], parseAudioTurns(m[2], `${id}-${m[1]}`));
+  }
 
-  // Answers (01..N, >= 12)
-  const ansRows = parseTableRows(teacher).filter(([no]) => /^\d\d$/.test(no));
-  assert(ansRows.length >= 12, `${id} 答案应至少 12 行，实际 ${ansRows.length}`);
-  const ansMap = new Map(
-    ansRows.map(([no, ansCell, why]) => {
+  // Answers (01..N, >= 12): support both table rows (v3) and bullet list (v4)
+  const tableAnsRows = parseTableRows(teacher).filter(([no]) => /^\d\d$/.test(no));
+  const ansMap = new Map();
+  if (tableAnsRows.length >= 12) {
+    for (const [no, ansCell, why] of tableAnsRows) {
       const am = ansCell.match(/^\*\*([ABCD])\*\*/);
       assert(am, `${id}-${no} 答案格式错误`);
-      return [no, { answer: "ABCD".indexOf(am[1]), why: clean(why) }];
-    }),
-  );
+      ansMap.set(no, { answer: "ABCD".indexOf(am[1]), why: clean(why) });
+    }
+  } else {
+    for (const m of teacher.matchAll(/^- \*\*(\d\d)\s+([ABCD])\*\*[：:]\s*(.+)$/gm)) {
+      ansMap.set(m[1], { answer: "ABCD".indexOf(m[2]), why: clean(m[3]) });
+    }
+  }
+  assert(ansMap.size >= 12, `${id} 答案应至少 12 行，实际 ${ansMap.size}`);
 
   // Questions: table rows + optional block-formatted Q11 (R7/R8)
   const qMap = new Map();
@@ -553,14 +573,15 @@ function parseReview(id, reviewText) {
     });
   }
 
-  const questions = Array.from({ length: ansRows.length }, (_, idx) => {
+  const questions = Array.from({ length: ansMap.size }, (_, idx) => {
     const no = String(idx + 1).padStart(2, "0");
     const q = qMap.get(no);
     const a = ansMap.get(no);
     assert(q && a, `${id} 缺少第 ${no} 题或答案`);
     assert(a.answer >= 0 && a.answer < q.options.length, `${id}-${no} 正解越界`);
     const turns = audioMap.get(no);
-    if (no === "09" || no === "10") assert(turns, `${id}-${no} 缺少听力脚本`);
+    if (!v4Audio && (no === "09" || no === "10")) assert(turns, `${id}-${no} 缺少听力脚本`);
+    if (v4Audio && +no >= 5 && +no <= 8) assert(turns, `${id}-${no} 缺少听力脚本`);
     return { ask: q.ask, options: q.options, answer: a.answer, why: a.why, turns };
   });
 
@@ -942,13 +963,22 @@ function compileLevel({ dir, manifest: manifestArg, extraV2Path, lessonsPlanPath
   const extraSeedPath = extraV2Path !== undefined ? extraV2Path : resolveSeed(manifest.extraSeed);
   const planPath = lessonsPlanPath !== undefined ? lessonsPlanPath : resolveSeed(manifest.grammarSeed?.plan);
 
+  const readingWords = Boolean(manifest.readingWords);
+  const quizOpts = {
+    sectionQuizCount: manifest.sectionQuizCount ?? 8,
+    sectionAudioSlot: manifest.sectionAudioSlot ?? 7,
+    examCount: manifest.examCount ?? 20,
+    examReadingRange: manifest.examReadingRange ?? [10, 12],
+    examAudioRange: manifest.examAudioRange ?? [13, 16],
+  };
+
   const read = (file) => fs.readFileSync(path.join(dir, file), "utf8");
   const themesFile = path.join(dir, "themes.md");
   const themes = fs.existsSync(themesFile) ? parseThemes(read("themes.md"), expectedThemes) : [];
   const { extra, sections: wordMatrix } = parseWordsMatrix(
     read("words.md"),
     extraSeedPath && fs.existsSync(extraSeedPath) ? fs.readFileSync(extraSeedPath, "utf8") : null,
-    totalLessons * 4,
+    totalLessons * (readingWords ? 5 : 4),
   );
 
   // Optional legacy syllabus plan table (used by N5 v3 to keep G00-G80/A1-A27 IDs aligned)
@@ -968,7 +998,7 @@ function compileLevel({ dir, manifest: manifestArg, extraV2Path, lessonsPlanPath
     const quizMd = read(`${id}-quiz.md`);
     const [intro, ...parts] = md.split(/^## \d\d\.\d[　 ]/m);
     assert.equal(parts.length, 6, `${id}.md 应包含 6 个小节`);
-    const quiz = parseQuiz(id, quizMd);
+    const quiz = parseQuiz(id, quizMd, quizOpts);
     const lessonTitle = intro
       .split("\n")[0]
       .replace(/^#\s*(?:第\s*\d+\s*课|\d\d)[　 ]+/, "")
@@ -1021,12 +1051,21 @@ function compileLevel({ dir, manifest: manifestArg, extraV2Path, lessonsPlanPath
       };
     });
 
+    const reading = parseReading(parts[4], id);
+    if (readingWords) {
+      const rwm = wordMatrix.get(`${id}.5`);
+      if (rwm) {
+        reading.words = rwm.words;
+        if (rwm.gloss?.length) reading.extraGloss = rwm.gloss;
+      }
+    }
+
     return {
       title: lessonTitle,
       unit,
       themeUnit: themes.some((t) => t.unit === unit) ? unit : null,
       dialogues,
-      reading: parseReading(parts[4], id),
+      reading,
       speaking: parseSpeaking(parts[5], id),
       exam: quiz.exam,
     };
@@ -1039,7 +1078,11 @@ function compileLevel({ dir, manifest: manifestArg, extraV2Path, lessonsPlanPath
 
   const pkg = { themes, lessons, reviews, extra };
   const { validateCourse } = require("../core/course-schema.ts");
-  const schemaErrors = validateCourse(pkg);
+  const schemaErrors = validateCourse(pkg, {
+    sectionQuizCount: quizOpts.sectionQuizCount,
+    examCount: quizOpts.examCount,
+    themeQuizMin: manifest.themeQuizMin ?? 1,
+  });
   assert.equal(schemaErrors.length, 0, "CoursePackage schema validation failed:\n" + schemaErrors.join("\n"));
   return pkg;
 }

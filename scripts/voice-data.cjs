@@ -36,7 +36,7 @@ function cacheClip(clip) {
     return clip + "_level1";
   return revised.has(clip) ? clip + "_rise1" : clip;
 }
-const forceKanaRe = /[０-９0-9一二三四五六七八九十百千万日月時分人本枚冊杯歳席票番円階]|^(?:何|行|空|開|降|熱|辛|弾|着|方)$|明日|今朝|昨日|山崎|星野|木下|山本|木村|鈴木|森|人気|大勢|上手|下手|風呂|上映会|交換会|同好会|来賓|館長|部長|発表|遠足|料金|東口|西口|南口|北口|案内|舞台/;
+const forceKanaRe = /[０-９0-9一二三四五六七八九十百千万日月時分人本枚冊杯歳席票番円階]|^(?:何|行|空|開|降|熱|辛|弾|着|方|暇|角|描|働)$|心羽|柚葉|美織|七瀬|明日|今朝|昨日|山崎|星野|木下|山本|木村|鈴木|森|人気|大勢|上手|下手|風呂|上映会|交換会|同好会|来賓|館長|部長|発表|遠足|料金|東口|西口|南口|北口|案内|舞台/;
 
 function annotatedPair(jp) {
   const mixed = jp
@@ -113,7 +113,7 @@ function courseClips() {
   const { compileLevel, loadManifest } = require("./course-compiler.cjs");
   const { createAnnotator } = require("./ruby-annotator.cjs");
   const { recordingsForLevel } = require("./level-recordings.cjs");
-  const sources = meta.levelSources || { N5: "docs/n5/v3" };
+  const sources = meta.levelSources || { N5: "docs/n5/v4" };
   for (const [lvl, relDir] of Object.entries(sources)) {
     const absDir = path.resolve(__dirname, "..", relDir);
     const manifest = loadManifest(absDir);

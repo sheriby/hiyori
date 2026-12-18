@@ -16,7 +16,7 @@ fs.writeFileSync(
   require("./level-data.cjs")(),
 );
 
-const sources = meta.levelSources || { N5: "docs/n5/v3" };
+const sources = meta.levelSources || { N5: "docs/n5/v4" };
 for (const [level, dir] of Object.entries(sources)) {
   const key = level.toLowerCase();
   const outName = key === "n5" ? "data/n5.js" : `data/${key}-pack.js`;

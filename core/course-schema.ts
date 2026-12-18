@@ -96,6 +96,7 @@ export interface CourseLesson {
     title: string;
     blocks: ReadingBlock[];
     gloss: string[];
+    words?: string[];
     questions: ReadingQuestion[];
     translation: string;
   };
@@ -131,7 +132,16 @@ export interface CoursePackage {
   extra: ExtraWord[];
 }
 
-export function validateCourse(pkg: CoursePackage): string[] {
+export interface CourseValidationOptions {
+  sectionQuizCount?: number;
+  examCount?: number;
+  themeQuizMin?: number;
+}
+
+export function validateCourse(pkg: CoursePackage, opts: CourseValidationOptions = {}): string[] {
+  const sectionQuizCount = opts.sectionQuizCount ?? 8;
+  const examCount = opts.examCount ?? 20;
+  const themeQuizMin = opts.themeQuizMin ?? 1;
   const errors: string[] = [];
   const check = (cond: unknown, msg: string) => {
     if (!cond) errors.push(msg);
@@ -145,7 +155,7 @@ export function validateCourse(pkg: CoursePackage): string[] {
   pkg.themes.forEach((t, ti) => {
     check(Boolean(t.id && t.title), `theme[${ti}] missing id/title`);
     check(t.pages.length >= 1, `${t.id} must have >= 1 page`);
-    check(t.quiz.length >= 1, `${t.id} must have quiz items`);
+    check(t.quiz.length >= themeQuizMin, `${t.id} must have >= ${themeQuizMin} quiz items`);
     t.quiz.forEach((q, qi) => {
       check(
         Boolean(q.ask && q.options.length >= 3 && q.options[q.answer] && q.why),
@@ -163,7 +173,10 @@ export function validateCourse(pkg: CoursePackage): string[] {
       check(d.words.length >= 1, `${sTag} missing words`);
       check(d.lines.length >= 2, `${sTag} too few dialogue lines`);
       check(d.rules.length >= 1, `${sTag} missing grammar rules`);
-      check(d.questions.length === 8, `${sTag} must have 8 section questions`);
+      check(
+        d.questions.length === sectionQuizCount,
+        `${sTag} must have ${sectionQuizCount} section questions`,
+      );
       d.questions.forEach((q, qi) => {
         check(
           Boolean(q.ask && q.options.length >= 3 && q.options[q.answer] && q.why),
@@ -181,7 +194,7 @@ export function validateCourse(pkg: CoursePackage): string[] {
         `${tag}.6.turn[${si}] invalid`,
       );
     });
-    check(l.exam.questions.length === 20, `${tag}.exam must have 20 questions`);
+    check(l.exam.questions.length === examCount, `${tag}.exam must have ${examCount} questions`);
   });
 
   pkg.reviews.forEach((r, ri) => {
