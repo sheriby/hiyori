@@ -14,6 +14,7 @@ const routes = ["home","kana","words","lessons","grammar","roadmap","flash/lesso
     const errors = [];
     page.on("pageerror", e => errors.push(e.message));
     await page.goto(process.env.HIYORI_URL || (mobile ? "http://127.0.0.1:5299/" : "http://127.0.0.1:5286/"));
+    await page.waitForSelector(".hero, #app > *");
     for (const mode of ["light","dark"]) {
       await page.emulateMedia({colorScheme:mode});
       await page.waitForFunction(mode => document.documentElement.dataset.theme === mode, mode);
@@ -23,18 +24,29 @@ const routes = ["home","kana","words","lessons","grammar","roadmap","flash/lesso
             window.addEventListener("hashchange", () => requestAnimationFrame(() => requestAnimationFrame(resolve)), {once:true});
             location.hash = route;
           });
+          const waitEl = async (sel) => {
+            for (let k = 0; k < 40; k++) {
+              const found = document.querySelector(sel);
+              if (found) return found;
+              await new Promise(r => requestAnimationFrame(r));
+            }
+            return null;
+          };
           const issues = [];
           if (mobile) {
             const surfaces = {
               kana: ".panel:has(.kanagrid)", dictionary: "#app > .lex",
               sources: ".resources > .panel", "listen/0": ".ear-line",
             };
-            if (route==="listen/0") document.querySelector('.ear [data-do="script"]').click();
+            if (route==="listen/0") (await waitEl('.ear [data-do="script"]'))?.click();
             if (surfaces[route]) {
-              const el = document.querySelector(surfaces[route]);
-              const style = getComputedStyle(el);
-              if (style.backgroundImage!=="none" || style.backgroundColor!=="rgba(0, 0, 0, 0)")
-                issues.push("extra background on "+surfaces[route]);
+              const el = await waitEl(surfaces[route]);
+              if (!el) issues.push("missing "+surfaces[route]);
+              else {
+                const style = getComputedStyle(el);
+                if (style.backgroundImage!=="none" || style.backgroundColor!=="rgba(0, 0, 0, 0)")
+                  issues.push("extra background on "+surfaces[route]);
+              }
             }
           }
           if (mobile && route==="flash/lesson/0") {
