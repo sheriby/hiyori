@@ -376,24 +376,63 @@ export function packQuestions(i, n) {
   const from = unit ? 6 : 9;
   const prefix = pack?.prefix || "";
   const idPrefix = (pack?.level || "n5").toLowerCase();
+  const isCompactV4 = pack?.level === "N5" && pack?.version === "v4";
+  const isLegacyOralLayout =
+    !pack || (pack.level === "N5" && !isCompactV4) || pack.level === "N4";
   return tasks.map((q, k) => {
     const code = (id * 6 + n) * 20 + k;
-    const isLegacyOralLayout = !pack || pack.level === "N5" || pack.level === "N4";
-    const reading = paper && k >= from && k < from + (unit ? 2 : 3);
-    const oral = unit ? k === 10 : exam ? (isLegacyOralLayout ? k >= 16 && k <= 18 : false) : k === 7;
+    const reading = Boolean(
+      paper &&
+        !q.turns &&
+        (typeof q.hasBlocks === "boolean"
+          ? q.hasBlocks
+          : Array.isArray(paper.readingRange)
+            ? k >= paper.readingRange[0] && k <= paper.readingRange[1]
+            : k >= from && k < from + (unit ? 2 : 3)),
+    );
+    const oral =
+      typeof q.oral === "boolean"
+        ? q.oral
+        : isCompactV4
+          ? false
+          : unit
+            ? k === 10
+            : exam
+              ? isLegacyOralLayout
+                ? k >= 16 && k <= 18
+                : false
+              : k === 7;
     const isVocabQ = /怎么读|读音|对应的汉字|意思是|词义/.test(q.ask || "");
     const vocabCut = isLegacyOralLayout ? (exam ? 4 : 3) : unit ? 2 : exam ? 3 : 4;
-    const kind = q.turns
-      ? "听力"
-      : reading
-        ? "阅读理解"
-        : oral
-          ? "口语接话"
-          : paper && k === tasks.length - 1 && isLegacyOralLayout
-            ? "专题"
-            : isVocabQ || (!paper && k < vocabCut) || (unit && k < 2) || (exam && k < vocabCut)
-              ? "词汇"
-              : "语法";
+    const kind =
+      q.kind ||
+      (q.turns
+        ? "听力"
+        : reading
+          ? "阅读理解"
+          : isCompactV4
+            ? unit
+              ? isVocabQ
+                ? "词汇"
+                : "综合运用"
+              : exam
+                ? k >= 13
+                  ? "情景应答"
+                  : isVocabQ || k < 2
+                    ? "词汇"
+                    : "语法"
+                : k === 4
+                  ? "情景应答"
+                  : isVocabQ || k === 0
+                    ? "词汇"
+                    : "语法"
+            : oral
+              ? "口语接话"
+              : paper && k === tasks.length - 1 && isLegacyOralLayout
+                ? "专题"
+                : isVocabQ || (!paper && k < vocabCut) || (unit && k < 2) || (exam && k < vocabCut)
+                  ? "词汇"
+                  : "语法");
     return {
       id: idPrefix + "-" + code,
       type: "story",

@@ -32,6 +32,9 @@ export interface QuizQuestion {
   answer: number;
   why: string;
   turns?: AudioTurn[];
+  kind?: string;
+  hasBlocks?: boolean;
+  oral?: boolean;
 }
 
 export interface ReadingBlock {
@@ -107,6 +110,7 @@ export interface CourseLesson {
   exam: {
     blocks: ReadingBlock[];
     gloss: string[];
+    readingRange?: [number, number];
     questions: QuizQuestion[];
   };
 }
@@ -115,6 +119,7 @@ export interface CourseReview {
   title: string;
   blocks: ReadingBlock[];
   gloss: string[];
+  readingRange?: [number, number];
   questions: QuizQuestion[];
 }
 

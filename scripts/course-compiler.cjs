@@ -424,12 +424,15 @@ function parseAudioTurns(script, label) {
   return turns;
 }
 
+const VOCAB_Q_RE = /怎么读|读音|对应的汉字|意思是|词义/;
+
 function parseQuiz(lessonId, quizText, opts = {}) {
   const sectionQuizCount = opts.sectionQuizCount ?? 8;
   const sectionAudioSlot = String(opts.sectionAudioSlot ?? 7).padStart(2, "0");
   const examCount = opts.examCount ?? 20;
   const [readStart, readEnd] = opts.examReadingRange ?? [10, 12];
   const [audioStart, audioEnd] = opts.examAudioRange ?? [13, 16];
+  const level = opts.level || "";
   const [student, teacher] = quizText.split(/^## 教师页[^\n]*\n/m);
   assert(teacher, `${lessonId}-quiz 缺少教师页`);
 
@@ -463,7 +466,19 @@ function parseQuiz(lessonId, quizText, opts = {}) {
       assert(answer >= 0 && answer < options.length, `${secKey}-${no} 正解越界`);
       const turns = no === sectionAudioSlot ? audioMap.get(`${secKey}-${sectionAudioSlot}`) : undefined;
       if (no === sectionAudioSlot) assert(turns, `${secKey}-${sectionAudioSlot} 缺少听力脚本`);
-      return { ask: clean(ask), options, answer, why: clean(am[2]), turns };
+      const askText = clean(ask);
+      let kind, oral = false;
+      if (turns) {
+        kind = "听力";
+      } else if (sectionQuizCount === 5) {
+        kind = idx === 4 ? "情景应答" : idx === 0 || VOCAB_Q_RE.test(askText) ? "词汇" : "语法";
+      } else if (idx === 7) {
+        kind = "口语接话";
+        oral = true;
+      } else {
+        kind = VOCAB_Q_RE.test(askText) || idx < (level === "N4" ? 3 : 4) ? "词汇" : "语法";
+      }
+      return { ask: askText, options, answer, why: clean(am[2]), turns, kind, hasBlocks: false, oral };
     });
     sectionSets.push({ questions });
   }
@@ -501,13 +516,43 @@ function parseQuiz(lessonId, quizText, opts = {}) {
     const isAudio = +no >= audioStart && +no <= audioEnd;
     const turns = isAudio ? audioMap.get(`整课 ${no}`) : undefined;
     if (isAudio) assert(turns, `${lessonId} 整课 ${no} 缺少听力脚本`);
-    return { ask: clean(ask), options, answer, why: clean(whyCell), turns };
+    const askText = clean(ask);
+    const isReading = !isAudio && +no >= readStart && +no <= readEnd;
+    let kind, oral = false;
+    if (isAudio) {
+      kind = "听力";
+    } else if (isReading) {
+      kind = "阅读理解";
+    } else if (examCount === 15) {
+      kind = idx >= 13 ? "情景应答" : idx < 2 || VOCAB_Q_RE.test(askText) ? "词汇" : "语法";
+    } else if (level === "N4") {
+      if (idx >= 16 && idx <= 18) {
+        kind = "口语接话";
+        oral = true;
+      } else if (idx === 19) {
+        kind = "专题";
+      } else {
+        kind = idx < 4 || VOCAB_Q_RE.test(askText) ? "词汇" : "语法";
+      }
+    } else {
+      kind = idx < 3 || VOCAB_Q_RE.test(askText) ? "词汇" : "语法";
+    }
+    return { ask: askText, options, answer, why: clean(whyCell), turns, kind, hasBlocks: isReading, oral };
   });
 
-  return { sections: sectionSets, exam: { blocks, gloss, questions: examQuestions } };
+  return {
+    sections: sectionSets,
+    exam: {
+      blocks,
+      gloss,
+      readingRange: [readStart - 1, readEnd - 1],
+      questions: examQuestions,
+    },
+  };
 }
 
-function parseReview(id, reviewText) {
+function parseReview(id, reviewText, opts = {}) {
+  const level = opts.level || "";
   const title = reviewText.split("\n")[0].replace(/^#\s*R\d+[　 ]+/, "").trim();
   const [student, teacher] = reviewText.split(/^## 教师页[^\n]*\n/m);
   assert(teacher, `${id} 缺少教师页`);
@@ -573,6 +618,12 @@ function parseReview(id, reviewText) {
     });
   }
 
+  const readRangeMatch =
+    student.match(/^## 一、综合阅读（(\d+)～(\d+)\s*题）/m) ||
+    student.match(/^## (\d+)～(\d+)[　 ]+[^\n]*阅读/m);
+  const reviewReadStart = readRangeMatch ? Number(readRangeMatch[1]) : 7;
+  const reviewReadEnd = readRangeMatch ? Number(readRangeMatch[2]) : 8;
+
   const questions = Array.from({ length: ansMap.size }, (_, idx) => {
     const no = String(idx + 1).padStart(2, "0");
     const q = qMap.get(no);
@@ -582,10 +633,32 @@ function parseReview(id, reviewText) {
     const turns = audioMap.get(no);
     if (!v4Audio && (no === "09" || no === "10")) assert(turns, `${id}-${no} 缺少听力脚本`);
     if (v4Audio && +no >= 5 && +no <= 8) assert(turns, `${id}-${no} 缺少听力脚本`);
-    return { ask: q.ask, options: q.options, answer: a.answer, why: a.why, turns };
+    const isReading = !turns && +no >= reviewReadStart && +no <= reviewReadEnd;
+    let kind, oral = false;
+    if (turns) {
+      kind = "听力";
+    } else if (isReading) {
+      kind = "阅读理解";
+    } else if (v4Audio || reviewReadStart === 1) {
+      kind = VOCAB_Q_RE.test(q.ask) ? "词汇" : "综合运用";
+    } else if (idx === 10) {
+      kind = "口语接话";
+      oral = true;
+    } else if (idx === 11 && level === "N4") {
+      kind = "专题";
+    } else {
+      kind = idx < 2 || VOCAB_Q_RE.test(q.ask) ? "词汇" : "语法";
+    }
+    return { ask: q.ask, options: q.options, answer: a.answer, why: a.why, turns, kind, hasBlocks: isReading, oral };
   });
 
-  return { title, blocks, gloss, questions };
+  return {
+    title,
+    blocks,
+    gloss,
+    readingRange: [reviewReadStart - 1, reviewReadEnd - 1],
+    questions,
+  };
 }
 
 function parseThemeBlocks(text) {
@@ -965,6 +1038,7 @@ function compileLevel({ dir, manifest: manifestArg, extraV2Path, lessonsPlanPath
 
   const readingWords = Boolean(manifest.readingWords);
   const quizOpts = {
+    level: manifest.level || "",
     sectionQuizCount: manifest.sectionQuizCount ?? 8,
     sectionAudioSlot: manifest.sectionAudioSlot ?? 7,
     examCount: manifest.examCount ?? 20,
@@ -1073,7 +1147,7 @@ function compileLevel({ dir, manifest: manifestArg, extraV2Path, lessonsPlanPath
 
   const reviews = Array.from({ length: totalReviews }, (_, i) => {
     const id = "R" + (i + 1);
-    return parseReview(id, read(`${id}.md`));
+    return parseReview(id, read(`${id}.md`), { level: manifest.level || "" });
   });
 
   const pkg = { themes, lessons, reviews, extra };

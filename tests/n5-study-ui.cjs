@@ -41,6 +41,28 @@ const assert = require("node:assert/strict");
     await go("topic/2", ".topic-sheet");
     assert.ok((await page.locator(".topic-page-body").innerText()).length > 20);
 
+    // 1b. Section 1 Dialogue: Single-bunsetsu breakdown with authored chunk note
+    await go("lesson/0/0", ".scene-lines .dialogline");
+    await page.locator(".scene-lines .dialogline").first().click();
+    await page.locator(".chunk-detail .chunk-note").first().waitFor({ state: "visible" });
+    assert.ok((await page.locator(".chunk-flow .chunk").count()) >= 1);
+    assert.ok((await page.locator(".chunk-detail .chunk-note").first().innerText()).trim().length >= 4);
+    await click("clear-line");
+
+    // 1c. Lesson 4 Dialogue: Verify cleaned vocabulary & authored breakdown
+    await go("lesson/3/0", ".scene-lines .dialogline");
+    const l4Text = await page.locator(".scene-lines").evaluate((el) => {
+      const clone = el.cloneNode(true);
+      clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+      return clone.textContent || "";
+    });
+    assert.match(l4Text, /朝の授業/);
+    assert.doesNotMatch(l4Text, /ホームルーム|セーフ/);
+    await page.locator(".scene-lines .dialogline").nth(2).click();
+    await page.locator(".chunk-detail .chunk-note").first().waitFor({ state: "visible" });
+    assert.ok((await page.locator(".chunk-detail .chunk-note").first().innerText()).trim().length >= 4);
+    await click("clear-line");
+
     // 2. Section 5 Reading: Read -> 3 Questions -> Unlocked Translation & Breakdown
     await go("lesson/23/4", '[data-study-title="阅读课文"]');
     assert.ok((await page.locator("[data-reading-source]").count()) >= 1);
@@ -68,10 +90,50 @@ const assert = require("node:assert/strict");
     await go("point/0/0/0", ".rule-slider");
     await click("rule-page:1");
     assert.match(await page.locator(".rule-main").innerText(), /は/);
+    await go("quiz/read/0", ".quiz-stem");
+    assert.match(await page.locator(".progresslabel").innerText(), /词汇[\s\S]*01 \/ 15/);
+    assert.equal(await page.locator(".quiz-sources").count(), 0);
+    const examContracts = await page.evaluate(() => ({
+      paper: N5_PAPERS[0]?.readingRange,
+      review: N5_REVIEWS[0]?.readingRange,
+      readOk: [6, 7, 8].every(
+        (k) => N5_PAPERS[0].questions[k].kind === "阅读理解" && N5_PAPERS[0].questions[k].hasBlocks === true,
+      ),
+      audioOk: [9, 10, 11, 12].every(
+        (k) => N5_PAPERS[0].questions[k].kind === "听力" && N5_PAPERS[0].questions[k].hasBlocks === false,
+      ),
+      oralOk: [13, 14].every((k) => N5_PAPERS[0].questions[k].oral === false),
+    }));
+    assert.deepEqual(examContracts.paper, [6, 8]);
+    assert.deepEqual(examContracts.review, [0, 3]);
+    assert.equal(examContracts.readOk, true);
+    assert.equal(examContracts.audioOk, true);
+    assert.equal(examContracts.oralOk, true);
+
     await go("quiz/read/23", ".quiz-stem");
     assert.match(await page.locator(".progresslabel").innerText(), /15/);
+
+    await go("quiz/unit/2", ".quiz-sources");
+    const sourceText = await page.locator(".quiz-sources").evaluate((el) => {
+      const clone = el.cloneNode(true);
+      clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+      return clone.textContent || "";
+    });
+    assert.match(sourceText, /日本語の教室/);
+    assert.doesNotMatch(sourceText, /（うけつけ）/);
+    assert.match(await page.locator(".progresslabel").innerText(), /阅读理解[\s\S]*01 \/ 12/);
+    assert.equal(await page.locator(".oral-options").count(), 0);
+    // Advance R1 Q01..Q04 (reading) to Q05 (listening) and confirm audio shown + NO reading sources attached
+    for (let step = 0; step < 4; step++) {
+      await page.locator(".option").first().click();
+      await page.locator('[data-do="next-q"], button:has-text("下一题")').first().click();
+    }
+    assert.match(await page.locator(".progresslabel").innerText(), /听力[\s\S]*05 \/ 12/);
+    assert.equal(await page.locator(".quiz-sources").count(), 0);
+    assert.ok((await page.locator('[data-do^="audio:"]').count()) >= 1);
+
     await go("quiz/unit/21", ".quiz-stem");
-    assert.match(await page.locator(".progresslabel").innerText(), /\d+/);
+    assert.match(await page.locator(".progresslabel").innerText(), /阅读理解[\s\S]*12/);
     console.log("N5 study v4", mobile ? "mobile" : "desktop", "OK");
   } finally {
     await browser.close();
