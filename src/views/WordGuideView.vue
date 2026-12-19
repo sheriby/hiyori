@@ -2,6 +2,7 @@
 import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import AppIcon from "../components/AppIcon.vue";
+import ConjugationStrip from "../components/ConjugationStrip.vue";
 import { WORDS } from "../stores/courseStore.js";
 import { db, progressVersion, uiState } from "../stores/useAppStore.ts";
 import { wordLabel } from "../utils/text.js";
@@ -56,13 +57,22 @@ watch(kind, () => {
 function buildWordItem(id) {
   const [jp, kanaStr, gloss] = WORDS[id] || ["", "", ""];
   const cls = classifyN5Word(id);
-  let forms = "";
+  let forms = [];
   if (cls.pos === "verb" && cls.sub) {
     const f = conjugateVerb(jp, kanaStr, cls.sub);
-    forms = `ます ${f.masu} · て ${f.te} · ない ${f.nai} · た ${f.ta}`;
+    forms = [
+      { key: "ます", value: f.masu },
+      { key: "て", value: f.te },
+      { key: "ない", value: f.nai },
+      { key: "た", value: f.ta },
+    ];
   } else if (cls.pos === "adj" && cls.sub) {
     const f = conjugateAdj(jp, kanaStr, cls.sub);
-    forms = `否定 ${f.neg} · 过去 ${f.past} · 修饰 ${f.mod}`;
+    forms = [
+      { key: "否定", value: f.neg },
+      { key: "过去", value: f.past },
+      { key: "修饰", value: f.mod },
+    ];
   }
   return {
     id,
@@ -201,7 +211,6 @@ const godanTeRules = [
                 <span class="reading" v-html="w.readingHtml"></span>
               </div>
               <span class="guide-gloss">{{ w.gloss }}</span>
-              <span class="guide-forms" lang="ja" data-no-lookup>{{ w.forms }}</span>
             </div>
             <div class="guide-row-actions">
               <button class="linkbtn" :data-do="'audio:w' + w.id" aria-label="播放发音">
@@ -217,6 +226,11 @@ const godanTeRules = [
                 <AppIcon name="bookmark" />
               </button>
             </div>
+            <ConjugationStrip
+              v-if="w.forms.length"
+              :items="w.forms"
+              class="guide-conj"
+            />
           </div>
         </div>
       </section>
@@ -242,7 +256,6 @@ const godanTeRules = [
                 <span class="reading" v-html="w.readingHtml"></span>
               </div>
               <span class="guide-gloss">{{ w.gloss }}</span>
-              <span class="guide-forms" lang="ja" data-no-lookup>{{ w.forms }}</span>
             </div>
             <div class="guide-row-actions">
               <button class="linkbtn" :data-do="'audio:w' + w.id" aria-label="播放发音">
@@ -258,6 +271,11 @@ const godanTeRules = [
                 <AppIcon name="bookmark" />
               </button>
             </div>
+            <ConjugationStrip
+              v-if="w.forms.length"
+              :items="w.forms"
+              class="guide-conj"
+            />
           </div>
         </div>
       </section>
@@ -385,7 +403,6 @@ const godanTeRules = [
                 <span class="reading" v-html="w.readingHtml"></span>
               </div>
               <span class="guide-gloss">{{ w.gloss }}</span>
-              <span class="guide-forms" lang="ja" data-no-lookup>{{ w.forms }}</span>
             </div>
             <div class="guide-row-actions">
               <button class="linkbtn" :data-do="'audio:w' + w.id" aria-label="播放发音">
@@ -401,6 +418,11 @@ const godanTeRules = [
                 <AppIcon name="bookmark" />
               </button>
             </div>
+            <ConjugationStrip
+              v-if="w.forms.length"
+              :items="w.forms"
+              class="guide-conj"
+            />
           </div>
         </div>
       </section>
@@ -422,7 +444,6 @@ const godanTeRules = [
                 <span class="reading" v-html="w.readingHtml"></span>
               </div>
               <span class="guide-gloss">{{ w.gloss }}</span>
-              <span class="guide-forms" lang="ja" data-no-lookup>{{ w.forms }}</span>
             </div>
             <div class="guide-row-actions">
               <button class="linkbtn" :data-do="'audio:w' + w.id" aria-label="播放发音">
@@ -438,6 +459,11 @@ const godanTeRules = [
                 <AppIcon name="bookmark" />
               </button>
             </div>
+            <ConjugationStrip
+              v-if="w.forms.length"
+              :items="w.forms"
+              class="guide-conj"
+            />
           </div>
         </div>
       </section>
@@ -457,7 +483,6 @@ const godanTeRules = [
                 <span class="reading" v-html="w.readingHtml"></span>
               </div>
               <span class="guide-gloss">{{ w.gloss }}</span>
-              <span class="guide-forms" lang="ja" data-no-lookup>{{ w.forms }}</span>
             </div>
             <div class="guide-row-actions">
               <button class="linkbtn" :data-do="'audio:w' + w.id" aria-label="播放发音">
@@ -473,6 +498,11 @@ const godanTeRules = [
                 <AppIcon name="bookmark" />
               </button>
             </div>
+            <ConjugationStrip
+              v-if="w.forms.length"
+              :items="w.forms"
+              class="guide-conj"
+            />
           </div>
         </div>
       </section>
@@ -608,13 +638,17 @@ const godanTeRules = [
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 10px;
+  gap: 6px 10px;
   padding: 12px 0;
   border-bottom: 1px solid var(--line);
 
   &:last-child {
     border-bottom: 0;
   }
+}
+
+.guide-conj {
+  grid-column: 1 / -1;
 }
 
 .guide-main {
@@ -670,14 +704,6 @@ const godanTeRules = [
     background: var(--gold-soft);
     color: var(--gold);
   }
-}
-
-.guide-forms {
-  display: block;
-  margin-top: 3px;
-  font-size: 12px;
-  color: var(--muted-dark);
-  line-height: 1.45;
 }
 
 .guide-rules {

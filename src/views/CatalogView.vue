@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import AppIcon from "../components/AppIcon.vue";
+import ConjugationStrip from "../components/ConjugationStrip.vue";
 import TopicsList from "../components/TopicsList.vue";
 import WordPosBar from "../components/WordPosBar.vue";
 import {
@@ -44,6 +45,7 @@ import {
   classifyN5Word,
   conjugateAdj,
   conjugateVerb,
+  verbDictForm,
 } from "../domain/wordGuide.ts";
 
 const tabs = [
@@ -199,7 +201,7 @@ const wordPosTabs = computed(() => {
   let adjs = 0;
   let others = 0;
   for (const id of all) {
-    const pos = classifyN5Word(id).pos;
+    const pos = classifyN5Word(id, WORDS[id]).pos;
     if (pos === "verb") verbs++;
     else if (pos === "adj") adjs++;
     else others++;
@@ -255,7 +257,7 @@ const filteredWordIds = computed(() => {
     const posTarget = wordPosFilter.value;
     const subTarget = wordSubFilter.value;
     ids = ids.filter((i) => {
-      const c = classifyN5Word(i);
+      const c = classifyN5Word(i, WORDS[i]);
       if (c.pos !== posTarget) return false;
       if (subTarget !== "all" && c.sub !== subTarget) return false;
       return true;
@@ -278,14 +280,26 @@ const wordPages = computed(() => {
       items: isPageMounted(idx)
         ? list.slice(start, start + PAGE_SIZE).map((i) => {
             const [jp, kanaStr, gloss] = WORDS[i];
-            const cls = showMeta ? classifyN5Word(i) : null;
-            let forms = "";
+            const cls = showMeta ? classifyN5Word(i, WORDS[i]) : null;
+            let forms = [];
             if (cls?.pos === "verb" && cls.sub) {
               const f = conjugateVerb(jp, kanaStr, cls.sub);
-              forms = `ます ${f.masu} · て ${f.te} · ない ${f.nai} · た ${f.ta}`;
+              const first = jp.endsWith("ます")
+                ? { key: "辞书", value: verbDictForm(jp, cls.sub) }
+                : { key: "ます", value: f.masu };
+              forms = [
+                first,
+                { key: "て", value: f.te },
+                { key: "ない", value: f.nai },
+                { key: "た", value: f.ta },
+              ];
             } else if (cls?.pos === "adj" && cls.sub) {
               const f = conjugateAdj(jp, kanaStr, cls.sub);
-              forms = `否定 ${f.neg} · 过去 ${f.past} · 修饰 ${f.mod}`;
+              forms = [
+                { key: "否定", value: f.neg },
+                { key: "过去", value: f.past },
+                { key: "修饰", value: f.mod },
+              ];
             }
             return {
               id: i,
@@ -645,7 +659,7 @@ onBeforeUnmount(() => {
             v-for="w in pg.items"
             :key="w.id"
             class="listrow"
-            :class="{ 'has-forms': !!w.forms }"
+            :class="{ 'has-forms': w.forms.length > 0 }"
           >
             <div class="word-main">
               <div class="word-head-line">
@@ -654,7 +668,6 @@ onBeforeUnmount(() => {
                 <span v-if="w.tricky" class="pos-tag tricky" data-no-lookup>{{ w.tricky }}</span>
               </div>
               <span class="reading" v-html="w.readingHtml"></span>
-              <span v-if="w.forms" class="word-forms" lang="ja" data-no-lookup>{{ w.forms }}</span>
             </div>
             <span class="gloss">{{ w.gloss }}</span>
             <span class="push"></span>
@@ -674,6 +687,11 @@ onBeforeUnmount(() => {
             >
               <AppIcon name="bookmark" />
             </button>
+            <ConjugationStrip
+              v-if="w.forms.length"
+              :items="w.forms"
+              class="word-conj"
+            />
           </div>
         </div>
       </div>
@@ -819,15 +837,31 @@ onBeforeUnmount(() => {
   }
 }
 
-.word-forms {
-  display: block;
-  margin-top: 3px;
-  font-size: 12px;
-  color: var(--muted-dark);
-  line-height: 1.45;
+.listrow.has-forms {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 4px 8px;
+
+  .push {
+    display: none;
+  }
+
+  .gloss {
+    grid-area: 2 / 1;
+  }
+
+  [data-do^="audio:"] {
+    grid-area: 1 / 2 / 3;
+  }
+
+  [data-do^="star:"] {
+    grid-area: 1 / 3 / 3;
+  }
 }
 
-.listrow.has-forms {
-  align-items: flex-start;
+.word-conj {
+  grid-column: 1 / -1;
+  margin-top: 4px;
 }
 </style>
