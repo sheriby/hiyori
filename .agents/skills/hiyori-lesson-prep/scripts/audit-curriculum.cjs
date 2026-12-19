@@ -423,10 +423,10 @@ function main() {
   // 5. Optional Ruby pre-flight scan (extracts Japanese spans only, catches P0 mis-readings early)
   let rubyFlags = [];
   if (args.ruby) {
-    const rubyV3Path = path.resolve(process.cwd(), "scripts/n5-ruby-v3.cjs");
-    const rubyPath = path.resolve(process.cwd(), "scripts/n5-ruby-v3.cjs");
-    if (fs.existsSync(rubyPath)) {
-      const ruby = require(rubyPath);
+    const annotatorPath = path.resolve(process.cwd(), "scripts/ruby-annotator.cjs");
+    if (fs.existsSync(annotatorPath)) {
+      const { createAnnotator } = require(annotatorPath);
+      const ruby = createAnnotator({ level: "N5" });
       const candidates = new Set();
       const counterRe = /[一二三四五六七八九十百千万]+[本枚冊杯歳人席票番円階分時間日]|(?:[一-龥]{1,3})(?:先生|さん|先輩|館長|東口|西口|南口|北口)|上映会|交換会|空いている|雨が降ります|来賓|舞台|案内|三百メートル|三日間/g;
       for (const f of files) {
@@ -463,7 +463,7 @@ function main() {
         }
       }
     } else {
-      warnings.push("[RUBY] 未找到 scripts/n5-ruby-v3.cjs，跳过注音预检");
+      warnings.push("[RUBY] 未找到 scripts/ruby-annotator.cjs，跳过注音预检");
     }
   }
 
@@ -475,13 +475,8 @@ function main() {
       try {
         const { compileLevel, loadManifest } = require(compilerPath);
         const manifest = loadManifest(dir);
-        const pkg = manifest
-          ? compileLevel({ dir, manifest })
-          : compileLevel({
-              dir,
-              extraV2Path: path.resolve(process.cwd(), "docs/n5/v3/extra-seed.md"),
-              lessonsPlanPath: path.resolve(process.cwd(), "docs/n5/v3/lessons-seed.md"),
-            });
+        if (!manifest) throw new Error(`缺少 manifest.json: ${dir}`);
+        const pkg = compileLevel({ dir, manifest });
         const ruby = fs.existsSync(annotatorPath)
           ? require(annotatorPath).createAnnotator({
               level: manifest?.level || "N5",

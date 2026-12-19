@@ -1,4 +1,4 @@
 interface:
   display_name: "日和备课"
-  short_description: "规划、编写并自审日和 N5–N2 课程与专题，内置脚本质检与独立盲审闭环"
-  default_prompt: "用 $hiyori-lesson-prep 为指定等级备课或审校，严格遵循防坑铁律并执行脚本质检与独立盲审子代理复核。"
+  short_description: "按 N5 方案 A 与 N4+ TRY! 方案 B 双轨备课，内置脚本质检、单测与 Astra 0-P0 盲审闭环"
+  default_prompt: "用 $hiyori-lesson-prep 按目标等级范式（N5 方案 A / N4+ TRY! 方案 B）规划、编写或审校课程，严格遵循十六条铁律并完成脚本质检与 Astra 独立盲审 0-P0 签收。"
