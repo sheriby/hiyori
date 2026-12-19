@@ -64,7 +64,7 @@ HIYORI_URL=http://127.0.0.1:5299/ npm run test:mobile
 
 ## 项目工作流
 
-- 编写、改写或审校课程时，先通读全系列唯一角色与世界观基准 [星川动漫社人设圣经](docs/characters.md) 严防 OOC 与跑偏，并使用 [日和备课](.agents/skills/hiyori-lesson-prep/SKILL.md) 按课节核对教学顺序、题目依据、接话信息与编译产物。
+- 编写、改写或审校课程时，先通读全系列唯一角色与世界观基准 [星川高校角色与世界观圣经](docs/characters.md) 严防 OOC 与跑偏，并使用 [日和备课](.agents/skills/hiyori-lesson-prep/SKILL.md) 按课节核对教学顺序、题目依据、接话信息与编译产物。
 - 设计、调整或审校双端界面与深色样式时使用 [Apple 风格 UI 验收](.agents/skills/hiyori-apple-ui/SKILL.md)，确保手机端原生质感并在提交前完成双端浅/深色实拍目视核查。
 - 变更行为前参考 [测试驱动开发](.agents/skills/hiyori-tdd/SKILL.md)，先确认目标断言失败，再实现与回归。
 - 每次提交前参考 [提交信息](.agents/skills/hiyori-commit-message/SKILL.md)，按功能划分提交并写明验证边界。

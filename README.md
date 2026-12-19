@@ -10,7 +10,7 @@
 
 [简体中文](README_CN.md) · [Android guide](ANDROID.md) · [Data credits](data/NOTICE.md)
 
-Hiyori is a local-first Japanese learning app for Chinese speakers. This release ships **[N5 "Hoshikawa Anime Club" v3](docs/n5/v3/README.md)** and **[N4 "Three Minutes of Magic After School" v2](docs/n4/v2/README.md)** — starting from kana and 7 standalone pre-unit topic guides per level, each spanning 8 units, 24 lessons, 144 sections, and 8 standalone unit reviews, with a stage switcher in the desktop header and Android menu (N3 and N2 are being re-authored on the same standard and stay hidden until ready).
+Hiyori is a local-first Japanese learning app for Chinese speakers. This release ships **[N5 "Hoshikawa Library & Café" v4](docs/n5/v4/README.md)** — a light 24-lesson story track with 7 pre-unit topic guides, a standalone vocabulary book, and a 7-chapter / 81-point structured grammar guide, with a stage switcher in the desktop header and Android menu (N4, N3, and N2 are being re-authored on the TRY! theme-unit curriculum and stay hidden until ready).
 
 **N5 works out of the box.** The default voices and offline dictionary are included. No account is required.
 
