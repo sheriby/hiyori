@@ -30,12 +30,13 @@ description: 为日和（Hiyori）N5、N4、N3、N2 日语课程、五十音与�
      - **先修双层门禁**：评分题面/正解/必要听辨词 100% 限于已学，随文注词不得充当唯一解题门槛；矩阵登记的正式词号必须落成学生端独立词卡；
      - **`★` 排序题强制互换测试**：时间/地点/范围/伴随等可移动成分移出空格或锁死句外，且禁止连续 `①②③④` 原序作答；
      - **先做后精讲 & 防同构防泄题**：阅读交卷后解锁精讲与译文，接话先开口→三选一→等价/错因/换词练；测验、听力与单元复习必须更换陌生情境与推理结构，绝不照抄正文结论或跨题泄题。
+     - **单文节分段解析必交**：每课前 4 节情景对话须同步编写 `breakdowns/NN.json` 手工精编句子解析（4 元组 `[text, role, label, note]`），供 App「句子解析 / 分段详解」使用，并通过 `scripts/validate-breakdowns.cjs --strict-coarse` 校验。
 3. **单元双闸门自审（无外部审校时强制执行，详看 [独立盲审与放行协议](references/review-protocol.md)）**
    - **闸门 A（确定性脚本扫描＋编译后产物校验）**：运行本技能内置质检脚本（冻结与合成音频前必须带 `--compile --ruby`）：
      ```sh
-     node .agents/skills/hiyori-lesson-prep/scripts/audit-curriculum.cjs --dir docs/n5/v3 --compile --ruby
+     node .agents/skills/hiyori-lesson-prep/scripts/audit-curriculum.cjs --dir docs/n5/v4 --compile --ruby
      ```
-     一次性拦截：选项题位偏斜（防 07 偏 B / 08 全 A）、长连键、教师键错漏、草稿残留、日语混入简体字、矩阵与课内词卡脱节，以及**编译后**的例句截断、反例提取、中文说明混入阅读、斜杠合并词格与注音漏标/错标。
+     一次性拦截：选项题位偏斜（防 07 偏 B / 08 全 A）、长连键、教师键错漏、草稿残留、日语混入简体字、矩阵与课内词卡脱节，以及**编译后**的例句截断、反例提取、中文说明混入阅读、斜杠合并词格、注音漏标/错标，并同步强制校验 `breakdowns/*.json`（含 `--strict-coarse` 单文节粒度检查，缺失或报错一律阻塞放行）。
    - **闸门 B（独立盲审子代理）**：调用 `invoke_subagent`（`TypeName: "research"`，只读全新上下文）按 [独立盲审与放行协议](references/review-protocol.md) 遮蔽答案逐题盲答、审查日语自然度、排序多解、先修越界与剧情时间线。
    - 全部 `B*` 阻塞项修完并复检归零后，方可进入下一单元。
 

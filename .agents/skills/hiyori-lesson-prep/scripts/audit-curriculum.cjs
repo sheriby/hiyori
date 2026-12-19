@@ -2,12 +2,12 @@
 "use strict";
 
 /**
- * Hiyori 教案通用自动化质检脚本（适用 N5 v3 及后续全新备课的 N4 / N3 / N2）
+ * Hiyori 教案通用自动化质检脚本（适用 N5 v4 及后续全新备课的 N4 / N3 / N2）
  *
  * 用法：
- *   node .agents/skills/hiyori-lesson-prep/scripts/audit-curriculum.cjs --dir docs/n5/v3
- *   node .agents/skills/hiyori-lesson-prep/scripts/audit-curriculum.cjs --dir docs/n5/v3 --lessons 16-24 --ruby
- *   node .agents/skills/hiyori-lesson-prep/scripts/audit-curriculum.cjs --dir docs/n5/v3 --words data/words.js
+ *   node .agents/skills/hiyori-lesson-prep/scripts/audit-curriculum.cjs --dir docs/n5/v4
+ *   node .agents/skills/hiyori-lesson-prep/scripts/audit-curriculum.cjs --dir docs/n5/v4 --lessons 16-24 --ruby
+ *   node .agents/skills/hiyori-lesson-prep/scripts/audit-curriculum.cjs --dir docs/n5/v4 --words data/words.js
  *   node .agents/skills/hiyori-lesson-prep/scripts/audit-curriculum.cjs --calendar 2026-05
  */
 
@@ -135,11 +135,20 @@ function main() {
     return lessonFilter.has(Number(f.slice(0, 2)));
   });
 
-  const slotDist = Array.from({ length: 8 }, () => ({ A: 0, B: 0, C: 0, D: 0 }));
+  const manifestPath = path.join(dir, "manifest.json");
+  const manifest = fs.existsSync(manifestPath) ? JSON.parse(fs.readFileSync(manifestPath, "utf8")) : null;
+  const sectionQuizCount = manifest?.sectionQuizCount ?? 8;
+  const examCount = manifest?.examCount ?? 20;
+  const orderSlot = manifest?.examOrderSlot ?? 8;
+  const isV4 = manifest?.version === "v4";
+
+  const slotDist = Array.from({ length: sectionQuizCount }, () => ({ A: 0, B: 0, C: 0, D: 0 }));
   let totalSectionQuizzes = 0;
   let totalSectionQs = 0;
   let totalExamQs = 0;
   let consecutive1234 = 0;
+  const secQRe = new RegExp(`^\\|\\s*(0[1-9]|1[0-9])\\s*\\|`);
+  const examQRe = new RegExp(`^\\|\\s*(0[1-9]|[12][0-9])\\s*\\|`);
 
   for (const qf of quizFiles) {
     const lessonNum = Number(qf.slice(0, 2));
@@ -176,8 +185,8 @@ function main() {
         continue;
       }
 
-      if (mode === "sec_q" && /^\|\s*0([1-8])\s*\|/.test(l)) {
-        const q = Number(l.match(/^\|\s*0([1-8])\s*\|/)[1]);
+      if (mode === "sec_q" && secQRe.test(l)) {
+        const q = Number(l.match(secQRe)[1]);
         const cols = l.split("|").map(s => s.trim()).slice(1, -1);
         const opts = cols.slice(2);
         secOpts[curSec][q] = opts;
@@ -187,34 +196,34 @@ function main() {
         if (new Set(opts).size !== opts.length) {
           errors.push(`[QUIZ] ${qf}:${i + 1} ${lessonNum}.${curSec}-0${q} 存在完全重复选项`);
         }
-      } else if (mode === "exam_q" && /^\|\s*(0[1-9]|1[0-9]|20)\s*\|/.test(l)) {
-        const q = Number(l.match(/^\|\s*(0[1-9]|1[0-9]|20)\s*\|/)[1]);
+      } else if (mode === "exam_q" && examQRe.test(l)) {
+        const q = Number(l.match(examQRe)[1]);
         const cols = l.split("|").map(s => s.trim()).slice(1, -1);
         const opts = cols.slice(2);
         examOpts[q] = opts;
-        if (q === 8) q08Line = l;
+        if (q === orderSlot) q08Line = l;
         if (opts.length < 3 || opts.some(o => !o)) {
           errors.push(`[EXAM] ${qf}:${i + 1} 整课 ${q} 选项异常`);
         }
         if (new Set(opts).size !== opts.length) {
           errors.push(`[EXAM] ${qf}:${i + 1} 整课 ${q} 存在完全重复选项`);
         }
-      } else if (mode === "sec_a" && /^\|\s*0([1-8])\s*\|/.test(l)) {
-        const q = Number(l.match(/^\|\s*0([1-8])\s*\|/)[1]);
+      } else if (mode === "sec_a" && secQRe.test(l)) {
+        const q = Number(l.match(secQRe)[1]);
         const cols = l.split("|").map(s => s.trim());
         for (let k = 1; k <= 4; k++) {
           const km = /^\*\*([A-D])\*\*/.exec(cols[k + 1] || "");
           if (!km) errors.push(`[KEY] ${qf}:${i + 1} ${lessonNum}.${k}-0${q} 缺少有效教师键`);
           else secKeys[k][q] = km[1];
         }
-      } else if (mode === "exam_a" && /^\|\s*(0[1-9]|1[0-9]|20)\s*\|/.test(l)) {
-        const q = Number(l.match(/^\|\s*(0[1-9]|1[0-9]|20)\s*\|/)[1]);
+      } else if (mode === "exam_a" && examQRe.test(l)) {
+        const q = Number(l.match(examQRe)[1]);
         const cols = l.split("|").map(s => s.trim());
         const km = /^\*\*([A-D])\*\*/.exec(cols[2] || "");
         if (!km) errors.push(`[KEY] ${qf}:${i + 1} 整课 ${q} 缺少有效教师键`);
         else {
           examKeys[q] = km[1];
-          if (q === 8) exam08Ans = cols[3] || "";
+          if (q === orderSlot) exam08Ans = cols[3] || "";
         }
       }
     }
@@ -223,13 +232,13 @@ function main() {
     for (let k = 1; k <= 4; k++) {
       totalSectionQuizzes++;
       let seq = "";
-      for (let q = 1; q <= 8; q++) {
+      for (let q = 1; q <= sectionQuizCount; q++) {
         const opts = secOpts[k][q];
         const key = secKeys[k][q];
-        if (!opts) errors.push(`[QUIZ] ${qf} 缺少 ${lessonNum}.${k}-0${q} 题面`);
-        if (!key) errors.push(`[KEY] ${qf} 缺少 ${lessonNum}.${k}-0${q} 教师键`);
+        if (!opts) errors.push(`[QUIZ] ${qf} 缺少 ${lessonNum}.${k}-${String(q).padStart(2, "0")} 题面`);
+        if (!key) errors.push(`[KEY] ${qf} 缺少 ${lessonNum}.${k}-${String(q).padStart(2, "0")} 教师键`);
         if (opts && key && !opts[idxMap[key]]) {
-          errors.push(`[KEY] ${qf} ${lessonNum}.${k}-0${q} 键 ${key} 超出选项范围`);
+          errors.push(`[KEY] ${qf} ${lessonNum}.${k}-${String(q).padStart(2, "0")} 键 ${key} 超出选项范围`);
         }
         if (key) {
           seq += key;
@@ -243,7 +252,7 @@ function main() {
     }
 
     let eseq = "";
-    for (let q = 1; q <= 20; q++) {
+    for (let q = 1; q <= examCount; q++) {
       if (!examOpts[q]) errors.push(`[EXAM] ${qf} 缺少整课第 ${q} 题题面`);
       if (!examKeys[q]) errors.push(`[KEY] ${qf} 缺少整课第 ${q} 题教师键`);
       else {
@@ -260,7 +269,7 @@ function main() {
     if (q08Line.includes("★") && /①[^②]*②[^③]*③[^④]*④/.test(exam08Ans)) {
       consecutive1234++;
       if (consecutive1234 >= 2) {
-        warnings.push(`[ORDER] ${qf} 整课 08 连续出现 ①②③④ 原序作答，建议打乱片段编号`);
+        warnings.push(`[ORDER] ${qf} 整课 0${orderSlot} 连续出现 ①②③④ 原序作答，建议打乱片段编号`);
       }
     } else {
       consecutive1234 = 0;
@@ -269,7 +278,7 @@ function main() {
 
   // B34 slot distribution bias check (when >= 12 section quizzes in scope)
   if (totalSectionQuizzes >= 12) {
-    for (let q = 0; q < 8; q++) {
+    for (let q = 0; q < sectionQuizCount; q++) {
       const d = slotDist[q];
       const maxVal = Math.max(d.A, d.B, d.C);
       const ratio = maxVal / totalSectionQuizzes;
@@ -285,7 +294,7 @@ function main() {
     }
   }
 
-  // 3. Unit Reviews (R*.md) integrity
+  // 3. Unit Reviews (R*.md) integrity (supports both v3 table rows and v4 bullet answer keys)
   const reviewFiles = files.filter(f => /^R\d+\.md$/.test(f));
   for (const rf of reviewFiles) {
     const lines = fs.readFileSync(path.join(dir, rf), "utf8").split("\n");
@@ -295,6 +304,13 @@ function main() {
     for (let i = 0; i < lines.length; i++) {
       const l = lines[i];
       if (l.includes("答案与辨析") || l.includes("教师页")) inAns = true;
+      if (inAns) {
+        const bm = /^-\s+\*\*(\d\d)\s+([ABCD])\*\*[：:]/.exec(l);
+        if (bm) {
+          keys[Number(bm[1])] = bm[2];
+          continue;
+        }
+      }
       const qm = /^\|\s*(0[1-9]|1[0-2])\s*\|/.exec(l);
       if (!qm) continue;
       const q = Number(qm[1]);
@@ -325,6 +341,7 @@ function main() {
     const seenW = new Map();
     const seenX = new Map();
     let checkedCards = 0;
+    let reviewReuseCount = 0;
 
     for (const line of wordsMd.split("\n")) {
       const m = /^\|\s*\*\*(\d{2})\.(\d)\*\*\s*\|\s*([^|]+)\|\s*([^|]+)\|/.exec(line);
@@ -333,11 +350,21 @@ function main() {
       const sec = `${m[1]}.${m[2]}`;
       const cardListText = m[3];
       const idCol = m[4];
+      const localSeen = new Set();
 
       for (const id of idCol.match(/[WX]\d{3,4}/g) || []) {
+        if (localSeen.has(id)) {
+          errors.push(`[MATRIX-DUP] words.md 同节重复占号 ${id}: ${sec}`);
+          continue;
+        }
+        localSeen.add(id);
         const map = id[0] === "W" ? seenW : seenX;
-        if (map.has(id)) errors.push(`[MATRIX-DUP] words.md 重复占号 ${id}: ${map.get(id)} 与 ${sec}`);
-        else map.set(id, sec);
+        if (map.has(id)) {
+          if (isV4) reviewReuseCount++;
+          else errors.push(`[MATRIX-DUP] words.md 重复占号 ${id}: ${map.get(id)} 与 ${sec}`);
+        } else {
+          map.set(id, sec);
+        }
       }
 
       // Verify formal words appear in the lesson file (catches B37)
@@ -361,7 +388,7 @@ function main() {
       }
     }
 
-    matrixSummary = { coreW: seenW.size, coreX: seenX.size, checkedCards };
+    matrixSummary = { coreW: seenW.size, coreX: seenX.size, checkedCards, reviewReuseCount };
 
     // Optional raw word bank closure check
     if (args.words) {
@@ -463,8 +490,12 @@ function main() {
             })
           : null;
         const compiledSuspectRe = /\{消\|け\}え|\{五\|ご\}つ|\{六\|ろく\}つ|\{何時\|なんじ\}\{間\|あいだ\}|\{道\|みち\}具|\{前\|まえ\}\{着\|き\}|\{窓\|まど\}\{口\|くち\}|\{足\|た\}で|\{会\|あ\}(?![ういっわえお])|\{分\|わ\}(?![かけ])/;
+        const dirtyKanaRe = /[（(][ぁ-んァ-ヴー]+[）)]/;
+        const dirtyCnRe = /[（(](?:酒店|留言板|公寓|服务台|展区|大厅|拖鞋|海报|拉杆)[）)]/;
         const checkJp = (tag, jp) => {
           if (/[（(]$/.test(jp)) errors.push(`[COMPILE] ${tag} 示范句被括号截断: ${jp}`);
+          if (dirtyKanaRe.test(jp)) errors.push(`[COMPILE] ${tag} 含内联假名重复注音括号: ${jp}`);
+          if (dirtyCnRe.test(jp)) errors.push(`[COMPILE] ${tag} 含漏网中文括注: ${jp}`);
           if (ruby) {
             const marked = ruby.annotate(jp);
             const left = marked.replace(/\{[^|]+\|[ぁ-んー]+\}/g, "").match(/[一-龯々]+/g);
@@ -503,6 +534,19 @@ function main() {
             }
           }
         });
+        const breakdownValidatorPath = path.resolve(__dirname, "../../../../scripts/validate-breakdowns.cjs");
+        if (fs.existsSync(breakdownValidatorPath)) {
+          const bdDir = path.join(dir, "breakdowns");
+          if (!fs.existsSync(bdDir)) {
+            errors.push("[BREAKDOWN] 缺少 breakdowns/ 单文节分段解析目录（请为每课前 4 节编写 01.json~XX.json）");
+          } else {
+            const { validateDir } = require(breakdownValidatorPath);
+            const bdRes = validateDir(dir, lessonFilter, true);
+            for (const bdErr of bdRes.errors) {
+              errors.push(`[BREAKDOWN] ${bdErr}`);
+            }
+          }
+        }
       } catch (err) {
         errors.push(`[COMPILE] CoursePackage 编译或 Schema 校验失败: ${err.message}`);
       }
@@ -516,11 +560,12 @@ function main() {
   console.log(`目录: ${dir}${args.lessons ? ` (课号 ${args.lessons})` : " (全量)"}`);
   console.log(`测验统计: ${quizFiles.length} 课 / ${totalSectionQuizzes} 套小测 (${totalSectionQs} 题) / 整课 (${totalExamQs} 题) / 复习卷 ${reviewFiles.length} 套`);
   if (totalSectionQuizzes > 0) {
-    console.log("小测题位分布 (Q01–Q08):");
+    console.log(`小测题位分布 (Q01–Q0${sectionQuizCount}):`);
     slotDist.forEach((d, i) => console.log(`  Q0${i + 1}: A=${d.A} B=${d.B} C=${d.C}`));
   }
   if (matrixSummary) {
     let mLine = `词表矩阵: 正式 W=${matrixSummary.coreW}, 正式 X=${matrixSummary.coreX}, 已核对落卡词=${matrixSummary.checkedCards}`;
+    if (matrixSummary.reviewReuseCount) mLine += `, 跨节复现=${matrixSummary.reviewReuseCount}`;
     if (matrixSummary.rawTotal) {
       mLine += `, 原词库并集=${matrixSummary.unionW}/${matrixSummary.rawTotal} (缺=${matrixSummary.missingW})`;
     }

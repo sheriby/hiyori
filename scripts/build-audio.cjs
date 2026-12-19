@@ -203,18 +203,36 @@ async function main() {
   }
 
   let pruned = 0;
-  if (stage === 0) {
-    for (const actor of ["2", "8", "10", "11", "13", "14", "20"]) {
-      const actorDir = path.join(root, "assets/voices", actor);
-      if (!fs.existsSync(actorDir)) continue;
-      for (const file of fs.readdirSync(actorDir)) {
-        if (!/^s\d+-\d+\.mp3$/.test(file)) continue;
-        const rel = `assets/voices/${actor}/${file}`;
-        if (!requiredSet.has(rel)) {
-          fs.unlinkSync(path.join(actorDir, file));
-          pruned++;
-        }
+  const prevFiles = fs.existsSync(audioManifestPath)
+    ? JSON.parse(fs.readFileSync(audioManifestPath, "utf8"))
+    : [];
+  const protectedClips = new Set();
+  const assetsDir = path.join(root, "assets");
+  if (fs.existsSync(assetsDir)) {
+    for (const file of fs.readdirSync(assetsDir)) {
+      if (!/^n\d+-audio\.json$/.test(file)) continue;
+      const full = path.join(assetsDir, file);
+      if (path.resolve(full) === path.resolve(audioManifestPath)) continue;
+      for (const rel of JSON.parse(fs.readFileSync(full, "utf8"))) {
+        const m = rel.match(/\/(s\d+-\d+)\.mp3$/);
+        if (m) protectedClips.add(m[1]);
       }
+    }
+  }
+  for (const packName of ["n4-pack.js", "n3-pack.js", "n2-pack.js"]) {
+    const packPath = path.join(root, "data", packName);
+    if (!fs.existsSync(packPath)) continue;
+    const text = fs.readFileSync(packPath, "utf8");
+    for (const m of text.matchAll(/s\d+-\d+/g)) protectedClips.add(m[0]);
+  }
+  for (const rel of prevFiles) {
+    if (requiredSet.has(rel)) continue;
+    const m = rel.match(/\/(s\d+-\d+)\.mp3$/);
+    if (!m || protectedClips.has(m[1])) continue;
+    const abs = path.join(root, rel);
+    if (fs.existsSync(abs)) {
+      fs.unlinkSync(abs);
+      pruned++;
     }
   }
 
