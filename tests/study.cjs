@@ -1,4 +1,5 @@
 const fs = require("node:fs"),
+  path = require("node:path"),
   vm = require("node:vm"),
   assert = require("node:assert/strict");
 const { Hiyori } = require("../src/domain/study.ts");
@@ -242,11 +243,22 @@ for (const [dir, expectedLessons] of [
   ["docs/n3/v1", 18],
   ["docs/n2/v1", 18],
 ]) {
-  if (!fs.existsSync(dir + "/breakdowns")) continue;
+  assert.ok(fs.existsSync(path.join(dir, "breakdowns")), `${dir} missing breakdowns directory`);
   const res = validateDir(dir, null, true);
   assert.equal(res.errors.length, 0, `${dir} authored breakdowns errors: ${res.errors.slice(0, 3).join("; ")}`);
   assert.equal(res.checkedLessons, expectedLessons, `${dir} must cover all ${expectedLessons} lessons`);
 }
+let n5DialogueCount = 0;
+for (let s = 0; s < 24 * 6; s++) {
+  if (s % 6 >= 4) continue;
+  const story = STORIES[s];
+  assert.ok(
+    story && Array.isArray(story.chunks) && story.chunks.length === story.lines.length,
+    `data/n5.js story #${s} (${story?.label || "?"}) missing compiled chunks`,
+  );
+  n5DialogueCount++;
+}
+assert.equal(n5DialogueCount, 96, "Expected 96 N5 dialogue scenes with compiled chunks");
 for (const [packFile, stageIdx, label] of [
   ["data/n3-pack.js", 2, "N3 v1"],
   ["data/n2-pack.js", 3, "N2 v1"],
