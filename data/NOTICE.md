@@ -8,17 +8,7 @@ N5《星川アニメ部》为原创故事。N4 的原创对话参考日本国际
 
 五十音的 104 个片段（`assets/voices/0/k*-*.mp3`）来自 WEB JAPANESE BOOKS 的 [Minimum Japanese 第二版（2022）](https://webjapanese.com/archives/6539)，原作者标注 CC BY-SA。日和从该站 `/sound/50/` 获取录音，裁剪静音、调整音量、转为单声道 MP3 。改编录音按 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 共享。文件名使用课程罗马音，ぢ、づ 对应 di、du，じ 对应 ji。
 
-站内 N5 课程语音使用开源引擎 [Style-Bert-VITS2](https://github.com/litagin02/Style-Bert-VITS2) 合成（含按 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 共享的 [JVNV](https://huggingface.co/litagin/style_bert_vits2_jvnv) 语音模型）；其余等级与可选声线使用 [VOICEVOX](https://voicevox.hiroshiba.jp/)。
-
-[官方模型与各角色使用条款](https://github.com/VOICEVOX/voicevox_vvm)
-
-- VOICEVOX:四国めたん
-- VOICEVOX:雨晴はう
-- VOICEVOX:春日部つむぎ
-- VOICEVOX:冥鳴ひまり
-- VOICEVOX:玄野武宏
-- VOICEVOX:もち子(cv 明日葉よもぎ)
-- VOICEVOX:青山龍星
+站内课程语音使用开源引擎 [Style-Bert-VITS2](https://github.com/litagin02/Style-Bert-VITS2) 合成（含按 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 共享的 [JVNV](https://huggingface.co/litagin/style_bert_vits2_jvnv) 语音模型）。
 
 ---
 

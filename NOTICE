@@ -15,17 +15,10 @@ Kana recordings
   See data/NOTICE.md for the adapted recordings and license link.
 
 Synthesized speech
-  VOICEVOX:四国めたん
-  VOICEVOX:雨晴はう
-  VOICEVOX:春日部つむぎ
-  VOICEVOX:冥鳴ひまり
-  VOICEVOX:玄野武宏
-  https://voicevox.hiroshiba.jp/term/
-  https://github.com/VOICEVOX/voicevox_vvm/blob/main/TERMS.txt
-  https://zunko.jp/con_ongen_kiyaku.html
-  https://amehau.com/rules/amehare-hau-rule
-  https://tsumugi-official.studio.site/rule
-  The VOICEVOX engine and voice models are not bundled.
+  Style-Bert-VITS2 (https://github.com/litagin02/Style-Bert-VITS2)
+  JVNV corpus / models (CC BY-SA 4.0)
+  https://huggingface.co/litagin/style_bert_vits2_jvnv
+  The Style-Bert-VITS2 engine and voice models are not bundled.
 
 Third-party software
   data/fsrs.js includes ts-fsrs, copyright 2025 Open Spaced Repetition.

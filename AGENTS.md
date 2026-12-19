@@ -11,7 +11,7 @@
 - `mobile/` 保存安卓交互和样式，`android/` 是原生工程。`scripts/mobile-build.cjs` 每次会重建 `dist/`，应修改源文件并重新构建。新增图片或其他资源时检查打包清单。
 - `data/` 包含分级课程、分节计划、练习和复习逻辑。调整词条、语法、课文顺序前，核对跨文件索引、音频编号、收藏和旧进度的对应关系。
 - `data/lexicon.js` 负责词典界面，`scripts/search.cjs` 负责查询。桌面端使用 Node SQLite，安卓端通过 OfflineDictionary 插件调用系统 SQLite，打包网页预览使用 `mobile/lookup-worker.js`。固定语句在 `scripts/lookup.cjs`，变更后重新构建 APK。修改查询逻辑时验证两端。
-- `scripts/voice-data.cjs` 负责音频编号、文本和缓存键，`scripts/word-voice.cjs` 调用 Python 合成。调整发音时一起检查缓存命中、疑问句语调和现有 MP3 回退路径。
+- `scripts/voice-data.cjs` 负责音频编号、文本和缓存键，`scripts/build-audio.cjs` 调用 `.sbv2/synth_course.py`（Style-Bert-VITS2）批量合成。调整发音时一起检查 `.sbv2/cache/` 命中、疑问句语调和现有 MP3 回退路径。
 
 ## 保留学习体验
 

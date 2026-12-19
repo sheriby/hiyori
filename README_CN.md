@@ -56,7 +56,7 @@ npm start
 
 项目自带日中词典 `lexicon/ja-zh.sqlite.gz`。桌面端首次查词会在同一目录生成 SQLite 缓存。安卓端首次查词会在应用私有目录解压约 80 MiB 的词库，之后使用系统 SQLite 只读查询。
 
-五十音、每日一句、声线试听、7 篇前置专题与 N5 全部 24 课均内置默认声线音频。五十音使用 [WEB JAPANESE BOOKS《Minimum Japanese》教材录音](https://webjapanese.com/archives/6539)（CC BY-SA），不随声线切换。领读与七濑学姐默认使用四国めたん「标准」，心羽默认使用春日部つむぎ「标准」，柚叶默认使用雨晴はう「标准」，星野老师/女店员使用冥鳴ひまり，木下先生/医生使用玄野武宏。升级后保留已保存的声线，可在「声线与音量」中点「恢复默认声线」并保存。更换声线或查询扩展词条时，部分发音需要[本地 VOICEVOX 合成](docs/voicevox.md)。
+五十音、每日一句、声线试听、7 篇前置专题与 N5 全部 24 课均内置默认声线音频。五十音使用 [WEB JAPANESE BOOKS《Minimum Japanese》教材录音](https://webjapanese.com/archives/6539)（CC BY-SA），不随声线切换。站内课程配音由开源引擎 [Style-Bert-VITS2](https://github.com/litagin02/Style-Bert-VITS2) 合成（含 CC BY-SA 4.0 许可的 [JVNV](https://huggingface.co/litagin/style_bert_vits2_jvnv) 模型），由柚叶统一领读词卡、例句与阅读，心羽、柚叶、七濑学姐、美织、星野老师与木下店长均使用对应角色声线。
 
 ## 安卓离线学习
 
@@ -75,5 +75,5 @@ npm start
 原创程序代码采用 [Apache-2.0](LICENSE) 许可。课程、词典、配音及插画分别适用其[署名和使用条款](NOTICE)。
 
 - 课程和词典使用了 OpenJLPT、Tomoshi、JMdict 等资料，授权与署名见[资料来源](data/NOTICE.md)。
-- VOICEVOX:四国めたん · VOICEVOX:雨晴はう · VOICEVOX:春日部つむぎ
+- 站内课程配音使用 [Style-Bert-VITS2](https://github.com/litagin02/Style-Bert-VITS2)（含 CC BY-SA 4.0 许可的 JVNV 语音模型）。
 - [插画记录](assets/illustrations.md) · [N5 美术记录](assets/n5-v3-art.md) · [N4 美术记录](assets/n4-v2-art.md) · [角色设定](docs/characters.md)

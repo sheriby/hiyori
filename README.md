@@ -56,7 +56,7 @@ Appearance follows the system by default. Use the half-shaded circle in the desk
 
 The Japanese–Chinese dictionary ships in `lexicon/ja-zh.sqlite.gz`. The first desktop lookup creates a local SQLite cache in that directory. Android extracts about 80 MiB to private app storage on the first lookup, then queries the file read-only with system SQLite.
 
-The bundle ships with default-cast audio for kana, daily sentences, voice previews, all 7 pre-unit topics, and all 24 N5 lessons. Kana use [WEB JAPANESE BOOKS’ Minimum Japanese recordings](https://webjapanese.com/archives/6539) (CC BY-SA) regardless of the selected voice. Shikoku Metan (standard) reads vocabulary, examples, and Nanase; Kasukabe Tsumugi plays Kohane; Amehare Hau plays Yuzuha; Meimei Himari plays Teacher Hoshino / staff; Kurono Takehiro plays Kinoshita / doctor. Saved voices are preserved. Choose 恢复默认声线 and save to switch to the bundled cast. Other voices and extended dictionary entries may need [local synthesis](docs/voicevox.md). On an Apple Silicon Mac with uv and lame installed, run `npm run voicevox:setup` to install the optional engine.
+The bundle ships with default-cast audio for kana, daily sentences, voice previews, all 7 pre-unit topics, and all 24 N5 lessons. Kana use [WEB JAPANESE BOOKS’ Minimum Japanese recordings](https://webjapanese.com/archives/6539) (CC BY-SA) regardless of the selected voice. Course speech is synthesized with [Style-Bert-VITS2](https://github.com/litagin02/Style-Bert-VITS2) (including CC BY-SA 4.0 [JVNV](https://huggingface.co/litagin/style_bert_vits2_jvnv) models), with Yuzuha narrating vocabulary, examples, and reading passages alongside dedicated voices for Kohane, Nanase, Miori, Teacher Hoshino, and Kinoshita.
 
 ## Android
 
@@ -75,5 +75,5 @@ Run `npm test` for course integrity, review logic, romaji, dictionary and learni
 Original source code is licensed under [Apache-2.0](LICENSE). Course data, dictionary content, synthesized audio and artwork have [separate terms](NOTICE).
 
 - Course and dictionary data include material from OpenJLPT, Tomoshi and JMdict. See [data notices](data/NOTICE.md) for attribution and licenses.
-- VOICEVOX:四国めたん · VOICEVOX:雨晴はう · VOICEVOX:春日部つむぎ
+- Course speech is synthesized with [Style-Bert-VITS2](https://github.com/litagin02/Style-Bert-VITS2) (including CC BY-SA 4.0 JVNV models).
 - [Illustrations](assets/illustrations.md) · [N5 v3 art notes](assets/n5-v3-art.md) · [N4 v2 art notes](assets/n4-v2-art.md) · [Characters](docs/characters.md)
