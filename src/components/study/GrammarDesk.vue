@@ -1,7 +1,11 @@
 <script setup>
 import { computed, ref } from "vue";
+import { useRouter } from "vue-router";
 import AppIcon from "../AppIcon.vue";
+import N5GrammarPointView from "./N5GrammarPointView.vue";
 import PackGrammarSheet from "./PackGrammarSheet.vue";
+import { getN5GrammarEntry } from "../../domain/n5GrammarGuide.ts";
+import { goBackOr, resolveBackTarget } from "../../router/navHistory";
 import { esc, mixedText, pad, passageText, plain, wordLabel } from "../../utils/text.js";
 import {
   episodes, GRAMMAR, LESSONS, levelOf, localId, offsets, owners,
@@ -37,6 +41,12 @@ const VERB_FORMS = [
   ["する", "します", "しない", "して", "した"],
   ["来る", "来ます", "来ない", "来て", "来た"],
 ];
+
+const router = useRouter();
+const backTarget = computed(() => resolveBackTarget("/grammar", "语法手册"));
+function handleBack() {
+  goBackOr(router, "/grammar");
+}
 
 const examplesBodyRef = ref(null);
 
@@ -186,6 +196,11 @@ const legacyData = computed(() => {
 const pointRow = computed(() =>
   props.mode === "point" ? GRAMMAR[props.grammarId] || null : null,
 );
+const n5PointEntry = computed(() =>
+  props.mode === "point" && props.grammarId >= 0 && props.grammarId < 81
+    ? getN5GrammarEntry(props.grammarId)
+    : null,
+);
 
 // --- Shared helpers ---
 function isStarred(id) {
@@ -247,7 +262,7 @@ function audioAttrs(clipId, label = "播放发音") {
     data-vue-managed="1"
   >
     <div class="rule-column">
-      <div v-if="showExplainNav" class="explain-nav" role="group" aria-label="精讲">
+      <div v-if="showExplainNav" class="explain-nav" role="group" aria-label="文法">
         <div class="explain-types">
           <button
             type="button"
@@ -522,8 +537,17 @@ function audioAttrs(clipId, label = "播放发音") {
   </div>
 
   <!-- Mode 4: Standalone grammar point (#point/:g) -->
+  <N5GrammarPointView
+    v-else-if="mode === 'point' && n5PointEntry"
+    :grammar-id="grammarId"
+  />
   <div v-else-if="mode === 'point' && pointRow" class="narrow" data-vue-managed="1">
-    <a class="back" href="#grammar"><AppIcon name="arrow" />语法手册</a>
+    <a
+      class="back"
+      :href="'#' + backTarget.href"
+      :aria-label="'返回' + backTarget.label"
+      @click.prevent="handleBack"
+    ><AppIcon name="arrow" />{{ backTarget.label }}</a>
     <div class="titleline">
       <div class="heading">
         <h1>语法研习</h1>

@@ -8,7 +8,7 @@ import {
   watch,
 } from "vue";
 import AppIcon from "../AppIcon.vue";
-import { esc, mixedText, passageText } from "../../utils/text.js";
+import { esc, mixedText, passageText, plain } from "../../utils/text.js";
 import {
   cleanRuleHeading,
   cleanRuleTab,
@@ -29,6 +29,12 @@ import {
 } from "../../stores/useAppStore.ts";
 import { audioState, stopSound } from "../../stores/useAudioStore.ts";
 import { pruneSliders, syncSlider } from "../../composables/useSegmentedSlider.js";
+import { getN5GrammarEntry } from "../../domain/n5GrammarGuide.ts";
+import {
+  getN5LessonGrammarMapping,
+  resolveMappingSpans,
+} from "../../domain/n5LessonGrammarMap.ts";
+import N5GrammarBody from "./N5GrammarBody.vue";
 
 const props = defineProps({
   lessonId: {
@@ -81,6 +87,20 @@ const packRule = computed(() => packRules.value[ruleIndex.value] || null);
 const packInfo = computed(() => packForLesson(props.lessonId));
 const localLesson = computed(() => packLocalLesson(props.lessonId));
 const packPrefix = computed(() => packInfo.value?.prefix || "");
+const n5Mapping = computed(() =>
+  packInfo.value?.stage === 0
+    ? getN5LessonGrammarMapping(localLesson.value, packSection.value, ruleIndex.value)
+    : null,
+);
+const resolvedGrammarId = computed(() =>
+  packInfo.value?.stage === 0
+    ? (n5Mapping.value?.g ?? null)
+    : (packRule.value?.g ?? null),
+);
+const guideEntry = computed(() => {
+  const g = resolvedGrammarId.value;
+  return g != null && g >= 0 && g < 81 ? getN5GrammarEntry(g) : null;
+});
 
 function cleanTab(raw) {
   return cleanRuleTab(raw);
@@ -95,31 +115,39 @@ const packRuleParts = computed(() => {
   const explanation = intro.length ? intro.join("　") : lead;
   const topics = ruleIndex.value === 0 ? packStory.value?.topics || [] : [];
   const allNotes = [...notes, ...topics];
-  const source = packStory.value?.lines?.[rule.source] || null;
+  const sourceIdx =
+    n5Mapping.value?.line != null
+      ? n5Mapping.value.line
+      : packInfo.value?.stage === 0 && n5Mapping.value?.g === null
+        ? -1
+        : rule.source;
+  const source = sourceIdx >= 0 ? packStory.value?.lines?.[sourceIdx] || null : null;
   const sourceClip =
     source != null
-      ? `${packPrefix.value}s${6 * localLesson.value + packSection.value}-${rule.source}`
+      ? `${packPrefix.value}s${6 * localLesson.value + packSection.value}-${sourceIdx}`
       : "";
-  return { rule, heading, explanation, allNotes, source, sourceClip };
+  const sourcePhrase =
+    n5Mapping.value?.highlight ||
+    (packInfo.value?.stage === 0 && n5Mapping.value?.g === null ? "" : rule.phrase || "");
+  const sourceHighlights =
+    source != null && n5Mapping.value
+      ? resolveMappingSpans(plain(source[0]), n5Mapping.value)
+      : [];
+  return {
+    rule,
+    heading,
+    explanation,
+    allNotes,
+    source,
+    sourceClip,
+    sourcePhrase,
+    sourceHighlights,
+  };
 });
 
 const packTheme = computed(() =>
   ruleIndex.value === 0 ? resolvePackTheme(packInfo.value, localLesson.value) : null,
 );
-
-const warmupRows = computed(() => {
-  const pack = packInfo.value;
-  if (
-    pack?.stage ||
-    localLesson.value ||
-    packSection.value ||
-    ruleIndex.value ||
-    !pack?.warmup?.length
-  ) {
-    return [];
-  }
-  return [["例子", "拆拍慢读", "提醒"], ...pack.warmup];
-});
 
 function packExampleClip(j) {
   return `${packPrefix.value}e${6 * localLesson.value + packSection.value}-${ruleIndex.value}-${j}`;
@@ -201,7 +229,8 @@ function cellHtml(cell) {
   <div
     v-if="packRuleParts"
     class="narrow lesson-sheet"
-    data-study-title="精讲"
+    :class="{ 'has-guide-sheet': Boolean(guideEntry) }"
+    data-study-title="文法"
     data-vue-managed="1"
   >
     <div v-if="!session" class="chapter-bar">
@@ -234,19 +263,30 @@ function cellHtml(cell) {
       >{{ cleanTab(r.tab) }}</button>
     </div>
 
-    <div ref="sheetBodyRef" class="sheet-body">
-      <section class="lesson-rule">
+    <div ref="sheetBodyRef" class="sheet-body" :class="{ 'has-guide': Boolean(guideEntry) }">
+      <div v-if="guideEntry" class="rule-main gp-embedded-wrap">
+        <N5GrammarBody
+          :grammar-id="resolvedGrammarId"
+          :source-line="packRuleParts.source"
+          :source-clip="packRuleParts.sourceClip"
+          :source-phrase="packRuleParts.sourcePhrase"
+          :source-highlights="packRuleParts.sourceHighlights"
+          :pack-theme="packTheme"
+          embedded
+        />
+      </div>
+      <section v-else class="lesson-rule">
         <div class="rule-main">
           <div class="panel-head">
             <h2 v-html="mixedText(packRuleParts.heading)"></h2>
             <button
-              v-if="packRuleParts.rule.g != null"
+              v-if="resolvedGrammarId != null"
               type="button"
               class="linkbtn"
-              :class="{ on: isStarred('g' + packRuleParts.rule.g) }"
-              :data-do="'star:g' + packRuleParts.rule.g"
-              :aria-label="isStarred('g' + packRuleParts.rule.g) ? '取消收藏' : '收藏'"
-              :aria-pressed="String(isStarred('g' + packRuleParts.rule.g))"
+              :class="{ on: isStarred('g' + resolvedGrammarId) }"
+              :data-do="'star:g' + resolvedGrammarId"
+              :aria-label="isStarred('g' + resolvedGrammarId) ? '取消收藏' : '收藏'"
+              :aria-pressed="String(isStarred('g' + resolvedGrammarId))"
             ><AppIcon name="bookmark" /></button>
           </div>
 
@@ -259,20 +299,6 @@ function cellHtml(cell) {
               ></span><AppIcon name="chev" />
             </a>
           </div>
-
-          <details v-if="warmupRows.length">
-            <summary>发音入门速查</summary>
-            <table>
-              <tr v-for="(row, r) in warmupRows" :key="r">
-                <component
-                  :is="r === 0 ? 'th' : 'td'"
-                  v-for="(cell, c) in row"
-                  :key="c"
-                  v-html="cellHtml(cell)"
-                />
-              </tr>
-            </table>
-          </details>
 
           <p v-if="packRuleParts.explanation" v-html="mixedText(packRuleParts.explanation)"></p>
 
@@ -320,7 +346,7 @@ function cellHtml(cell) {
             <div class="rule-example">
               <div
                 lang="ja"
-                v-html="passageText(packRuleParts.source[0], [packRuleParts.rule.phrase])"
+                v-html="passageText(packRuleParts.source[0], packRuleParts.sourceHighlights.length ? packRuleParts.sourceHighlights : (packRuleParts.sourcePhrase ? [packRuleParts.sourcePhrase] : []))"
               ></div>
               <button
                 type="button"
@@ -394,3 +420,32 @@ function cellHtml(cell) {
     </div>
   </div>
 </template>
+
+<style scoped lang="scss">
+.gp-embedded-wrap {
+  min-width: 0;
+  padding-top: 8px;
+}
+
+@media (min-width: 961px) {
+  .lesson-sheet.has-guide-sheet .rule-slider {
+    align-self: center;
+    width: 100%;
+    max-width: 780px;
+  }
+
+  .sheet-body.has-guide {
+    display: block !important;
+    width: 100%;
+    max-width: 780px;
+    align-self: center;
+  }
+
+  .sheet-body.has-guide > .gp-embedded-wrap {
+    max-height: 100%;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 24px 28px;
+  }
+}
+</style>

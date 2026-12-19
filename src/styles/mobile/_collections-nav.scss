@@ -115,7 +115,7 @@
   border-top: 1px solid var(--line-dark);
 }
 #app #results .catalog a.tile .chip {
-  grid-row: 1/3;
+  grid-row: 1/4;
   background: var(--accent-soft);
   color: var(--accent-text);
   line-height: 1.6;
@@ -128,7 +128,8 @@
   font-weight: 650;
 }
 #app #results .catalog a.tile h3,
-#app #results .catalog a.tile small {
+#app #results .catalog a.tile small,
+#app #results .catalog a.tile .tile-conn {
   grid-column: 2;
   margin: 0;
 }

@@ -263,13 +263,13 @@ const completionNext = computed(() => {
 
 const previewReadingAction = { label: "继续学词", action: "close-reading", primary: true };
 const sectionReadingAction = {
-  label: "精讲语法",
+  label: "学习文法",
   action: "section-grammar",
   primary: true,
   arrow: true,
 };
 const applicationReadingAction = computed(() => ({
-  label: sectionObj.value?.scene ? applicationTitle(sectionObj.value.scene) : "精讲",
+  label: sectionObj.value?.scene ? applicationTitle(sectionObj.value.scene) : "文法",
   action: "section-grammar",
   primary: true,
   arrow: true,
@@ -362,9 +362,9 @@ const mobileTitle = computed(() => {
         : kind === "app-grammar"
           ? sectionObj.value?.scene
             ? applicationTitle(sectionObj.value.scene)
-            : "精讲"
+            : "文法"
           : kind === "section-grammar"
-            ? "精讲"
+            ? "文法"
             : "单词";
   return `${label} · ${currentTabText}`;
 });

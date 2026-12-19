@@ -6,13 +6,51 @@ defineProps({
   subTabs: { type: Array, required: true },
   posFilter: { type: String, required: true },
   subFilter: { type: String, required: true },
+  scope: { type: String, default: "core" },
+  coreCount: { type: Number, default: 0 },
+  allCount: { type: Number, default: 0 },
+  learnedCount: { type: Number, default: 0 },
 });
 
-const emit = defineEmits(["update:pos", "update:sub"]);
+const emit = defineEmits(["update:pos", "update:sub", "update:scope"]);
 </script>
 
 <template>
   <div class="word-pos-bar" data-no-lookup>
+    <div v-if="allCount > coreCount" class="vocab-book-entry">
+      <div class="vb-entry-copy">
+        <strong>N5 独立词汇书</strong>
+        <small>已学 {{ learnedCount }} / {{ allCount }} 词</small>
+      </div>
+      <div class="vb-entry-actions">
+        <a class="btn vb-entry-btn" href="#vocab">按词包背词</a>
+        <a class="btn primary vb-entry-btn" href="#flash/all-n5">刷一批</a>
+      </div>
+    </div>
+    <div v-if="allCount > coreCount" class="word-scope-toggle" role="tablist" aria-label="词库范围">
+      <button
+        type="button"
+        role="tab"
+        class="word-scope-btn"
+        :class="{ active: scope === 'core' }"
+        :aria-selected="String(scope === 'core')"
+        @click="emit('update:scope', 'core')"
+      >
+        课内核心
+        <span class="word-pos-count">{{ coreCount }}</span>
+      </button>
+      <button
+        type="button"
+        role="tab"
+        class="word-scope-btn"
+        :class="{ active: scope === 'all' }"
+        :aria-selected="String(scope === 'all')"
+        @click="emit('update:scope', 'all')"
+      >
+        全部 N5
+        <span class="word-pos-count">{{ allCount }}</span>
+      </button>
+    </div>
     <div class="word-pos-pills" role="tablist" aria-label="词性筛选">
       <button
         v-for="t in posTabs"
@@ -76,6 +114,77 @@ const emit = defineEmits(["update:pos", "update:sub"]);
   display: grid;
   gap: 8px;
   margin-bottom: 12px;
+}
+
+.vocab-book-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.vb-entry-copy {
+  display: grid;
+  gap: 2px;
+
+  strong {
+    font-size: 14px;
+    font-weight: 660;
+    color: var(--text-primary);
+  }
+
+  small {
+    font-size: 12px;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.vb-entry-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.vb-entry-btn {
+  min-height: 34px;
+  padding: 6px 12px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.word-scope-toggle {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--radius-md);
+  background: var(--control-track);
+}
+
+.word-scope-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--subtle-text);
+  white-space: nowrap;
+  transition: background var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard);
+
+  &.active {
+    background: var(--surface);
+    color: var(--accent-text);
+    box-shadow: var(--shadow-pill);
+  }
 }
 
 .word-pos-pills {

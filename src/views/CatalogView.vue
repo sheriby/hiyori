@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import AppIcon from "../components/AppIcon.vue";
 import ConjugationStrip from "../components/ConjugationStrip.vue";
+import GrammarChapterList from "../components/GrammarChapterList.vue";
 import TopicsList from "../components/TopicsList.vue";
 import WordPosBar from "../components/WordPosBar.vue";
 import {
@@ -13,6 +14,7 @@ import {
   wordLabel,
 } from "../utils/text.js";
 import {
+  allStageWords,
   chapters,
   courseGrammar,
   courseWords,
@@ -47,6 +49,10 @@ import {
   conjugateVerb,
   verbDictForm,
 } from "../domain/wordGuide.ts";
+import {
+  getN5GrammarEntry,
+  N5_GRAMMAR_CHAPTERS,
+} from "../domain/n5GrammarGuide.ts";
 
 const tabs = [
   ["lessons", "课程"],
@@ -60,6 +66,8 @@ const PAGE_SIZE = 40;
 const visibleLimit = ref(PAGE_SIZE);
 const wordPosFilter = ref("all");
 const wordSubFilter = ref("all");
+const wordScope = ref("core");
+const grammarChapterFilter = ref("all");
 const activePage = ref(0);
 const pageHeights = ref({});
 const tabbarRef = ref(null);
@@ -194,9 +202,31 @@ const showN5WordPos = computed(
   () => uiState.route === "words" && stageRef.value === 0,
 );
 
+const coreWordIds = computed(() =>
+  showN5WordPos.value ? inStage("w", 0) : [],
+);
+const coreWordSet = computed(() => new Set(coreWordIds.value));
+const allN5WordIds = computed(() =>
+  showN5WordPos.value ? allStageWords(0) : [],
+);
+const activeN5WordIds = computed(() =>
+  wordScope.value === "all" ? allN5WordIds.value : coreWordIds.value,
+);
+
+const n5LearnedCount = computed(() => {
+  void progressVersion.value;
+  if (!showN5WordPos.value) return 0;
+  const rev = db?.review || {};
+  let count = 0;
+  for (const id of allN5WordIds.value) {
+    if (rev[id]) count++;
+  }
+  return count;
+});
+
 const wordPosTabs = computed(() => {
   if (!showN5WordPos.value) return [];
-  const all = inStage("w", 0);
+  const all = activeN5WordIds.value;
   let verbs = 0;
   let adjs = 0;
   let others = 0;
@@ -234,6 +264,12 @@ const wordSubTabs = computed(() => {
   return [];
 });
 
+function setWordScope(scope) {
+  wordScope.value = scope === "all" ? "all" : "core";
+  visibleLimit.value = PAGE_SIZE;
+  activePage.value = 0;
+}
+
 function setWordPos(key) {
   wordPosFilter.value = key;
   wordSubFilter.value = "all";
@@ -252,7 +288,7 @@ const filteredWordIds = computed(() => {
   if (uiState.route !== "words") return [];
   const s = stageRef.value;
   const q = uiState.query;
-  let ids = inStage("w", s);
+  let ids = s === 0 ? activeN5WordIds.value : inStage("w", s);
   if (s === 0 && wordPosFilter.value !== "all") {
     const posTarget = wordPosFilter.value;
     const subTarget = wordSubFilter.value;
@@ -309,6 +345,7 @@ const wordPages = computed(() => {
               starred: db.stars.includes("w" + i),
               badge: cls?.badge || "",
               tricky: cls?.tricky || "",
+              isExtra: stageRef.value === 0 && !coreWordSet.value.has(i),
               forms,
             };
           })
@@ -318,16 +355,54 @@ const wordPages = computed(() => {
   return pages;
 });
 
+const showN5GrammarChapters = computed(() => uiState.route === "grammar" && stageRef.value === 0);
+function setGrammarChapter(chId) {
+  grammarChapterFilter.value = chId;
+  visibleLimit.value = chId === "all" ? PAGE_SIZE : 100;
+  activePage.value = 0;
+}
+const grammarChapterTabs = computed(() =>
+  showN5GrammarChapters.value
+    ? [
+        { id: "all", label: "全部", count: inStage("g", 0).length },
+        ...N5_GRAMMAR_CHAPTERS.map((ch) => ({ id: ch.id, label: `${ch.num} ${ch.title.split("、")[0]}`, count: ch.ids.length })),
+      ]
+    : [],
+);
 const filteredGrammarIds = computed(() => {
   void uiState.renderTick;
   if (uiState.route !== "grammar") return [];
-  const s = stageRef.value;
-  const q = uiState.query;
-  const ids = inStage("g", s);
-  return q ? ids.filter((i) => GRAMMAR[i].join("").includes(q)) : ids;
+  const s = stageRef.value, q = uiState.query;
+  let ids = inStage("g", s);
+  if (s === 0 && !q) {
+    const ch = grammarChapterFilter.value !== "all" && N5_GRAMMAR_CHAPTERS.find((c) => c.id === grammarChapterFilter.value);
+    return ch ? [...ch.ids] : N5_GRAMMAR_CHAPTERS.flatMap((c) => [...c.ids]);
+  }
+  return q ? ids.filter((i) => {
+    const e = s === 0 ? getN5GrammarEntry(i) : null;
+    return (GRAMMAR[i].join("") + (e ? e.meaning + e.connection.join(" ") : "")).includes(q);
+  }) : ids;
 });
 
+const n5GrammarDisplayOrder = new Map(
+  N5_GRAMMAR_CHAPTERS.flatMap((ch) => ch.ids).map((id, idx) => [id, idx + 1]),
+);
+function buildGrammarTile(i) {
+  const entry = stageRef.value === 0 ? getN5GrammarEntry(i) : null;
+  const num = stageRef.value === 0 ? (n5GrammarDisplayOrder.get(i) ?? localId("g", i) + 1) : localId("g", i) + 1;
+  return {
+    id: i,
+    ariaLabel: levelOf("g", i) + " 语法",
+    num: pad(num),
+    reviewed: Boolean(db?.grammarReview?.[i]),
+    patternHtml: passageText(GRAMMAR[i][0]),
+    descHtml: entry ? entry.meaning : mixedText(GRAMMAR[i][1]),
+    conn: entry ? entry.connection[0] : "",
+  };
+}
+
 const grammarPages = computed(() => {
+  void progressVersion.value;
   const list = filteredGrammarIds.value.slice(0, visibleLimit.value);
   const pages = [];
   for (let start = 0; start < list.length; start += PAGE_SIZE) {
@@ -335,17 +410,37 @@ const grammarPages = computed(() => {
     pages.push({
       idx,
       items: isPageMounted(idx)
-        ? list.slice(start, start + PAGE_SIZE).map((i) => ({
-            id: i,
-            ariaLabel: levelOf("g", i) + " 语法",
-            num: pad(localId("g", i) + 1),
-            patternHtml: passageText(GRAMMAR[i][0]),
-            descHtml: mixedText(GRAMMAR[i][1]),
-          }))
+        ? list.slice(start, start + PAGE_SIZE).map(buildGrammarTile)
         : [],
     });
   }
   return pages;
+});
+
+const grammarChapterSections = computed(() => {
+  void progressVersion.value;
+  if (!showN5GrammarChapters.value || uiState.query) return [];
+  const visibleIds = new Set(
+    filteredGrammarIds.value.slice(0, visibleLimit.value),
+  );
+  const rev = db?.grammarReview || {};
+  const list =
+    grammarChapterFilter.value === "all"
+      ? N5_GRAMMAR_CHAPTERS
+      : N5_GRAMMAR_CHAPTERS.filter((c) => c.id === grammarChapterFilter.value);
+  return list
+    .map((ch) => {
+      const items = ch.ids.filter((id) => visibleIds.has(id)).map(buildGrammarTile);
+      if (!items.length) return null;
+      const done = ch.ids.filter((id) => rev[id]).length;
+      return {
+        ...ch,
+        done,
+        total: ch.ids.length,
+        items,
+      };
+    })
+    .filter(Boolean);
 });
 
 const hasMore = computed(() => {
@@ -643,8 +738,13 @@ onBeforeUnmount(() => {
         :sub-tabs="wordSubTabs"
         :pos-filter="wordPosFilter"
         :sub-filter="wordSubFilter"
+        :scope="wordScope"
+        :core-count="coreWordIds.length"
+        :all-count="allN5WordIds.length"
+        :learned-count="n5LearnedCount"
         @update:pos="setWordPos"
         @update:sub="setWordSub"
+        @update:scope="setWordScope"
       />
       <div v-if="wordPages.length" class="panel word-list" data-pages>
         <div
@@ -664,6 +764,7 @@ onBeforeUnmount(() => {
             <div class="word-main">
               <div class="word-head-line">
                 <div class="word" lang="ja" v-html="w.wordHtml"></div>
+                <span v-if="w.isExtra" class="pos-tag extra" data-no-lookup>扩展</span>
                 <span v-if="w.badge" class="pos-tag" data-no-lookup>{{ w.badge }}</span>
                 <span v-if="w.tricky" class="pos-tag tricky" data-no-lookup>{{ w.tricky }}</span>
               </div>
@@ -702,7 +803,14 @@ onBeforeUnmount(() => {
     </template>
 
     <template v-else-if="uiState.route === 'grammar'">
-      <div v-if="grammarPages.length" class="catalog" data-pages>
+      <GrammarChapterList
+        v-if="showN5GrammarChapters && !uiState.query && grammarChapterSections.length"
+        :tabs="grammarChapterTabs"
+        :active-filter="grammarChapterFilter"
+        :sections="grammarChapterSections"
+        @update:filter="setGrammarChapter"
+      />
+      <div v-else-if="grammarPages.length" class="catalog" data-pages>
         <div
           v-for="pg in grammarPages"
           :key="'g-' + pg.idx"
@@ -718,10 +826,14 @@ onBeforeUnmount(() => {
             :href="'#point/' + g.id"
           >
             <span class="chip">
-              <span class="lesson-number" :aria-label="g.ariaLabel">{{ g.num }}</span>
+              <span class="lesson-number" :aria-label="g.ariaLabel">
+                {{ g.num }}
+                <AppIcon v-if="g.reviewed" name="check" />
+              </span>
             </span>
             <h3 lang="ja" v-html="g.patternHtml"></h3>
             <small v-html="g.descHtml"></small>
+            <span v-if="g.conn" class="tile-conn" lang="ja" v-html="mixedText(g.conn)"></span>
           </a>
         </div>
       </div>
@@ -835,6 +947,11 @@ onBeforeUnmount(() => {
     background: var(--gold-soft);
     color: var(--gold);
   }
+
+  &.extra {
+    background: var(--control-track);
+    color: var(--text-muted);
+  }
 }
 
 .listrow.has-forms {
@@ -863,5 +980,15 @@ onBeforeUnmount(() => {
 .word-conj {
   grid-column: 1 / -1;
   margin-top: 4px;
+}
+
+.tile-conn {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 </style>

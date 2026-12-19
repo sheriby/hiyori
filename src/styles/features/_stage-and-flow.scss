@@ -165,7 +165,9 @@ mark {
   background: var(--accent-soft);
   color: var(--accent-text);
   border-radius: 5px;
-  padding: 2px 0;
+  padding: 1px 4px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
 }
 @media (max-width: 920px) {
   .unitgroup {

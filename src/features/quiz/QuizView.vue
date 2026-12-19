@@ -24,6 +24,7 @@ import {
   ensureQuizSession,
   quizNames,
 } from "./quizLogic.js";
+import { goBackOr, resolveBackTarget } from "../../router/navHistory";
 
 const router = useRouter();
 
@@ -106,6 +107,27 @@ const resultActions = computed(() => {
 
 function goLessons() {
   router.push("/lessons");
+}
+
+const backFallback = computed(() => {
+  if (uiState.arg === "point" && uiState.part !== "") {
+    return { path: "/point/" + uiState.part, label: "语法详情" };
+  }
+  if (uiState.arg === "kana") {
+    return { path: "/kana", label: "五十音" };
+  }
+  if (uiState.arg === "wrong") {
+    return { path: "/saved", label: "收藏" };
+  }
+  return { path: "/practice", label: "练习" };
+});
+
+const backTarget = computed(() =>
+  resolveBackTarget(backFallback.value.path, backFallback.value.label),
+);
+
+function handleBack() {
+  goBackOr(router, backFallback.value.path);
 }
 
 function openCourseSheet() {
@@ -212,14 +234,24 @@ function openMoreSheet() {
   <div class="narrow" data-vue-managed="1">
     <template v-if="!showFlowHead">
       <div v-if="isMobile" class="study-bar practice-bar">
-        <a class="back" href="#practice" aria-label="返回练习">
+        <a
+          class="back"
+          :href="'#' + backTarget.href"
+          :aria-label="'返回' + backTarget.label"
+          @click.prevent="handleBack"
+        >
           <AppIcon name="chev" />
         </a>
         <h1>{{ headingTitle }}</h1>
       </div>
       <template v-else>
-        <a class="back" href="#practice">
-          <AppIcon name="arrow" />练习
+        <a
+          class="back"
+          :href="'#' + backTarget.href"
+          :aria-label="'返回' + backTarget.label"
+          @click.prevent="handleBack"
+        >
+          <AppIcon name="arrow" />{{ backTarget.label }}
         </a>
         <div class="titleline">
           <div class="heading">

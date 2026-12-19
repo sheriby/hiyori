@@ -128,6 +128,9 @@ const practiceGroups = computed(() => {
       </a>
     </div>
     <div class="actions">
+      <a class="btn" href="#vocab">
+        <AppIcon name="book" />N5 词汇书<AppIcon v-if="!isMobile" name="chev" />
+      </a>
       <a
         v-for="item in drillData.items"
         :key="item.key"

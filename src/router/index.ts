@@ -5,6 +5,7 @@ import {
   type Router,
 } from "vue-router";
 import { createSlashlessHashHistory, type SlashlessHashHistory } from "./hashHistory";
+import { attachNavHistory } from "./navHistory";
 import HomeView from "../views/HomeView.vue";
 import CatalogView from "../views/CatalogView.vue";
 import PracticeView from "../views/PracticeView.vue";
@@ -16,6 +17,7 @@ import QuizView from "../features/quiz/QuizView.vue";
 import SourcesView from "../views/SourcesView.vue";
 import TopicView from "../views/TopicView.vue";
 import StudyLessonView from "../views/StudyLessonView.vue";
+import VocabBookView from "../views/VocabBookView.vue";
 import WordGuideView from "../views/WordGuideView.vue";
 
 declare module "vue-router" {
@@ -64,6 +66,7 @@ const routes: RouteRecordRaw[] = [
   { path: "/train/:arg?/:part?", name: "train", component: DrillView, meta: { route: "train", surface: "study" } },
   { path: "/topic/:arg?/:part?", name: "topic", component: TopicView, meta: { route: "topic", surface: "study" } },
   { path: "/guide/:arg?", name: "guide", component: WordGuideView, meta: { route: "guide", surface: "study" } },
+  { path: "/vocab", name: "vocab", component: VocabBookView, meta: { route: "vocab", surface: "study" } },
   { path: "/:pathMatch(.*)*", name: "not-found", component: HomeView, meta: { route: "home", surface: "browse" } },
 ];
 
@@ -87,6 +90,7 @@ export function extractRouteFields(
 export function createAppRouter(options?: AppRouterOptions): AppRouterBundle {
   const history = createSlashlessHashHistory();
   const router = createRouter({ history, routes });
+  attachNavHistory(router, history);
 
   router.beforeEach((to) => {
     const route = typeof to.meta.route === "string" ? to.meta.route : "";

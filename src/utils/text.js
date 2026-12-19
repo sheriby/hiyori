@@ -111,8 +111,12 @@ export function passageText(jp, terms = [], withRuby = true, sceneTokens) {
   const text = plain(jp);
   const tokens = sceneTokens ?? getStudyTokens()(text);
   const ranges = terms
-    .map((t) => [text.indexOf(t), t.length])
-    .filter(([i]) => i >= 0);
+    .map((t) =>
+      t && typeof t === "object"
+        ? [t.at, t.len]
+        : [text.indexOf(t), String(t).length],
+    )
+    .filter(([i, len]) => i >= 0 && len > 0);
   const marked = ({ offset, text: pieceText }) =>
     ranges.some(([at, len]) => offset < at + len && offset + pieceText.length > at);
   let out = "",

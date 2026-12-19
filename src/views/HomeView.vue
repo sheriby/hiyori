@@ -61,7 +61,7 @@ function sectionLabel(i) {
             : session?.phase === "listen"
               ? "盲听"
               : session?.phase === "grammar"
-                ? "精讲"
+                ? "文法"
                 : scene || session?.pos >= words.length
                   ? "课文"
                   : "单词";

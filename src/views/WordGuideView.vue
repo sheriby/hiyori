@@ -2,6 +2,7 @@
 import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import AppIcon from "../components/AppIcon.vue";
+import { goBackOr } from "../router/navHistory";
 import ConjugationStrip from "../components/ConjugationStrip.vue";
 import { WORDS } from "../stores/courseStore.js";
 import { db, progressVersion, uiState } from "../stores/useAppStore.ts";
@@ -27,11 +28,7 @@ const kind = computed(() =>
 );
 
 function goBack() {
-  if (window.history.length > 1) {
-    router.back();
-  } else {
-    router.push("/topics");
-  }
+  goBackOr(router, "/topics");
 }
 
 const tabs = computed(() =>

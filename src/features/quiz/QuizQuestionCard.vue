@@ -96,7 +96,10 @@ const readingHtml = computed(() => {
   return formatQuizReading(q.reading);
 });
 
-const stemHtml = computed(() => mixedText(currentQ.value?.stem || ""));
+const stemHtml = computed(() => {
+  const s = currentQ.value?.stem || "";
+  return /\{[^|{}]+\|[^{}]+\}/.test(s) ? passageText(s) : mixedText(s);
+});
 
 const askZhHtml = computed(() =>
   currentQ.value?.askZh ? mixedText(currentQ.value.askZh) : "",

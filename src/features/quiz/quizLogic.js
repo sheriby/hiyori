@@ -1,6 +1,10 @@
 // Quiz Question Generation, Session State, Answer Grading, and Pure Formatters.
 import { Insights } from "../../domain/insights.ts";
 import {
+  getN5GrammarEntry,
+  N5_GRAMMAR_GUIDE,
+} from "../../domain/n5GrammarGuide.ts";
+import {
   aud,
   esc,
   indexDay,
@@ -199,6 +203,21 @@ export function mkQ(type, i, r = Math.random, katakana = false, lesson = null) {
   }
   if (type === "point") {
     const g = GRAMMAR[i];
+    const entry = i >= 0 && i < 81 ? getN5GrammarEntry(i) : null;
+    if (entry?.checks?.length) {
+      const check = entry.checks[Math.floor(r() * entry.checks.length)];
+      return {
+        id: "point-" + i,
+        type,
+        i,
+        stem: check.stem,
+        reading: esc(check.zh),
+        ans: check.opts[check.ans],
+        opts: shuffled([...check.opts], r),
+        why: check.why,
+        media: null,
+      };
+    }
     stem = "这句日语表达了什么？";
     reading = ruby(g[3]);
     ans = g[2];
@@ -261,6 +280,23 @@ export function dailyKey(s = stageRef.value) {
   return s ? today() + "-s" + s : today();
 }
 
+function n5CheckQuestion(gi, ci, r = Math.random) {
+  const entry = getN5GrammarEntry(gi);
+  const check = entry?.checks?.[ci];
+  if (!check) return null;
+  return {
+    id: `point-${gi}-${ci}`,
+    type: "point",
+    i: gi,
+    stem: check.stem,
+    reading: esc(check.zh),
+    ans: check.opts[check.ans],
+    opts: shuffled([...check.opts], r),
+    why: check.why,
+    media: null,
+  };
+}
+
 export function startQuiz(type, specific) {
   const sizes = {
     kana: kana.flat().length,
@@ -278,11 +314,27 @@ export function startQuiz(type, specific) {
     qs = dueGrammar()
       .slice(0, 10)
       .map((g) => {
+        if (g >= 0 && g < 81 && getN5GrammarEntry(g)?.checks?.length) {
+          return mkQ("point", g);
+        }
         const c = CLOZE.findIndex((row) => row[2] === g);
         return c >= 0 && db.grammarReview[g].level % 2 === 0
           ? mkQ("grammar", c)
           : mkQ("point", g);
       });
+  } else if (
+    type === "grammar" &&
+    (specific === "" || specific === undefined) &&
+    stageRef.value === 0
+  ) {
+    const ids = shuffled(Object.keys(N5_GRAMMAR_GUIDE).map(Number)).slice(0, 5);
+    qs = ids
+      .map((gi) => {
+        const entry = getN5GrammarEntry(gi);
+        const ci = Math.floor(Math.random() * entry.checks.length);
+        return n5CheckQuestion(gi, ci);
+      })
+      .filter(Boolean);
   } else if (type === "unit" && LESSONS[specific]) qs = unitQuiz(+specific);
   else if (type === "wrong") {
     qs = shuffled(stageMistakes(stageRef.value))
@@ -350,8 +402,16 @@ export function startQuiz(type, specific) {
       .filter((i) => Number.isInteger(i) && i >= 0 && i < sizes[type])
       .map((i) => mkQ(type, i));
     if (type === "point" && specific !== "" && qs.length) {
-      const gap = CLOZE.findIndex(([, , gi]) => gi === qs[0].i);
-      if (gap !== -1) qs.push(mkQ("grammar", gap));
+      const gi = qs[0].i;
+      const entry = gi >= 0 && gi < 81 ? getN5GrammarEntry(gi) : null;
+      if (entry?.checks?.length) {
+        qs = entry.checks
+          .map((_, ci) => n5CheckQuestion(gi, ci))
+          .filter(Boolean);
+      } else {
+        const gap = CLOZE.findIndex(([, , g]) => g === gi);
+        if (gap !== -1) qs.push(mkQ("grammar", gap));
+      }
     }
     if (type === "read" && specific !== "" && qs.length) {
       const lesson = qs[0].i;
@@ -559,7 +619,15 @@ export function buildQuizResultActions(arg, part = "") {
       primary: true,
     });
   }
-  if (!(arg === "read" && part !== "")) {
+  if (arg === "point" && part !== "") {
+    actions.push({
+      type: "link",
+      label: "返回语法详情",
+      href: "point/" + part,
+      primary: true,
+    });
+  }
+  if (!(arg === "read" && part !== "") && !(arg === "point" && part !== "")) {
     actions.push({
       type: "link",
       label: "返回练习",

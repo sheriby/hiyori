@@ -973,7 +973,7 @@ function onScreenListen() {
       </section>
 
       <div v-if="session" class="actions section-next">
-        <button type="button" class="btn" data-do="section-grammar">回看精讲</button>
+        <button type="button" class="btn" data-do="section-grammar">回看文法</button>
         <button
           type="button"
           class="btn primary"

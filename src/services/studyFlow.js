@@ -50,7 +50,7 @@ import { resetLastSpeak, stopSound } from "../stores/useAudioStore.ts";
 import { storyExample } from "./storyExamples.ts";
 
 
-export const flowLabels = ["分节学", "课文", "精讲", "盲听", "测验"];
+export const flowLabels = ["分节学", "课文", "文法", "盲听", "测验"];
 
 export function stepUrl(i, step = 0) {
   return [

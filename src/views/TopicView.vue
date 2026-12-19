@@ -8,8 +8,10 @@ import {
   ref,
   watch,
 } from "vue";
+import { useRouter } from "vue-router";
 import AppIcon from "../components/AppIcon.vue";
 import TopicsList from "../components/TopicsList.vue";
+import { goBackOr, resolveBackTarget } from "../router/navHistory";
 import { mixedText, pad, passageText } from "../utils/text.js";
 import {
   audioKey,
@@ -227,6 +229,12 @@ onMounted(() => {
   window.addEventListener("resize", updateSlider);
 });
 
+const router = useRouter();
+const backTarget = computed(() => resolveBackTarget("/topics", "专题列表"));
+function handleBack() {
+  goBackOr(router, "/topics");
+}
+
 onBeforeUnmount(() => {
   window.removeEventListener("resize", updateSlider);
   pruneSliders((k) => k.startsWith("topic:"));
@@ -242,7 +250,12 @@ onBeforeUnmount(() => {
     data-vue-managed="1"
   >
     <div class="topic-topbar">
-      <a href="#topics" class="topic-back" aria-label="返回专题列表">
+      <a
+        :href="'#' + backTarget.href"
+        class="topic-back"
+        :aria-label="'返回' + backTarget.label"
+        @click.prevent="handleBack"
+      >
         <AppIcon name="chev" />
       </a>
       <div class="topic-top-title">

@@ -137,13 +137,15 @@ const origin = process.env.HIYORI_URL || "http://127.0.0.1:5286/";
         await p.keyboard.press("Escape");
       }
       if (routeName === "lesson/0/3") {
-        const mark = p.locator(".scene-lines mark").first();
-        assert.ok(await mark.locator("[data-word]").count()>=3);
-        assert.equal(await mark.evaluate(m=>{
-          const copy=m.cloneNode(true);
-          copy.querySelectorAll("rt").forEach(rt=>rt.remove());
-          return copy.textContent;
-        }), "だれですか");
+        const markTexts = await p.locator(".scene-lines mark").evaluateAll(els =>
+          els.map(m => {
+            const copy = m.cloneNode(true);
+            copy.querySelectorAll("rt").forEach(rt => rt.remove());
+            return copy.textContent;
+          }),
+        );
+        assert.ok(markTexts.includes("何歳ですか") && markTexts.includes("だれですか"), JSON.stringify(markTexts));
+        assert.ok(await p.locator(".scene-lines mark").first().locator("[data-word]").count() >= 3);
         await p.click('[data-do="tips:3"]');
         await audit();
         await p.keyboard.press("Escape");

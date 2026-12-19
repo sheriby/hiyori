@@ -2,6 +2,7 @@
 // Computes structured breakdown data for SentenceBreakdown.vue AND synchronizes dialogue highlights.
 import { nextTick } from "vue";
 import { Hiyori } from "../domain/study.ts";
+import { extractN5DialogueHighlights } from "../domain/n5LessonGrammarMap.ts";
 import {
   $,
   aud,
@@ -88,9 +89,13 @@ export function parseLine(s, j) {
 
 export function sentenceHTML(s, j) {
   const story = storyRef(s).story;
+  const terms =
+    s >= 0 && s < 144 && s % 6 < 4
+      ? extractN5DialogueHighlights(Math.floor(s / 6), s % 6, j, plain(story.lines[j][0]))
+      : [story.focus || []].flat();
   return passageText(
     story.lines[j][0],
-    [story.focus || []].flat(),
+    terms,
     (token) =>
       readerSettings.mode !== 3 &&
       (readerSettings.mode !== 1 || (db.review[token.w]?.level || 0) < 2),
@@ -154,7 +159,10 @@ export function computeBreakdown(s, j, k = -1) {
         )
       : rawTokens
   ).filter(({ p }) => p !== "标点");
-  const focus = [story.focus || []].flat().some((t) => plain(jp).includes(t));
+  const focus =
+    s >= 0 && s < 144 && s % 6 < 4
+      ? extractN5DialogueHighlights(Math.floor(s / 6), s % 6, j, plain(jp)).length > 0
+      : [story.focus || []].flat().some((t) => plain(jp).includes(t));
   return {
     s,
     j,

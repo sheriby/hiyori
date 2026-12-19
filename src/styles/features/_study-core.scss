@@ -92,8 +92,8 @@
   font: 12px var(--mono);
 }
 .dialogline .jp {
-  font-size: var(--font-size-heading);
-  line-height: 1.9;
+  font-size: 20px;
+  line-height: 2.1;
 }
 .dialogline .hint {
   margin: 3px 0;
@@ -105,7 +105,8 @@ ruby {
   ruby-align: center;
 }
 rt {
-  font-size: 0.48em;
+  font-size: 0.56em;
+  line-height: 1.2;
   color: var(--accent-text);
   font-weight: 400;
   letter-spacing: -0.02em;
@@ -188,9 +189,12 @@ rt {
 }
 .quiz-media {
   background: var(--surface-raised);
-  border-radius: var(--radius-sm);
-  padding: 13px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 16px 18px;
   margin: 12px 0;
+  font-size: 19px;
+  line-height: 2.1;
 }
 .quiz-media p {
   margin: 4px 0;

@@ -324,6 +324,17 @@ export function inStage(k, s) {
   return stageIds.get(key);
 }
 
+const allStageWordIds = new Map();
+export function allStageWords(s) {
+  if (!allStageWordIds.has(s)) {
+    allStageWordIds.set(
+      s,
+      range(owners.w.length).filter((i) => owners.w[i] === s),
+    );
+  }
+  return allStageWordIds.get(s);
+}
+
 export const sections = PLAN.map((groups, i) => {
   const scenes = episodes(i);
   const rows = groups.map(([words, grammar], j) => ({

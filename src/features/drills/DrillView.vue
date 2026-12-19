@@ -1,7 +1,9 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, toRaw, watch } from "vue";
+import { useRouter } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import SessionResult from "../../components/SessionResult.vue";
+import { goBackOr, resolveBackTarget } from "../../router/navHistory";
 import { Drills } from "../../domain/drills.ts";
 import { bindRomajiInput } from "../../utils/romajiInput.ts";
 import { mixedText, passageText } from "../../utils/text.js";
@@ -11,6 +13,7 @@ import { audioState, toggleAudio, voices } from "../../stores/useAudioStore.ts";
 import { newDrill } from "../../services/drills.js";
 import { wordScene } from "../../services/readerViews.js";
 
+const router = useRouter();
 const narrowRef = ref(null);
 const inputRef = ref(null);
 const resultRef = ref(null);
@@ -64,6 +67,13 @@ const destination = computed(() =>
   isLocal.value ? "lesson/" + uiState.part : "practice",
 );
 const label = computed(() => (isLocal.value ? "回看课文" : "练习"));
+const backFallbackPath = computed(() => "/" + destination.value);
+const backTarget = computed(() =>
+  resolveBackTarget(backFallbackPath.value, label.value),
+);
+function handleBack() {
+  goBackOr(router, backFallbackPath.value);
+}
 const verbLocked = computed(
   () => mode.value === "verb" && Boolean(drill.value) && !drill.value.qs.length,
 );
@@ -194,15 +204,25 @@ watch(
   <div ref="narrowRef" class="narrow" data-vue-managed="1">
     <template v-if="isMobile">
       <div class="study-bar practice-bar">
-        <a class="back" :href="'#' + destination" :aria-label="'返回' + label">
+        <a
+          class="back"
+          :href="'#' + backTarget.href"
+          :aria-label="'返回' + backTarget.label"
+          @click.prevent="handleBack"
+        >
           <AppIcon name="chev" />
         </a>
         <h1>{{ title }}</h1>
       </div>
     </template>
     <template v-else>
-      <a class="back" :href="'#' + destination">
-        <AppIcon name="arrow" />{{ label }}
+      <a
+        class="back"
+        :href="'#' + backTarget.href"
+        :aria-label="'返回' + backTarget.label"
+        @click.prevent="handleBack"
+      >
+        <AppIcon name="arrow" />{{ backTarget.label }}
       </a>
       <div class="titleline">
         <div class="heading">

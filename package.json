@@ -8,7 +8,7 @@
     "start": "node server.cjs",
     "build:web": "node scripts/build-web.cjs",
     "build:mobile": "node scripts/mobile-build.cjs",
-    "test": "npm run typecheck && npm run build:core && node tests/core.cjs && node tests/sync.cjs && node tests/word-guide.cjs && node tests/native-progress.cjs && node tests/vue-architecture.cjs && node tests/courses.cjs && node tests/n5-manuscripts.cjs && node tests/n5-ruby-v3.cjs && node tests/n5-runtime.cjs && node tests/n5-audio.cjs && node tests/n4-runtime.cjs && node tests/n3-n2-runtime.cjs && node tests/multi-level-pack.cjs && node tests/course-invariants.cjs && node tests/levels.cjs && node tests/study.cjs && node tests/lexicon.cjs && node tests/insights.cjs && node tests/conventions.cjs && node tests/audio-index.cjs && node tests/audio.cjs",
+    "test": "npm run typecheck && npm run build:core && node tests/core.cjs && node tests/sync.cjs && node tests/word-guide.cjs && node tests/vocab-book.cjs && node tests/n5-grammar-guide.cjs && node tests/n5-lesson-grammar-map.cjs && node tests/native-progress.cjs && node tests/vue-architecture.cjs && node tests/courses.cjs && node tests/n5-manuscripts.cjs && node tests/n5-ruby-v3.cjs && node tests/n5-runtime.cjs && node tests/n5-audio.cjs && node tests/n4-runtime.cjs && node tests/n3-n2-runtime.cjs && node tests/multi-level-pack.cjs && node tests/course-invariants.cjs && node tests/levels.cjs && node tests/study.cjs && node tests/lexicon.cjs && node tests/insights.cjs && node tests/conventions.cjs && node tests/audio-index.cjs && node tests/audio.cjs",
     "android:sync": "node scripts/mobile-build.cjs --android && node tests/android-art.cjs && cap sync android",
     "android:apk": "npm run android:sync && cd android && ./gradlew :app:assembleDebug",
     "android:share": "node server.cjs --audio-only --host 0.0.0.0 --port 5287",
@@ -16,7 +16,6 @@
     "check:release": "node scripts/conventions.cjs release",
     "test:desktop": "node tests/home-ui.cjs && node tests/desktop-ui.cjs && node tests/lookup-ui.cjs && node tests/romaji-ui.cjs && node tests/progress-ui.cjs && node tests/theme-ui.cjs && node tests/drill-ui.cjs && node tests/appearance.cjs && node tests/study-ui.cjs && node tests/voice-ui.cjs && node tests/n5-study-ui.cjs",
     "test:mobile": "node tests/mobile-ui.cjs && node tests/progress-ui.cjs --mobile && node tests/theme-ui.cjs --mobile && node tests/drill-ui.cjs --mobile && node tests/appearance.cjs --mobile && node tests/study-ui.cjs --mobile && node tests/n5-study-ui.cjs --mobile && node tests/n5-reader-switch.cjs",
-    "voicevox:setup": "bash scripts/setup-voicevox.sh",
     "build:core": "node scripts/build-core.cjs",
     "typecheck": "vue-tsc --noEmit"
   },

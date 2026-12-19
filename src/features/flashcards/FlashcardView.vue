@@ -1,7 +1,9 @@
 <script setup>
 import { computed, watch } from "vue";
+import { useRouter } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import WordCard from "./WordCard.vue";
+import { goBackOr, resolveBackTarget } from "../../router/navHistory";
 import { pad } from "../../utils/text.js";
 import { extensionFor, unitName } from "../../stores/courseStore.js";
 import {
@@ -13,6 +15,8 @@ import {
 import { audioState, playCurrent } from "../../stores/useAudioStore.ts";
 import { startFlash } from "../../services/flashcards.js";
 import { wordScene } from "../../services/readerViews.js";
+
+const router = useRouter();
 
 watch(
   () => [uiState.route, uiState.arg, uiState.part, uiState.renderTick],
@@ -47,17 +51,42 @@ const currentId = computed(() => {
 });
 
 const isCourse = computed(() => flash.value?.mode === "course");
+const isVocabBook = computed(
+  () => flash.value?.mode === "pack" || flash.value?.mode === "all-n5",
+);
 
 const returnUrl = computed(() =>
-  isCourse.value ? "lessons" : flash.value?.mode === "saved" ? "saved" : "words",
+  isCourse.value
+    ? "lessons"
+    : isVocabBook.value
+      ? "vocab"
+      : flash.value?.mode === "saved"
+        ? "saved"
+        : "words",
 );
 
 const returnLabel = computed(() =>
-  isCourse.value ? "课程" : flash.value?.mode === "saved" ? "收藏" : "返回词库",
+  isCourse.value
+    ? "课程"
+    : isVocabBook.value
+      ? "词汇书"
+      : flash.value?.mode === "saved"
+        ? "收藏"
+        : "返回词库",
 );
 
+const backFallbackPath = computed(() => "/" + returnUrl.value);
+const backTarget = computed(() =>
+  resolveBackTarget(backFallbackPath.value, returnLabel.value),
+);
+function handleBack() {
+  goBackOr(router, backFallbackPath.value);
+}
+
 const headingTitle = computed(() =>
-  isCourse.value ? unitName(flash.value.lesson) + " · 单词" : "单词记忆",
+  isCourse.value
+    ? unitName(flash.value.lesson) + " · 单词"
+    : flash.value?.packTitle || "单词记忆",
 );
 
 const hasCards = computed(() => Boolean(flash.value?.ids?.length));
@@ -99,14 +128,20 @@ const currentExtension = computed(() => {
     <div v-if="isMobile" class="study-bar practice-bar">
       <a
         class="back"
-        :href="'#' + returnUrl"
-        :aria-label="'返回' + returnLabel"
+        :href="'#' + backTarget.href"
+        :aria-label="'返回' + backTarget.label"
+        @click.prevent="handleBack"
       ><AppIcon name="chev" /></a>
       <h1>{{ headingTitle }}</h1>
     </div>
     <template v-else>
-      <a class="back" :href="'#' + returnUrl">
-        <AppIcon name="arrow" />{{ returnLabel }}
+      <a
+        class="back"
+        :href="'#' + backTarget.href"
+        :aria-label="'返回' + backTarget.label"
+        @click.prevent="handleBack"
+      >
+        <AppIcon name="arrow" />{{ backTarget.label }}
       </a>
       <div class="titleline">
         <div class="heading">
@@ -133,7 +168,7 @@ const currentExtension = computed(() => {
           data-do="retry-flash"
         >再练不熟的词</button>
         <button
-          v-if="!flash?.mode && hasCards"
+          v-if="(!flash?.mode || isVocabBook) && hasCards"
           type="button"
           class="btn"
           data-do="new-flash"

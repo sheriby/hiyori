@@ -153,7 +153,7 @@ module.exports = async function sectionFlow(browser, mobile) {
     await page.waitForSelector(".rule-main");
     assert.equal(await page.locator(".rule-main").count(),1);
     assert.equal(await page.locator(".story-tabs a").count(),6);
-    assert.ok(await page.locator(".rule-example").count()>=1);
+    assert.ok(await page.locator(".rule-example, .gp-demo, .gp-ex-item").count()>=1);
     assert.equal(await page.locator(".sheet-footer a").first().getAttribute("href"),"#lesson/"+i+"/0");
   }
   assert.equal(await page.evaluate(() => JSON.stringify([db.history, db.groups])), before);

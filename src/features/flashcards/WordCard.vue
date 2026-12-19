@@ -1,9 +1,16 @@
 <script setup>
 import { computed } from "vue";
 import AppIcon from "../../components/AppIcon.vue";
+import ConjugationStrip from "../../components/ConjugationStrip.vue";
 import PitchAccent from "../../components/PitchAccent.vue";
 import { lookupPitch } from "../../utils/pitch.ts";
 import { Review } from "../../domain/review.ts";
+import {
+  classifyN5Word,
+  conjugateAdj,
+  conjugateVerb,
+  verbDictForm,
+} from "../../domain/wordGuide.ts";
 import { esc, wordLabel } from "../../utils/text.js";
 import { levelOf, owners, WORDS } from "../../stores/courseStore.js";
 import {
@@ -109,6 +116,34 @@ const showSkillTimes = computed(
   () => typeof props.wordId === "number" && owners.w[props.wordId] === 0,
 );
 
+const conjItems = computed(() => {
+  if (!props.revealed || !showSkillTimes.value || isExternal.value) return [];
+  const jp = word.value;
+  const kanaStr = reading.value;
+  const cls = classifyN5Word(props.wordId, entry.value);
+  if (cls.pos === "verb" && cls.sub) {
+    const f = conjugateVerb(jp, kanaStr, cls.sub);
+    const first = jp.endsWith("ます")
+      ? { key: "辞书", value: verbDictForm(jp, cls.sub) }
+      : { key: "ます", value: f.masu };
+    return [
+      first,
+      { key: "て", value: f.te },
+      { key: "ない", value: f.nai },
+      { key: "た", value: f.ta },
+    ];
+  }
+  if (cls.pos === "adj" && cls.sub) {
+    const f = conjugateAdj(jp, kanaStr, cls.sub);
+    return [
+      { key: "否定", value: f.neg },
+      { key: "过去", value: f.past },
+      { key: "修饰", value: f.mod },
+    ];
+  }
+  return [];
+});
+
 const skillTimeParts = computed(() => {
   void progressVersion.value;
   if (!showSkillTimes.value || !db) return [];
@@ -211,6 +246,11 @@ const leftLabel = computed(() => (props.revealed ? "还不熟" : "查看释义")
             v-html="extensionLabelHtml"
           ></small>
           <div class="meaning" v-html="meaningHtml"></div>
+          <ConjugationStrip
+            v-if="conjItems.length"
+            :items="conjItems"
+            class="card-conj"
+          />
           <div
             v-if="exampleHtml"
             style="display: contents"
@@ -240,3 +280,11 @@ const leftLabel = computed(() => (props.revealed ? "还不熟" : "查看释义")
     </div>
   </div>
 </template>
+
+<style scoped lang="scss">
+.card-conj {
+  margin: 12px auto 0;
+  max-width: 340px;
+  text-align: left;
+}
+</style>

@@ -65,6 +65,8 @@ type TrackTimeFn = (now: number, active: boolean, interact?: boolean) => void;
 
 export const progressKey = "hiyori-progress-3";
 export const timeKey = "hiyori-study-time";
+export const vocabBatchKey = "hiyori-vocab-batch";
+export const VOCAB_BATCH_OPTIONS = [15, 20, 30, 50] as const;
 
 export function stored(key: string): string | null {
   if (typeof localStorage === "undefined") return null;
@@ -101,6 +103,20 @@ export function refreshPlatform(): void {
 export function rememberReading(): void {
   if (typeof localStorage === "undefined") return;
   try { localStorage.setItem("hiyori-reading", JSON.stringify(readerSettings)); } catch {}
+}
+
+function readVocabBatch(): number {
+  const raw = Number(stored(vocabBatchKey));
+  return (VOCAB_BATCH_OPTIONS as readonly number[]).includes(raw) ? raw : 20;
+}
+
+export const vocabBatchRef: Ref<number> = ref<number>(readVocabBatch());
+
+export function setVocabBatch(size: number): void {
+  if (!(VOCAB_BATCH_OPTIONS as readonly number[]).includes(size)) return;
+  vocabBatchRef.value = size;
+  if (typeof localStorage === "undefined") return;
+  try { localStorage.setItem(vocabBatchKey, String(size)); } catch {}
 }
 
 export const uiState: UiState = reactive<UiState>({
@@ -381,7 +397,8 @@ export const useAppStore = defineStore("app", () => {
     progressVersion, breakdownTarget: breakdownTargetRef, sectionQuizTarget: sectionQuizTargetRef,
     platformMobile: platformMobileRef, progress: progressRef, db: dbRef,
     studyTimes: studyTimesRef, lastLocation: lastLocationRef, resumeClip: resumeClipRef,
-    hasProgress, progressKey, timeKey, platform: markRaw(platform), rubyModes: markRaw(rubyModes), rubyCycle,
+    hasProgress, progressKey, timeKey, vocabBatchKey, vocabBatch: vocabBatchRef,
+    setVocabBatch, platform: markRaw(platform), rubyModes: markRaw(rubyModes), rubyCycle,
     stored, readJSON, refreshPlatform, rememberReading, toast, setLastLocation,
     setResumeClip, initProgress, rememberLevel, selectStage, save, activity,
     topicOf, trackWord, schedule, scheduleWord, dueWords, dueCards, cardClip,
