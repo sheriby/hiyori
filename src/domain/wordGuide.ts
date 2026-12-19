@@ -88,6 +88,100 @@ export const N5_TRICKY_NA_IDS = new Set<number>([
   198, // きれい
 ]);
 
+// Audited spelling sets for N5 v4 ADDITIONS verbs & adjectives (displayed in #words).
+export const N5_EXTRA_VERB_V3 = new Set<string>([
+  "買い物します",
+  "研究します",
+  "確認します",
+  "心配します",
+  "持って来ます",
+  "運動します",
+  "提出します",
+  "運転します",
+  "予約します",
+  "連絡します",
+  "失敗します",
+  "修理します",
+  "挨拶します",
+  "緊張します",
+  "故障します",
+  "感謝します",
+  "案内します",
+  "説明します",
+  "紹介します",
+  "連れて来ます",
+]);
+
+export const N5_EXTRA_VERB_V2 = new Set<string>([
+  "迎えます",
+  "止めます",
+  "乗り換えます",
+  "遅れます",
+  "捨てます",
+  "集めます",
+  "調べます",
+  "負けます",
+  "気をつけます",
+  "くれます",
+  "売れます",
+  "片付けます",
+]);
+
+export const N5_EXTRA_VERB_V1 = new Set<string>([
+  "終わります",
+  "送ります",
+  "もらいます",
+  "手伝います",
+  "運びます",
+  "急ぎます",
+  "曲がります",
+  "触ります",
+  "思い出します",
+  "落とします",
+  "拭きます",
+  "持って行きます",
+  "泊まります",
+  "止みます",
+  "直します",
+  "思います",
+  "勝ちます",
+  "かぶります",
+  "笑います",
+  "探します",
+  "回します",
+  "動きます",
+  "連れて行きます",
+]);
+
+export const N5_EXTRA_ADJ_I = new Set<string>([
+  "ほしい",
+  "温かい",
+  "眠い",
+  "すごい",
+  "寂しい",
+  "嬉しい",
+  "優しい",
+]);
+
+export const N5_EXTRA_ADJ_NA = new Set<string>([
+  "親切",
+  "だめ",
+  "簡単",
+  "素敵",
+]);
+
+const GODAN_I_TO_U: Record<string, string> = {
+  い: "う",
+  き: "く",
+  ぎ: "ぐ",
+  し: "す",
+  ち: "つ",
+  に: "ぬ",
+  び: "ぶ",
+  み: "む",
+  り: "る",
+};
+
 const GODAN_I: Record<string, string> = {
   う: "い",
   く: "き",
@@ -124,7 +218,10 @@ const GODAN_TE: Record<string, [string, string]> = {
   す: ["して", "した"],
 };
 
-export function classifyN5Word(id: number): WordClassification {
+export function classifyN5Word(
+  id: number,
+  word?: readonly [string, string, string],
+): WordClassification {
   if (N5_VERB_V1_IDS.has(id)) {
     return {
       pos: "verb",
@@ -150,7 +247,39 @@ export function classifyN5Word(id: number): WordClassification {
       tricky: N5_TRICKY_NA_IDS.has(id) ? "假い形" : undefined,
     };
   }
+  const jp = word?.[0];
+  if (jp) {
+    if (N5_EXTRA_VERB_V1.has(jp)) {
+      return { pos: "verb", sub: "v1", badge: "一类" };
+    }
+    if (N5_EXTRA_VERB_V2.has(jp)) {
+      return { pos: "verb", sub: "v2", badge: "二类" };
+    }
+    if (N5_EXTRA_VERB_V3.has(jp)) {
+      return { pos: "verb", sub: "v3", badge: "三类" };
+    }
+    if (N5_EXTRA_ADJ_I.has(jp)) {
+      return { pos: "adj", sub: "adj-i", badge: "い形" };
+    }
+    if (N5_EXTRA_ADJ_NA.has(jp)) {
+      return { pos: "adj", sub: "adj-na", badge: "な形" };
+    }
+  }
   return { pos: "other" };
+}
+
+export function verbDictForm(jp: string, sub: VerbSubKind): string {
+  if (!jp.endsWith("ます")) return jp;
+  if (sub === "v3") {
+    if (jp.endsWith("来ます")) return jp.slice(0, -3) + "来る";
+    if (jp.endsWith("します")) return jp.slice(0, -3) + "する";
+  }
+  if (sub === "v2") {
+    return jp.slice(0, -2) + "る";
+  }
+  const iChar = jp.slice(-3, -2);
+  const uChar = GODAN_I_TO_U[iChar];
+  return uChar ? jp.slice(0, -3) + uChar : jp;
 }
 
 export function conjugateVerb(
@@ -158,12 +287,19 @@ export function conjugateVerb(
   kana: string,
   sub: VerbSubKind,
 ): VerbForms {
+  const dict = verbDictForm(jp, sub);
   if (sub === "v3") {
-    if (jp === "来る" || kana === "くる") {
-      return { masu: "来ます", te: "来て", nai: "来ない", ta: "来た" };
+    if (dict === "来る" || dict.endsWith("来る") || kana === "くる") {
+      const stem = dict.slice(0, -2);
+      return {
+        masu: stem + "来ます",
+        te: stem + "来て",
+        nai: stem + "来ない",
+        ta: stem + "来た",
+      };
     }
-    if (jp.endsWith("する")) {
-      const stem = jp.slice(0, -2);
+    if (dict.endsWith("する")) {
+      const stem = dict.slice(0, -2);
       return {
         masu: stem + "します",
         te: stem + "して",
@@ -173,7 +309,7 @@ export function conjugateVerb(
     }
   }
   if (sub === "v2") {
-    const stem = jp.slice(0, -1);
+    const stem = dict.slice(0, -1);
     return {
       masu: stem + "ます",
       te: stem + "て",
@@ -182,11 +318,11 @@ export function conjugateVerb(
     };
   }
   // Godan (v1)
-  if (jp === "ある" || kana === "ある") {
+  if (dict === "ある" || kana === "ある") {
     return { masu: "あります", te: "あって", nai: "ない", ta: "あった" };
   }
-  if (jp === "行く" || kana === "いく") {
-    const stem = jp.slice(0, -1);
+  if (dict === "行く" || dict.endsWith("行く") || kana === "いく") {
+    const stem = dict.slice(0, -1);
     return {
       masu: stem + "きます",
       te: stem + "って",
@@ -194,8 +330,8 @@ export function conjugateVerb(
       ta: stem + "った",
     };
   }
-  const last = jp.slice(-1);
-  const stem = jp.slice(0, -1);
+  const last = dict.slice(-1);
+  const stem = dict.slice(0, -1);
   const [te, ta] = GODAN_TE[last] || ["て", "た"];
   return {
     masu: stem + (GODAN_I[last] || last) + "ます",

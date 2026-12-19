@@ -135,6 +135,65 @@ const vm = require("node:vm");
     }
   }
 
+  // 6. W322 (する) must be introduced in N5 core lessons (not hidden in N5_CONTEXTUAL).
+  const n5Src = fs.readFileSync("data/n5.js", "utf8");
+  const mCtx =
+    n5Src.match(/const N5_CONTEXTUAL\s*=\s*(\[[^\]]*\])/) ||
+    n5Src.match(/contextual:\s*(\[[^\]]*\])/);
+  assert.ok(mCtx, "N5_CONTEXTUAL missing from data/n5.js");
+  assert.ok(!new Set(JSON.parse(mCtx[1])).has(322), "W322 する must not be in N5_CONTEXTUAL");
+
+  // 7. Classification & conjugation for N5 v4 ADDITIONS verbs/adjectives.
+  assert.equal(wg.classifyN5Word(4891, ["運転します", "うんてんします", "开车"]).sub, "v3");
+  assert.equal(wg.classifyN5Word(4995, ["連れて来ます", "つれてきます", "带来"]).sub, "v3");
+  assert.equal(wg.classifyN5Word(4994, ["連れて行きます", "つれていきます", "带去"]).sub, "v1");
+  assert.equal(wg.classifyN5Word(4897, ["捨てます", "すてます", "扔掉"]).sub, "v2");
+  assert.equal(wg.classifyN5Word(4978, ["嬉しい", "うれしい", "高兴的"]).sub, "adj-i");
+  assert.equal(wg.classifyN5Word(4793, ["親切", "しんせつ", "亲切的"]).sub, "adj-na");
+
+  assert.equal(wg.verbDictForm("運転します", "v3"), "運転する");
+  assert.equal(wg.verbDictForm("持って来ます", "v3"), "持って来る");
+  assert.equal(wg.verbDictForm("連れて行きます", "v1"), "連れて行く");
+  assert.equal(wg.verbDictForm("思います", "v1"), "思う");
+  assert.equal(wg.verbDictForm("捨てます", "v2"), "捨てる");
+
+  assert.deepEqual(wg.conjugateVerb("する", "する", "v3"), {
+    masu: "します",
+    te: "して",
+    nai: "しない",
+    ta: "した",
+  });
+  assert.deepEqual(wg.conjugateVerb("運転します", "うんてんします", "v3"), {
+    masu: "運転します",
+    te: "運転して",
+    nai: "運転しない",
+    ta: "運転した",
+  });
+  assert.deepEqual(wg.conjugateVerb("持って来ます", "もってきます", "v3"), {
+    masu: "持って来ます",
+    te: "持って来て",
+    nai: "持って来ない",
+    ta: "持って来た",
+  });
+  assert.deepEqual(wg.conjugateVerb("連れて行きます", "つれていきます", "v1"), {
+    masu: "連れて行きます",
+    te: "連れて行って",
+    nai: "連れて行かない",
+    ta: "連れて行った",
+  });
+  assert.deepEqual(wg.conjugateVerb("思います", "おもいます", "v1"), {
+    masu: "思います",
+    te: "思って",
+    nai: "思わない",
+    ta: "思った",
+  });
+  assert.deepEqual(wg.conjugateVerb("捨てます", "すてます", "v2"), {
+    masu: "捨てます",
+    te: "捨てて",
+    nai: "捨てない",
+    ta: "捨てた",
+  });
+
   console.log(
     `N5 word guide OK: ${wg.N5_VERB_V1_IDS.size} v1, ${wg.N5_VERB_V2_IDS.size} v2, ${wg.N5_VERB_V3_IDS.size} v3, ${wg.N5_ADJ_I_IDS.size} adj-i, ${wg.N5_ADJ_NA_IDS.size} adj-na`,
   );
