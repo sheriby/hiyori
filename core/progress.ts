@@ -602,10 +602,10 @@ export function migrateV2ToV3(storage: () => Store, oldKey: string, newKey: stri
       }),
       done: old.done.filter((i) => i >= 24 && (!limits || index(i, limits.l))),
       groups: Object.fromEntries(
-        Object.entries(old.groups).filter(([id]) => +id >= 24),
+        Object.entries(old.groups).filter(([id]) => +id >= 24 && (!limits || index(+id, limits.l))),
       ),
       history: Object.fromEntries(
-        Object.entries(old.history).filter(([s]) => +s > 0),
+        Object.entries(old.history).filter(([s, h]) => +s > 0 && (!limits || index((h as { i?: number })?.i, limits.l))),
       ),
       sessions: {},
     };

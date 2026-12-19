@@ -79,7 +79,7 @@ const assert=require("node:assert/strict");
         await page.goto(base+"#point/0/0/0/0");
         // A word inside an action must never consume or delay its click.
         const clicks=await page.evaluate(()=>{
-          const source=document.querySelector(".rule-source .rule-example [lang=ja]");
+          const source=document.querySelector(".gp-demo [lang=ja]");
           return ["button","a","summary","[role=button]","[data-do]"].map(kind=>{
             const node=document.createElement(kind.startsWith("[")?"span":kind);
             if(kind==="[role=button]") node.role="button";
@@ -97,10 +97,11 @@ const assert=require("node:assert/strict");
           });
         });
         assert.deepEqual(clicks,[1,1,1,1,1]);
-        await checkLookup(".rule-source",true);
-        await checkLookup(".rule-examples",true);
+        await checkLookup(".gp-demo",true);
+        await page.getByRole("tab", { name: /例句/ }).tap();
+        await checkLookup(".gp-ex-item",true);
         await page.goto(base+"#point/0");
-        await checkLookup(".dialogline .jp",true);
+        await checkLookup(".gp-demo .jp",true);
         await page.goto(base+"#flash/lesson/0");
         await checkLookup(".word-card",false);
         await page.locator('[data-do="reveal"]').tap();

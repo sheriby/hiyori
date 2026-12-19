@@ -12,6 +12,8 @@ const touchText = [
   ".dialogline .jp",
   "[data-reading-source] [lang=ja]",
   ".rule-example > [lang=ja]",
+  ".gp-jp",
+  ".gp-jp-sm",
   ".example-deck .jp",
   ".usage > [lang=ja]",
   ".grammar-links .phonetics > p[lang=ja]",
