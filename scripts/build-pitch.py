@@ -100,8 +100,8 @@ for (const arr of [data.N5_WORDS, data.N4_WORDS, data.N3_WORDS, data.N2_WORDS]) 
   for (const r of arr) out.push([r[0], r[1]]);
 }
 for (const r of data.ADDITIONS) out.push([r[1], r[2]]);
-const { compile } = require("./scripts/n5-manuscripts.cjs");
-for (const e of compile().extra) out.push([e.jp, e.kana]);
+const { compileLevel } = require("./scripts/course-compiler.cjs");
+for (const e of compileLevel({ dir: "docs/n5/v4" }).extra) out.push([e.jp, e.kana]);
 console.log(JSON.stringify(out));
 """
     raw = subprocess.check_output(["node", "-e", js], cwd=ROOT)

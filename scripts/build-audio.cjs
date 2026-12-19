@@ -69,7 +69,7 @@ function requiredBundledFiles(dir) {
       }
     }
     for (let ch = 1; ch <= 7; ch++) {
-      const mod = require(`../src/domain/n5Grammar/ch${ch}.ts`);
+      const mod = require(`../src/domain/levels/n5/grammar/ch${ch}.ts`);
       for (const entry of mod[`CH${ch}_ENTRIES`] || []) {
         entry.examples.forEach((ex, j) => {
           const clip = `g${entry.id}-${j}`;
@@ -243,8 +243,10 @@ async function main() {
       }
     }
   }
-  for (const packName of ["n4-pack.js", "n3-pack.js", "n2-pack.js"]) {
-    const packPath = path.join(root, "data", packName);
+  for (const [level] of Object.entries(meta.levelSources || {})) {
+    const key = level.toLowerCase();
+    if (key === "n5") continue;
+    const packPath = path.join(root, "data", `${key}-pack.js`);
     if (!fs.existsSync(packPath)) continue;
     const text = fs.readFileSync(packPath, "utf8");
     for (const m of text.matchAll(/s\d+-\d+/g)) protectedClips.add(m[0]);

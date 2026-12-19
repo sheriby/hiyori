@@ -6,7 +6,6 @@ const css = fs.readFileSync("dist/data/android-art.css", "utf8");
 for (const name of [
   "coast-phone",
   ...Array.from({ length: 27 }, (_, i) => "cover-" + i),
-  ...Array.from({ length: 27 }, (_, i) => "cover-s1-" + i),
 ]) {
   assert.ok(css.includes(name + ".jpg"), name);
   assert.ok(fs.statSync("dist/assets/" + name + ".jpg").size > 1000);
@@ -57,8 +56,8 @@ const appJs = fs
   .map((f) => fs.readFileSync("dist/app/" + f, "utf8"))
   .join("\n");
 assert.ok(
-  appJs.includes("assets/cover-") && appJs.includes("assets/cover-s1-"),
-  "Android JS bundle must resolve N5/N4/N3/N2 covers to individual assets/cover-*.jpg files",
+  appJs.includes("assets/cover-"),
+  "Android JS bundle must resolve N5 covers to individual assets/cover-*.jpg files",
 );
 assert.ok(
   !appJs.includes("topic-cover"),

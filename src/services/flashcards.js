@@ -22,7 +22,7 @@ import {
   vocabBatchRef,
 } from "../stores/useAppStore.ts";
 import { stopSound } from "../stores/useAudioStore.ts";
-import { getN5VocabPack, selectVocabBatch } from "../domain/vocabBook.ts";
+import { getVocabPack, selectVocabBatch } from "../domain/vocabBook.ts";
 
 export function startFlash(mode) {
   if (mode === "course" && /^\d+$/.test(uiState.part) && PLAN[+uiState.part]) {
@@ -40,7 +40,7 @@ export function startFlash(mode) {
   if (mode === "pack") {
     const allIds = allStageWords(0);
     const coreSet = new Set(inStage("w", 0));
-    const pack = getN5VocabPack(uiState.part, allIds, WORDS, coreSet);
+    const pack = getVocabPack(uiState.part, allIds, WORDS, coreSet, 0);
     const dueSet = new Set(dueCards().filter((x) => typeof x === "number"));
     const ids = pack
       ? selectVocabBatch(pack.ids, db.review, dueSet, vocabBatchRef.value)

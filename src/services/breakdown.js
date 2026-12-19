@@ -2,7 +2,7 @@
 // Computes structured breakdown data for SentenceBreakdown.vue AND synchronizes dialogue highlights.
 import { nextTick } from "vue";
 import { Hiyori } from "../domain/study.ts";
-import { extractN5DialogueHighlights } from "../domain/n5LessonGrammarMap.ts";
+import { extractDialogueHighlights } from "../domain/lessonGrammarMap.ts";
 import {
   $,
   aud,
@@ -34,9 +34,9 @@ import { followLine } from "../utils/dom.ts";
 export function parseLine(s, j) {
   const story = storyRef(s).story;
   const tokens =
-    story.tasks || s >= N5_INDEX.lines.length
+    story.tasks || s >= TOKEN_INDEX.lines.length
       ? getStudyTokens()(plain(story.lines[j][0])).map(({ t, b, p }) => [t, b, p])
-      : N5_INDEX.lines[s][j].map((key) => N5_INDEX.tokens[key]);
+      : TOKEN_INDEX.lines[s][j].map((key) => TOKEN_INDEX.tokens[key]);
   const hits = story.lines[j][2] || {};
   return tokens.map(([t, b, p], k) => {
     const note = Hiyori.explain(tokens, k);
@@ -91,7 +91,7 @@ export function sentenceHTML(s, j) {
   const story = storyRef(s).story;
   const terms =
     s >= 0 && s < 144 && s % 6 < 4
-      ? extractN5DialogueHighlights(Math.floor(s / 6), s % 6, j, plain(story.lines[j][0]))
+      ? extractDialogueHighlights(Math.floor(s / 6), s % 6, j, plain(story.lines[j][0]), 0)
       : [story.focus || []].flat();
   return passageText(
     story.lines[j][0],
@@ -161,7 +161,7 @@ export function computeBreakdown(s, j, k = -1) {
   ).filter(({ p }) => p !== "标点");
   const focus =
     s >= 0 && s < 144 && s % 6 < 4
-      ? extractN5DialogueHighlights(Math.floor(s / 6), s % 6, j, plain(jp)).length > 0
+      ? extractDialogueHighlights(Math.floor(s / 6), s % 6, j, plain(jp), 0).length > 0
       : [story.focus || []].flat().some((t) => plain(jp).includes(t));
   return {
     s,

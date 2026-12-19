@@ -48,13 +48,13 @@ const { lookup } = require("../scripts/voice-data.cjs");
     const files = await page.evaluate(() =>
       LESSONS.map((_, i) => manifest.lessonFiles(i)),
     );
-    assert.equal(files.length, 84);
+    assert.equal(files.length, 24);
     for (const clips of files)
       for (const file of clips)
         assert.ok(lookup(file.split("/").pop().slice(0, -4)), file);
     const grammarIds = [];
     for (let ch = 1; ch <= 7; ch++) {
-      const mod = require(`../src/domain/n5Grammar/ch${ch}.ts`);
+      const mod = require(`../src/domain/levels/n5/grammar/ch${ch}.ts`);
       for (const entry of mod[`CH${ch}_ENTRIES`] || []) {
         entry.examples.forEach((_, j) => grammarIds.push(`g${entry.id}-${j}`));
         (entry.contrast?.pair || []).forEach((_, j) =>
@@ -444,7 +444,7 @@ const { lookup } = require("../scripts/voice-data.cjs");
     assert.equal(covers.size, 24);
     await require("./section-flow.cjs")(browser, true);
     assert.deepEqual(errors, []);
-    console.log("Mobile layout, lookup and 84 audio manifests OK");
+    console.log("Mobile layout, lookup and 24 audio manifests OK");
   } finally {
     await browser.close();
   }

@@ -99,7 +99,7 @@ export function bindVocabLookup(fn) {
 
 export function getStudyTokens() {
   if (!_studyTokens) {
-    _studyTokens = Hiyori.createTokenizer(N5_INDEX, (text) =>
+    _studyTokens = Hiyori.createTokenizer(TOKEN_INDEX, (text) =>
       _vocabHas(text),
     );
   }

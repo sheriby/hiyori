@@ -29,12 +29,12 @@ import {
 } from "../../stores/useAppStore.ts";
 import { audioState, stopSound } from "../../stores/useAudioStore.ts";
 import { pruneSliders, syncSlider } from "../../composables/useSegmentedSlider.js";
-import { getN5GrammarEntry } from "../../domain/n5GrammarGuide.ts";
+import { getGrammarEntry } from "../../domain/grammarGuide/index.ts";
 import {
-  getN5LessonGrammarMapping,
+  resolveLessonGrammarMapping,
   resolveMappingSpans,
-} from "../../domain/n5LessonGrammarMap.ts";
-import N5GrammarBody from "./N5GrammarBody.vue";
+} from "../../domain/lessonGrammarMap.ts";
+import GrammarGuideBody from "./GrammarGuideBody.vue";
 
 const props = defineProps({
   lessonId: {
@@ -89,7 +89,7 @@ const localLesson = computed(() => packLocalLesson(props.lessonId));
 const packPrefix = computed(() => packInfo.value?.prefix || "");
 const n5Mapping = computed(() =>
   packInfo.value?.stage === 0
-    ? getN5LessonGrammarMapping(localLesson.value, packSection.value, ruleIndex.value)
+    ? resolveLessonGrammarMapping(localLesson.value, packSection.value, ruleIndex.value, packInfo.value.stage)
     : null,
 );
 const resolvedGrammarId = computed(() =>
@@ -99,7 +99,7 @@ const resolvedGrammarId = computed(() =>
 );
 const guideEntry = computed(() => {
   const g = resolvedGrammarId.value;
-  return g != null && g >= 0 && g < 81 ? getN5GrammarEntry(g) : null;
+  return g != null && g >= 0 ? getGrammarEntry(g, packInfo.value?.stage ?? 0) : null;
 });
 
 function cleanTab(raw) {
@@ -265,8 +265,9 @@ function cellHtml(cell) {
 
     <div ref="sheetBodyRef" class="sheet-body" :class="{ 'has-guide': Boolean(guideEntry) }">
       <div v-if="guideEntry" class="rule-main gp-embedded-wrap">
-        <N5GrammarBody
+        <GrammarGuideBody
           :grammar-id="resolvedGrammarId"
+          :stage="packInfo?.stage ?? 0"
           :source-line="packRuleParts.source"
           :source-clip="packRuleParts.sourceClip"
           :source-phrase="packRuleParts.sourcePhrase"

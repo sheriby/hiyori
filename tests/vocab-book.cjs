@@ -5,7 +5,7 @@ const vm = require("node:vm");
 
 (async () => {
   const root = path.resolve(__dirname, "..");
-  const { buildN5VocabPacks, getN5VocabPack, selectVocabBatch } = await import(
+  const { buildVocabPacks, getVocabPack, selectVocabBatch } = await import(
     "../src/domain/vocabBook.ts"
   );
   const { classifyN5Word } = await import("../src/domain/wordGuide.ts");
@@ -38,7 +38,7 @@ const vm = require("node:vm");
   assert.equal(allN5Ids.length, 936, `Expected 936 N5 words, got ${allN5Ids.length}`);
 
   const coreIdSet = new Set(store.inStage("w", 0));
-  const packs = buildN5VocabPacks(allN5Ids, store.WORDS, coreIdSet);
+  const packs = buildVocabPacks(allN5Ids, store.WORDS, coreIdSet, 0);
 
   // 1. Overview packs partition all 936 N5 words cleanly.
   const core = packs.find((p) => p.id === "core");
@@ -59,7 +59,7 @@ const vm = require("node:vm");
       posUnion.add(id);
     }
   }
-  const v3 = getN5VocabPack("verb-v3", allN5Ids, store.WORDS, coreIdSet);
+  const v3 = getVocabPack("verb-v3", allN5Ids, store.WORDS, coreIdSet, 0);
   assert.ok(v3.ids.includes(322), "verb-v3 must include する (322)");
   assert.ok(v3.ids.includes(214), "verb-v3 must include 来る (214)");
   assert.ok(v3.ids.includes(249), "verb-v3 must include コピーする (249)");

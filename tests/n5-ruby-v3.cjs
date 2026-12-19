@@ -1,7 +1,8 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { annotate } = require("../scripts/n5-ruby-v3.cjs");
+const { createAnnotator } = require("../scripts/ruby-annotator.cjs");
+const { annotate } = createAnnotator({ level: "N5" });
 
 // 1. Core v2 compatibility cases
 assert.equal(annotate("何ですか。何を着て、何時に着きますか。"), "{何|なん}ですか。{何|なに}を{着|き}て、{何時|なんじ}に{着|つ}きますか。");
@@ -91,8 +92,8 @@ if (unannotated.length) {
 assert.equal(unannotated.length, 0, `${unannotated.length} v3 Japanese lines have unannotated kanji`);
 
 // 4. Verify compiled exam blocks, review blocks, listening turns, and theme clips have zero unannotated kanji
-const { compile } = require("../scripts/n5-manuscripts.cjs");
-const compiled = compile();
+const { compileLevel } = require("../scripts/course-compiler.cjs");
+const compiled = compileLevel({ dir: path.join(__dirname, "../docs/n5/v4") });
 const compiledItems = [
   ...compiled.themes.flatMap((t, ti) => t.pages.flatMap((p, pi) => p.clips.map((c) => [`T${ti + 1}.P${pi + 1}`, c[0]]))),
   ...compiled.lessons.flatMap((l, li) => [

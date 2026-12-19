@@ -1,9 +1,9 @@
 // Single source of truth for active stages, cast/avatar/voice bindings, and cover atlases.
 // Shared by the browser app, mobile shell, Node build pipeline, and test suite.
 const HIYORI_META = (() => {
-  const activeStages = ["N5", "N4", "N3", "N2"];
+  const activeStages = ["N5"];
   const releasedStages = ["N5"];
-  const stageTitles = ["星川图书室与喫茶店", "放学后三分钟", "全国大会八分钟", "制作委员会新篇"];
+  const stageTitles = ["星川图书室与喫茶店", "N4（筹备中）", "N3（筹备中）", "N2（筹备中）"];
   const voiceDefaults = { reader: 2, a: 8, b: 10, speed: 1, volume: 100 };
 
   const cast = {
@@ -286,105 +286,16 @@ const HIYORI_META = (() => {
     579: ["曲がる", "まがる", "转弯"],
   };
 
-  const n4Covers = {
-    sheets: ["n4-v2-01-09.jpg", "n4-v2-10-18.jpg", "n4-v2-19-27.jpg"],
-    lessons: Array.from({ length: 24 }, (_, i) => i),
-    topic: 24,
-    review: 25,
-    emblem: 26,
-  };
-
-  const n4Units = [
-    "新学期与魔法企划",
-    "角色动起来与配音",
-    "部费与书店咖啡角",
-    "海边作画合宿",
-    "赶稿修罗场",
-    "分歧与失踪封面",
-    "突发状况与加帧",
-    "敬语与三分钟魔法",
-  ];
-
-  const n4LessonTitles = [
-    "好想被叫学姐！",
-    "把十八页砍成三页！",
-    "画得太顺的陷阱",
-    "配音试声笑个不停！",
-    "让角色活起来",
-    "十秒试映会！",
-    "「保存用」不算部费！",
-    "星光书店咖啡角改装！",
-    "围裙初打工与排班表",
-    "向石拱桥出发！",
-    "色卡救急与分镜减法",
-    "浴衣、花火与明年的事",
-    "渐渐动起来、却画不完！",
-    "学姐也别硬撑呀",
-    "正式配音与小小评审员",
-    "加台词还是留白？",
-    "消失的封面文件夹！",
-    "打样出炉与色彩取舍",
-    "雨天守护一百册部志！",
-    "学姐，剩下的交给我们！",
-    "百册勘误与加帧宣言",
-    "星光书店文化祭预热角！",
-    "还有五天、再来一百册！？",
-    "放学后，三分钟的魔法。",
-  ];
-
-  const n3Covers = {
-    sheets: n4Covers.sheets,
-    lessons: Array.from({ length: 18 }, (_, i) => i),
-    topic: 24,
-    review: 25,
-    emblem: 26,
-  };
-
-  const n3Units = [
-    "新部長与全国大会企划",
-    "分镜博弈与海边重取材",
-    "美织的主原画与夏日冲刺",
-    "多角色配音与试映风暴",
-    "截稿前夜与高三进路",
-    "全国大会大银幕与交棒",
-  ];
-
-  const n2Covers = {
-    sheets: n4Covers.sheets,
-    lessons: Array.from({ length: 18 }, (_, i) => i),
-    topic: 24,
-    review: 25,
-    emblem: 26,
-  };
-
-  const n2Units = [
-    "制作委员会重启与一封来信",
-    "企划提案与见习初体验",
-    "同人动画展与美织合流",
-    "影评冲击与演出突破",
-    "突发危机与终版母带交付",
-    "独立剧场首映与新地平线",
-  ];
-
   const coversByStage = {
     0: n5Covers,
-    1: n4Covers,
-    2: n3Covers,
-    3: n2Covers,
   };
 
   const unitsByStage = {
     0: n5Units,
-    1: n4Units,
-    2: n3Units,
-    3: n2Units,
   };
 
   const levelSources = {
     N5: "docs/n5/v4",
-    N4: "docs/n4/v2",
-    N3: "docs/n3/v1",
-    N2: "docs/n2/v1",
   };
 
   return {
@@ -398,13 +309,6 @@ const HIYORI_META = (() => {
     n5Units,
     n5LessonTitles,
     n5WordOverrides,
-    n4Covers,
-    n4Units,
-    n4LessonTitles,
-    n3Covers,
-    n3Units,
-    n2Covers,
-    n2Units,
     coversByStage,
     unitsByStage,
     levelSources,

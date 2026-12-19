@@ -1,4 +1,4 @@
-// Keep spelling lookup and progress validation independent of the full lessons.
+// Keep spelling lookup and grammar baselines independent of authored courses.
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
@@ -8,20 +8,18 @@ function levelData() {
   for (const file of ["n4", "advanced"])
     vm.runInContext(fs.readFileSync(path.join(__dirname, "../data", file + ".js"), "utf8"), context);
   const levels = ["N4", "N3", "N2"].map(level => {
-    const values = ["WORDS","GRAMMAR","LESSONS","CLOZE","CUES","LISTEN"]
-      .map(key => vm.runInContext(level + "_" + key, context));
-    const [words, grammar, lessons, gaps] = values;
+    const words = vm.runInContext(level + "_WORDS", context);
+    const grammar = vm.runInContext(level + "_GRAMMAR", context);
     const index = {
       spellings: words.map(row => row[0]),
-      lines: lessons.map(row => row[3].length),
+      lines: [],
       grammar: grammar.length,
-      gaps: gaps.length,
+      gaps: 0,
     };
-    values[0] = words.map(row => row.slice(1));
-    const payload = JSON.stringify(values);
-    return '{...'+ JSON.stringify(index) + ', read: () => JSON.parse(' + JSON.stringify(payload) + ')}';
+    const payload = JSON.stringify([words.map(row => row.slice(1)), grammar, [], [], [], []]);
+    return '{...' + JSON.stringify(index) + ', read: () => JSON.parse(' + JSON.stringify(payload) + ')}';
   });
-  return "// Adapted from OpenJLPT and Tomoshi (JMdict), CC BY-SA 4.0. See NOTICE.md.\nconst n4LessonMeta = " + JSON.stringify(vm.runInContext("N4_META", context)) +
-    ";\nconst levelData = [" + levels.join(",\n") + "];\n";
+  return "// Adapted from OpenJLPT and Tomoshi (JMdict), CC BY-SA 4.0. See NOTICE.md.\nconst levelData = [" +
+    levels.join(",\n") + "];\n";
 }
 module.exports = levelData;

@@ -1,5 +1,5 @@
 // Validate manually authored sentence breakdowns against compiled lesson manuscripts.
-// Usage: node scripts/validate-breakdowns.cjs --dir docs/n4/v2 [--lessons 1,2,3] [--strict-coarse]
+// Usage: node scripts/validate-breakdowns.cjs --dir docs/n5/v4 [--lessons 1,2,3] [--strict-coarse]
 const fs = require("node:fs");
 const path = require("node:path");
 const { compileLevel, loadManifest } = require("./course-compiler.cjs");
@@ -148,7 +148,7 @@ function validateDir(dir, onlyLessons = null, strictCoarse = false) {
 }
 
 if (require.main === module) {
-  let dir = "docs/n4/v2";
+  let dir = "docs/n5/v4";
   let only = null;
   let strictCoarse = false;
   for (let i = 2; i < process.argv.length; i++) {

@@ -50,9 +50,9 @@ import {
   verbDictForm,
 } from "../domain/wordGuide.ts";
 import {
-  getN5GrammarEntry,
-  N5_GRAMMAR_CHAPTERS,
-} from "../domain/n5GrammarGuide.ts";
+  getGrammarChapters,
+  getGrammarEntry,
+} from "../domain/grammarGuide/index.ts";
 
 const tabs = [
   ["lessons", "课程"],
@@ -361,11 +361,12 @@ function setGrammarChapter(chId) {
   visibleLimit.value = chId === "all" ? PAGE_SIZE : 100;
   activePage.value = 0;
 }
+const stageGrammarChapters = computed(() => getGrammarChapters(stageRef.value));
 const grammarChapterTabs = computed(() =>
   showN5GrammarChapters.value
     ? [
-        { id: "all", label: "全部", count: inStage("g", 0).length },
-        ...N5_GRAMMAR_CHAPTERS.map((ch) => ({ id: ch.id, label: `${ch.num} ${ch.title.split("、")[0]}`, count: ch.ids.length })),
+        { id: "all", label: "全部", count: inStage("g", stageRef.value).length },
+        ...stageGrammarChapters.value.map((ch) => ({ id: ch.id, label: `${ch.num} ${ch.title.split("、")[0]}`, count: ch.ids.length })),
       ]
     : [],
 );
@@ -375,21 +376,21 @@ const filteredGrammarIds = computed(() => {
   const s = stageRef.value, q = uiState.query;
   let ids = inStage("g", s);
   if (s === 0 && !q) {
-    const ch = grammarChapterFilter.value !== "all" && N5_GRAMMAR_CHAPTERS.find((c) => c.id === grammarChapterFilter.value);
-    return ch ? [...ch.ids] : N5_GRAMMAR_CHAPTERS.flatMap((c) => [...c.ids]);
+    const ch = grammarChapterFilter.value !== "all" && stageGrammarChapters.value.find((c) => c.id === grammarChapterFilter.value);
+    return ch ? [...ch.ids] : stageGrammarChapters.value.flatMap((c) => [...c.ids]);
   }
   return q ? ids.filter((i) => {
-    const e = s === 0 ? getN5GrammarEntry(i) : null;
+    const e = getGrammarEntry(localId("g", i), s);
     return (GRAMMAR[i].join("") + (e ? e.meaning + e.connection.join(" ") : "")).includes(q);
   }) : ids;
 });
 
-const n5GrammarDisplayOrder = new Map(
-  N5_GRAMMAR_CHAPTERS.flatMap((ch) => ch.ids).map((id, idx) => [id, idx + 1]),
+const grammarDisplayOrder = computed(() =>
+  new Map(stageGrammarChapters.value.flatMap((ch) => ch.ids).map((id, idx) => [id, idx + 1])),
 );
 function buildGrammarTile(i) {
-  const entry = stageRef.value === 0 ? getN5GrammarEntry(i) : null;
-  const num = stageRef.value === 0 ? (n5GrammarDisplayOrder.get(i) ?? localId("g", i) + 1) : localId("g", i) + 1;
+  const entry = getGrammarEntry(localId("g", i), stageRef.value);
+  const num = grammarDisplayOrder.value.get(i) ?? localId("g", i) + 1;
   return {
     id: i,
     ariaLabel: levelOf("g", i) + " 语法",
@@ -426,8 +427,8 @@ const grammarChapterSections = computed(() => {
   const rev = db?.grammarReview || {};
   const list =
     grammarChapterFilter.value === "all"
-      ? N5_GRAMMAR_CHAPTERS
-      : N5_GRAMMAR_CHAPTERS.filter((c) => c.id === grammarChapterFilter.value);
+      ? stageGrammarChapters.value
+      : stageGrammarChapters.value.filter((c) => c.id === grammarChapterFilter.value);
   return list
     .map((ch) => {
       const items = ch.ids.filter((id) => visibleIds.has(id)).map(buildGrammarTile);

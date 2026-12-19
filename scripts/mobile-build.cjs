@@ -51,7 +51,6 @@ for (const file of [
   ...coverSheets,
   "assets/illustrations.md",
   "assets/n5-v3-art.md",
-  "assets/n4-v2-art.md",
 ]) {
   const src = path.join(root, file);
   if (!fs.existsSync(src)) continue;
@@ -171,12 +170,6 @@ async function finalize() {
         { length: 27 },
         (_, i) =>
           `#app .album[data-cover="${i}"] { background-image: url("../assets/cover-${i}.jpg"); }`,
-      ).join("\n") +
-      "\n" +
-      Array.from(
-        { length: 27 },
-        (_, i) =>
-          `#app .album[data-cover="s1-${i}"] { background-image: url("../assets/cover-s1-${i}.jpg"); }`,
       ).join("\n");
     fs.writeFileSync(path.join(out, "data/android-art.css"), androidCss);
     html = html.replace(

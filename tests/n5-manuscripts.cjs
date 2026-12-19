@@ -1,5 +1,7 @@
 const assert = require("node:assert/strict");
-const { compile } = require("../scripts/n5-manuscripts.cjs");
+const path = require("node:path");
+const { compileLevel } = require("../scripts/course-compiler.cjs");
+const compile = () => compileLevel({ dir: path.join(__dirname, "../docs/n5/v4") });
 
 assert.equal(typeof compile, "function", "正式课程需要从备课稿生成数据");
 const { themes, lessons, reviews, extra } = compile();

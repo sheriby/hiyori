@@ -15,7 +15,10 @@ const { recordingsForLevel } = require("../scripts/level-recordings.cjs");
 const { emitLevelRuntime } = require("../scripts/level-runtime.cjs");
 const { requiredBundledFiles } = require("../scripts/build-audio.cjs");
 const { lookup } = require("../scripts/voice-data.cjs");
-const n5Recordings = require("../scripts/n5-recordings.cjs").recordings();
+const n5Recordings = recordingsForLevel(
+  compileLevel({ dir: path.join(root, "docs/n5/v4") }),
+  { prefix: "", annotate: createAnnotator({ level: "N5" }).annotate },
+);
 
 const fixtureDir = fs.mkdtempSync(path.join(os.tmpdir(), "hiyori-n4-pack-"));
 

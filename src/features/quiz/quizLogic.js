@@ -1,9 +1,9 @@
 // Quiz Question Generation, Session State, Answer Grading, and Pure Formatters.
 import { Insights } from "../../domain/insights.ts";
 import {
-  getN5GrammarEntry,
-  N5_GRAMMAR_GUIDE,
-} from "../../domain/n5GrammarGuide.ts";
+  getGrammarEntry,
+  getGrammarGuideMap,
+} from "../../domain/grammarGuide/index.ts";
 import {
   aud,
   esc,
@@ -105,7 +105,6 @@ export function scoped(k, i) {
 }
 
 export function explainFocus(i) {
-  if (owners.l[i] === 1) return N4_FOCUS_NOTES[localId("l", i)];
   const [line, token] = FOCUS[i],
     [cueLine, cue, note] = CUES[i];
   if (line === cueLine && (cue.includes(token) || token.includes(cue)))
@@ -203,7 +202,7 @@ export function mkQ(type, i, r = Math.random, katakana = false, lesson = null) {
   }
   if (type === "point") {
     const g = GRAMMAR[i];
-    const entry = i >= 0 && i < 81 ? getN5GrammarEntry(i) : null;
+    const entry = getGrammarEntry(localId("g", i), owners.g[i] ?? 0);
     if (entry?.checks?.length) {
       const check = entry.checks[Math.floor(r() * entry.checks.length)];
       return {
@@ -280,8 +279,8 @@ export function dailyKey(s = stageRef.value) {
   return s ? today() + "-s" + s : today();
 }
 
-function n5CheckQuestion(gi, ci, r = Math.random) {
-  const entry = getN5GrammarEntry(gi);
+function guideCheckQuestion(gi, ci, r = Math.random) {
+  const entry = getGrammarEntry(localId("g", gi), owners.g[gi] ?? 0);
   const check = entry?.checks?.[ci];
   if (!check) return null;
   return {
@@ -314,7 +313,7 @@ export function startQuiz(type, specific) {
     qs = dueGrammar()
       .slice(0, 10)
       .map((g) => {
-        if (g >= 0 && g < 81 && getN5GrammarEntry(g)?.checks?.length) {
+        if (getGrammarEntry(localId("g", g), owners.g[g] ?? 0)?.checks?.length) {
           return mkQ("point", g);
         }
         const c = CLOZE.findIndex((row) => row[2] === g);
@@ -327,12 +326,12 @@ export function startQuiz(type, specific) {
     (specific === "" || specific === undefined) &&
     stageRef.value === 0
   ) {
-    const ids = shuffled(Object.keys(N5_GRAMMAR_GUIDE).map(Number)).slice(0, 5);
+    const ids = shuffled(Object.keys(getGrammarGuideMap(stageRef.value)).map(Number)).slice(0, 5);
     qs = ids
       .map((gi) => {
-        const entry = getN5GrammarEntry(gi);
+        const entry = getGrammarEntry(gi, stageRef.value);
         const ci = Math.floor(Math.random() * entry.checks.length);
-        return n5CheckQuestion(gi, ci);
+        return guideCheckQuestion(gi + (offsets[stageRef.value]?.g || 0), ci);
       })
       .filter(Boolean);
   } else if (type === "unit" && LESSONS[specific]) qs = unitQuiz(+specific);
@@ -403,10 +402,10 @@ export function startQuiz(type, specific) {
       .map((i) => mkQ(type, i));
     if (type === "point" && specific !== "" && qs.length) {
       const gi = qs[0].i;
-      const entry = gi >= 0 && gi < 81 ? getN5GrammarEntry(gi) : null;
+      const entry = getGrammarEntry(localId("g", gi), owners.g[gi] ?? 0);
       if (entry?.checks?.length) {
         qs = entry.checks
-          .map((_, ci) => n5CheckQuestion(gi, ci))
+          .map((_, ci) => guideCheckQuestion(gi, ci))
           .filter(Boolean);
       } else {
         const gap = CLOZE.findIndex(([, , g]) => g === gi);

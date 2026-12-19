@@ -64,14 +64,5 @@ class AndroidArt {
             for (int i = 0; i < 9; i++)
                 write(sheet.getSubimage(i % 3 * size, i / 3 * size, size, size), "cover-" + lesson++);
         }
-        int n4Lesson = 0;
-        for (String name : new String[]{"n4-v2-01-09", "n4-v2-10-18", "n4-v2-19-27"}) {
-            File f = new File("assets/" + name + ".jpg");
-            if (!f.exists()) continue;
-            var sheet = ImageIO.read(f);
-            int size = sheet.getWidth() / 3;
-            for (int i = 0; i < 9; i++)
-                write(sheet.getSubimage(i % 3 * size, i / 3 * size, size, size), "cover-s1-" + n4Lesson++);
-        }
     }
 }

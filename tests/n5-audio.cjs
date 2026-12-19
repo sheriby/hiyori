@@ -1,6 +1,10 @@
 const assert = require("node:assert/strict");
-const { recordings } = require("../scripts/n5-recordings.cjs");
-const { map, clips } = recordings();
+const path = require("node:path");
+const { compileLevel } = require("../scripts/course-compiler.cjs");
+const { createAnnotator } = require("../scripts/ruby-annotator.cjs");
+const { recordingsForLevel } = require("../scripts/level-recordings.cjs");
+const { annotate } = createAnnotator({ level: "N5" });
+const { map, clips } = recordingsForLevel(compileLevel({ dir: path.join(__dirname, "../docs/n5/v4") }), { prefix: "", annotate });
 
 assert.ok(map["s0-0"], "首句必须有对应的新录音");
 assert.equal(map["s0-0"][1], "a");

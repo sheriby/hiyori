@@ -1,4 +1,4 @@
-// Pure domain module for the N5 Independent Vocabulary Book (all 936 words).
+// Pure domain module for the Independent Vocabulary Book.
 // Zero DOM, storage, Vue, or upward layer imports.
 import { classifyN5Word } from "./wordGuide.ts";
 
@@ -55,11 +55,13 @@ function classifyOtherTheme(entry: WordEntry | undefined): string {
   return "expr-gram";
 }
 
-export function buildN5VocabPacks(
-  allN5Ids: readonly number[],
+export function buildVocabPacks(
+  allIds: readonly number[],
   words: Record<number, WordEntry | undefined>,
   coreIdSet: ReadonlySet<number>,
+  stage = 0,
 ): VocabPackSpec[] {
+  if (stage !== 0) return [];
   const coreIds: number[] = [];
   const extraIds: number[] = [];
   const v1Ids: number[] = [];
@@ -76,7 +78,7 @@ export function buildN5VocabPacks(
     "expr-gram": [],
   };
 
-  for (const id of allN5Ids) {
+  for (const id of allIds) {
     if (coreIdSet.has(id)) coreIds.push(id);
     else extraIds.push(id);
 
@@ -190,14 +192,15 @@ export function buildN5VocabPacks(
   ];
 }
 
-export function getN5VocabPack(
+export function getVocabPack(
   packId: string,
-  allN5Ids: readonly number[],
+  allIds: readonly number[],
   words: Record<number, WordEntry | undefined>,
   coreIdSet: ReadonlySet<number>,
+  stage = 0,
 ): VocabPackSpec | null {
   return (
-    buildN5VocabPacks(allN5Ids, words, coreIdSet).find((p) => p.id === packId) ||
+    buildVocabPacks(allIds, words, coreIdSet, stage).find((p) => p.id === packId) ||
     null
   );
 }

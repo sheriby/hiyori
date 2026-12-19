@@ -12,7 +12,7 @@ import {
   VOCAB_BATCH_OPTIONS,
   vocabBatchRef,
 } from "../stores/useAppStore.ts";
-import { buildN5VocabPacks, type VocabPackGroup } from "../domain/vocabBook.ts";
+import { buildVocabPacks, type VocabPackGroup } from "../domain/vocabBook.ts";
 
 const router = useRouter();
 
@@ -29,7 +29,7 @@ const allPacks = computed(() => {
     dueCards().filter((id): id is number => typeof id === "number"),
   );
   const reviewMap = db?.review || {};
-  return buildN5VocabPacks(allIds.value, WORDS, coreSet.value).map((p) => {
+  return buildVocabPacks(allIds.value, WORDS, coreSet.value, 0).map((p) => {
     const total = p.ids.length;
     let learned = 0;
     let due = 0;

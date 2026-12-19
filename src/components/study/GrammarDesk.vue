@@ -2,9 +2,9 @@
 import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
 import AppIcon from "../AppIcon.vue";
-import N5GrammarPointView from "./N5GrammarPointView.vue";
+import GrammarPointView from "./GrammarPointView.vue";
 import PackGrammarSheet from "./PackGrammarSheet.vue";
-import { getN5GrammarEntry } from "../../domain/n5GrammarGuide.ts";
+import { getGrammarEntry } from "../../domain/grammarGuide/index.ts";
 import { goBackOr, resolveBackTarget } from "../../router/navHistory";
 import { esc, mixedText, pad, passageText, plain, wordLabel } from "../../utils/text.js";
 import {
@@ -196,9 +196,9 @@ const legacyData = computed(() => {
 const pointRow = computed(() =>
   props.mode === "point" ? GRAMMAR[props.grammarId] || null : null,
 );
-const n5PointEntry = computed(() =>
-  props.mode === "point" && props.grammarId >= 0 && props.grammarId < 81
-    ? getN5GrammarEntry(props.grammarId)
+const pointGuideEntry = computed(() =>
+  props.mode === "point" && props.grammarId >= 0
+    ? getGrammarEntry(localId("g", props.grammarId), owners.g[props.grammarId] ?? 0)
     : null,
 );
 
@@ -537,9 +537,10 @@ function audioAttrs(clipId, label = "播放发音") {
   </div>
 
   <!-- Mode 4: Standalone grammar point (#point/:g) -->
-  <N5GrammarPointView
-    v-else-if="mode === 'point' && n5PointEntry"
+  <GrammarPointView
+    v-else-if="mode === 'point' && pointGuideEntry"
     :grammar-id="grammarId"
+    :stage="owners.g[grammarId] ?? 0"
   />
   <div v-else-if="mode === 'point' && pointRow" class="narrow" data-vue-managed="1">
     <a

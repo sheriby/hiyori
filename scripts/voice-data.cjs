@@ -61,7 +61,7 @@ function courseClips() {
       "advanced",
       "context",
     ],
-    "({N5_WORDS,N5_GRAMMAR,N4_WORDS,N4_GRAMMAR,N4_LESSONS,N3_WORDS,N3_GRAMMAR,N3_LESSONS,N2_WORDS,N2_GRAMMAR,N2_LESSONS,KANA_GROUPS,ADDITIONS,N5_DAILY})",
+    "({N5_WORDS,N5_GRAMMAR,N4_WORDS,N4_GRAMMAR,N3_WORDS,N3_GRAMMAR,N2_WORDS,N2_GRAMMAR,KANA_GROUPS,ADDITIONS,N5_DAILY})",
   );
   const result = new Map();
   function sentence(key, jp) {
@@ -92,9 +92,6 @@ function courseClips() {
     });
     course[level + "_GRAMMAR"].forEach((row, i) =>
       sentence("g" + (offset + i), row[3]),
-    );
-    if (level !== "N5") course[level + "_LESSONS"].forEach((row, i) =>
-      row[3].forEach(([jp], j) => sentence("l" + (offset + i) + "-" + j, jp)),
     );
   }
   course.ADDITIONS.forEach(([level, word, kana], i) => {
@@ -141,7 +138,7 @@ function courseClips() {
   }
   course.N5_DAILY.forEach(([jp], i) => sentence("d" + i, jp));
   for (let ch = 1; ch <= 7; ch++) {
-    const mod = require(`../src/domain/n5Grammar/ch${ch}.ts`);
+    const mod = require(`../src/domain/levels/n5/grammar/ch${ch}.ts`);
     const entries = mod[`CH${ch}_ENTRIES`] || [];
     for (const entry of entries) {
       entry.examples.forEach((ex, j) => {

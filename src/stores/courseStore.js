@@ -437,15 +437,9 @@ export const kana = (typeof KANA_GROUPS !== "undefined" ? KANA_GROUPS : []).map(
 
 export const lessonWords = [
   ...N5_LESSONS.map((_, i) => courseWords(i)),
-  ...(packMounted.has(1)
-    ? inStage("l", 1).map((i) => courseWords(i))
-    : (typeof n4LessonMeta !== "undefined" ? n4LessonMeta : []).map(([, ids]) => ids.map((id) => id + offsets[1].w))),
-  ...(packMounted.has(2)
-    ? inStage("l", 2).map((i) => courseWords(i))
-    : (typeof LINKED !== "undefined" ? LINKED.slice(0, 18) : []).map((ids) => ids.map((i) => (i >= 4741 ? extraIds[i - 4741] : i)))),
-  ...(packMounted.has(3)
-    ? inStage("l", 3).map((i) => courseWords(i))
-    : (typeof LINKED !== "undefined" ? LINKED.slice(18) : []).map((ids) => ids.map((i) => (i >= 4741 ? extraIds[i - 4741] : i)))),
+  ...(packMounted.has(1) ? inStage("l", 1).map((i) => courseWords(i)) : []),
+  ...(packMounted.has(2) ? inStage("l", 2).map((i) => courseWords(i)) : []),
+  ...(packMounted.has(3) ? inStage("l", 3).map((i) => courseWords(i)) : []),
 ];
 export const firstWords = [...new Set(lessonWords.flat())];
 
@@ -456,9 +450,6 @@ export function coverStyle(id, covers = (typeof HIYORI_META !== "undefined" ? HI
   if (typeof ANDROID_ART !== "undefined" && ANDROID_ART && id >= 0 && id < 27) {
     if (sheet.startsWith("n5-v3-")) {
       return `background-image:url(assets/cover-${id}.jpg);background-size:cover;background-position:center`;
-    }
-    if (sheet.startsWith("n4-v2-")) {
-      return `background-image:url(assets/cover-s1-${id}.jpg);background-size:cover;background-position:center`;
     }
   }
   const cell = id % 9;

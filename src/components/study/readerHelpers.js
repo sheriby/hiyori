@@ -379,10 +379,7 @@ export function buildGlossaryCueHtml(mode, lessonId) {
 
 export function buildLessonSourceLinksHtml(lessonId) {
   if (!(owners.l[lessonId] < 2)) return "";
-  const ref =
-    owners.l[lessonId] === 1 && typeof n4LessonMeta !== "undefined"
-      ? (n4LessonMeta[localId("l", lessonId)]?.[0] ?? lessonId + 1)
-      : lessonId + 1;
+  const ref = lessonId + 1;
   const unit = pad(ref % 100);
   const volume = Math.floor(ref / 100);
   const series = ["starter", "elementary01", "elementary02"][volume];

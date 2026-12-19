@@ -16,7 +16,7 @@ const code = [
   .join("\n");
 const data = vm.runInNewContext(
   code +
-    "\n({N5_WORDS,N5_GRAMMAR,N5_LESSONS,N5_CLOZE,N5_DAILY,KANA_GROUPS,N4_WORDS,N4_GRAMMAR,N4_LESSONS,N4_CLOZE,N4_META,N4_CUES,N4_LISTEN,N5_LISTEN,N5_CUES,N3_WORDS,N3_GRAMMAR,N3_LESSONS,N3_CLOZE,N3_LISTEN,N3_CUES,N2_WORDS,N2_GRAMMAR,N2_LESSONS,N2_CLOZE,N2_LISTEN,N2_CUES,FOCUS,ADDITIONS,PAIRS,LINKED,RECALL,N4_FOCUS_NOTES})",
+    "\n({N5_WORDS,N5_GRAMMAR,N5_LESSONS,N5_CLOZE,N5_DAILY,KANA_GROUPS,N4_WORDS,N4_GRAMMAR,N5_LISTEN,N5_CUES,N3_WORDS,N3_GRAMMAR,N2_WORDS,N2_GRAMMAR,FOCUS,ADDITIONS,PAIRS,LINKED,RECALL})",
 );
 const clips = new Set(["sample"]);
 const dictionary = new Set();
@@ -46,12 +46,9 @@ for (const [level, nWords, nGrammar, base] of [
   ["N2", 1778, 123, 5000],
 ]) {
   const words = data[level + "_WORDS"],
-    grammar = data[level + "_GRAMMAR"],
-    lessons = data[level + "_LESSONS"],
-    gaps = data[level + "_CLOZE"];
+    grammar = data[level + "_GRAMMAR"];
   assert.equal(words.length, nWords);
   assert.equal(grammar.length, nGrammar);
-  assert.equal(lessons.length, level==="N5"?24:18);
   words.forEach((w, i) => {
     fields(w, 3);
     const required = base < 2000 || linkedWords.has(first + i);
@@ -60,86 +57,57 @@ for (const [level, nWords, nGrammar, base] of [
   grammar.forEach((g, i) => {
     fields(g, 4);
     plain(g[3]);
-    if(base || i<81) clips.add("g" + (base + i));
+    if (base || i < 81) clips.add("g" + (base + i));
   });
-  gaps.forEach(([stem, opts, gi]) => {
-    assert.ok(stem && grammar[gi]);
-    options(opts);
-  });
-  if (level !== "N5") {
-    assert.equal(new Set(gaps.map((row) => row[2])).size, nGrammar);
-    assert.equal(gaps.length, nGrammar);
-  }
-  lessons.forEach(([cn, jp, gi, lines, question, choices, why], i) => {
-    fields([cn, jp, question, why], 4);
-    assert.ok(grammar[gi]);
-    assert.ok(choices.length>=3 && choices.length===new Set(choices).size);
-    lines.forEach((line, j) => {
-      fields(line, 2);
-      plain(line[0]);
-      if (base) clips.add("l" + (base + i) + "-" + j);
-    });
-    if (level === "N4") {
-      const [ref, ids] = data.N4_META[i];
-      assert.ok(
-        [1, 2].includes(Math.floor(ref / 100)) &&
-          ref % 100 > 0 &&
-          ref % 100 <= 18,
-      );
-      assert.ok(ids.length >= 3 && ids.every((id) => words[id]));
-      assert.equal(gaps[i][2], gi);
-    }
-    if (base) {
-      const [j, token, distractors] = data.FOCUS[offset + i];
-      assert.ok(
-        plain(lines[j][0]).includes(token),
-        level + " / " + i + " / " + token,
-      );
-      options([token, ...distractors]);
-      const pair = data.PAIRS[offset + i];
-      if (offset < 42) assert.ok(pair[4].every((g) => grammar[g]));
-      else assert.ok(data.LINKED[offset + i - 42].length >= 3);
-      const [q, opts, explanation] = data[level + "_LISTEN"][i];
-      fields([q, explanation], 2);
+  if (level === "N5") {
+    const lessons = data.N5_LESSONS,
+      gaps = data.N5_CLOZE;
+    assert.equal(lessons.length, 24);
+    gaps.forEach(([stem, opts, gi]) => {
+      assert.ok(stem && grammar[gi]);
       options(opts);
-      assert.notEqual(q, question);
-      const [line, cue, note] = data[level + "_CUES"][i];
-      assert.ok(note && plain(lines[line][0]).includes(cue), cue);
-    }
-  });
-  offset += lessons.length;
+    });
+    lessons.forEach(([cn, jp, gi, lines, question, choices, why]) => {
+      fields([cn, jp, question, why], 4);
+      assert.ok(grammar[gi]);
+      assert.ok(choices.length >= 3 && choices.length === new Set(choices).size);
+      lines.forEach((line) => {
+        fields(line, 2);
+        plain(line[0]);
+      });
+    });
+    offset += lessons.length;
+    console.log(
+      level,
+      words.length,
+      "words,",
+      grammar.length,
+      "grammar points,",
+      lessons.length,
+      "lessons,",
+      gaps.length,
+      "cloze exercises",
+    );
+  } else {
+    console.log(
+      level,
+      words.length,
+      "words,",
+      grammar.length,
+      "grammar points (OpenJLPT baseline)",
+    );
+  }
   first += words.length;
-  console.log(
-    level,
-    words.length,
-    "words,",
-    grammar.length,
-    "grammar points,",
-    lessons.length,
-    "lessons,",
-    gaps.length,
-    "cloze exercises",
-  );
 }
 data.N5_DAILY.forEach((_, i) => clips.add("d" + i));
 data.KANA_GROUPS.forEach(([, , rom], i) =>
   rom.split(" ").forEach((_, j) => clips.add("k" + i + "-" + j)),
 );
-assert.equal(offset, 78);
-assert.equal(data.FOCUS.length, offset);
-assert.equal(data.PAIRS.length, 42);
-assert.equal(data.RECALL.length, offset);
-fields(data.N4_FOCUS_NOTES, data.N4_LESSONS.length);
-const course = ["N5", "N4", "N3", "N2"].flatMap((s) => data[s + "_LESSONS"]);
-for (let i = 24; i < offset; i++) {
-  const [from, note, line = data.FOCUS[from][0]] = data.RECALL[i];
-  assert.ok(from < i && course[from][3][line] && note);
-  assert.ok(from < 24 || Math.floor((from-24)/18)<Math.floor((i-24)/18));
-}
+assert.equal(offset, 24);
 data.ADDITIONS.forEach(([level, ...fieldsForWord], i) => {
   if (level < 0) return;
   fields(fieldsForWord, 3);
-  if(level===0)return;
+  if (level === 0) return;
   assert.ok(linkedWords.has(first + i));
   clips.add("w" + (8000 + i));
 });
@@ -191,8 +159,9 @@ const inventory = vm.runInNewContext(
 );
 const allW = new Set(),
   allG = new Set();
-assert.equal(inventory.PLAN.length, inventory.LESSONS.length);
-inventory.PLAN.forEach((rows, i) => {
+assert.ok(inventory.PLAN.length >= inventory.LESSONS.length);
+assert.equal(inventory.LESSONS.length, 24);
+inventory.PLAN.slice(0, inventory.LESSONS.length).forEach((rows, i) => {
   const stage = inventory.owners.l[i];
   assert.equal(rows.length, [4, 4, 6, 7][stage]);
   if (stage) assert.ok(rows.some(([, gs]) => gs.includes(inventory.LESSONS[i][2])));
@@ -213,8 +182,8 @@ inventory.PLAN.forEach((rows, i) => {
 const contextual = vm.runInNewContext(code+"\nN5_CONTEXTUAL");
 assert.ok(contextual.length > 0);
 for(const w of contextual) assert.ok(!allW.has(w)&&inventory.WORDS[w]);
-assert.equal(allW.size + contextual.length, inventory.WORDS.length);
-assert.equal(allG.size, inventory.GRAMMAR.length);
+assert.equal(allW.size + contextual.length, inventory.owners.w.filter(s => s === 0).length);
+assert.equal(allG.size, inventory.owners.g.filter(s => s === 0).length);
 console.log(
   inventory.PLAN.flat().length,
   "groups cover",

@@ -62,8 +62,8 @@ export function courseExamples(x, w = courseId(x)) {
     for (const [j, [jp, zh, hits]] of story.lines.entries()) {
       if (
         (w >= 0 && hits?.[w]) ||
-        N5_INDEX.lines[s][j].some((idx) => {
-          const [, b, p] = N5_INDEX.tokens[idx];
+        TOKEN_INDEX.lines[s][j].some((idx) => {
+          const [, b, p] = TOKEN_INDEX.tokens[idx];
           return (
             forms.has(b) &&
             (!["助词", "助动"].includes(p) ||

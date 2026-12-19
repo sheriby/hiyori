@@ -227,12 +227,9 @@ const allowedIndexDataScripts = new Set([
   "context",
   "plan",
   "n5",
-  "n4-pack",
-  "n3-pack",
-  "n2-pack",
   "passages",
   "voices",
-  "n5-tokens",
+  "tokens",
 ]);
 const indexDataScriptRefs = [...indexHtml.matchAll(/<script\b[^>]*\bsrc="data\/([^"]+)"[^>]*>/g)].map((m) => m[1]);
 assert.ok(

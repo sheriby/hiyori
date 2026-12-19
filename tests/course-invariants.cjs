@@ -99,12 +99,9 @@ function checkCleanText(level, where, text) {
     "context",
     "plan",
     "n5",
-    "n4-pack",
-    "n3-pack",
-    "n2-pack",
     "passages",
     "voices",
-    "n5-tokens",
+    "tokens",
   ]) {
     const p = path.join(root, "data", name + ".js");
     assert.ok(fs.existsSync(p), `Missing runtime file: data/${name}.js`);
@@ -113,13 +110,8 @@ function checkCleanText(level, where, text) {
 
   const studyFlow = await import(pathToFileURL(path.join(root, "src/services/studyFlow.js")).href);
 
-  // 2. Verify packQuestions invariants across ALL 84 lessons (N5:24, N4:24, N3:18, N2:18)
-  const ranges = [
-    ["N5", 0, 24],
-    ["N4", 24, 24],
-    ["N3", 48, 18],
-    ["N2", 66, 18],
-  ];
+  // 2. Verify packQuestions invariants across all active N5 lessons
+  const ranges = [["N5", 0, 24]];
   let totalQuestions = 0;
   let totalExams = 0;
   let totalReviews = 0;
@@ -169,12 +161,9 @@ function checkCleanText(level, where, text) {
     }
   }
 
-  // 3. Scan compiled text hygiene across ALL 4 levels
+  // 3. Scan compiled text hygiene across active packs
   const packs = [
     ["N5", { stories: globalThis.STORIES, papers: globalThis.N5_PAPERS, reviews: globalThis.N5_REVIEWS }],
-    ["N4", globalThis.COURSE_PACKS[1]],
-    ["N3", globalThis.COURSE_PACKS[2]],
-    ["N2", globalThis.COURSE_PACKS[3]],
   ];
   for (const [level, pack] of packs) {
     assert.ok(pack, `Missing pack for ${level}`);

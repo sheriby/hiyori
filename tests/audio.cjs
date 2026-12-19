@@ -17,7 +17,8 @@ assert.equal(new Set(clips).size, clips.length);
 const additionsLen = vm.runInNewContext(
   fs.readFileSync(path.join(__dirname, "../data/context.js"), "utf8") + "\nADDITIONS.length",
 );
-const { extra } = require("../scripts/n5-manuscripts.cjs").compile();
+const { compileLevel } = require("../scripts/course-compiler.cjs");
+const { extra } = compileLevel({ dir: path.join(__dirname, "../docs/n5/v4") });
 for (const { id, jp, kana } of extra) {
   const slot = 8000 + additionsLen + Number(id.slice(1)) - 1;
   assert.deepEqual(lookup("w" + slot), [jp, kana], `X slot mismatch for ${id} (${jp})`);
@@ -25,7 +26,10 @@ for (const { id, jp, kana } of extra) {
 
 // Sentence synthesis regression: {何|なん} must not be stripped back to ambiguous kanji 何,
 // and the second tuple item must provide the full kana reading for Open JTalk verification.
-const { map: recMap } = require("../scripts/n5-recordings.cjs").recordings();
+const { createAnnotator } = require("../scripts/ruby-annotator.cjs");
+const { recordingsForLevel } = require("../scripts/level-recordings.cjs");
+const { annotate } = createAnnotator({ level: "N5" });
+const { map: recMap } = recordingsForLevel(compileLevel({ dir: path.join(__dirname, "../docs/n5/v4") }), { prefix: "", annotate });
 const naniClip = Object.values(recMap).map((v) => v[0]).find((k) => lookup(k)?.[0]?.includes("なんですか？"));
 const naniPair = lookup(naniClip);
 assert.ok(naniPair && naniPair[0].includes("なんですか？"), `Expected なんですか？ in spoken text, got: ${naniPair?.[0]}`);

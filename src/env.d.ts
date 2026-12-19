@@ -75,7 +75,7 @@ declare const VOICE_STYLES: VoiceStyleItem[];
 declare const MAIN_SCENES: any;
 declare const N5_AUDIO: any;
 declare const N5_LESSONS: any;
-declare const N5_INDEX: any;
+declare const TOKEN_INDEX: any;
 declare const N5_SPOKEN: any;
 declare const N5_GLOSS: any;
 declare const N5_THEMES: any;

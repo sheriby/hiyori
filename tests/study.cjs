@@ -6,14 +6,14 @@ const { Hiyori } = require("../src/domain/study.ts");
 const { Review } = require("../src/domain/review.ts");
 const { Drills } = require("../src/domain/drills.ts");
 const { Romaji } = require("../src/domain/romaji.ts");
-const { STORIES, N5_INDEX } = vm.runInNewContext(
-  ["words", "grammar", "plan", "context", "n5", "n5-tokens"]
+const { STORIES, TOKEN_INDEX } = vm.runInNewContext(
+  ["words", "grammar", "plan", "context", "n5", "tokens"]
     .map((name) => fs.readFileSync("data/" + name + ".js", "utf8"))
-    .join("\n") + "\n;({STORIES,N5_INDEX})",
+    .join("\n") + "\n;({STORIES,TOKEN_INDEX})",
 );
 for (const [s, story] of STORIES.entries())
   for (const [j, [jp]] of story.lines.entries()) {
-    const tokens = N5_INDEX.lines[s][j].map((x) => N5_INDEX.tokens[x]);
+    const tokens = TOKEN_INDEX.lines[s][j].map((x) => TOKEN_INDEX.tokens[x]);
     assert.equal(
       tokens.map((t) => t[0]).join(""),
       jp.replace(/\{([^|]+)\|[^}]+\}/g, "$1").replaceAll(" ", ""),
@@ -82,7 +82,7 @@ for (let i = 0; i < 24; i++) {
     );
   }
 }
-const tokenize = Hiyori.createTokenizer(N5_INDEX, () => false);
+const tokenize = Hiyori.createTokenizer(TOKEN_INDEX, () => false);
 for (const [jp, word, query] of [
   ["あたたかくなりましたね。", "あたたかく", "あたたかい"],
   ["ありがとうございます", "ありがとうございます", "ありがとうございます"],
@@ -138,13 +138,13 @@ console.log("Romaji conversion and kana grading OK");
 
 // Exact lines never need the fallback phrase index.
 let walks = 0;
-const counted = new Proxy(N5_INDEX.tokens, {
+const counted = new Proxy(TOKEN_INDEX.tokens, {
   get(rows, key) {
     if (key === Symbol.iterator) walks++;
     return rows[key];
   },
 });
-const lazy = Hiyori.createTokenizer({ ...N5_INDEX, tokens: counted }, () => false);
+const lazy = Hiyori.createTokenizer({ ...TOKEN_INDEX, tokens: counted }, () => false);
 lazy("おはようございます。");
 assert.equal(walks, 0);
 lazy("これは未登録の文章ですね。");
@@ -155,35 +155,6 @@ assert.equal(walks, 1);
 for (const tok of tokenize("すみません、未登録のテスト文でした。")) {
   assert.equal(typeof tok.p, "string", `Fallback token ${tok.t} must have string POS`);
 }
-
-// All N4 v2 lines must be indexed with full morphology (no Intl.Segmenter shredding).
-const { COURSE_PACKS } = vm.runInNewContext(
-  ["words", "grammar", "plan", "context", "n5", "n4-pack"]
-    .map((name) => fs.readFileSync("data/" + name + ".js", "utf8"))
-    .join("\n") + "\n;({COURSE_PACKS})",
-);
-const n4Stories = COURSE_PACKS[1].stories;
-assert.ok(N5_INDEX.lines.length >= STORIES.length + n4Stories.length, "N4 stories missing from N5_INDEX.lines");
-for (const [offset, story] of n4Stories.entries()) {
-  const s = STORIES.length + offset;
-  for (const [j, [jp]] of story.lines.entries()) {
-    const tokens = N5_INDEX.lines[s][j].map((x) => N5_INDEX.tokens[x]);
-    assert.equal(
-      tokens.map((t) => t[0]).join(""),
-      jp.replace(/\{([^|]+)\|[^}]+\}/g, "$1").replaceAll(" ", ""),
-    );
-    for (const [t, b, p] of tokens) {
-      assert.equal(typeof t, "string");
-      assert.equal(typeof b, "string");
-      assert.equal(typeof p, "string");
-    }
-    tokens.forEach((_, k) => Hiyori.explain(tokens, k));
-  }
-}
-const mioriLine = tokenize("あっ、す、すみませんっ！しゃべりすぎました！");
-assert.ok(mioriLine.every((tok) => typeof tok.p === "string" && tok.p.length > 0));
-assert.ok(mioriLine.some((tok) => tok.t === "しゃべり" && tok.b === "しゃべる"), "しゃべり must not be split into しゃ + べり");
-console.log("All N4 v2 lines indexed");
 
 // Bunsetsu phrase chunking for interlinear sentence breakdown
 const chunkText = (jp) => [...Hiyori.chunkTokens(tokenize(jp)).map((c) => c.text)];
@@ -219,7 +190,7 @@ assert.deepEqual(
     "覚えてる？",
   ],
 );
-for (const story of [...STORIES, ...n4Stories]) {
+for (const story of STORIES) {
   for (const [jp] of story.lines) {
     const plain = jp.replace(/\{([^|]+)\|[^}]+\}/g, "$1").replaceAll(" ", "");
     const chunks = Hiyori.chunkTokens(tokenize(plain));
@@ -237,12 +208,7 @@ const guestChunks = Hiyori.chunkTokens([
 assert.equal(guestChunks[0].label, "定语");
 assert.equal(guestChunks[1].label, "也");
 const { validateDir } = require("../scripts/validate-breakdowns.cjs");
-for (const [dir, expectedLessons] of [
-  ["docs/n5/v4", 24],
-  ["docs/n4/v2", 24],
-  ["docs/n3/v1", 18],
-  ["docs/n2/v1", 18],
-]) {
+for (const [dir, expectedLessons] of [["docs/n5/v4", 24]]) {
   assert.ok(fs.existsSync(path.join(dir, "breakdowns")), `${dir} missing breakdowns directory`);
   const res = validateDir(dir, null, true);
   assert.equal(res.errors.length, 0, `${dir} authored breakdowns errors: ${res.errors.slice(0, 3).join("; ")}`);
@@ -259,20 +225,4 @@ for (let s = 0; s < 24 * 6; s++) {
   n5DialogueCount++;
 }
 assert.equal(n5DialogueCount, 96, "Expected 96 N5 dialogue scenes with compiled chunks");
-for (const [packFile, stageIdx, label] of [
-  ["data/n3-pack.js", 2, "N3 v1"],
-  ["data/n2-pack.js", 3, "N2 v1"],
-]) {
-  const packStories = vm.runInNewContext(
-    fs.readFileSync(packFile, "utf8") + `\nCOURSE_PACKS[${stageIdx}].stories`,
-  );
-  for (const story of packStories) {
-    for (const [jp] of story.lines) {
-      const plain = jp.replace(/\{([^|]+)\|[^}]+\}/g, "$1").replaceAll(" ", "");
-      const tokens = tokenize(plain);
-      assert.equal(tokens.map((t) => t.t).join(""), plain, `${label} line missing from token index: ${plain}`);
-    }
-  }
-  console.log(`All ${label} lines indexed`);
-}
 console.log("Bunsetsu phrase chunking and authored breakdowns OK");

@@ -51,7 +51,7 @@ module.exports = async function sectionFlow(browser, mobile) {
     ["lesson/2/4", "[data-reading-source]"],
     ["listen/3/1", ".ear"],
     ["flash/lesson/4", ".word-card"],
-    ["lesson/24", ".dialogline"],
+    ["lesson/10/0", ".scene-lines"],
     ["home", ".hero .primary"],
   ]) {
     await page.goto(url + "#" + hash);
@@ -79,7 +79,7 @@ module.exports = async function sectionFlow(browser, mobile) {
   });
   await page.waitForSelector(".word-card");
   assert.deepEqual(await page.evaluate(() => passed(0)), [0]);
-  for (const i of [1, 24, 48, 66]) {
+  for (const i of [1, 10, 18]) {
     await page.goto(url + "#flash/lesson/" + i);
     await page.waitForSelector(".word-card");
     await page.evaluate(i => {

@@ -114,8 +114,6 @@ const origin = process.env.HIYORI_URL || "http://127.0.0.1:5286/";
       lessons: [],
       practice: [],
       "lesson/18": [],
-      "lesson/36": [],
-      "lesson/54": [],
       "dictionary/食べる": [],
     })) {
       await go(routeName);
