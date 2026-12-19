@@ -257,7 +257,7 @@ export function voiceSource(clip: string, actor: number): string {
   );
 }
 
-// Detect whether a clip belongs to a preview stage without bundled VOICEVOX audio
+// Detect whether a clip belongs to a preview stage without bundled Style-Bert-VITS2 audio
 export function isPreviewClip(clip: string): boolean {
   if (!clip) return false;
   if (clip === "demo" || clip.startsWith("k") || clip.startsWith("x")) {

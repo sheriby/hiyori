@@ -1,5 +1,6 @@
 """Rebuild the offline reading index with fugashi and ipadic. Run at the project root."""
 import json
+import os
 import re
 import subprocess
 import fugashi
@@ -8,7 +9,19 @@ try:
     import ipadic
     mecab_args = ipadic.MECAB_ARGS
 except ImportError:
-    dic_dir = Path(__file__).resolve().parents[1] / ".voicevox/open_jtalk_dic_utf_8-1.11"
+    dic_env = os.environ.get("OPEN_JTALK_DIC")
+    if dic_env:
+        dic_dir = Path(dic_env)
+    else:
+        try:
+            import pyopenjtalk
+            raw_dic = pyopenjtalk.OPEN_JTALK_DICT_DIR
+            dic_dir = Path(raw_dic.decode() if isinstance(raw_dic, bytes) else raw_dic)
+        except ImportError:
+            dic_dir = (
+                Path(__file__).resolve().parents[2]
+                / "sbv2-sabbat/.venv/lib/python3.11/site-packages/pyopenjtalk/open_jtalk_dic_utf_8-1.11"
+            )
     mecab_args = f'-d "{dic_dir}" -r /dev/null'
 
 tagger = fugashi.GenericTagger(mecab_args)

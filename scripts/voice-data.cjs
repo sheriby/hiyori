@@ -13,11 +13,12 @@ function load(files, expression) {
 const styles = new Map(
   load(["voices"], "VOICE_STYLES").map((v) => [String(v.id), v.pack]),
 );
-styles.set("14",1);
-styles.set("11",4);
-styles.set("13",15);
-styles.set("20",15);
-styles.set("46",15);
+styles.set("0", 0);
+styles.set("14", 1);
+styles.set("11", 4);
+styles.set("13", 15);
+styles.set("20", 15);
+styles.set("46", 15);
 let clips;
 const revised = new Set();
 // Japanese textbook questions often use 。. Only mark direct questions
@@ -139,6 +140,20 @@ function courseClips() {
     }
   }
   course.N5_DAILY.forEach(([jp], i) => sentence("d" + i, jp));
+  for (let ch = 1; ch <= 7; ch++) {
+    const mod = require(`../src/domain/n5Grammar/ch${ch}.ts`);
+    const entries = mod[`CH${ch}_ENTRIES`] || [];
+    for (const entry of entries) {
+      entry.examples.forEach((ex, j) => {
+        annotatedSentence(`g${entry.id}-${j}`, ex.jp);
+      });
+      if (entry.contrast?.pair?.length) {
+        entry.contrast.pair.forEach((line, j) => {
+          annotatedSentence(`g${entry.id}-${4 + j}`, line);
+        });
+      }
+    }
+  }
   return result;
 }
 module.exports = {

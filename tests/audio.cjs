@@ -33,7 +33,7 @@ assert.ok(!/[一-龯々]/.test(naniPair[1]), `Expected pure-kana verification re
 
 const { speechBytes } = require("../scripts/audio-bytes.cjs");
 for (const file of clips) {
-  const match = /^assets\/voices\/(\d+)\/(demo|[wdg]\d+|[lkps]\d+-\d+)\.mp3$/.exec(file);
+  const match = /^assets\/voices\/(\d+)\/(demo|[wdg]\d+|[lkpsg]\d+-\d+)\.mp3$/.exec(file);
   assert.ok(match && styles.has(match[1]) && lookup(match[2]), file);
   assert.ok(fs.existsSync(file), "Missing " + file);
   const audio = speechBytes(fs.readFileSync(file));

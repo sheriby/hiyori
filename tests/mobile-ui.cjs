@@ -52,15 +52,26 @@ const { lookup } = require("../scripts/voice-data.cjs");
     for (const clips of files)
       for (const file of clips)
         assert.ok(lookup(file.split("/").pop().slice(0, -4)), file);
-    const n5 = await page.evaluate((lessons) => {
+    const grammarIds = [];
+    for (let ch = 1; ch <= 7; ch++) {
+      const mod = require(`../src/domain/n5Grammar/ch${ch}.ts`);
+      for (const entry of mod[`CH${ch}_ENTRIES`] || []) {
+        entry.examples.forEach((_, j) => grammarIds.push(`g${entry.id}-${j}`));
+        (entry.contrast?.pair || []).forEach((_, j) =>
+          grammarIds.push(`g${entry.id}-${4 + j}`),
+        );
+      }
+    }
+    const n5 = await page.evaluate(([lessons, gIds]) => {
       const paths = [
         ...lessons.flat(),
         ...kana.flat().map(k => voiceSource(k.id, voices.reader).split("?")[0]),
         ...N5_DAILY.map((_, i) => voiceSource("d" + i, voices.reader).split("?")[0]),
+        ...gIds.map(id => voiceSource(id, voices.reader).split("?")[0]),
         ...VOICE_STYLES.map(({id}) => voiceSource("demo", id).split("?")[0]),
       ];
       return [...new Set(paths)].sort();
-    }, files.slice(0, 24));
+    }, [files.slice(0, 24), grammarIds]);
     assert.deepEqual(n5, require("../assets/n5-audio.json"));
     const missing = await page.evaluate(
       paths => paths.filter(p => !mobileAudio.source(p)), n5,

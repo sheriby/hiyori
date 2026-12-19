@@ -102,7 +102,7 @@ fs.copyFileSync(
   path.join(out, "sql-js-license.txt"),
 );
 
-// 4. Bundle only released stages' offline VOICEVOX audio clips
+// 4. Bundle only released stages' offline Style-Bert-VITS2 audio clips
 const { speechBytes } = require("./audio-bytes.cjs");
 const { copyAndroidAudio } = require("./android-audio.cjs");
 const releasedStages = meta.releasedStages || ["N5"];

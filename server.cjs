@@ -1,6 +1,5 @@
 const { speechBytes } = require("./scripts/audio-bytes.cjs");
-const prepareWord = require("./scripts/word-voice.cjs");
-const { styles, cacheClip } = require("./scripts/voice-data.cjs");
+const { styles } = require("./scripts/voice-data.cjs");
 const { createLanSync, readJsonBody } = require("./scripts/lan-sync.cjs");
 const meta = require("./data/course-meta.js");
 const http = require("node:http");
@@ -113,7 +112,7 @@ http
       !/^(assets|data)\/[\w.-]+$/.test(name) &&
       !(
         styles.has(name.split("/")[2]) &&
-        /^assets\/voices\/\d{1,3}\/(?:demo|sample|[wdgx]\d+|[lkps]\d+-\d+)\.mp3$/.test(
+        /^assets\/voices\/\d{1,3}\/(?:demo|sample|[wdgx]\d+|[lkpsg]\d+-\d+)\.mp3$/.test(
           name,
         )
       )
@@ -130,15 +129,6 @@ http
       const sbvOverride = path.join(__dirname, ".sbv2/cache", actor, clip + ".mp3");
       if (fs.existsSync(sbvOverride)) {
         file = sbvOverride;
-      } else {
-        const target = cacheClip(clip);
-        const dir = path.join(__dirname, ".voicevox/cache", actor);
-        const cached = path.join(dir, target + ".mp3");
-        if (!fs.existsSync(file) || (target.endsWith("_rise1") && !bundled.has(name))) {
-          if (!fs.existsSync(cached)) await prepareWord(name);
-          if (fs.existsSync(cached)) file = cached;
-          else if (!fs.existsSync(file)) file = path.join(dir, clip + ".mp3");
-        }
       }
     }
     function send(err, data) {

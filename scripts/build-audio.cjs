@@ -1,19 +1,33 @@
-// Generic incremental VOICEVOX synthesizer and audio manifest builder for any authored level.
-// Run: node scripts/build-audio.cjs --dir docs/n5/v3 [--force-words=w573,w576]
+// Generic incremental Style-Bert-VITS2 (SBV2) synthesizer and audio manifest builder for any authored level.
+// Run: node scripts/build-audio.cjs --dir docs/n5/v4 [--force-words=w573,w576]
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 const vm = require("node:vm");
 const { spawn } = require("node:child_process");
 const meta = require("../data/course-meta.js");
-const { lookup, styles, cacheClip, annotatedPair } = require("./voice-data.cjs");
+const { lookup, styles, annotatedPair } = require("./voice-data.cjs");
 const { compileLevel, loadManifest } = require("./course-compiler.cjs");
 const { createAnnotator } = require("./ruby-annotator.cjs");
 const { recordingsForLevel } = require("./level-recordings.cjs");
 const { speechBytes } = require("./audio-bytes.cjs");
 
 const root = path.resolve(__dirname, "..");
-const python = path.join(root, ".voicevox/bin/python");
-const workerScript = path.join(root, "scripts/word-voice.py");
+const sbv2Python =
+  process.env.SBV2_PYTHON ||
+  path.resolve(root, "../sbv2-sabbat/.venv/bin/python");
+const sbv2Script = path.join(root, ".sbv2/synth_course.py");
+const sbv2Cache = path.join(root, ".sbv2/cache");
+
+function stripRuby(s) {
+  return String(s || "").replace(/\{([^|{}]+)\|([^|{}]+)\}/g, "$1");
+}
+
+function activeDemoActors() {
+  const code = fs.readFileSync(path.join(root, "data/voices.js"), "utf8");
+  const list = vm.runInNewContext(code + "\nVOICE_STYLES");
+  return new Set(list.map((v) => String(v.id)));
+}
 
 function parseArgs(argv) {
   let dir = "docs/n5/v4";
@@ -37,15 +51,40 @@ function requiredBundledFiles(dir) {
   const levelKey = manifest.level.toLowerCase();
   const audioManifestPath = path.join(root, `assets/${levelKey}-audio.json`);
   const files = new Set();
+  const localClips = new Map();
+  const clipMeta = new Map();
+  const reader = meta.voiceDefaults.reader;
 
-  if (manifest.stage === 0 && fs.existsSync(audioManifestPath)) {
-    const old = JSON.parse(fs.readFileSync(audioManifestPath, "utf8"));
-    for (const f of old) {
-      if (/\/(?:demo|k\d+-\d+|d\d+|g\d+)\.mp3$/.test(f)) files.add(f);
+  if (manifest.stage === 0) {
+    const demos = activeDemoActors();
+    if (fs.existsSync(audioManifestPath)) {
+      const old = JSON.parse(fs.readFileSync(audioManifestPath, "utf8"));
+      for (const f of old) {
+        const demoMatch = /^assets\/voices\/(\d+)\/demo\.mp3$/.exec(f);
+        if (demoMatch) {
+          if (demos.has(demoMatch[1])) files.add(f);
+        } else if (/\/(?:k\d+-\d+|d\d+|g\d+|g\d+-\d+)\.mp3$/.test(f)) {
+          files.add(f);
+        }
+      }
+    }
+    for (let ch = 1; ch <= 7; ch++) {
+      const mod = require(`../src/domain/n5Grammar/ch${ch}.ts`);
+      for (const entry of mod[`CH${ch}_ENTRIES`] || []) {
+        entry.examples.forEach((ex, j) => {
+          const clip = `g${entry.id}-${j}`;
+          files.add(`assets/voices/${reader}/${clip}.mp3`);
+          clipMeta.set(clip, { annotated: ex.jp, kind: "example", zh: ex.zh || "" });
+        });
+        (entry.contrast?.pair || []).forEach((line, j) => {
+          const clip = `g${entry.id}-${4 + j}`;
+          files.add(`assets/voices/${reader}/${clip}.mp3`);
+          clipMeta.set(clip, { annotated: line, kind: "example", zh: "" });
+        });
+      }
     }
   }
 
-  const reader = meta.voiceDefaults.reader;
   const ctx = vm.runInNewContext(
     fs.readFileSync(path.join(root, "data/words.js"), "utf8") +
       "\n" +
@@ -59,7 +98,6 @@ function requiredBundledFiles(dir) {
     overrides: manifest.rubyOverrides || {},
   });
 
-  const localClips = new Map();
   const levelWordOffsets = { N5: 0, N4: 1000, N3: 2000, N2: 5000 };
   const wordOffset = levelWordOffsets[manifest.level] ?? 0;
 
@@ -103,55 +141,38 @@ function requiredBundledFiles(dir) {
   const { map, clips } = recordingsForLevel(pkg, { prefix: manifest.prefix || "", annotate });
   for (const [key, jp] of clips) {
     localClips.set(key, annotatedPair(jp).pair);
+    if (!clipMeta.has(key)) clipMeta.set(key, { annotated: jp, kind: "dialogue", zh: "" });
   }
   for (const [key, voice] of Object.values(map)) {
     const actor = meta.voiceDefaults[voice] ?? voice;
     files.add(`assets/voices/${actor}/${key}.mp3`);
   }
-  return { files: [...files].sort(), audioManifestPath, stage: manifest.stage, localClips };
+  return { files: [...files].sort(), audioManifestPath, stage: manifest.stage, localClips, clipMeta };
 }
 
-function runWorker(jobs, workerId, onProgress) {
+function runSbv2Batch(jobsFile, force) {
   return new Promise((resolve, reject) => {
-    const child = spawn(python, [workerScript], {
-      cwd: root,
-      stdio: ["pipe", "pipe", "pipe"],
-    });
-    let stderr = "";
-    let buf = "";
-    child.stderr.on("data", (d) => {
-      stderr += d;
-    });
-    let idx = 0;
-    const sendNext = () => {
-      if (idx >= jobs.length) {
-        child.stdin.end();
-        return;
-      }
-      const { actor, target, word, kana, pack } = jobs[idx++];
-      child.stdin.write(JSON.stringify([Number(actor), target, word, kana, pack]) + "\n");
-    };
-    child.stdout.on("data", (chunk) => {
-      buf += chunk;
-      let nl;
-      while ((nl = buf.indexOf("\n")) >= 0) {
-        const line = buf.slice(0, nl).trim();
-        buf = buf.slice(nl + 1);
-        if (line) onProgress(line, workerId);
-        sendNext();
-      }
-    });
+    const args = [sbv2Script, jobsFile];
+    if (force) args.push("--force");
+    const child = spawn(sbv2Python, args, { cwd: root, stdio: "inherit" });
+    child.on("error", reject);
     child.on("close", (code) => {
       if (code === 0) resolve();
-      else reject(new Error(`Worker ${workerId} exited ${code}: ${stderr}`));
+      else reject(new Error(`SBV2 synth_course.py exited ${code}`));
     });
-    sendNext();
   });
+}
+
+function inferKind(clip, metaInfo) {
+  if (metaInfo?.kind) return metaInfo.kind;
+  if (clip.startsWith("w")) return "word";
+  if (clip.startsWith("g") || clip.startsWith("e")) return "example";
+  return "dialogue";
 }
 
 async function main() {
   const { dir, forceSet } = parseArgs(process.argv.slice(2));
-  const { files: required, audioManifestPath, stage, localClips } = requiredBundledFiles(dir);
+  const { files: required, audioManifestPath, localClips, clipMeta } = requiredBundledFiles(dir);
   const requiredSet = new Set(required);
   const jobs = [];
 
@@ -163,40 +184,43 @@ async function main() {
     if (!forced && fs.existsSync(abs)) continue;
     const pair = localClips.get(clip) || lookup(clip);
     if (!pair) throw new Error("Missing lookup for " + rel);
-    const pack = styles.get(actor);
-    if (pack == null) throw new Error("Unknown voice actor " + actor);
-    const target = cacheClip(clip);
-    if (forced) {
-      const cached = path.join(root, ".voicevox/cache", actor, target + ".mp3");
-      if (fs.existsSync(cached)) fs.unlinkSync(cached);
-    }
-    jobs.push({ rel, abs, actor, clip, target, word: pair[0], kana: pair[1], pack });
+    if (!styles.has(actor)) throw new Error("Unknown voice actor " + actor);
+    const info = clipMeta.get(clip);
+    const annotated = info?.annotated || "";
+    jobs.push({
+      rel,
+      abs,
+      actor,
+      clip,
+      raw_jp: annotated ? stripRuby(annotated) : pair[0],
+      annotated,
+      kana: pair[1],
+      zh: info?.zh || "",
+      kind: inferKind(clip, info),
+      speaker: actor,
+      scene: "",
+    });
   }
 
   console.log(`Required bundled clips: ${required.length}, to synthesize: ${jobs.length}`);
 
   if (jobs.length) {
-    if (!fs.existsSync(python)) throw new Error("Missing .voicevox/bin/python — run npm run voicevox:setup first");
-    const maxWorkers = Math.max(1, Number(process.env.VOICEVOX_WORKERS) || 2);
-    const workers = Math.min(maxWorkers, jobs.length);
-    const buckets = Array.from({ length: workers }, () => []);
-    jobs.forEach((j, i) => buckets[i % workers].push(j));
-    let done = 0;
-    const start = Date.now();
-    await Promise.all(
-      buckets.map((bucket, w) =>
-        runWorker(bucket, w, () => {
-          done++;
-          if (done % 100 === 0 || done === jobs.length) {
-            const sec = ((Date.now() - start) / 1000).toFixed(1);
-            console.log(`  synthesized ${done}/${jobs.length} (${sec}s)`);
-          }
-        }),
-      ),
-    );
-    for (const { rel, abs, actor, target } of jobs) {
-      const cached = path.join(root, ".voicevox/cache", actor, target + ".mp3");
-      if (!fs.existsSync(cached)) throw new Error("Synthesis produced no file for " + rel);
+    if (!fs.existsSync(sbv2Python)) {
+      throw new Error(`Missing SBV2 Python at ${sbv2Python} (set SBV2_PYTHON to override)`);
+    }
+    if (!fs.existsSync(sbv2Script)) {
+      throw new Error(`Missing SBV2 runner at ${sbv2Script}`);
+    }
+    const jobsFile = path.join(os.tmpdir(), `hiyori-sbv2-jobs-${Date.now()}.json`);
+    fs.writeFileSync(jobsFile, JSON.stringify(jobs, null, 2) + "\n", "utf8");
+    try {
+      await runSbv2Batch(jobsFile, forceSet.size > 0);
+    } finally {
+      if (fs.existsSync(jobsFile)) fs.unlinkSync(jobsFile);
+    }
+    for (const { rel, abs, actor, clip } of jobs) {
+      const cached = path.join(sbv2Cache, actor, clip + ".mp3");
+      if (!fs.existsSync(cached)) throw new Error("SBV2 produced no file for " + rel);
       fs.mkdirSync(path.dirname(abs), { recursive: true });
       fs.writeFileSync(abs, speechBytes(fs.readFileSync(cached)));
     }

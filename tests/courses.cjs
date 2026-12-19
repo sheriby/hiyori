@@ -279,9 +279,9 @@ console.log(
 const { styles, lookup } = require("../scripts/voice-data.cjs");
 assert.deepEqual(
   [...styles.keys()].map(Number).sort((a, b) => a - b),
-  [0, 2, 4, 6, 8, 10, 11, 13, 14, 20, 36, 37, 46],
+  [0, 2, 8, 10, 11, 13, 14, 20, 46],
 );
-assert.deepEqual(new Set(styles.values()), new Set([0, 5, 1, 4, 15]));
+assert.deepEqual(new Set(styles.values()), new Set([0, 1, 4, 15]));
 assert.equal(styles.get("0"), 0);
 assert.equal(lookup("w999999"), undefined);
 assert.equal(lookup("p0-999"), undefined);

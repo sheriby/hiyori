@@ -8,7 +8,7 @@ const root = path.resolve(__dirname, "..");
 const meta = require("../data/course-meta.js");
 const { compileLevel } = require("../scripts/course-compiler.cjs");
 
-// 1. Verify activeStages & releasedStages contract (only N5 is officially released with VOICEVOX; N4/N3/N2 are preview)
+// 1. Verify activeStages & releasedStages contract (only N5 is officially released with Style-Bert-VITS2; N4/N3/N2 are preview)
 assert.deepEqual(meta.activeStages, ["N5", "N4", "N3", "N2"]);
 assert.deepEqual(meta.releasedStages, ["N5"]);
 assert.equal(meta.levelSources.N3, "docs/n3/v1");
@@ -123,9 +123,9 @@ for (const [stage, level, startLesson, count, gCount, wBaseCount, extraCount] of
   assert.equal(seenG.size, gCount, `${level} must cover 100% of ${gCount} grammar points`);
 }
 
-// 4. Verify NO bundled VOICEVOX audio manifests exist for preview stages N4/N3/N2
-assert.ok(!fs.existsSync(path.join(root, "assets/n3-audio.json")), "N3 preview must NOT synthesize VOICEVOX audio");
-assert.ok(!fs.existsSync(path.join(root, "assets/n2-audio.json")), "N2 preview must NOT synthesize VOICEVOX audio");
+// 4. Verify NO bundled Style-Bert-VITS2 audio manifests exist for preview stages N4/N3/N2
+assert.ok(!fs.existsSync(path.join(root, "assets/n3-audio.json")), "N3 preview must NOT synthesize SBV2 audio");
+assert.ok(!fs.existsSync(path.join(root, "assets/n2-audio.json")), "N2 preview must NOT synthesize SBV2 audio");
 
 // 5. P0-1 regression: verify N4, N3, and N2 compiled furigana contain zero corrupted single-kanji stem misreadings or split compounds
 for (const [label, file] of [
@@ -316,7 +316,7 @@ assert.ok(previewCheckIdx > 0 && previewCheckIdx < audioSrcIdx, "audioStore must
     const html = studyFlow.applicationExplanation(lessonIdx * 6 + 5, sampleScene, { tabs: "", actions: "" });
     assert.ok(html.includes("阅读精讲") || html.includes("长句拆解"), `applicationExplanation failed for lesson ${lessonIdx}`);
   }
-  console.log(`n3-n2-runtime v1 OK: N3 (18L/6T/6R/101G/370W) + N2 (18L/6T/6R/123G/370W) mounted, ruby/tabs/preview-safe + ${checkedExams} exams/${checkedQuizzes} quizzes/${checkedReviews} reviews + applicationExplanation verified, 0 VOICEVOX synthesized`);
+  console.log(`n3-n2-runtime v1 OK: N3 (18L/6T/6R/101G/370W) + N2 (18L/6T/6R/123G/370W) mounted, ruby/tabs/preview-safe + ${checkedExams} exams/${checkedQuizzes} quizzes/${checkedReviews} reviews + applicationExplanation verified, 0 SBV2 synthesized`);
 })().catch((err) => {
   console.error(err);
   process.exit(1);

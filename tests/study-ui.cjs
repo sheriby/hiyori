@@ -23,15 +23,17 @@ const { chromium } = require("playwright");
     await page.goto(process.env.HIYORI_URL || (mobile ? "http://127.0.0.1:5299/" : "http://127.0.0.1:5286/"));
     assert.deepEqual(await page.evaluate(() =>
       ["w0", "g0", "s10-0", "s0-0", "s0-1", "l3-2"].map(id => voiceFor(id))),
-      [2, 2, 2, 8, 10, 8], "Standard Metan reads, Tsumugi plays Kohane (a), Hau plays Yuzuha (b)");
+      [2, 2, 2, 8, 10, 8], "Actor 2 reads words/grammar/Nanase, actor 8 plays Kohane (a), actor 10 plays Yuzuha (b)");
     assert.deepEqual(await page.evaluate(() => {
       localStorage.setItem("hiyori-voices", JSON.stringify({reader: 0, a: 10, b: 8, volume: 63}));
+      const legacy = preferences();
+      localStorage.setItem("hiyori-voices", JSON.stringify({reader: 10, a: 10, b: 8, volume: 63}));
       const saved = preferences();
       localStorage.removeItem("hiyori-voices");
-      return [saved.reader, saved.a, saved.b, saved.volume];
-    }), [0, 10, 8, 63]);
+      return [[legacy.reader, legacy.a, legacy.b, legacy.volume], [saved.reader, saved.a, saved.b, saved.volume]];
+    }), [[2, 10, 8, 63], [10, 10, 8, 63]]);
     await page.evaluate(() => {
-      voices = { ...voices, reader: 0, a: 10, b: 8, volume: 63, speed: 0.9 };
+      voices = { ...voices, reader: 10, a: 10, b: 8, volume: 63, speed: 0.9 };
       showVoices();
     });
     const reset = page.getByRole("button", { name: "恢复默认" });
@@ -48,7 +50,7 @@ const { chromium } = require("playwright");
     assert.deepEqual(await page.evaluate(() => draftVoices()),
       { reader: 2, a: 8, b: 10, volume: 100, speed: 1 });
     assert.equal(await autoSwitch.getAttribute("aria-checked"), "true");
-    assert.equal(await page.evaluate(() => voices.reader), 0, "Only save on submit");
+    assert.equal(await page.evaluate(() => voices.reader), 10, "Only save on submit");
     await page.click("#voice-form [type=submit]");
     assert.equal(await page.evaluate(() => preferences().reader), 2);
     await visit("flash/lesson/0", ".word-card");

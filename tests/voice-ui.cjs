@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const { chromium } = require("playwright");
 const clips = require("../assets/n5-audio.json").slice();
 
-clips.push("assets/voices/0/w89.mp3", "assets/voices/2/w2140.mp3", "assets/voices/8/w2024.mp3");
+clips.push("assets/voices/2/w2140.mp3", "assets/voices/8/w2024.mp3");
 
 (async () => {
   const browser = await chromium.launch({channel:"chrome"});
