@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-20
+
+### 修复与跨平台发版
+
+- **修复 Windows 构建兼容性**：新增 `.gitattributes` 锁定文本文件 LF 行尾与二进制资源类型，在 `course-compiler.cjs` 与 `level-runtime.cjs` 统一将 CRLF 规范化为 LF，将 `build-web.cjs` 与 `mobile-build.cjs` 的 Vite 调用改为跨平台 `process.execPath` 启动 `node_modules/vite/bin/vite.js`，并在 Windows CI 任务 checkout 前禁用 `core.autocrlf`。
+- 本版本为首个同时发布 Android APK 与 macOS ARM64 / Intel、Windows x64、Linux x64 全平台 Tauri v2 桌面安装包的正式版本（`v0.5.0` 的 Windows 构建因 CRLF 中断，未产生正式 Release）。详细说明见[版本说明](docs/releases/v0.5.1.md)。
+
 ## [0.5.0] - 2026-12-20
 
 ### Tauri v2 全平台桌面应用
