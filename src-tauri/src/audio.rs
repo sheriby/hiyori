@@ -54,8 +54,11 @@ fn is_valid_clip_name(clip: &str) -> bool {
     }
     let first = bytes[0];
     let rest = &bytes[1..];
-    if matches!(first, b'w' | b'd' | b'g' | b'x') {
-        return !rest.is_empty() && rest.iter().all(|b| b.is_ascii_digit());
+    if matches!(first, b'w' | b'd' | b'g' | b'x')
+        && !rest.is_empty()
+        && rest.iter().all(|b| b.is_ascii_digit())
+    {
+        return true;
     }
     if matches!(first, b'l' | b'k' | b'p' | b's' | b'g') {
         let rest_str = &clip[1..];
@@ -72,7 +75,6 @@ fn is_valid_clip_name(clip: &str) -> bool {
 fn resolve_voice_file(roots: &VoiceRoots, actor: &str, clip: &str) -> Option<PathBuf> {
     let filename = format!("{}.mp3", clip);
     let candidates = [
-        roots.dev_sbv2_cache.as_ref().map(|p| p.join(actor).join(&filename)),
         roots.app_data_voices.as_ref().map(|p| p.join(actor).join(&filename)),
         roots.resource_voices.as_ref().map(|p| p.join(actor).join(&filename)),
         roots.dev_assets_voices.as_ref().map(|p| p.join(actor).join(&filename)),
@@ -111,7 +113,6 @@ fn parse_range_header(value: &str, total: usize) -> Option<Result<(usize, usize)
 }
 
 struct VoiceRoots {
-    dev_sbv2_cache: Option<PathBuf>,
     app_data_voices: Option<PathBuf>,
     resource_voices: Option<PathBuf>,
     dev_assets_voices: Option<PathBuf>,
@@ -138,15 +139,21 @@ impl AudioServer {
         let token = hex::encode(token_bytes);
         let base_url = format!("http://127.0.0.1:{}/{}", addr.port(), token);
 
-        let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-        let dev_sbv2 = manifest_dir.join("..").join(".sbv2").join("cache");
-        let dev_assets = manifest_dir.join("..").join("assets").join("voices");
+        #[cfg(debug_assertions)]
+        let dev_assets_voices = {
+            let dev_assets = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("..")
+                .join("assets")
+                .join("voices");
+            dev_assets.is_dir().then_some(dev_assets)
+        };
+        #[cfg(not(debug_assertions))]
+        let dev_assets_voices: Option<PathBuf> = None;
 
         let roots = Arc::new(VoiceRoots {
-            dev_sbv2_cache: dev_sbv2.is_dir().then_some(dev_sbv2),
             app_data_voices: app_data_dir.map(|d| d.join("voices")),
             resource_voices: resource_dir.map(|d| d.join("voices")),
-            dev_assets_voices: dev_assets.is_dir().then_some(dev_assets),
+            dev_assets_voices,
         });
 
         let server_bg = Arc::clone(&server);
@@ -312,6 +319,55 @@ mod tests {
             parse_voice_path("/abcdef0123456789/assets/voices/14/w123.mp3", token),
             Some(("14".to_string(), "w123".to_string()))
         );
+        assert_eq!(
+            parse_voice_path("/abcdef0123456789/assets/voices/2/g0-0.mp3", token),
+            Some(("2".to_string(), "g0-0".to_string()))
+        );
+        assert_eq!(
+            parse_voice_path("/abcdef0123456789/assets/voices/2/g12-4.mp3?intonation=1", token),
+            Some(("2".to_string(), "g12-4".to_string()))
+        );
+        assert_eq!(
+            parse_voice_path("/abcdef0123456789/assets/voices/2/g80-5.mp3", token),
+            Some(("2".to_string(), "g80-5".to_string()))
+        );
+        assert_eq!(
+            parse_voice_path("/abcdef0123456789/assets/voices/2/g12.mp3", token),
+            Some(("2".to_string(), "g12".to_string()))
+        );
+        assert_eq!(
+            parse_voice_path("/abcdef0123456789/assets/voices/2/p1-2.mp3", token),
+            Some(("2".to_string(), "p1-2".to_string()))
+        );
+        assert_eq!(
+            parse_voice_path("/abcdef0123456789/assets/voices/2/l0-0.mp3", token),
+            Some(("2".to_string(), "l0-0".to_string()))
+        );
+        assert_eq!(
+            parse_voice_path("/abcdef0123456789/assets/voices/2/x1234567.mp3", token),
+            Some(("2".to_string(), "x1234567".to_string()))
+        );
+        assert_eq!(
+            parse_voice_path("/abcdef0123456789/assets/voices/2/sample.mp3", token),
+            Some(("2".to_string(), "sample".to_string()))
+        );
+
+        // Every bundled clip listed in assets/n5-audio.json must be accepted
+        let manifest_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join("assets")
+            .join("n5-audio.json");
+        let list: Vec<String> =
+            serde_json::from_str(&fs::read_to_string(manifest_path).unwrap()).unwrap();
+        assert!(!list.is_empty());
+        for rel in &list {
+            let url = format!("/{}/{}", token, rel);
+            assert!(
+                parse_voice_path(&url, token).is_some(),
+                "bundled clip must be allowed: {}",
+                rel
+            );
+        }
         // Reject traversal, wrong token, invalid clip, extra nesting
         assert_eq!(parse_voice_path("/wrongtoken/assets/voices/0/k0-0.mp3", token), None);
         assert_eq!(parse_voice_path("/abcdef0123456789/assets/voices/../0/k0-0.mp3", token), None);
@@ -319,6 +375,37 @@ mod tests {
         assert_eq!(parse_voice_path("/abcdef0123456789/assets/voices/1234/k0-0.mp3", token), None);
         assert_eq!(parse_voice_path("/abcdef0123456789/assets/voices/0/sub/k0-0.mp3", token), None);
         assert_eq!(parse_voice_path("/abcdef0123456789/assets/voices/0/evil.mp3", token), None);
+    }
+
+    #[test]
+    fn resolve_voice_file_prefers_app_data_and_resources() {
+        let base = std::env::temp_dir().join(format!("hiyori-audio-priority-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let app_dir = base.join("app_data");
+        let res_dir = base.join("resources");
+        let dev_dir = base.join("dev_assets");
+        for dir in [&app_dir, &res_dir, &dev_dir] {
+            fs::create_dir_all(dir.join("2")).unwrap();
+        }
+        let app_file = app_dir.join("2").join("w8075.mp3");
+        let res_file = res_dir.join("2").join("w8075.mp3");
+        let dev_file = dev_dir.join("2").join("w8075.mp3");
+        fs::write(&dev_file, b"dev").unwrap();
+
+        let roots = VoiceRoots {
+            app_data_voices: Some(app_dir.clone()),
+            resource_voices: Some(res_dir.clone()),
+            dev_assets_voices: Some(dev_dir.clone()),
+        };
+        assert_eq!(resolve_voice_file(&roots, "2", "w8075"), Some(dev_file));
+
+        fs::write(&res_file, b"res").unwrap();
+        assert_eq!(resolve_voice_file(&roots, "2", "w8075"), Some(res_file));
+
+        fs::write(&app_file, b"app").unwrap();
+        assert_eq!(resolve_voice_file(&roots, "2", "w8075"), Some(app_file));
+
+        let _ = fs::remove_dir_all(&base);
     }
 
     #[test]

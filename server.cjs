@@ -127,7 +127,10 @@ http
       const actor = name.split("/")[2],
         clip = path.basename(name, ".mp3");
       const sbvOverride = path.join(__dirname, ".sbv2/cache", actor, clip + ".mp3");
-      if (fs.existsSync(sbvOverride)) {
+      if (
+        fs.existsSync(sbvOverride) &&
+        (process.env.HIYORI_SBV2_CACHE === "1" || !fs.existsSync(file))
+      ) {
         file = sbvOverride;
       }
     }
