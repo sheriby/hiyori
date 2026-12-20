@@ -96,14 +96,19 @@ Object.assign(map, {
   "!": "！",
 });
 
-function syllables(run: string): string {
+function syllables(run: string, live = false): string {
   let result = "";
   for (let i = 0; i < run.length; ) {
     const c = run[i];
     const next = run[i + 1] || "";
     if (c === "n" && !/[aiueoy']/.test(next)) {
-      result += "ん";
-      i += next === "n" && !/[aiueoy]/.test(run[i + 2] || "") ? 2 : 1;
+      if (live && !next) {
+        result += c;
+        i++;
+      } else {
+        result += "ん";
+        i += next === "n" && !/[aiueoy]/.test(run[i + 2] || "") ? 2 : 1;
+      }
     } else if (
       (c === next && /[bcdfghjkmprstz]/.test(c)) ||
       run.startsWith("tch", i)
@@ -120,17 +125,26 @@ function syllables(run: string): string {
   return result;
 }
 
-export function convertRomaji(text: string, katakana = false): string {
-  return text.replace(/[a-zＡ-Ｚａ-ｚ'’＇－,．.，?!？！-]+/gi, (run) => {
-    const kana = syllables(
-      run.normalize("NFKC").toLowerCase().replaceAll("’", "'"),
-    );
-    return katakana
-      ? kana.replace(/[ぁ-ゖ]/g, (c) =>
-          String.fromCharCode(c.charCodeAt(0) + 96),
-        )
-      : kana;
-  });
+export function convertRomaji(
+  text: string,
+  katakana = false,
+  live = false,
+): string {
+  return text.replace(
+    /[a-zＡ-Ｚａ-ｚ'’＇－,．.，?!？！-]+/gi,
+    (run, offset: number) => {
+      const holdTrailingN = live && offset + run.length === text.length;
+      const kana = syllables(
+        run.normalize("NFKC").toLowerCase().replaceAll("’", "'"),
+        holdTrailingN,
+      );
+      return katakana
+        ? kana.replace(/[ぁ-ゖ]/g, (c) =>
+            String.fromCharCode(c.charCodeAt(0) + 96),
+          )
+        : kana;
+    },
+  );
 }
 
 export const Romaji = { convert: convertRomaji };

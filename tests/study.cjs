@@ -49,6 +49,114 @@ assert.equal(dMiss.ok, false);
 assert.ok(dMiss.percent >= 80 && dMiss.percent < 100);
 assert.equal(dMiss.chunks.map((c) => c.text).join(""), "はい、そ＿です。");
 assert.equal(dMiss.chunks.find((c) => c.kind === "miss")?.text, "＿");
+
+// Leading quote punctuation must be preserved on the right slot without merging across quotes.
+const qSlots0 = Drills.dictationWordSlots(
+  "「ほしぞら」の{木下|きのした}さん、{土曜日|どようび}も{働|はたら}きますか。",
+);
+assert.equal(qSlots0[0].punctBefore, "「");
+assert.equal(qSlots0[0].kana, "ほしぞら");
+assert.equal(qSlots0[0].punctAfter, "」");
+
+const qSlots1 = Drills.dictationWordSlots(
+  "{喫茶店|きっさてん}「ほしぞら」はどこですか。",
+);
+assert.equal(qSlots1[0].punctAfter, "");
+assert.equal(qSlots1[1].punctBefore, "「");
+assert.equal(qSlots1[1].kana, "ほしぞら");
+assert.equal(qSlots1[1].punctAfter, "」");
+
+// Pure 1-for-1 substitution must highlight only the wrong char, never emit a spurious missing blank.
+const dSub = Drills.diffDictation(
+  "「ほしぞら」の{木下|きのした}さん、{土曜日|どようび}も{働|はたら}きますか。",
+  "ほしぞらのきのしたさんとようびもはたらきますか",
+);
+assert.equal(dSub.ok, false);
+assert.equal(
+  dSub.chunks
+    .filter((c) => c.kind === "wrong")
+    .map((c) => c.text)
+    .join(""),
+  "と",
+);
+assert.equal(
+  dSub.chunks.filter((c) => c.kind === "miss").length,
+  0,
+);
+
+// Wrong char combined with genuine omission must show both wrong and missing markers.
+const dSubMiss = Drills.diffDictation("{土曜日|どようび}も", "とびも");
+assert.equal(dSubMiss.ok, false);
+assert.equal(
+  dSubMiss.chunks
+    .filter((c) => c.kind === "wrong")
+    .map((c) => c.text)
+    .join(""),
+  "と",
+);
+assert.equal(dSubMiss.chunks.filter((c) => c.kind === "miss").length, 1);
+
+// Leading and trailing omissions must still show missing markers.
+const dLeadMiss = Drills.diffDictation("そうです", "です");
+assert.equal(dLeadMiss.chunks.find((c) => c.kind === "miss")?.text, "＿");
+const dTrailMiss = Drills.diffDictation("そうです", "そう");
+assert.equal(dTrailMiss.chunks.find((c) => c.kind === "miss")?.text, "＿");
+
+// Authored chunk texts must drive dictation slots verbatim (matching sentence breakdown).
+const workSrc = "{今日|きょう}の{仕事|しごと}は{五時|ごじ}に{終|お}わります。{五時|ごじ}{半|はん}に{寝|ね}ますか。";
+const workChunks = ["今日の", "仕事は", "五時に", "終わります。", "五時半に", "寝ますか。"];
+const workSlots = Drills.dictationWordSlots(workSrc, workChunks);
+assert.deepEqual(
+  workSlots.map((s) => s.kana),
+  ["きょうの", "しごとは", "ごじに", "おわります", "ごじはんに", "ねますか"],
+);
+assert.equal(workSlots[3].punctAfter, "。");
+assert.equal(workSlots[5].punctAfter, "。");
+
+// Embedded quotes inside an authored chunk must stay attached without dropping punctuation.
+const quoteSlots = Drills.dictationWordSlots(
+  "「ほしぞら」の{木下|きのした}さん、{土曜日|どようび}も{働|はたら}きますか。",
+  ["「ほしぞら」の", "木下さん、", "土曜日も", "働きますか。"],
+);
+assert.deepEqual(
+  quoteSlots.map((s) => s.kana),
+  ["ほしぞら", "の", "きのしたさん", "どようびも", "はたらきますか"],
+);
+assert.equal(quoteSlots[0].punctBefore, "「");
+assert.equal(quoteSlots[0].punctAfter, "」");
+assert.equal(quoteSlots[2].punctAfter, "、");
+
+// Pure fallback without authored chunks must still keep kanji stems and time compounds intact.
+const workFallback = Drills.dictationWordSlots(workSrc).map((s) => s.kana);
+assert.ok(!workFallback.includes("ごじにお"), workFallback.join("|"));
+assert.ok(!workFallback.includes("わります"), workFallback.join("|"));
+assert.ok(!workFallback.includes("はんにねますか"), workFallback.join("|"));
+assert.ok(workFallback.includes("おわります"), workFallback.join("|"));
+assert.ok(workFallback.includes("ねますか"), workFallback.join("|"));
+
+// Every line across all 144 N5 stories must map cleanly to non-empty slots with exact reading parity.
+for (const [s, story] of STORIES.entries()) {
+  for (const [j, [jp]] of story.lines.entries()) {
+    const chunkTexts = Array.isArray(story.chunks?.[j]) && story.chunks[j].length
+      ? story.chunks[j].map((c) => c[0])
+      : Hiyori.chunkTokens(
+          TOKEN_INDEX.lines[s][j].map((x) => {
+            const [t, b, p] = TOKEN_INDEX.tokens[x];
+            return { t, b, p };
+          }),
+        ).map((c) => c.text);
+    const lineSlots = Drills.dictationWordSlots(jp, chunkTexts);
+    assert.ok(
+      lineSlots.every((sl) => sl.kanaLen > 0),
+      `Empty slot in story ${s} line ${j}: ${jp}`,
+    );
+    assert.equal(
+      lineSlots.map((sl) => sl.kana).join(""),
+      Hiyori.clean(Drills.reading(jp)),
+      `Reading mismatch in story ${s} line ${j}: ${jp}`,
+    );
+  }
+}
 console.log("All N5 lines indexed");
 const now = Date.UTC(2026, 1, 1);
 for (const old of [null, { level: 3, due: now }]) {
@@ -130,6 +238,25 @@ for (const [roman, expected] of [
   assert.equal(Romaji.convert(roman), expected, roman);
 assert.equal(Romaji.convert("ko-hi-", true), "コーヒー");
 assert.equal(Romaji.convert("てんき", true), "てんき");
+// Live typing mode holds a trailing single 'n' until disambiguated, while submit mode commits it.
+for (const [roman, expected] of [
+  ["n", "n"],
+  ["ni", "に"],
+  ["ny", "ny"],
+  ["nya", "にゃ"],
+  ["shashin", "しゃしn"],
+  ["shashinn", "しゃしん"],
+  ["shashin'", "しゃしん"],
+  ["xn", "ん"],
+  ["tenk", "てんk"],
+  ["tenki", "てんき"],
+  ["shashin,", "しゃしん、"],
+  ["onna", "おんな"],
+  ["onnna", "おんな"],
+  ["konnichiha", "こんにちは"],
+])
+  assert.equal(Romaji.convert(roman, false, true), expected, "live:" + roman);
+assert.equal(Romaji.convert("shashin"), "しゃしん");
 const school = { answer: "学校", also: ["がっこう"] };
 assert.ok(Drills.accepts(school, Romaji.convert("gakkou")));
 assert.ok(!Drills.accepts(school, Romaji.convert("gakou")));

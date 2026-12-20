@@ -143,6 +143,16 @@ export function buildAuthoredChunks(authored, parsed) {
   });
 }
 
+export function sentenceChunkTexts(s, j) {
+  const ref = storyRef(s);
+  const story = ref?.story;
+  if (!story?.lines?.[j]) return null;
+  if (Array.isArray(story.chunks?.[j]) && story.chunks[j].length) {
+    return story.chunks[j].map((c) => c[0]);
+  }
+  return Hiyori.chunkTokens(parseLine(s, j)).map((c) => c.text);
+}
+
 export function computeBreakdown(s, j, k = -1) {
   const ref = storyRef(s);
   if (!ref?.story?.lines?.[j]) return null;

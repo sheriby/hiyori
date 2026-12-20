@@ -631,8 +631,16 @@ export function bindGlobalEvents() {
   // Keyboard shortcuts
   document.addEventListener("keydown", readerKeys);
   document.addEventListener("keydown", (e) => {
-    if (e.defaultPrevented || e.isComposing || e.target.closest("input,textarea"))
+    if (
+      e.defaultPrevented ||
+      e.isComposing ||
+      e.target?.closest?.("input,textarea,[contenteditable]")
+    )
       return;
+    if (e.key === "Backspace" && !e.altKey && !e.ctrlKey && !e.metaKey) {
+      e.preventDefault();
+      return;
+    }
     if (
       ["ArrowLeft", "ArrowRight"].includes(e.code) &&
       !e.altKey &&

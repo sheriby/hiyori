@@ -131,6 +131,7 @@ export interface DictationDiffChunk {
 export interface DictationWordSlot {
   kana: string;
   kanaLen: number;
+  punctBefore: string;
   punctAfter: string;
 }
 
@@ -148,6 +149,12 @@ const plainOf = (s: string): string =>
 
 const ATTACH_PARTICLE_RE = /^(?:は|が|を|に|で|の|と|も|へ|か|よ|ね|な|や|ぞ|わ|さ|さん|くん|ちゃん|たち|から|まで|より|ごろ|ぐらい|くらい|ほど|だけ|しか|など|です|ます|でした|ました|ですか|ますか|ましたか|でしたか|ですよ|ますよ|ですね|ますね|じゃない|じゃありません|ではありません|ません|ませんでした|ない|なかった|て|って|ている|ています|ていた|ていました|てる|てた|たい|たかった|した|して|します|しました|しません|したか|しよう|ましょう|ください)$/;
 const PUNCT_ONLY_RE = /^[\s、。！？…・「」『』（）(),.!?~〜]+$/;
+const PUNCT_SPLIT_RE = /([、。！？…・「」『』（）(),.!?~〜\s]+)/u;
+const OPEN_PUNCT_RE = /[「『（(]/;
+const KANJI_RE = /[\u4e00-\u9fff々]/;
+const HIRA_ONLY_RE = /^[\u3040-\u309fー]+$/;
+const NUM_TIME_RE = /^[０-９0-9一二三四五六七八九十百千万〇]+$/;
+const TIME_UNIT_RE = /^(?:時|分|半|秒|日|月|年|歳|才|階|番|円|枚|冊|杯|本|人|匹|個|回|週間|か月|ヶ月|ヶ|時ごろ|時半|分ごろ)/;
 
 let jaWordSegmenter: Intl.Segmenter | null | undefined;
 function getJaSegmenter(): Intl.Segmenter | null {
@@ -163,47 +170,176 @@ function getJaSegmenter(): Intl.Segmenter | null {
   return jaWordSegmenter;
 }
 
-export function dictationWordSlots(src: string): DictationWordSlot[] {
-  const tokens: Array<{ kana: string; isPunct: boolean; raw: string }> = [];
-  const seg = getJaSegmenter();
-  for (const m of src.matchAll(/\{([^|{}]+)\|([^{}]+)\}|([^{}]+)/gu)) {
-    if (m[3] === undefined) {
-      const k = clean(m[2]);
-      if (k) tokens.push({ kana: k, isPunct: false, raw: m[2] });
-      continue;
+interface RubyUnit {
+  text: string;
+  kana: string;
+}
+
+function rubyUnits(src: string): RubyUnit[] {
+  return [...src.matchAll(/\{([^|{}]+)\|([^{}]+)\}|./gu)].map((m) => ({
+    text: m[1] ?? m[0],
+    kana: m[2] ?? m[0],
+  }));
+}
+
+function alignChunksToReadings(
+  units: readonly RubyUnit[],
+  chunkTexts: readonly string[],
+): string[] | null {
+  const norm = (s: string) => s.replace(/\s+/g, "");
+  const plainAll = norm(units.map((u) => u.text).join(""));
+  const chunkAll = norm(chunkTexts.join(""));
+  if (!plainAll || plainAll !== chunkAll) return null;
+
+  let ui = 0;
+  let used = 0;
+  return chunkTexts.map((chunk) => {
+    let need = norm(chunk).length;
+    let out = "";
+    while (need > 0 && ui < units.length) {
+      const u = units[ui];
+      const uText = norm(u.text);
+      if (!uText.length) {
+        ui++;
+        used = 0;
+        continue;
+      }
+      const rem = uText.length - used;
+      if (used === 0 && rem <= need) {
+        out += u.kana;
+        need -= rem;
+        ui++;
+      } else if (rem <= need) {
+        out += uText.slice(used);
+        need -= rem;
+        ui++;
+        used = 0;
+      } else {
+        out += uText.slice(used, used + need);
+        used += need;
+        need = 0;
+      }
     }
-    const piece = m[3];
-    if (seg) {
-      for (const part of seg.segment(piece)) {
-        const raw = part.segment;
-        if (!raw) continue;
-        if (PUNCT_ONLY_RE.test(raw)) {
-          tokens.push({ kana: "", isPunct: true, raw: raw.trim() });
-        } else {
-          const k = clean(raw);
-          if (k) tokens.push({ kana: k, isPunct: false, raw });
+    return out;
+  });
+}
+
+function mergeAcrossRubySpans(
+  units: readonly RubyUnit[],
+  rawChunks: readonly string[],
+): string[] {
+  const norm = (s: string) => s.replace(/\s+/g, "");
+  const rubyEnds = new Set<number>();
+  let uPos = 0;
+  for (const u of units) {
+    const n = norm(u.text).length;
+    if (!n) continue;
+    uPos += n;
+    rubyEnds.add(uPos);
+  }
+  const merged: string[] = [];
+  let cPos = 0;
+  let pending = "";
+  for (const chunk of rawChunks) {
+    const n = norm(chunk).length;
+    cPos += n;
+    pending += chunk;
+    if (n > 0 && rubyEnds.has(cPos)) {
+      merged.push(pending);
+      pending = "";
+    }
+  }
+  if (pending) merged.push(pending);
+  return merged;
+}
+
+export function dictationWordSlots(
+  src: string,
+  chunkTexts?: readonly string[] | null,
+): DictationWordSlot[] {
+  const units = rubyUnits(src);
+  const slots: DictationWordSlot[] = [];
+  let pendingPunctBefore = "";
+  const consumePunct = (raw: string) => {
+    for (const ch of raw) {
+      if (!ch.trim()) continue;
+      if (OPEN_PUNCT_RE.test(ch) || !slots.length || pendingPunctBefore) {
+        pendingPunctBefore += ch;
+      } else {
+        slots[slots.length - 1].punctAfter += ch;
+      }
+    }
+  };
+
+  // Preferred path: reuse authored / breakdown chunk boundaries verbatim
+  // (only merging chunks that split the interior of a {base|kana} span).
+  if (chunkTexts && chunkTexts.length) {
+    const safeChunks = mergeAcrossRubySpans(units, chunkTexts);
+    const aligned = alignChunksToReadings(units, safeChunks);
+    if (aligned) {
+      for (const readingChunk of aligned) {
+        for (const part of readingChunk.split(PUNCT_SPLIT_RE)) {
+          if (!part) continue;
+          if (PUNCT_ONLY_RE.test(part)) {
+            consumePunct(part);
+            continue;
+          }
+          const k = clean(part);
+          if (!k) {
+            consumePunct(part);
+            continue;
+          }
+          slots.push({
+            kana: k,
+            kanaLen: [...k].length,
+            punctBefore: pendingPunctBefore,
+            punctAfter: "",
+          });
+          pendingPunctBefore = "";
         }
       }
-    } else {
-      for (const part of piece.split(/([、。！？…・「」『』（）()\s]+)/u)) {
-        if (!part) continue;
-        if (PUNCT_ONLY_RE.test(part)) {
-          tokens.push({ kana: "", isPunct: true, raw: part.trim() });
-        } else {
-          const k = clean(part);
-          if (k) tokens.push({ kana: k, isPunct: false, raw: part });
-        }
+      if (pendingPunctBefore && slots.length) {
+        slots[slots.length - 1].punctAfter += pendingPunctBefore;
+      }
+      return slots;
+    }
+  }
+
+  // Fallback path: segment plain text as a whole so kanji stems and time units stay intact.
+  const plainText = units.map((u) => u.text).join("");
+  const seg = getJaSegmenter();
+  const rawSegs: string[] = [];
+  if (seg) {
+    for (const part of seg.segment(plainText)) {
+      if (part.segment) rawSegs.push(part.segment);
+    }
+  } else {
+    for (const part of plainText.split(PUNCT_SPLIT_RE)) {
+      if (part) rawSegs.push(part);
+    }
+  }
+  const mergedSegs = mergeAcrossRubySpans(units, rawSegs);
+
+  const alignedSegs = alignChunksToReadings(units, mergedSegs);
+  const tokens: Array<{ surface: string; kana: string; isPunct: boolean }> = [];
+  if (alignedSegs) {
+    for (let i = 0; i < mergedSegs.length; i++) {
+      const surface = mergedSegs[i];
+      const readingPart = alignedSegs[i];
+      if (PUNCT_ONLY_RE.test(surface)) {
+        tokens.push({ surface, kana: "", isPunct: true });
+      } else {
+        const k = clean(readingPart);
+        if (k) tokens.push({ surface, kana: k, isPunct: false });
+        else tokens.push({ surface, kana: "", isPunct: true });
       }
     }
   }
 
-  // Merge trailing particles/copulas into the preceding content word (natural bunsetsu chunks)
-  const slots: DictationWordSlot[] = [];
+  let prevLastSurface = "";
   for (const tok of tokens) {
     if (tok.isPunct) {
-      if (tok.raw && slots.length) {
-        slots[slots.length - 1].punctAfter += tok.raw;
-      }
+      consumePunct(tok.surface);
       continue;
     }
     const len = [...tok.kana].length;
@@ -211,16 +347,29 @@ export function dictationWordSlots(src: string): DictationWordSlot[] {
     const shouldMerge =
       prev &&
       !prev.punctAfter &&
+      !pendingPunctBefore &&
       prev.kanaLen + len <= 9 &&
-      (ATTACH_PARTICLE_RE.test(tok.kana) ||
-        len === 1 ||
-        prev.kanaLen === 1);
+      (ATTACH_PARTICLE_RE.test(tok.surface) ||
+        (KANJI_RE.test(prevLastSurface) && HIRA_ONLY_RE.test(tok.surface)) ||
+        (HIRA_ONLY_RE.test(prevLastSurface) && prevLastSurface.length === 1 && HIRA_ONLY_RE.test(tok.surface)) ||
+        (NUM_TIME_RE.test(prevLastSurface) && TIME_UNIT_RE.test(tok.surface)) ||
+        (prevLastSurface === "お" || prevLastSurface === "ご"));
     if (shouldMerge) {
       prev.kana += tok.kana;
       prev.kanaLen += len;
     } else {
-      slots.push({ kana: tok.kana, kanaLen: len, punctAfter: "" });
+      slots.push({
+        kana: tok.kana,
+        kanaLen: len,
+        punctBefore: pendingPunctBefore,
+        punctAfter: "",
+      });
+      pendingPunctBefore = "";
     }
+    prevLastSurface = tok.surface;
+  }
+  if (pendingPunctBefore && slots.length) {
+    slots[slots.length - 1].punctAfter += pendingPunctBefore;
   }
   return slots;
 }
@@ -283,26 +432,40 @@ function lcsAlign(u: readonly string[], t: readonly string[]) {
   const matched = new Uint8Array(n);
   const matchedTarget = new Int32Array(n).fill(-1);
   const missAfter = new Set<number>();
+  const matches: Array<[number, number]> = [];
   let i = 0;
   let j = 0;
   while (i < n && j < m) {
     if (u[i] === t[j]) {
       matched[i] = 1;
       matchedTarget[i] = j;
+      matches.push([i, j]);
       i++;
       j++;
     } else if (dp[(i + 1) * w + j] >= dp[i * w + j + 1]) {
       i++;
     } else {
-      missAfter.add(i - 1);
       j++;
     }
   }
-  if (j < m) missAfter.add(n - 1);
+  const anchors: Array<[number, number]> = [[-1, -1], ...matches, [n, m]];
+  for (let k = 0; k < anchors.length - 1; k++) {
+    const [uPrev, tPrev] = anchors[k];
+    const [uNext, tNext] = anchors[k + 1];
+    const uGap = uNext - uPrev - 1;
+    const tGap = tNext - tPrev - 1;
+    if (tGap > uGap) {
+      missAfter.add(uNext - 1);
+    }
+  }
   return { lcs: dp[0], matched, matchedTarget, missAfter };
 }
 
-export function diffDictation(src: string, input: string): DictationDiffResult {
+export function diffDictation(
+  src: string,
+  input: string,
+  chunkTexts?: readonly string[] | null,
+): DictationDiffResult {
   if (matchDictation(src, input)) {
     return { ok: true, percent: 100, chunks: [] };
   }
@@ -336,7 +499,7 @@ export function diffDictation(src: string, input: string): DictationDiffResult {
   const wordEndTargets = new Set<number>();
   if (bestTarget.length === [...clean(reading(src))].length) {
     let acc = 0;
-    const slots = dictationWordSlots(src);
+    const slots = dictationWordSlots(src, chunkTexts);
     for (let si = 0; si < slots.length - 1; si++) {
       acc += slots[si].kanaLen;
       if (acc > 0) wordEndTargets.add(acc - 1);
