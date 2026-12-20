@@ -166,7 +166,7 @@ export function mixedText(text) {
 }
 
 const skipLookup =
-  "script,style,svg,textarea,input,select,option,[contenteditable],ruby,[data-word],[data-no-lookup]";
+  'script,style,svg,textarea,input,select,option,[contenteditable],ruby,[data-word],[data-no-lookup],a,button,summary,label,[role="button"],[role="link"],[role="tab"],[role="option"],[data-do],[data-lookup],[data-lex]';
 
 export function annotateJapanese(root) {
   if (!root || (root.nodeType !== Node.ELEMENT_NODE && root.nodeType !== Node.TEXT_NODE))

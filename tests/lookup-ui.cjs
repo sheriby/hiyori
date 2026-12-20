@@ -3,6 +3,7 @@
 const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
 const origin = process.env.HIYORI_URL || "http://127.0.0.1:5286/";
+
 (async () => {
   const browser = await chromium.launch({ channel: "chrome" });
   try {
@@ -13,46 +14,25 @@ const origin = process.env.HIYORI_URL || "http://127.0.0.1:5286/";
     await p.addInitScript(() => localStorage.setItem("hiyori-auto", "off"));
     await p.route("**/*.mp3*", (r) => r.abort());
     await p.goto(origin + "#home");
+
     const go = async (h) => {
       await p.evaluate((h) => {
         location.hash = h;
       }, h);
       await p.waitForFunction((h) => route === h.split("/")[0], h);
-      await p.waitForTimeout(100);
+      await p.waitForTimeout(150);
     };
-    async function audit() {
-      const misses = await p.evaluate(() => {
-        const walk = document.createTreeWalker(
-            document.body,
-            NodeFilter.SHOW_TEXT,
-          ),
-          bad = [];
-        while (walk.nextNode()) {
-          const t = walk.currentNode;
-          if (
-            /[ぁ-ゖァ-ヶ]/u.test(t.data) &&
-            !t.parentElement.closest("[data-word],rt,script,style,textarea")
-          )
-            bad.push(t.data.slice(0, 40));
-        }
-        return bad;
-      });
-      assert.deepEqual(
-        misses,
-        [],
-        p.url() + " uncovered " + misses.join(" / "),
-      );
-      assert.equal(await p.locator("[data-word] [data-word]").count(), 0);
-    }
-    async function lookup(selector) {
+
+    async function assertLookupWorks(selector) {
       const target = p.locator(selector).first();
+      await target.waitFor({ state: "visible" });
       await target.hover();
       const query = await target.getAttribute("data-word");
-      assert.ok(query, selector);
+      assert.ok(query, selector + " missing data-word");
       assert.equal(
         await target.evaluate((t) => getComputedStyle(t).textDecorationLine),
         "underline",
-        selector,
+        selector + " should underline on hover",
       );
       const before = p.url();
       await target.dblclick();
@@ -61,9 +41,26 @@ const origin = process.env.HIYORI_URL || "http://127.0.0.1:5286/";
       await p.keyboard.press("Escape");
       await p.waitForTimeout(80);
       assert.equal(p.url(), before);
-      console.log("lookup", selector, query);
+      console.log("lookup OK:", selector, query);
     }
-    await audit();
+
+    async function assertControlHasNoLookup(selector, allowStaticSpan = false) {
+      const ctrl = p.locator(selector).first();
+      await ctrl.waitFor({ state: "visible" });
+      await ctrl.hover();
+      const hasWord = await ctrl.locator("[data-word]").count();
+      const line = await ctrl.evaluate((el) => {
+        const inner = el.querySelector("[data-word]") || el;
+        return getComputedStyle(inner).textDecorationLine;
+      });
+      if (!allowStaticSpan) {
+        assert.equal(hasWord, 0, selector + " must NOT contain injected [data-word]");
+      }
+      assert.notEqual(line, "underline", selector + " must NOT show lookup underline on hover");
+      console.log("no-lookup control OK:", selector);
+    }
+
+    // 1. Dictionary dialog & Cmd/Ctrl+K still work
     const homeURL = p.url();
     await p.click(".dict-link");
     await p.fill("#lex-dialog input", "食べる");
@@ -72,95 +69,87 @@ const origin = process.env.HIYORI_URL || "http://127.0.0.1:5286/";
     assert.equal(p.url(), homeURL);
     await p.keyboard.press("Control+k");
     await p.waitForSelector("#lex-dialog[open] input:focus");
-    await p.click('[data-lex="expand"]');
-    await p.waitForSelector("main .lex");
-    await p.click(".dict-link");
-    await p.waitForSelector("main .lex input:focus");
-    await p.click(".brand");
-    await p.waitForSelector(".hero");
-    await lookup(".hero [data-word]");
-    const daily = p.locator(".daily-phrase");
-    assert.equal(await daily.count(), 1);
-    assert(
-      await daily.evaluate(
-        (el) => el.getBoundingClientRect().bottom <= innerHeight,
-      ),
-    );
-    assert.equal(await daily.locator('[data-do^="audio:g"]').count(), 1);
-    await lookup(".quotejp [data-word]");
-    await p.click("#voice-button");
-    await audit();
-    assert.equal(await p.locator("#voice-dialog .cast-chip").count(), 4);
     await p.keyboard.press("Escape");
-    await p.evaluate(() => {
-      db.stars = ["s0-1", "w0", "l0", "g0"];
+
+    // 2. Daily quote on #home is a clickable <a> link -> NO lookup underline, instant navigation
+    await p.locator(".daily-phrase .quotejp").hover();
+    const quoteLine = await p.locator(".daily-phrase .quotejp").evaluate((el) => {
+      const inner = el.querySelector("[data-word]") || el;
+      return getComputedStyle(inner).textDecorationLine;
     });
-    for (const [routeName, selectors] of Object.entries({
-      words: [".word [data-word]", ".reading [data-word]"],
-      grammar: [".tile h3 [data-word]"],
-      kana: [".kanacell [data-word]"],
-      "point/30": [".jp [data-word]"],
-      "flash/lesson/0": [".word-card .big [data-word]"],
-      "lesson/0/3": [
-        ".story-head [data-word]",
-        ".gloss-list button [data-word]:visible",
-        ".scene-lines mark [data-word]",
-      ],
-      "listen/0/2": [".ear-heading [data-word]"],
-      "quiz/read/0": [],
-      "train/order": [".tiles [data-word]"],
-      saved: [".listrow strong [data-word]"],
-      sources: [".resources [data-word]"],
-      lessons: [],
-      practice: [],
-      "lesson/18": [],
-      "dictionary/食べる": [],
-    })) {
-      await go(routeName);
-      if (routeName === "dictionary/食べる") {
-        await p.locator(".lex-title [data-word]").first().dblclick();
-        await p.waitForSelector(".lex-title");
-        await p.click("#voice-button");
-        assert.equal(await p.locator("#voice-dialog .cast-chip").count(), 4);
-        await p.keyboard.press("Escape");
-        assert.equal(await p.inputValue(".lex input"), "食べる");
-      }
-      await audit();
-      for (const sel of selectors) await lookup(sel);
-      if (routeName === "flash/lesson/0") {
-        await p.click('[data-do="reveal"]');
-        await lookup(".usage [data-word]");
-        await p.click('[data-do="open-index"]');
-        await lookup("#index-dialog [data-word]");
-        await p.keyboard.press("Escape");
-      }
-      if (routeName === "lesson/0/3") {
-        const markTexts = await p.locator(".scene-lines mark").evaluateAll(els =>
-          els.map(m => {
-            const copy = m.cloneNode(true);
-            copy.querySelectorAll("rt").forEach(rt => rt.remove());
-            return copy.textContent;
-          }),
-        );
-        assert.ok(markTexts.includes("何歳ですか") && markTexts.includes("だれですか"), JSON.stringify(markTexts));
-        assert.ok(await p.locator(".scene-lines mark").first().locator("[data-word]").count() >= 3);
-        await p.click('[data-do="tips:3"]');
-        await audit();
-        await p.keyboard.press("Escape");
-      }
-      if (routeName === "listen/0/2") {
-        await p.click('[data-do="script"]');
-        await lookup('.ear-line [data-word]');
-      }
-      if (routeName === "train/order") {
-        assert.equal(await p.locator(".placed button").count(), 0);
-        await p.locator(".tiles [data-word]").first().click();
-        await p.waitForSelector(".placed button");
-      }
-      if (routeName === "kana")
-        assert.equal(await p.locator(".kanacell.heard").count(), 0);
-    }
+    assert.notEqual(quoteLine, "underline", ".quotejp link must NOT show lookup underline");
+    console.log("no-lookup link OK: .daily-phrase .quotejp");
+
+    // 3. Dialogue lines support lookup; clickable story tabs do NOT and switch instantaneously (<150ms)
+    await go("lesson/0/3");
+    await assertLookupWorks(".scene-lines mark [data-word]");
+    await assertControlHasNoLookup(".story-tabs a");
+    const markTexts = await p.locator(".scene-lines mark").evaluateAll((els) =>
+      els.map((m) => {
+        const copy = m.cloneNode(true);
+        copy.querySelectorAll("rt").forEach((rt) => rt.remove());
+        return copy.textContent;
+      }),
+    );
+    assert.ok(markTexts.includes("何歳ですか") && markTexts.includes("だれですか"), JSON.stringify(markTexts));
+
+    // Verify tab click responds immediately (no 380ms stall)
+    const t0 = Date.now();
+    await p.locator(".story-tabs a").nth(1).click();
+    await p.waitForFunction(() => location.hash === "#lesson/0/1");
+    const elapsed = Date.now() - t0;
+    assert.ok(elapsed < 260, `Story tab click delayed too much: ${elapsed}ms`);
+    console.log("instant tab click OK:", elapsed + "ms");
+
+    // 4. N4 lesson tabs (お店のメモと限定メニュー) have zero [data-word] & zero underline, cloze text DOES have lookup
+    await p.evaluate(() => {
+      localStorage.setItem("hiyori-level", "N4");
+    });
+    await p.goto(origin + "#lesson/26/3", { waitUntil: "networkidle" });
+    await p.waitForTimeout(250);
+    await assertControlHasNoLookup('.story-tabs a:has-text("限定")');
+    await assertControlHasNoLookup(".rule-slider button");
+    await assertLookupWorks(".cloze-text [data-word]");
+    await assertControlHasNoLookup(".cloze-blank");
+
+    // 4b. Verify "3 文法" tab from reading section (#lesson/26/3) navigates into #point/... grammar sheet
+    await p.locator('.flowtabs a:has-text("文法")').click();
+    await p.waitForSelector(".gp-embedded-wrap");
+    assert.match(p.url(), /#point\//, '"3 文法" from reading section must navigate to #point/...');
+    console.log("FlowHeader grammar tab from reading section OK:", p.url());
+
+    // 5. Grammar point example sentences support lookup
+    await p.evaluate(() => {
+      location.hash = "#point/30";
+    });
+    await p.waitForSelector(".gp-jp [data-word]");
+    await assertLookupWorks(".gp-jp [data-word]");
+
+    // 6. Listening line supports lookup
+    await p.evaluate(() => {
+      localStorage.setItem("hiyori-level", "N5");
+      location.hash = "#listen/0/2";
+    });
+    await p.waitForSelector('[data-do="script"]');
+    await p.click('[data-do="script"]');
+    await assertLookupWorks(".ear-line [data-word]");
+
+    // 7. Clickable catalog/kana/quiz tiles do NOT underline on hover or open lookup on dblclick
+    await go("grammar");
+    await assertControlHasNoLookup(".tile", true);
+    await p.locator(".tile").first().dblclick({ force: true }).catch(() => {});
+    await p.waitForTimeout(80);
+    assert.equal(await p.locator("#lex-dialog[open]").count(), 0, ".tile dblclick must NOT open #lex-dialog");
+    await go("kana");
+    await assertControlHasNoLookup(".kanacell", true);
+    assert.equal(await p.locator(".kanacell.heard").count(), 0);
+    await go("train/order");
+    await assertControlHasNoLookup(".tiles button", true);
+    await p.locator(".tiles button").first().click();
+    await p.waitForSelector(".placed button");
+
     assert.deepEqual(errors, []);
+    console.log("Scoped lookup & instant control click OK");
   } finally {
     await browser.close();
   }

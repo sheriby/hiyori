@@ -4,9 +4,9 @@ import { openLexicon, quickLookup } from "./dictionaryController.js";
 const fromTouch = (e) =>
   e.pointerType === "touch" || e.sourceCapabilities?.firesTouchEvents;
 
-const touchControl =
-  "a,button,summary,label,input,textarea,select,[contenteditable=true]," +
-  "[role=button],[role=link],[role=tab],[role=option],[data-do],[data-lookup],[data-lex]";
+const interactiveControl =
+  'a,button,summary,label,input,textarea,select,[contenteditable=true],' +
+  '[role=button],[role=link],[role=tab],[role=option],[data-do],[data-lookup],[data-lex]';
 
 const touchText = [
   ".dialogline .jp",
@@ -16,8 +16,35 @@ const touchText = [
   ".gp-jp-sm",
   ".example-deck .jp",
   ".usage > [lang=ja]",
-  ".grammar-links .phonetics > p[lang=ja]",
-  ".lex-example > [lang=ja]",
+  '.grammar-links .phonetics > p[lang="ja"]',
+  '.lex-example > [lang="ja"]',
+].join(",");
+
+const lookupText = [
+  // Dialogue, listening & speaking lines
+  ".scene-lines .dialogline .jp",
+  ".dialogline .jp",
+  ".ear-line",
+  ".turn-prompt .turn-text",
+  ".daily-phrase .quotejp",
+  // Reading & cloze passages
+  "[data-reading-source]",
+  ".sheet-sources",
+  ".source-note",
+  ".cloze-text",
+  ".quiz-sources",
+  // Non-clickable example sentences
+  '.rule-example > [lang="ja"]',
+  ".gp-jp",
+  ".gp-jp-sm",
+  ".example-deck .jp",
+  ".usage",
+  ".extension-example",
+  '.grammar-links .phonetics > p[lang="ja"]',
+  '.grammar-links .related [lang="ja"]',
+  '.grammar-links .compare [lang="ja"]',
+  '.lex-example > [lang="ja"]',
+  '.speak-drill details p[lang="ja"]',
 ].join(",");
 
 export function selectionText() {
@@ -34,71 +61,25 @@ export function bindDictionaryEvents() {
   if (bound) return;
   bound = true;
 
-  // A double click must not run the link/button's first click. Keyboard
-  // activation and clicks outside a word still run immediately.
-  let pending = null;
-  function finishClick() {
-    if (!pending) return;
-    const { control, timer } = pending;
-    clearTimeout(timer);
-    pending = null;
-    if (control.isConnected && !control.closest("dialog:not([open])")) {
-      control.click();
-    }
-  }
-
+  // Desktop single clicks pass straight through with zero delay.
+  // Only touch taps on running dialogue/reading/example text trigger lookup.
   document.addEventListener(
     "click",
     (e) => {
       if (!e.detail || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
-      let control = e.target?.closest?.("a,button,summary");
+      if (!fromTouch(e)) return;
       const word = e.target?.closest?.("[data-word]");
-      if (fromTouch(e)) {
-        // Only running text is tappable. Controls and inspectable dialogue lines never misfire lookup.
-        if (
-          !word?.closest(touchText) ||
-          e.target.closest(touchControl) ||
-          word.closest(".scene-lines[data-scene] .dialogline")
-        ) {
-          return;
-        }
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        const { entry, reading } = word.dataset;
-        openLexicon(word.dataset.word, Number(entry) || undefined, reading);
+      if (
+        !word?.closest(touchText) ||
+        e.target.closest(interactiveControl) ||
+        word.closest(".scene-lines[data-scene] .dialogline")
+      ) {
         return;
       }
-      if (pending) {
-        if (control === pending.control && e.detail > 1) {
-          clearTimeout(pending.timer);
-          pending = null;
-          e.preventDefault();
-          e.stopImmediatePropagation();
-          return;
-        }
-        const action = control?.dataset.do;
-        finishClick();
-        if (control && !control.isConnected) {
-          e.preventDefault();
-          e.stopImmediatePropagation();
-          if (!/^(tile-|drill-)/.test(action)) return;
-          const appEl = document.querySelector("#app");
-          control = appEl?.querySelector(
-            '[data-do="' + CSS.escape(action) + '"]',
-          );
-          if (!control) return;
-          if (!word) {
-            control.click();
-            return;
-          }
-        }
-      }
-      if (!word || !control || control.matches(".detail-pane .chunk")) return;
       e.preventDefault();
       e.stopImmediatePropagation();
-      if (control.getAttribute("aria-disabled") !== "true") {
-        pending = { control, timer: setTimeout(finishClick, 380) };
-      }
+      const { entry, reading } = word.dataset;
+      openLexicon(word.dataset.word, Number(entry) || undefined, reading);
     },
     true,
   );
@@ -106,10 +87,10 @@ export function bindDictionaryEvents() {
   document.addEventListener("dblclick", (e) => {
     if (fromTouch(e)) return;
     const token = e.target?.closest?.("[data-word]");
-    if (!token) return;
+    if (!token || e.target.closest(interactiveControl) || !token.closest(lookupText)) {
+      return;
+    }
     e.preventDefault();
-    clearTimeout(pending?.timer);
-    pending = null;
     window.getSelection()?.removeAllRanges();
     const { word, entry, reading } = token.dataset;
     openLexicon(word, Number(entry) || undefined, reading);
