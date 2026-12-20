@@ -1,0 +1,21 @@
+// Backwards-compatible aliases re-exporting shared structured lesson types.
+export type {
+  TryUnitStub as N4UnitStub,
+  TryVocabItem as N4VocabItem,
+  TryDialogueLine as N4DialogueLine,
+  TryBreakdownChunk as N4BreakdownChunk,
+  TrySceneSection as N4SceneSection,
+  TryCompareRow as N4CompareRow,
+  TryCompareTable as N4CompareTable,
+  TryClozeSegment as N4ClozeSegment,
+  TryClozeBlank as N4ClozeBlank,
+  TryCloze as N4Cloze,
+  TryReadingMaterial as N4ReadingMaterial,
+  TryReadingQuestion as N4ReadingQuestion,
+  TryReadingPassage as N4ReadingPassage,
+  TryMcqItem as N4McqItem,
+  TryOrderItem as N4OrderItem,
+  TryListenItem as N4ListenItem,
+  TrySpeakItem as N4SpeakItem,
+  TryUnit as N4Unit,
+} from "../shared/tryTypes.ts";
