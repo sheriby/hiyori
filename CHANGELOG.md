@@ -2,6 +2,24 @@
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-20
+
+### Tauri v2 全平台桌面应用
+
+- 新增基于 Tauri v2 的独立桌面应用（macOS Apple Silicon / Intel、Windows x64、Linux x64），无需手动启动本地 Node 服务即可离线使用全部课程、3,383 条 32 kbps N5 语音、核心离线 SQLite 词典（完整覆盖 JLPT N5–N1、高频词、课程词表、用法辨析与汉字）与 5287 局域网手机双向同步；补齐 macOS 原生菜单栏与跨平台端口占用错误识别。
+- 启用 Rust release LTO / strip / `opt-level = "z"`、前端课程数据 `esbuild` 压缩与语音/词典资源瘦身，macOS ARM64 `Hiyori.app` 体积约 52.6 MiB、`.dmg` 约 49.8 MiB。
+- 接入全平台 GitHub Actions CI（`ci.yml` 新增桌面端 Rust 单测与 release 编译校验）、手动构建工作流（`desktop-app.yml`）与并行自动发版（`release.yml`）。
+
+### N5 深度补完与 N4 / N3 / N2 全量课程体系
+
+- N5 补齐独立词汇书、7 章 81 条体系化语法手册、全部 24 课精编单文节分段讲解与 482 条语法例句 Style-Bert-VITS2 语音（内置总计 3,383 条，清理 VOICEVOX 遗留），并落地跨四等级不变量门禁与 2×2 词性活用展示网格。
+- 新增基于 TRY! 方案 B 的 N4（12 课）、N3（12 课）、N2（15 课）全量课程体系、文法手册（N2 123 条 / N3 101 条）、词汇书、词性梳理与直达测验，并优化桌面端完形阅读双栏布局、自动加载与滚动条。
+
+### 查词、注音与迁移修复
+
+- 升级底层 `mixedText()` 原生识别 `{漢字|かな}`（含带数字与粗体场景），修复 `ClozeSheet`、`PackExerciseSheet` 阅读精讲选项与 `TopicView` 测验选项注音标记裸露，并新增 `tests/ruby-render.cjs` 全量扫描防回归门禁。
+- 移除交互控件查词拦截与延迟并限定至正文与例句；修复旧进度迁移越界过滤与新版语法例句触屏查词。详细说明见[版本说明](docs/releases/v0.5.0.md)。
+
 ## [0.4.0] - 2026-12-18
 
 ### N5 第四版课程与全套配音重构
