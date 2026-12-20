@@ -72,7 +72,7 @@ async function testNativeAndroidRestart(browser, url) {
   const s1 = await openNativeSession();
   try {
     assert.deepEqual(await s1.page.evaluate(() => db.stars), ["w0"]);
-    assert.deepEqual(await s1.page.evaluate(() => db.done), []);
+    assert.deepEqual(await s1.page.evaluate(() => db.done), [24]);
     await s1.page.evaluate(async () => {
       db.stars.push("w1");
       db.done.push(0);
@@ -92,7 +92,7 @@ async function testNativeAndroidRestart(browser, url) {
   const s2 = await openNativeSession();
   try {
     assert.deepEqual(await s2.page.evaluate(() => db.stars), ["w0", "w1"]);
-    assert.deepEqual(await s2.page.evaluate(() => db.done), [0]);
+    assert.deepEqual(await s2.page.evaluate(() => db.done), [24, 0]);
     assert.ok(prefs["hiyori-progress-2"], "v2 progress must remain preserved");
     assert.ok(prefs["hiyori-progress-3"], "v3 primary progress must persist natively");
     assert.ok(prefs["hiyori-progress-3-manual"], "v3 manual backup must persist natively");

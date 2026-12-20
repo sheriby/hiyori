@@ -166,7 +166,7 @@ main:has(.dashboard) + footer {
 }
 @media (min-width: 831px) and (max-height: 830px) {
   main:has(.dashboard) {
-    padding-block: 15px 10px;
+    padding-block: 12px 8px;
   }
   .dashboard,
   .home-main,
@@ -174,7 +174,7 @@ main:has(.dashboard) + footer {
     gap: var(--gap-md);
   }
   .dashboard .hero {
-    min-height: 275px;
+    min-height: 268px;
   }
   .dashboard .hero-copy {
     padding-block: 16px;
