@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from "vue";
-import { esc, mixedText, passageText } from "../../utils/text.js";
+import { mixedText, passageText, ruby } from "../../utils/text.js";
 
 interface ClozeBlank {
   num: number;
@@ -45,11 +45,11 @@ function slotState(num: number) {
   };
 }
 
-function slotLabel(num: number) {
+function slotLabelHtml(num: number) {
   const pick = answers[num];
   const item = props.cloze.blanks.find((b) => b.num === num);
   if (pick == null || !item) return `(${num})`;
-  return item.opts[pick];
+  return ruby(item.opts[pick]);
 }
 
 function pickOpt(num: number, optIdx: number) {
@@ -102,7 +102,7 @@ defineExpose({ resetAll });
     <div class="cloze-left">
       <section class="lesson-rule cloze-paper">
         <p class="sheet-count" data-no-lookup>文章文法 · 已答 {{ doneCount }} / {{ cloze.blanks.length }}</p>
-        <h2 v-html="esc(cloze.title)"></h2>
+        <h2 lang="ja" v-html="passageText(cloze.title)"></h2>
         <div class="cloze-text jp" lang="ja">
           <template v-for="(seg, idx) in cloze.segments" :key="idx">
             <span v-if="seg.text" v-html="renderSegmentHtml(seg.text)"></span>
@@ -112,10 +112,11 @@ defineExpose({ resetAll });
               class="cloze-blank"
               :class="slotState(seg.blank)"
               @click="activeBlank = seg.blank"
-            >{{ slotLabel(seg.blank) }}</button>
+              v-html="slotLabelHtml(seg.blank)"
+            ></button>
           </template>
         </div>
-        <p class="cloze-author" data-no-lookup>{{ cloze.author }}</p>
+        <p class="cloze-author" lang="ja" data-no-lookup v-html="ruby(cloze.author)"></p>
       </section>
 
       <div class="cloze-zh" data-no-lookup>
@@ -151,7 +152,7 @@ defineExpose({ resetAll });
           @click="pickOpt(activeItem.num, oi)"
         >
           <b>{{ "ABCD"[oi] }}</b>
-          <span lang="ja" data-no-lookup>{{ opt }}</span>
+          <span lang="ja" data-no-lookup v-html="ruby(opt)"></span>
         </button>
       </div>
       <div

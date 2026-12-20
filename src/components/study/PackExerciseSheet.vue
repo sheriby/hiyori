@@ -503,10 +503,10 @@ function onDone() {
             v-html="
               q.answer === work.answers[k]
                 ? '答对了'
-                : '你的选择　' + esc(q.options[work.answers[k]] ?? '未作答')
+                : '你的选择　' + (work.answers[k] != null ? readingOptionHtml(q, q.options[work.answers[k]], work.answers[k]) : '未作答')
             "
           ></p>
-          <p><strong v-html="'正确答案　' + esc(q.options[q.answer])"></strong></p>
+          <p><strong v-html="'正确答案　' + readingOptionHtml(q, q.options[q.answer], q.answer)"></strong></p>
           <p
             v-if="q.breakdown"
             class="reading-detail"

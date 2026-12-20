@@ -153,9 +153,9 @@ export function mixedText(text) {
       const bold = part.startsWith("\u0001") && part.endsWith("\u0002");
       const inner = bold ? part.slice(1, -1) : part;
       const html = inner
-        .split(/([\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}ー々]+)/u)
+        .split(/((?:\{[^|{}]+\|[^{}]+\}|[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}ー々])+)/u)
         .map((s, i) =>
-          i % 2 && (/[ぁ-ヿ]/u.test(s) || _vocabHas(s))
+          i % 2 && (/\{[^|{}]+\|[^{}]+\}/.test(s) || /[ぁ-ヿ]/u.test(s) || _vocabHas(s))
             ? passageText(s)
             : esc(s),
         )

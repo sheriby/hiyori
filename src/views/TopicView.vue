@@ -12,7 +12,7 @@ import { useRouter } from "vue-router";
 import AppIcon from "../components/AppIcon.vue";
 import TopicsList from "../components/TopicsList.vue";
 import { goBackOr, resolveBackTarget } from "../router/navHistory";
-import { mixedText, pad, passageText } from "../utils/text.js";
+import { mixedText, pad, passageText, ruby } from "../utils/text.js";
 import {
   audioKey,
   cleanPageTitle,
@@ -351,7 +351,7 @@ onBeforeUnmount(() => {
               @click.stop="pickAnswer(qIdx, oIdx)"
             >
               <b>{{ "ABCD"[oIdx] }}</b>
-              <span data-no-lookup>{{ opt }}</span>
+              <span data-no-lookup v-html="ruby(opt)"></span>
             </button>
           </div>
           <p

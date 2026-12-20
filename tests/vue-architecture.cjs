@@ -515,6 +515,32 @@ for (const full of allVueFiles) {
   );
 }
 
+// 10. ClozeSheet must parse ruby annotations on title, author, blank slots and options
+const clozeSheetSrc = fs.readFileSync(
+  path.join(root, "src/components/study/ClozeSheet.vue"),
+  "utf8",
+);
+assert.doesNotMatch(
+  clozeSheetSrc,
+  /esc\(cloze\.title\)/,
+  "ClozeSheet.vue must not render cloze.title with plain esc()",
+);
+assert.doesNotMatch(
+  clozeSheetSrc,
+  /\{\{\s*cloze\.author\s*\}\}/,
+  "ClozeSheet.vue must not interpolate cloze.author without ruby parsing",
+);
+assert.match(
+  clozeSheetSrc,
+  /passageText\(cloze\.title\)/,
+  "ClozeSheet.vue must render cloze.title via passageText()",
+);
+assert.match(
+  clozeSheetSrc,
+  /ruby\(cloze\.author\)/,
+  "ClozeSheet.vue must render cloze.author via ruby()",
+);
+
 console.log(
   `Vue 3 + Vite + SCSS architecture, UI Token Unity & Data/Domain/Platform/View separation OK: ` +
     `${requiredFiles.length} core modules, ${staticDataFiles.length} pure data files, ` +
