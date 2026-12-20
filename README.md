@@ -58,7 +58,20 @@ The Japanese–Chinese dictionary ships in `lexicon/ja-zh.sqlite.gz`. The first 
 
 The bundle ships with default-cast audio for kana, daily sentences, voice previews, all 7 pre-unit topics, and all 24 N5 lessons. Kana use [WEB JAPANESE BOOKS’ Minimum Japanese recordings](https://webjapanese.com/archives/6539) (CC BY-SA) regardless of the selected voice. Course speech is synthesized with [Style-Bert-VITS2](https://github.com/litagin02/Style-Bert-VITS2) (including CC BY-SA 4.0 [JVNV](https://huggingface.co/litagin/style_bert_vits2_jvnv) models), with Yuzuha narrating vocabulary, examples, and reading passages alongside dedicated voices for Kohane, Nanase, Miori, Teacher Hoshino, and Kinoshita.
 
-## Android
+## Desktop and Android apps
+
+### Desktop app (Tauri v2)
+
+The repository includes a Tauri v2 desktop shell (`src-tauri/`) that runs Hiyori as a standalone app across macOS (Apple Silicon / Intel), Windows, and Linux—no separate `server.cjs` required. Packages bundle all courses, 32 kbps N5 audio, the core offline SQLite dictionary (full JLPT N5–N1, frequent words, course vocab, usage contrasts, and kanji), and port-5287 LAN sync. With Rust (`rustc` / `cargo`) and platform build tools installed (Xcode Command Line Tools on macOS; optional `ffmpeg` for voice compression):
+
+```sh
+npm run desktop:dev    # Launch desktop dev window with hot reload
+npm run desktop:build  # Build installer for the current platform (.app/.dmg on macOS)
+```
+
+Tagged releases build Android APK and all four desktop targets in parallel via GitHub Actions and publish them together with unified checksums. You can also trigger the `Desktop App` workflow manually from Actions to produce preview builds on `main`.
+
+### Android
 
 The Capacitor app includes the offline dictionary and default N5 audio. With JDK 21 and Android SDK 36 installed, run `npm run android:apk` to build a debug APK. You can study N5 offline without a desktop connection.
 

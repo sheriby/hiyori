@@ -58,7 +58,20 @@ npm start
 
 五十音、每日一句、声线试听、7 篇前置专题与 N5 全部 24 课均内置默认声线音频。五十音使用 [WEB JAPANESE BOOKS《Minimum Japanese》教材录音](https://webjapanese.com/archives/6539)（CC BY-SA），不随声线切换。站内课程配音由开源引擎 [Style-Bert-VITS2](https://github.com/litagin02/Style-Bert-VITS2) 合成（含 CC BY-SA 4.0 许可的 [JVNV](https://huggingface.co/litagin/style_bert_vits2_jvnv) 模型），由柚叶统一领读词卡、例句与阅读，心羽、柚叶、七濑学姐、美织、星野老师与木下店长均使用对应角色声线。
 
-## 安卓离线学习
+## 安卓与桌面原生应用
+
+### Tauri 桌面端
+
+项目内置基于 Tauri v2 的桌面端壳子（`src-tauri/`），无需先启动 `server.cjs`，即可在独立窗口中离线使用全部课程、32 kbps N5 语音、核心离线 SQLite 词典（完整覆盖 JLPT N5–N1、高频词、课程词表、用法辨析与汉字）与 5287 局域网同步，支持 macOS（Apple Silicon / Intel）、Windows 与 Linux 全平台。准备好 Rust 工具链（`rustc` / `cargo`）和对应平台构建工具（macOS 需 Xcode Command Line Tools，可选装 `ffmpeg` 压缩语音）后运行：
+
+```sh
+npm run desktop:dev    # 启动桌面开发窗口（热重载）
+npm run desktop:build  # 打包当前平台独立安装包（macOS 为 Hiyori.app 与 .dmg）
+```
+
+推送版本标签发版时，GitHub Actions 会自动并行构建 Android APK 与全平台桌面安装包并汇总发布到 Release；日常也可在 Actions 中手动触发 `Desktop App` 工作流构建四平台测试包。
+
+### 安卓离线学习
 
 安卓端通过 Capacitor 复用网页课程，内置日中词典和默认 N5 音频。安装 JDK 21 和 Android SDK 36 后，运行 `npm run android:apk` 构建调试版 APK。可直接在手机上离线学习 N5。
 

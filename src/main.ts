@@ -33,6 +33,14 @@ async function bootstrap(): Promise<void> {
     mobileMod = await import("../mobile/main.js");
     await mobileMod.initMobilePreMount();
     refreshPlatform();
+  } else {
+    const { initTauriDesktop, isTauriRuntime } = await import(
+      "./platform/tauri.ts"
+    );
+    if (isTauriRuntime()) {
+      await initTauriDesktop();
+      refreshPlatform();
+    }
   }
 
   initProgress();

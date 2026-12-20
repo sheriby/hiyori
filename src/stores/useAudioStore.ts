@@ -434,7 +434,9 @@ export async function warmClips(ids: readonly string[]): Promise<void> {
     ) {
       const src = warmQueue.shift();
       if (!src || prepared.has(src)) continue;
-      const result = await fetch(src, {
+      const resolvedSrc = await platformAdapter.source(src);
+      if (!resolvedSrc) continue;
+      const result = await fetch(resolvedSrc, {
         method: "HEAD",
         priority: "low",
       } as RequestInit);

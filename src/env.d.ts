@@ -6,6 +6,16 @@ declare module "*.vue" {
   export default component;
 }
 
+declare module "*.cjs" {
+  export function plan(url: URL): Generator<any, any, any>;
+  export function runAsync(
+    steps: Generator<any, any, any>,
+    read: (requests: unknown[]) => Promise<any[]>,
+  ): Promise<any>;
+  const mod: any;
+  export default mod;
+}
+
 interface VoiceStyleItem {
   id: number;
   name: string;
@@ -63,6 +73,14 @@ interface Window {
   };
   mobileSync?: {
     sync(host: string, pin: string, body: string): Promise<string>;
+  };
+  desktopAudio?: {
+    source(url: string): string;
+  };
+  desktopSync?: {
+    status(since?: number): Promise<any>;
+    start(payload: { progressRaw: string; studyTimes?: Record<string, any> }): Promise<any>;
+    stop(): Promise<any>;
   };
   studyStorage?: Storage | { getItem(key: string): string | null; setItem?(k: string, v: string): void; removeItem?(k: string): void };
   offlineLookup?: (params: string | URLSearchParams) => Promise<any>;

@@ -9,6 +9,7 @@ import {
   toast,
   uiState,
 } from "../stores/useAppStore.ts";
+import { platformAdapter } from "../platform/adapter.ts";
 
 const dialogRef = ref(null);
 const fileInputRef = ref(null);
@@ -112,9 +113,8 @@ async function applyMergedSnapshot(progressRaw, incomingStudyTimes, successMsg) 
 async function pollLanSync() {
   if (!lanActive.value || platformMobileRef.value) return;
   try {
-    const res = await fetch(`/api/sync/lan?since=${lanRevision.value}`);
-    if (!res.ok) return;
-    const data = await res.json();
+    const data = await platformAdapter.lanSyncStatus(lanRevision.value);
+    if (!data) return;
     if (!data.active) {
       lanActive.value = false;
       lanMessage.value = "局域网同步已超时关闭";
@@ -147,9 +147,8 @@ async function refreshDesktopLanStatus() {
   if (platformMobileRef.value) return;
   try {
     const knownRev = lanRevision.value || savedRevision();
-    const res = await fetch(`/api/sync/lan?since=${knownRev}`);
-    if (!res.ok) return;
-    const data = await res.json();
+    const data = await platformAdapter.lanSyncStatus(knownRev);
+    if (!data) return;
     lanActive.value = Boolean(data.active);
     if (data.active) {
       lanHosts.value = data.hosts || [];
@@ -184,19 +183,10 @@ async function startDesktopLanSync() {
   lanBusy.value = true;
   lanError.value = "";
   try {
-    const res = await fetch("/api/sync/lan", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: "start",
-        progressRaw,
-        studyTimes,
-      }),
+    const data = await platformAdapter.lanSyncStart({
+      progressRaw,
+      studyTimes,
     });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      throw Error(data.error || "无法开启局域网同步");
-    }
     lanActive.value = true;
     lanHosts.value = data.hosts || [];
     lanPin.value = data.pin || "";
@@ -215,11 +205,7 @@ async function stopDesktopLanSync() {
   lanError.value = "";
   stopPolling();
   try {
-    await fetch("/api/sync/lan", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "stop" }),
-    });
+    await platformAdapter.lanSyncStop();
     lanActive.value = false;
     lanPin.value = "";
     lanHosts.value = [];

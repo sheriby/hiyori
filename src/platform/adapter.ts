@@ -1,5 +1,9 @@
 import { ref } from "vue";
-import type { PlatformAdapter, StudyStorageLike } from "./types.ts";
+import type {
+  DesktopLanSyncStatus,
+  PlatformAdapter,
+  StudyStorageLike,
+} from "./types.ts";
 
 interface CorePlatform {
   mobile: boolean;
@@ -58,9 +62,13 @@ export function createPlatformAdapter(host?: Window): PlatformAdapter {
       return typeof target.offlineLookup === "function";
     },
     source(url: string): string | null | Promise<string | null> {
-      return target.mobileAudio
-        ? target.mobileAudio.source(url.split("?")[0])
-        : base.source(url);
+      if (target.mobileAudio) {
+        return target.mobileAudio.source(url.split("?")[0]);
+      }
+      if (target.desktopAudio) {
+        return target.desktopAudio.source(url);
+      }
+      return base.source(url);
     },
     stopAudio(): void {
       if (target.mobileAudio) target.mobileAudio.stop();
@@ -85,6 +93,57 @@ export function createPlatformAdapter(host?: Window): PlatformAdapter {
         if (!r.ok) throw Error("词库读取失败");
         return r.json();
       });
+    },
+    async lanSyncStatus(since: number): Promise<DesktopLanSyncStatus | null> {
+      if (target.desktopSync) {
+        return target.desktopSync.status(since);
+      }
+      const res = await fetch(`/api/sync/lan?since=${since}`);
+      if (!res.ok) return null;
+      return res.json();
+    },
+    async lanSyncStart(payload: {
+      progressRaw: string;
+      studyTimes?: Record<string, any>;
+    }): Promise<DesktopLanSyncStatus> {
+      if (target.desktopSync) {
+        try {
+          return await target.desktopSync.start(payload);
+        } catch (err) {
+          throw Error(
+            typeof err === "string"
+              ? err
+              : err instanceof Error
+                ? err.message
+                : "无法开启局域网同步",
+          );
+        }
+      }
+      const res = await fetch("/api/sync/lan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "start",
+          progressRaw: payload.progressRaw,
+          studyTimes: payload.studyTimes,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw Error(data.error || "无法开启局域网同步");
+      }
+      return data;
+    },
+    async lanSyncStop(): Promise<DesktopLanSyncStatus> {
+      if (target.desktopSync) {
+        return target.desktopSync.stop();
+      }
+      const res = await fetch("/api/sync/lan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "stop" }),
+      });
+      return res.json().catch(() => ({ active: false }));
     },
     refresh(): void {
       base = createCorePlatform(target);

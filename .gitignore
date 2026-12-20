@@ -33,3 +33,9 @@ key.properties
 /data/levels.js
 /data/n5.js
 /data/*-pack.js
+
+# Tauri desktop build outputs & staged resources
+dist-desktop/
+src-tauri/target/
+src-tauri/resources/
+src-tauri/gen/
