@@ -67,7 +67,7 @@ function buildLevelPack(dir) {
   if (manifest.grammarSeed?.supplements) {
     const gPath = path.join(root, manifest.grammarSeed.supplements);
     if (fs.existsSync(gPath)) {
-      const grammarDoc = fs.readFileSync(gPath, "utf8");
+      const grammarDoc = fs.readFileSync(gPath, "utf8").replace(/\r\n?/g, "\n");
       for (const m of grammarDoc.matchAll(/^\| A(\d+) \| (.+?) \| \d+\./gm)) {
         labels.set(+m[1], m[2]);
       }

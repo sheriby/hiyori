@@ -31,8 +31,12 @@ const cleanJp = (text) =>
     .replace(/ +/g, "　")
     .trim();
 
+const readLf = (filePath) =>
+  fs.readFileSync(filePath, "utf8").replace(/\r\n?/g, "\n");
+
 const parseTableRows = (text) =>
   text
+    .replace(/\r\n?/g, "\n")
     .split("\n")
     .filter((line) => /^\|.*\|$/.test(line.trim()))
     .filter((line) => !/^\|[\s:|-]+\|$/.test(line.trim()))
@@ -973,6 +977,8 @@ function parseThemes(themesText, expectedCount = null) {
 }
 
 function parseWordsMatrix(wordsText, extraSeedText = null, expectedSections = 96) {
+  wordsText = wordsText.replace(/\r\n?/g, "\n");
+  if (extraSeedText) extraSeedText = extraSeedText.replace(/\r\n?/g, "\n");
   const extraMap = new Map();
   if (extraSeedText) {
     // Preserve immutable X001..X142 slots from legacy seed + append X143+ from words.md
@@ -1046,19 +1052,19 @@ function compileLevel({ dir, manifest: manifestArg, extraV2Path, lessonsPlanPath
     examAudioRange: manifest.examAudioRange ?? [13, 16],
   };
 
-  const read = (file) => fs.readFileSync(path.join(dir, file), "utf8");
+  const read = (file) => readLf(path.join(dir, file));
   const themesFile = path.join(dir, "themes.md");
   const themes = fs.existsSync(themesFile) ? parseThemes(read("themes.md"), expectedThemes) : [];
   const { extra, sections: wordMatrix } = parseWordsMatrix(
     read("words.md"),
-    extraSeedPath && fs.existsSync(extraSeedPath) ? fs.readFileSync(extraSeedPath, "utf8") : null,
+    extraSeedPath && fs.existsSync(extraSeedPath) ? readLf(extraSeedPath) : null,
     totalLessons * (readingWords ? 5 : 4),
   );
 
   // Optional legacy syllabus plan table (used by N5 v3 to keep G00-G80/A1-A27 IDs aligned)
   const plan = new Map();
   if (planPath && fs.existsSync(planPath)) {
-    const planRows = parseTableRows(fs.readFileSync(planPath, "utf8")).filter(([k]) =>
+    const planRows = parseTableRows(readLf(planPath)).filter(([k]) =>
       /^\d\d\.\d /.test(k),
     );
     for (const [key, goal, forms] of planRows) {

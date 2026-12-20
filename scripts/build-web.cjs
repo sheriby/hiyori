@@ -5,8 +5,8 @@ const path = require("node:path");
 require("./build-core.cjs");
 
 const root = path.resolve(__dirname, "..");
-const viteBin = path.join(root, "node_modules", ".bin", "vite");
-execFileSync(viteBin, ["build"], {
+const viteCli = path.join(root, "node_modules", "vite", "bin", "vite.js");
+execFileSync(process.execPath, [viteCli, "build"], {
   cwd: root,
   stdio: "inherit",
 });

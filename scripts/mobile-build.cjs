@@ -13,8 +13,8 @@ const viteOut = path.join(root, "dist-mobile-vite");
 const android = process.argv.includes("--android");
 
 // 1. Build Vue 3 + Vite mobile bundle into dist-mobile-vite/
-const viteBin = path.join(root, "node_modules", ".bin", "vite");
-execFileSync(viteBin, ["build", "--mode", "mobile"], {
+const viteCli = path.join(root, "node_modules", "vite", "bin", "vite.js");
+execFileSync(process.execPath, [viteCli, "build", "--mode", "mobile"], {
   cwd: root,
   stdio: "inherit",
   env: { ...process.env, HIYORI_ANDROID: android ? "1" : "0" },
