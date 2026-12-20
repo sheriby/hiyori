@@ -4,21 +4,14 @@ import { useRoute, useRouter } from "vue-router";
 import AppIcon from "../components/AppIcon.vue";
 import { goBackOr } from "../router/navHistory";
 import ConjugationStrip from "../components/ConjugationStrip.vue";
-import { WORDS } from "../stores/courseStore.js";
-import { db, progressVersion, uiState } from "../stores/useAppStore.ts";
+import { offsets, WORDS } from "../stores/courseStore.js";
+import { db, progressVersion, stageRef, uiState } from "../stores/useAppStore.ts";
 import { wordLabel } from "../utils/text.js";
 import {
-  ADJ_PAIR_GROUPS,
-  ADJ_TRICKY_NA_LIST,
-  classifyN5Word,
-  COMMON_SURU_NOUNS,
+  classifyWord,
   conjugateAdj,
   conjugateVerb,
-  N5_ADJ_I_IDS,
-  N5_ADJ_NA_IDS,
-  VERB_PAIR_GROUPS,
-  VERB_SCENE_GROUPS,
-  VERB_TRICKY_LIST,
+  getWordGuideData,
 } from "../domain/wordGuide.ts";
 
 const route = useRoute();
@@ -26,6 +19,12 @@ const router = useRouter();
 const kind = computed(() =>
   (route.params.arg || uiState.arg) === "adjectives" ? "adjectives" : "verbs",
 );
+const activeStage = computed(() =>
+  stageRef.value >= 0 && stageRef.value <= 3 ? stageRef.value : 0,
+);
+const guideData = computed(() => getWordGuideData(activeStage.value));
+const levelLabel = computed(() => guideData.value.levelLabel);
+const wordOffset = computed(() => offsets[activeStage.value]?.w || 0);
 
 function goBack() {
   goBackOr(router, "/topics");
@@ -51,9 +50,11 @@ watch(kind, () => {
   activeTab.value = tabs.value[0][0];
 });
 
-function buildWordItem(id) {
-  const [jp, kanaStr, gloss] = WORDS[id] || ["", "", ""];
-  const cls = classifyN5Word(id);
+function buildWordItem(localId) {
+  const id = localId + wordOffset.value;
+  const entry = WORDS[id] || ["", "", ""];
+  const [jp, kanaStr, gloss] = entry;
+  const cls = classifyWord(activeStage.value, localId, entry);
   let forms = [];
   if (cls.pos === "verb" && cls.sub) {
     const f = conjugateVerb(jp, kanaStr, cls.sub);
@@ -87,7 +88,7 @@ function buildWordItem(id) {
 
 const verbSceneSections = computed(() => {
   void progressVersion.value;
-  return VERB_SCENE_GROUPS.map((g) => ({
+  return guideData.value.verbSceneGroups.map((g) => ({
     ...g,
     items: g.ids.map(buildWordItem),
   }));
@@ -95,12 +96,12 @@ const verbSceneSections = computed(() => {
 
 const verbTrickyItems = computed(() => {
   void progressVersion.value;
-  return VERB_TRICKY_LIST.map(buildWordItem);
+  return guideData.value.verbTrickyList.map(buildWordItem);
 });
 
 const verbPairSections = computed(() => {
   void progressVersion.value;
-  return VERB_PAIR_GROUPS.map((g) => ({
+  return guideData.value.verbPairGroups.map((g) => ({
     ...g,
     rows: g.pairs.map((p) => ({
       left: buildWordItem(p.left),
@@ -112,7 +113,7 @@ const verbPairSections = computed(() => {
 
 const adjPairSections = computed(() => {
   void progressVersion.value;
-  return ADJ_PAIR_GROUPS.map((g) => ({
+  return guideData.value.adjPairGroups.map((g) => ({
     ...g,
     rows: g.pairs.map((p) => ({
       left: buildWordItem(p.left),
@@ -124,18 +125,20 @@ const adjPairSections = computed(() => {
 
 const adjIItems = computed(() => {
   void progressVersion.value;
-  return [...N5_ADJ_I_IDS].map(buildWordItem);
+  return [...guideData.value.adjIIds].map(buildWordItem);
 });
 
 const adjNaItems = computed(() => {
   void progressVersion.value;
-  return [...N5_ADJ_NA_IDS].map(buildWordItem);
+  return [...guideData.value.adjNaIds].map(buildWordItem);
 });
 
 const adjTrickyItems = computed(() => {
   void progressVersion.value;
-  return ADJ_TRICKY_NA_LIST.map(buildWordItem);
+  return guideData.value.adjTrickyNaList.map(buildWordItem);
 });
+
+const commonSuruNouns = computed(() => guideData.value.commonSuruNouns);
 
 const godanTeRules = [
   ["う · つ · る", "→ って / った", "会う→会って、待つ→待って、帰る→帰って"],
@@ -162,12 +165,24 @@ const godanTeRules = [
     </div>
 
     <div class="guide-header" data-no-lookup>
-      <h1>{{ kind === "verbs" ? "N5 常用动词整理" : "N5 常用形容词整理" }}</h1>
+      <h1>{{ levelLabel }} {{ kind === "verbs" ? "常用动词整理" : "常用形容词整理" }}</h1>
       <p>
         {{
           kind === "verbs"
-            ? "按日常场景、三类活用与自他/反义对照整理 N5 高频动词，点击喇叭即可听读音。"
-            : "汇总 N5 高频反义词配对、い/な形容词活用规则与假い形易错词。"
+            ? activeStage === 0
+              ? "按日常场景、三类活用与自他/反义对照整理 N5 高频动词，点击喇叭即可听读音。"
+              : activeStage === 1
+                ? "按变化、意外、移动、交流与敬语五大场景梳理 N4 核心动词，配齐自他/反义/尊谦对照。"
+                : activeStage === 2
+                  ? "按变化、处理、心理与社交四大场景梳理 N3 核心动词，配齐自他动词对与易混五段。"
+                  : "按转变、处置、思考与组合四大场景梳理 N2 核心动词，含 〜ずる 动词与高频自他对照。"
+            : activeStage === 0
+              ? "汇总 N5 高频反义词配对、い/な形容词活用规则与假い形易错词。"
+              : activeStage === 1
+                ? "汇总 N4 高频い/な形容词、反义与语体对照及易误判假い形（丁寧）。"
+                : activeStage === 2
+                  ? "汇总 N3 高频い/な形容词、反义对照及易误判假い形（得意・容易等）。"
+                  : "汇总 N2 高频い/な形容词、反义与近义对照及易误判假い形（あいまい・透明等）。"
         }}
       </p>
     </div>
@@ -232,7 +247,8 @@ const godanTeRules = [
         </div>
       </section>
       <div class="guide-cta" data-no-lookup>
-        <a class="btn primary" href="#train/verb">进入动词变形特训 →</a>
+        <a v-if="activeStage === 0" class="btn primary" href="#train/verb">进入动词变形特训 →</a>
+        <a v-else class="btn primary" href="#vocab">进入 {{ levelLabel }} 词汇书 →</a>
         <a class="btn" href="#words">回词库按词性浏览</a>
       </div>
     </div>
@@ -241,15 +257,15 @@ const godanTeRules = [
     <div v-else-if="kind === 'verbs' && activeTab === 'rules'" class="guide-body">
       <section class="guide-section">
         <div class="guide-sec-head" data-no-lookup>
-          <h2>特殊一类动词（最易误判为二类）</h2>
-          <small>以「い段/え段＋る」结尾，但全部按一类（五段）变形</small>
+          <h2>{{ activeStage === 1 ? "特殊一类与敬语一类动词" : "特殊一类动词（最易误判为二类）" }}</h2>
+          <small>{{ activeStage === 1 ? "滑る・参る按五段变形；いらっしゃる・おっしゃる・くださる・なさる 的 ます 形变为 います" : activeStage === 2 ? "減る・切る等虽以「い段/え段＋る」结尾，但全部按一类（五段）变形" : activeStage === 3 ? "以下高频动词虽似二类，均按一类（五段）规则变形" : "以「い段/え段＋る」结尾，但全部按一类（五段）变形" }}</small>
         </div>
         <div class="panel guide-list">
           <div v-for="w in verbTrickyItems" :key="w.id" class="guide-row">
             <div class="guide-main">
               <div class="guide-word-line">
                 <span class="word" lang="ja" v-html="w.wordHtml"></span>
-                <span class="guide-badge tricky" data-no-lookup>特殊一类</span>
+                <span class="guide-badge tricky" data-no-lookup>{{ w.tricky || "特殊一类" }}</span>
                 <span class="reading" v-html="w.readingHtml"></span>
               </div>
               <span class="guide-gloss">{{ w.gloss }}</span>
@@ -299,7 +315,7 @@ const godanTeRules = [
           <small>变形全部跟随 する → します / して / しない / した</small>
         </div>
         <div class="panel guide-suru-grid">
-          <div v-for="[jp, kana, zh] in COMMON_SURU_NOUNS" :key="jp" class="guide-suru-item">
+          <div v-for="[jp, kana, zh] in commonSuruNouns" :key="jp" class="guide-suru-item">
             <strong lang="ja">{{ jp }}</strong>
             <small lang="ja">{{ kana }}</small>
             <span>{{ zh }}</span>
@@ -308,7 +324,8 @@ const godanTeRules = [
       </section>
 
       <div class="guide-cta" data-no-lookup>
-        <a class="btn primary" href="#train/verb">进入动词变形特训 →</a>
+        <a v-if="activeStage === 0" class="btn primary" href="#train/verb">进入动词变形特训 →</a>
+        <a v-else class="btn primary" href="#vocab">进入 {{ levelLabel }} 词汇书 →</a>
       </div>
     </div>
 
@@ -380,6 +397,7 @@ const godanTeRules = [
                 </button>
               </div>
             </div>
+            <div v-if="row.note" class="guide-pair-note" data-no-lookup>{{ row.note }}</div>
           </div>
         </div>
       </section>
@@ -430,7 +448,7 @@ const godanTeRules = [
       <section class="guide-section">
         <div class="guide-sec-head" data-no-lookup>
           <h2>假い形陷阱（以 い 结尾却是 な形容词）</h2>
-          <small>修饰名词必须加「な」：きれいな花、嫌いな食べ物</small>
+          <small>{{ activeStage === 1 ? "修饰名词必须加「な」：丁寧な説明" : activeStage === 2 ? "修饰名词必须加「な」：得意な料理、容易な方法" : activeStage === 3 ? "修饰名词必须加「な」：あいまいな返事、透明なガラス" : "修饰名词必须加「な」：きれいな花、嫌いな食べ物" }}</small>
         </div>
         <div class="panel guide-list">
           <div v-for="w in adjTrickyItems" :key="w.id" class="guide-row">
@@ -467,7 +485,7 @@ const godanTeRules = [
 
       <section class="guide-section">
         <div class="guide-sec-head" data-no-lookup>
-          <h2>N5 全部常用 な形容词（{{ adjNaItems.length }} 词）</h2>
+          <h2>{{ levelLabel }} 全部常用 な形容词（{{ adjNaItems.length }} 词）</h2>
           <small>接名词加「な」，否定用「じゃない / ではありません」，过去用「だった / でした」</small>
         </div>
         <div class="panel guide-list">
@@ -514,6 +532,12 @@ const godanTeRules = [
   display: grid;
   gap: 16px;
   padding-bottom: 96px;
+}
+
+@media (min-width: 961px) {
+  .guide-view {
+    padding-top: 20px;
+  }
 }
 
 .guide-topbar {

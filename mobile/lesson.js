@@ -25,12 +25,12 @@ export function lessonFiles(i, prefs = voices) {
     }
     for (let n = 0; n < 6; n++) {
       if (n < 4) {
-        eps[n].rules.forEach((rule, k) =>
+        (eps[n]?.rules || []).forEach((rule, k) =>
           rule.examples.forEach((_, j) => ids.push(`${prefix}e${local * 6 + n}-${k}-${j}`)),
         );
       }
       const paper = n === 5 ? pack.reviews?.[unitIdx] : n === 4 ? pack.papers?.[local] : null;
-      const tasks = paper?.questions ?? eps[n].tasks;
+      const tasks = paper?.questions ?? eps[n]?.tasks ?? [];
       const group = n === 5 ? unitIdx : local;
       tasks.forEach((q, k) =>
         q.turns?.forEach((_, j) => ids.push(`${prefix}t${(group * 6 + n) * 20 + k}-${j}`)),

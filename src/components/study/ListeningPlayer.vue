@@ -980,7 +980,7 @@ function onScreenListen() {
           :data-do="hasReply ? 'section-reply' : 'start-section'"
         >{{ hasReply ? "接话练习" : "本节测验" }}<AppIcon name="arrow" /></button>
       </div>
-      <div v-else-if="!hasStory" class="actions section-next">
+      <div v-else class="actions section-next">
         <a class="btn primary" :href="'#' + stepUrl(lessonId, 4)">
           {{ flowLabels[4] }}<AppIcon name="arrow" />
         </a>

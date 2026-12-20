@@ -7,6 +7,9 @@ import type {
   LevelGrammarGuide,
 } from "./types.ts";
 import { N5_LEVEL_GUIDE } from "../levels/n5/grammar/index.ts";
+import { N4_LEVEL_GUIDE } from "../levels/n4/grammar/index.ts";
+import { N3_LEVEL_GUIDE } from "../levels/n3/grammar/index.ts";
+import { N2_LEVEL_GUIDE } from "../levels/n2/grammar/index.ts";
 
 export type {
   GrammarCheckItem,
@@ -39,6 +42,9 @@ function indexGuide(guide: LevelGrammarGuide): IndexedGuide {
 
 const LEVEL_GUIDES: Record<number, LevelGrammarGuide> = {
   0: N5_LEVEL_GUIDE,
+  1: N4_LEVEL_GUIDE,
+  2: N3_LEVEL_GUIDE,
+  3: N2_LEVEL_GUIDE,
 };
 
 const INDEX_CACHE: Record<number, IndexedGuide> = {};

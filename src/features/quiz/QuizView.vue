@@ -202,7 +202,7 @@ function openMoreSheet() {
         <b>{{ tab.badge }}</b>{{ tab.label }}
       </a>
     </div>
-    <div v-if="isMobile" class="study-bar">
+    <div v-if="isMobile" class="study-bar" data-no-lookup>
       <button type="button" aria-label="返回课程" @click="goLessons">
         <AppIcon name="chev" />
       </button>
@@ -233,7 +233,7 @@ function openMoreSheet() {
 
   <div class="narrow" data-vue-managed="1">
     <template v-if="!showFlowHead">
-      <div v-if="isMobile" class="study-bar practice-bar">
+      <div v-if="isMobile" class="study-bar practice-bar" data-no-lookup>
         <a
           class="back"
           :href="'#' + backTarget.href"

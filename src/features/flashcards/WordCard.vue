@@ -6,13 +6,14 @@ import PitchAccent from "../../components/PitchAccent.vue";
 import { lookupPitch } from "../../utils/pitch.ts";
 import { Review } from "../../domain/review.ts";
 import {
-  classifyN5Word,
+  classifyWord,
   conjugateAdj,
   conjugateVerb,
+  hasWordGuide,
   verbDictForm,
 } from "../../domain/wordGuide.ts";
 import { esc, wordLabel } from "../../utils/text.js";
-import { levelOf, owners, WORDS } from "../../stores/courseStore.js";
+import { levelOf, localId, owners, WORDS } from "../../stores/courseStore.js";
 import {
   cardClip,
   db,
@@ -117,10 +118,12 @@ const showSkillTimes = computed(
 );
 
 const conjItems = computed(() => {
-  if (!props.revealed || !showSkillTimes.value || isExternal.value) return [];
+  if (!props.revealed || isExternal.value || typeof props.wordId !== "number") return [];
+  const ownerStage = owners.w[props.wordId];
+  if (!hasWordGuide(ownerStage)) return [];
   const jp = word.value;
   const kanaStr = reading.value;
-  const cls = classifyN5Word(props.wordId, entry.value);
+  const cls = classifyWord(ownerStage, localId("w", props.wordId), entry.value);
   if (cls.pos === "verb" && cls.sub) {
     const f = conjugateVerb(jp, kanaStr, cls.sub);
     const first = jp.endsWith("ます")

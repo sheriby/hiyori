@@ -1,4 +1,52 @@
-// Pure domain data and conjugation engine for N5 verb & adjective reference.
+// Pure domain data and conjugation engine for N5..N2 verb & adjective reference.
+import {
+  N4_ADJ_I_IDS,
+  N4_ADJ_NA_IDS,
+  N4_ADJ_PAIR_GROUPS,
+  N4_ADJ_TRICKY_NA_LIST,
+  N4_COMMON_SURU_NOUNS,
+  N4_KEIGO_GODAN_IDS,
+  N4_TRICKY_GODAN_IDS,
+  N4_TRICKY_NA_IDS,
+  N4_VERB_PAIR_GROUPS,
+  N4_VERB_SCENE_GROUPS,
+  N4_VERB_TRICKY_LIST,
+  N4_VERB_V1_IDS,
+  N4_VERB_V2_IDS,
+  N4_VERB_V3_IDS,
+} from "./levels/n4/wordGuide.ts";
+import {
+  N3_ADJ_I_IDS,
+  N3_ADJ_NA_IDS,
+  N3_ADJ_PAIR_GROUPS,
+  N3_ADJ_TRICKY_NA_LIST,
+  N3_COMMON_SURU_NOUNS,
+  N3_KEIGO_GODAN_IDS,
+  N3_TRICKY_GODAN_IDS,
+  N3_TRICKY_NA_IDS,
+  N3_VERB_PAIR_GROUPS,
+  N3_VERB_SCENE_GROUPS,
+  N3_VERB_TRICKY_LIST,
+  N3_VERB_V1_IDS,
+  N3_VERB_V2_IDS,
+  N3_VERB_V3_IDS,
+} from "./levels/n3/wordGuide.ts";
+import {
+  N2_ADJ_I_IDS,
+  N2_ADJ_NA_IDS,
+  N2_ADJ_PAIR_GROUPS,
+  N2_ADJ_TRICKY_NA_LIST,
+  N2_COMMON_SURU_NOUNS,
+  N2_KEIGO_GODAN_IDS,
+  N2_TRICKY_GODAN_IDS,
+  N2_TRICKY_NA_IDS,
+  N2_VERB_PAIR_GROUPS,
+  N2_VERB_SCENE_GROUPS,
+  N2_VERB_TRICKY_LIST,
+  N2_VERB_V1_IDS,
+  N2_VERB_V2_IDS,
+  N2_VERB_V3_IDS,
+} from "./levels/n2/wordGuide.ts";
 
 export type WordPosKind = "all" | "verb" | "adj" | "other";
 export type VerbSubKind = "v1" | "v2" | "v3";
@@ -307,6 +355,15 @@ export function conjugateVerb(
         ta: stem + "した",
       };
     }
+    if (dict.endsWith("ずる")) {
+      const stem = dict.slice(0, -2);
+      return {
+        masu: stem + "じます",
+        te: stem + "じて",
+        nai: stem + "じない",
+        ta: stem + "じた",
+      };
+    }
   }
   if (sub === "v2") {
     const stem = dict.slice(0, -1);
@@ -318,6 +375,9 @@ export function conjugateVerb(
     };
   }
   // Godan (v1)
+  if (dict === "愛する") {
+    return { masu: "愛します", te: "愛して", nai: "愛さない", ta: "愛した" };
+  }
   if (dict === "ある" || kana === "ある") {
     return { masu: "あります", te: "あって", nai: "ない", ta: "あった" };
   }
@@ -327,6 +387,16 @@ export function conjugateVerb(
       masu: stem + "きます",
       te: stem + "って",
       nai: stem + "かない",
+      ta: stem + "った",
+    };
+  }
+  // Special honorific Godan verbs (いらっしゃる/おっしゃる/くださる/なさる): ます形 -> います
+  if (/^(?:いらっしゃる|おっしゃる|くださる|なさる)$/.test(dict)) {
+    const stem = dict.slice(0, -1);
+    return {
+      masu: stem + "います",
+      te: stem + "って",
+      nai: stem + "らない",
       ta: stem + "った",
     };
   }
@@ -498,3 +568,188 @@ export const COMMON_SURU_NOUNS: readonly [string, string, string][] = [
   ["質問する", "しつもんする", "提问"],
   ["結婚する", "けっこんする", "结婚"],
 ];
+
+export function classifyN4Word(localId: number): WordClassification {
+  if (N4_VERB_V1_IDS.has(localId)) {
+    return {
+      pos: "verb",
+      sub: "v1",
+      badge: "一类",
+      tricky: N4_KEIGO_GODAN_IDS.has(localId)
+        ? "敬语一类"
+        : N4_TRICKY_GODAN_IDS.has(localId)
+          ? "特殊一类"
+          : undefined,
+    };
+  }
+  if (N4_VERB_V2_IDS.has(localId)) {
+    return { pos: "verb", sub: "v2", badge: "二类" };
+  }
+  if (N4_VERB_V3_IDS.has(localId)) {
+    return { pos: "verb", sub: "v3", badge: "三类" };
+  }
+  if (N4_ADJ_I_IDS.has(localId)) {
+    return { pos: "adj", sub: "adj-i", badge: "い形" };
+  }
+  if (N4_ADJ_NA_IDS.has(localId)) {
+    return {
+      pos: "adj",
+      sub: "adj-na",
+      badge: "な形",
+      tricky: N4_TRICKY_NA_IDS.has(localId) ? "假い形" : undefined,
+    };
+  }
+  return { pos: "other" };
+}
+
+export function classifyN3Word(localId: number): WordClassification {
+  if (N3_VERB_V1_IDS.has(localId)) {
+    return {
+      pos: "verb",
+      sub: "v1",
+      badge: "一类",
+      tricky: N3_KEIGO_GODAN_IDS.has(localId)
+        ? "敬语一类"
+        : N3_TRICKY_GODAN_IDS.has(localId)
+          ? "特殊一类"
+          : undefined,
+    };
+  }
+  if (N3_VERB_V2_IDS.has(localId)) {
+    return { pos: "verb", sub: "v2", badge: "二类" };
+  }
+  if (N3_VERB_V3_IDS.has(localId)) {
+    return { pos: "verb", sub: "v3", badge: "三类" };
+  }
+  if (N3_ADJ_I_IDS.has(localId)) {
+    return { pos: "adj", sub: "adj-i", badge: "い形" };
+  }
+  if (N3_ADJ_NA_IDS.has(localId)) {
+    return {
+      pos: "adj",
+      sub: "adj-na",
+      badge: "な形",
+      tricky: N3_TRICKY_NA_IDS.has(localId) ? "假い形" : undefined,
+    };
+  }
+  return { pos: "other" };
+}
+
+export function classifyN2Word(localId: number): WordClassification {
+  if (N2_VERB_V1_IDS.has(localId)) {
+    return {
+      pos: "verb",
+      sub: "v1",
+      badge: "一类",
+      tricky: N2_KEIGO_GODAN_IDS.has(localId)
+        ? "敬语一类"
+        : N2_TRICKY_GODAN_IDS.has(localId)
+          ? "特殊一类"
+          : undefined,
+    };
+  }
+  if (N2_VERB_V2_IDS.has(localId)) {
+    return { pos: "verb", sub: "v2", badge: "二类" };
+  }
+  if (N2_VERB_V3_IDS.has(localId)) {
+    return { pos: "verb", sub: "v3", badge: "三类" };
+  }
+  if (N2_ADJ_I_IDS.has(localId)) {
+    return { pos: "adj", sub: "adj-i", badge: "い形" };
+  }
+  if (N2_ADJ_NA_IDS.has(localId)) {
+    return {
+      pos: "adj",
+      sub: "adj-na",
+      badge: "な形",
+      tricky: N2_TRICKY_NA_IDS.has(localId) ? "假い形" : undefined,
+    };
+  }
+  return { pos: "other" };
+}
+
+export function classifyWord(
+  stage: number,
+  localId: number,
+  word?: readonly [string, string, string],
+): WordClassification {
+  if (stage === 0) return classifyN5Word(localId, word);
+  if (stage === 1) return classifyN4Word(localId);
+  if (stage === 2) return classifyN3Word(localId);
+  if (stage === 3) return classifyN2Word(localId);
+  return { pos: "other" };
+}
+
+export function hasWordGuide(stage: number): boolean {
+  return stage >= 0 && stage <= 3;
+}
+
+export interface WordGuideData {
+  stage: number;
+  levelLabel: string;
+  adjIIds: ReadonlySet<number>;
+  adjNaIds: ReadonlySet<number>;
+  verbSceneGroups: readonly WordGroupSpec[];
+  verbPairGroups: readonly PairGroupSpec[];
+  verbTrickyList: readonly number[];
+  adjPairGroups: readonly PairGroupSpec[];
+  adjTrickyNaList: readonly number[];
+  commonSuruNouns: readonly [string, string, string][];
+}
+
+export function getWordGuideData(stage: number): WordGuideData {
+  if (stage === 3) {
+    return {
+      stage: 3,
+      levelLabel: "N2",
+      adjIIds: N2_ADJ_I_IDS,
+      adjNaIds: N2_ADJ_NA_IDS,
+      verbSceneGroups: N2_VERB_SCENE_GROUPS,
+      verbPairGroups: N2_VERB_PAIR_GROUPS,
+      verbTrickyList: N2_VERB_TRICKY_LIST,
+      adjPairGroups: N2_ADJ_PAIR_GROUPS,
+      adjTrickyNaList: N2_ADJ_TRICKY_NA_LIST,
+      commonSuruNouns: N2_COMMON_SURU_NOUNS,
+    };
+  }
+  if (stage === 2) {
+    return {
+      stage: 2,
+      levelLabel: "N3",
+      adjIIds: N3_ADJ_I_IDS,
+      adjNaIds: N3_ADJ_NA_IDS,
+      verbSceneGroups: N3_VERB_SCENE_GROUPS,
+      verbPairGroups: N3_VERB_PAIR_GROUPS,
+      verbTrickyList: N3_VERB_TRICKY_LIST,
+      adjPairGroups: N3_ADJ_PAIR_GROUPS,
+      adjTrickyNaList: N3_ADJ_TRICKY_NA_LIST,
+      commonSuruNouns: N3_COMMON_SURU_NOUNS,
+    };
+  }
+  if (stage === 1) {
+    return {
+      stage: 1,
+      levelLabel: "N4",
+      adjIIds: N4_ADJ_I_IDS,
+      adjNaIds: N4_ADJ_NA_IDS,
+      verbSceneGroups: N4_VERB_SCENE_GROUPS,
+      verbPairGroups: N4_VERB_PAIR_GROUPS,
+      verbTrickyList: N4_VERB_TRICKY_LIST,
+      adjPairGroups: N4_ADJ_PAIR_GROUPS,
+      adjTrickyNaList: N4_ADJ_TRICKY_NA_LIST,
+      commonSuruNouns: N4_COMMON_SURU_NOUNS,
+    };
+  }
+  return {
+    stage: 0,
+    levelLabel: "N5",
+    adjIIds: N5_ADJ_I_IDS,
+    adjNaIds: N5_ADJ_NA_IDS,
+    verbSceneGroups: VERB_SCENE_GROUPS,
+    verbPairGroups: VERB_PAIR_GROUPS,
+    verbTrickyList: VERB_TRICKY_LIST,
+    adjPairGroups: ADJ_PAIR_GROUPS,
+    adjTrickyNaList: ADJ_TRICKY_NA_LIST,
+    commonSuruNouns: COMMON_SURU_NOUNS,
+  };
+}

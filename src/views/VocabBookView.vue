@@ -3,16 +3,18 @@ import { computed } from "vue";
 import { useRouter } from "vue-router";
 import AppIcon from "../components/AppIcon.vue";
 import { goBackOr } from "../router/navHistory";
-import { allStageWords, inStage, WORDS } from "../stores/courseStore.js";
+import { allStageWords, inStage, offsets, STAGES, WORDS } from "../stores/courseStore.js";
 import {
   db,
   dueCards,
   progressVersion,
   setVocabBatch,
+  stageRef,
   VOCAB_BATCH_OPTIONS,
   vocabBatchRef,
 } from "../stores/useAppStore.ts";
 import { buildVocabPacks, type VocabPackGroup } from "../domain/vocabBook.ts";
+import { N4_DIALOGUE_WORD_IDS } from "../domain/levels/n4/wordGuide.ts";
 
 const router = useRouter();
 
@@ -20,8 +22,18 @@ function goBack() {
   goBackOr(router, "/words");
 }
 
-const allIds = computed<number[]>(() => allStageWords(0));
-const coreSet = computed<ReadonlySet<number>>(() => new Set(inStage("w", 0)));
+const activeStage = computed<number>(() =>
+  stageRef.value >= 0 && stageRef.value <= 3 ? stageRef.value : 0,
+);
+const levelLabel = computed<string>(() => STAGES[activeStage.value] || "N5");
+const levelSlug = computed<string>(() => levelLabel.value.toLowerCase());
+const wordOffset = computed<number>(() => offsets[activeStage.value]?.w || 0);
+const allIds = computed<number[]>(() => allStageWords(activeStage.value));
+const coreSet = computed<ReadonlySet<number>>(() =>
+  activeStage.value === 1
+    ? new Set([...N4_DIALOGUE_WORD_IDS].map((id) => id + wordOffset.value))
+    : new Set(inStage("w", activeStage.value)),
+);
 
 const allPacks = computed(() => {
   void progressVersion.value;
@@ -29,7 +41,13 @@ const allPacks = computed(() => {
     dueCards().filter((id): id is number => typeof id === "number"),
   );
   const reviewMap = db?.review || {};
-  return buildVocabPacks(allIds.value, WORDS, coreSet.value, 0).map((p) => {
+  return buildVocabPacks(
+    allIds.value,
+    WORDS,
+    coreSet.value,
+    activeStage.value,
+    wordOffset.value,
+  ).map((p) => {
     const total = p.ids.length;
     let learned = 0;
     let due = 0;
@@ -70,7 +88,14 @@ const overview = computed(() => {
 
 const groupedSections = computed(() => {
   const specs: Array<{ key: VocabPackGroup; title: string; desc: string }> = [
-    { key: "overview", title: "总览词库", desc: "区分课内主线词与解禁的 N5 拓展高频词" },
+    {
+      key: "overview",
+      title: "总览词库",
+      desc:
+        activeStage.value >= 1
+          ? `区分课内对白词与解耦的 ${levelLabel.value} 拓展高频词`
+          : "区分课内主线词与解禁的 N5 拓展高频词",
+    },
     { key: "pos", title: "词性专项", desc: "按一/二/三类动词与い/な形容词成组刷" },
     { key: "theme", title: "主题词包", desc: "其余名词、数量、副词与高频表达按场景归类" },
   ];
@@ -92,8 +117,8 @@ const groupedSections = computed(() => {
     </div>
 
     <div class="vb-header">
-      <h1>N5 独立词汇书</h1>
-      <p>释放全部 {{ overview.total }} 个 N5 词，按词包独立刷词，不受课文进度限制。</p>
+      <h1>{{ levelLabel }} 独立词汇书</h1>
+      <p>释放全部 {{ overview.total }} 个 {{ levelLabel }} 词，按词包独立刷词，不受课文进度限制。</p>
     </div>
 
     <section class="panel vb-hero">
@@ -130,10 +155,10 @@ const groupedSections = computed(() => {
       </div>
 
       <div class="vb-actions">
-        <a class="btn primary" href="#flash/all-n5">
+        <a class="btn primary" :href="'#flash/all-' + levelSlug">
           <AppIcon name="cards" />开始全库背词
         </a>
-        <a v-if="overview.due" class="btn" href="#flash/due">
+        <a v-if="overview.due" class="btn" :href="'#flash/due-' + levelSlug">
           复习到期词（{{ overview.due }}）
         </a>
       </div>
@@ -178,6 +203,12 @@ const groupedSections = computed(() => {
   display: grid;
   gap: 16px;
   padding-bottom: 96px;
+}
+
+@media (min-width: 961px) {
+  .vb-view {
+    padding-top: 20px;
+  }
 }
 
 .vb-topbar {

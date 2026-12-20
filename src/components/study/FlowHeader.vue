@@ -2,6 +2,7 @@
 import { computed, ref } from "vue";
 import AppIcon from "../AppIcon.vue";
 import {
+  dialogueCount,
   episodes,
   LESSONS,
   localId,
@@ -63,6 +64,7 @@ const isStarred = computed(() => {
 });
 
 const hasEpisodes = computed(() => episodes(props.lessonId).length > 0);
+const dlgCount = computed(() => dialogueCount(props.lessonId));
 
 const localSection = computed(() => {
   void uiState.renderTick;
@@ -85,10 +87,7 @@ function tabDestination(j) {
   const local = localSection.value;
   if (!hasEpisodes.value || !local) return stepUrl(i, j);
   if (j === 2) {
-    if (local < 4) {
-      return pointUrl(i, local);
-    }
-    return "lesson/" + i + "/" + local;
+    return pointUrl(i, local < dlgCount.value ? local : 0);
   }
   if (j === 1 || j === 3) return stepUrl(i, j) + "/" + local;
   return stepUrl(i, j);
@@ -215,7 +214,7 @@ function openMore() {
       </a>
     </div>
 
-    <div v-if="platformMobileRef" class="study-bar">
+    <div v-if="platformMobileRef" class="study-bar" data-no-lookup>
       <button type="button" aria-label="返回课程" @click="onMobileBack">
         <AppIcon name="chev" />
       </button>

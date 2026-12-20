@@ -10,6 +10,10 @@ defineProps({
   coreCount: { type: Number, default: 0 },
   allCount: { type: Number, default: 0 },
   learnedCount: { type: Number, default: 0 },
+  levelLabel: { type: String, default: "N5" },
+  coreLabel: { type: String, default: "课内核心" },
+  flashAllHref: { type: String, default: "#flash/all-n5" },
+  showVerbTrain: { type: Boolean, default: true },
 });
 
 const emit = defineEmits(["update:pos", "update:sub", "update:scope"]);
@@ -19,12 +23,12 @@ const emit = defineEmits(["update:pos", "update:sub", "update:scope"]);
   <div class="word-pos-bar" data-no-lookup>
     <div v-if="allCount > coreCount" class="vocab-book-entry">
       <div class="vb-entry-copy">
-        <strong>N5 独立词汇书</strong>
+        <strong>{{ levelLabel }} 独立词汇书</strong>
         <small>已学 {{ learnedCount }} / {{ allCount }} 词</small>
       </div>
       <div class="vb-entry-actions">
         <a class="btn vb-entry-btn" href="#vocab">按词包背词</a>
-        <a class="btn primary vb-entry-btn" href="#flash/all-n5">刷一批</a>
+        <a class="btn primary vb-entry-btn" :href="flashAllHref">刷一批</a>
       </div>
     </div>
     <div v-if="allCount > coreCount" class="word-scope-toggle" role="tablist" aria-label="词库范围">
@@ -36,7 +40,7 @@ const emit = defineEmits(["update:pos", "update:sub", "update:scope"]);
         :aria-selected="String(scope === 'core')"
         @click="emit('update:scope', 'core')"
       >
-        课内核心
+        {{ coreLabel }}
         <span class="word-pos-count">{{ coreCount }}</span>
       </button>
       <button
@@ -47,7 +51,7 @@ const emit = defineEmits(["update:pos", "update:sub", "update:scope"]);
         :aria-selected="String(scope === 'all')"
         @click="emit('update:scope', 'all')"
       >
-        全部 N5
+        全部 {{ levelLabel }}
         <span class="word-pos-count">{{ allCount }}</span>
       </button>
     </div>
@@ -89,7 +93,7 @@ const emit = defineEmits(["update:pos", "update:sub", "update:scope"]);
           <AppIcon name="chev" />
         </a>
         <a
-          v-if="posFilter === 'verb'"
+          v-if="posFilter === 'verb' && showVerbTrain"
           class="word-guide-btn"
           href="#train/verb"
         >

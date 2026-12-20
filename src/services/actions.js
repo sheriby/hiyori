@@ -282,6 +282,8 @@ export function bindGlobalEvents() {
             "topics",
             "grammar",
             "words",
+            "vocab",
+            "guide",
             "practice",
           ].includes(uiState.route)
         )

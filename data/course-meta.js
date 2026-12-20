@@ -1,9 +1,9 @@
 // Single source of truth for active stages, cast/avatar/voice bindings, and cover atlases.
 // Shared by the browser app, mobile shell, Node build pipeline, and test suite.
 const HIYORI_META = (() => {
-  const activeStages = ["N5"];
+  const activeStages = ["N5", "N4", "N3", "N2"];
   const releasedStages = ["N5"];
-  const stageTitles = ["星川图书室与喫茶店", "N4（筹备中）", "N3（筹备中）", "N2（筹备中）"];
+  const stageTitles = ["星川图书室与喫茶店", "夏日日常与星川学园祭", "晚秋读书周与冬日喫茶店", "春日书市与学年收官"];
   const voiceDefaults = { reader: 2, a: 8, b: 10, speed: 1, volume: 100 };
 
   const cast = {
@@ -168,6 +168,12 @@ const HIYORI_META = (() => {
     同人展运营人员: 14,
     活动主办方工作人员: 11,
     影院工作人员: 14,
+    リン: 14,
+    琳: 14,
+    駅員: 11,
+    店主: 11,
+    staff_m: 11,
+    馆员: 11,
     大学前辈: 2,
     大学社团学妹: 46,
     同龄好友: "b",
@@ -208,7 +214,7 @@ const HIYORI_META = (() => {
     if (id) return cast[id].avatar;
     const voice = voiceKeyFor(raw);
     if (voice === 11) return "assets/avatar-guest-m.jpg";
-    if (voice === 14) return "assets/avatar-guest-f.jpg";
+    if (voice === 14 || norm === "女") return "assets/avatar-guest-f.jpg";
     return null;
   }
 

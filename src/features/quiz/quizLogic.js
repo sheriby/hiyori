@@ -324,12 +324,13 @@ export function startQuiz(type, specific) {
   } else if (
     type === "grammar" &&
     (specific === "" || specific === undefined) &&
-    stageRef.value === 0
+    Object.keys(getGrammarGuideMap(stageRef.value)).length > 0
   ) {
     const ids = shuffled(Object.keys(getGrammarGuideMap(stageRef.value)).map(Number)).slice(0, 5);
     qs = ids
       .map((gi) => {
         const entry = getGrammarEntry(gi, stageRef.value);
+        if (!entry?.checks?.length) return null;
         const ci = Math.floor(Math.random() * entry.checks.length);
         return guideCheckQuestion(gi + (offsets[stageRef.value]?.g || 0), ci);
       })
@@ -488,6 +489,9 @@ export function formatQuizReading(rawReading) {
 }
 
 export function formatOptionHtml(q, opt) {
+  if (/\{[^|{}]+\|[^{}]+\}/.test(String(opt || ""))) {
+    return passageText(opt);
+  }
   return ["dictation", "focus", "grammar"].includes(q.type) ||
     ["词汇", "语法", "填空", "应答", "口语"].includes(q.kind)
     ? passageText(opt)
@@ -580,12 +584,21 @@ export function buildQuizResultActions(arg, part = "") {
       primary: true,
     });
   }
-  if (arg === "read" && part !== "" && Number(part) % 3 === 2) {
-    actions.push({
-      type: "link",
-      label: "单元复习",
-      href: "quiz/unit/" + part,
-    });
+  if (arg === "read" && part !== "") {
+    const lessonIdx = +part;
+    const localIdx = localId("l", lessonIdx);
+    const stagePack = packForStage(owners.l[lessonIdx]);
+    const unitIdx = Math.floor(localIdx / 3);
+    const hasUnitReview = stagePack
+      ? Boolean(stagePack.reviews?.[unitIdx]?.questions?.length)
+      : true;
+    if (localIdx % 3 === 2 && hasUnitReview) {
+      actions.push({
+        type: "link",
+        label: "单元复习",
+        href: "quiz/unit/" + part,
+      });
+    }
   }
   if (arg === "unit") {
     actions.push({
@@ -704,8 +717,55 @@ export function advanceQuiz(afterGroupFn) {
 }
 
 export function groupTest(i, n) {
-  if (episodes(i).length)
-    return { type: "group", qs: packQuestions(i, n), idx: 0, answers: [] };
+  if (episodes(i).length) {
+    const packed = packQuestions(i, n);
+    if (packed.length) {
+      return { type: "group", qs: packed, idx: 0, answers: [] };
+    }
+    const [ids = [], gs = []] = PLAN[i]?.[n] || [[], []];
+    const wordQs = shuffled([...ids])
+      .slice(0, 2)
+      .map((w) => {
+        const q = mkQ("word", w, Math.random, false, i);
+        const alternatives = [
+          ...new Set(
+            ids
+              .filter((id) => WORDS[id]?.[0] !== WORDS[w]?.[0])
+              .map((id) => WORDS[id]?.[2])
+              .filter((t) => t && t !== q.ans),
+          ),
+        ];
+        if (alternatives.length >= 2) {
+          q.opts = shuffled([q.ans, ...shuffled(alternatives).slice(0, 2)]);
+        }
+        return { ...q, kind: "词汇" };
+      });
+    const grammarQs = [];
+    if (gs.length) {
+      const targetGrammar = 3;
+      const seenChecks = new Set();
+      for (let k = 0; k < targetGrammar; k++) {
+        const g = gs[k % gs.length];
+        const entry = getGrammarEntry(localId("g", g), owners.g[g] ?? 0);
+        if (entry?.checks?.length) {
+          const ci = [...Array(entry.checks.length).keys()].find(
+            (idx) => !seenChecks.has(`${g}:${idx}`),
+          ) ?? 0;
+          seenChecks.add(`${g}:${ci}`);
+          const q = guideCheckQuestion(g, ci);
+          if (q) grammarQs.push({ ...q, kind: "语法" });
+        } else {
+          grammarQs.push({ ...mkQ("point", g), kind: "语法" });
+        }
+      }
+    }
+    return {
+      type: "group",
+      qs: [...wordQs, ...grammarQs].filter(Boolean),
+      idx: 0,
+      answers: [],
+    };
+  }
   const { scene } = sections[i][n];
   if (scene)
     return {

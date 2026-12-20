@@ -197,4 +197,166 @@ const vm = require("node:vm");
   console.log(
     `N5 word guide OK: ${wg.N5_VERB_V1_IDS.size} v1, ${wg.N5_VERB_V2_IDS.size} v2, ${wg.N5_VERB_V3_IDS.size} v3, ${wg.N5_ADJ_I_IDS.size} adj-i, ${wg.N5_ADJ_NA_IDS.size} adj-na`,
   );
+
+  // 8. N4 word guide invariants & special keigo conjugations.
+  const n4wg = await import("../src/domain/levels/n4/wordGuide.ts");
+  const n4Ctx = {};
+  vm.runInNewContext(
+    fs.readFileSync("data/n4.js", "utf8") + "\nthis.N4_WORDS = N4_WORDS;",
+    n4Ctx,
+  );
+  const n4Words = n4Ctx.N4_WORDS;
+  assert.equal(n4Words.length, 630);
+  assert.equal(n4wg.N4_DIALOGUE_WORD_IDS.size, 500);
+  assert.equal(wg.hasWordGuide(0), true);
+  assert.equal(wg.hasWordGuide(1), true);
+  assert.equal(wg.hasWordGuide(2), true);
+  assert.equal(wg.hasWordGuide(3), true);
+  assert.equal(wg.hasWordGuide(4), false);
+
+  const n4PosSeen = new Set();
+  for (const s of [
+    n4wg.N4_VERB_V1_IDS,
+    n4wg.N4_VERB_V2_IDS,
+    n4wg.N4_VERB_V3_IDS,
+    n4wg.N4_ADJ_I_IDS,
+    n4wg.N4_ADJ_NA_IDS,
+  ]) {
+    for (const id of s) {
+      assert.ok(id >= 0 && id < 630, `Invalid N4 word id ${id}`);
+      assert.ok(!n4PosSeen.has(id), `Duplicate N4 POS id ${id}`);
+      n4PosSeen.add(id);
+    }
+  }
+  assert.equal(wg.classifyWord(1, 325).tricky, "特殊一类"); // 滑る
+  assert.equal(wg.classifyWord(1, 547).tricky, "特殊一类"); // 参る
+  assert.equal(wg.classifyWord(1, 45).tricky, "敬语一类"); // いらっしゃる
+  assert.equal(wg.classifyWord(1, 408).tricky, "假い形"); // 丁寧
+  assert.equal(wg.classifyWord(1, 305).sub, "adj-na"); // 心配
+
+  for (const [jp, stem] of [
+    ["いらっしゃる", "いらっしゃ"],
+    ["おっしゃる", "おっしゃ"],
+    ["くださる", "くださ"],
+    ["なさる", "なさ"],
+  ]) {
+    assert.deepEqual(wg.conjugateVerb(jp, jp, "v1"), {
+      masu: stem + "います",
+      te: stem + "って",
+      nai: stem + "らない",
+      ta: stem + "った",
+    });
+  }
+  for (const g of n4wg.N4_VERB_SCENE_GROUPS) {
+    assert.ok(g.ids.length >= 14, `N4 verb scene ${g.id} too small`);
+    for (const id of g.ids) {
+      assert.ok(n4Words[id], `Bad N4 scene id ${id}`);
+      assert.equal(wg.classifyWord(1, id).pos, "verb", `N4 scene id ${id} must be verb`);
+    }
+  }
+  for (const g of n4wg.N4_VERB_PAIR_GROUPS) {
+    assert.ok(g.pairs.length >= 4, `N4 pair group ${g.id} too small`);
+    for (const p of g.pairs) {
+      assert.ok(n4Words[p.left] && n4Words[p.right], `Bad N4 pair ${p.left}/${p.right}`);
+      assert.equal(wg.classifyWord(1, p.left).pos, "verb");
+      assert.equal(wg.classifyWord(1, p.right).pos, "verb");
+    }
+  }
+  for (const g of n4wg.N4_ADJ_PAIR_GROUPS) {
+    assert.ok(g.pairs.length >= 4, `N4 pair group ${g.id} too small`);
+    for (const p of g.pairs) {
+      assert.ok(n4Words[p.left] && n4Words[p.right], `Bad N4 pair ${p.left}/${p.right}`);
+      assert.equal(wg.classifyWord(1, p.left).pos, "adj");
+      assert.equal(wg.classifyWord(1, p.right).pos, "adj");
+    }
+  }
+  // Compound verb conjugations
+  assert.equal(wg.conjugateVerb("おいでになる", "おいでになる", "v1").masu, "おいでになります");
+  assert.equal(wg.conjugateVerb("ごらんになる", "ごらんになる", "v1").masu, "ごらんになります");
+  assert.equal(wg.conjugateVerb("役に立つ", "やくにたつ", "v1").te, "役に立って");
+  assert.equal(wg.conjugateVerb("亡くなる", "なくなる", "v1").nai, "亡くならない");
+  assert.equal(wg.conjugateVerb("無くなる", "なくなる", "v1").te, "無くなって");
+  assert.equal(wg.conjugateVerb("チェックする", "チェックする", "v3").te, "チェックして");
+  console.log(
+    `N4 word guide OK: ${n4wg.N4_VERB_V1_IDS.size} v1, ${n4wg.N4_VERB_V2_IDS.size} v2, ${n4wg.N4_VERB_V3_IDS.size} v3, ${n4wg.N4_ADJ_I_IDS.size} adj-i, ${n4wg.N4_ADJ_NA_IDS.size} adj-na`,
+  );
+
+  // 9. N3 & N2 word guide invariants and edge-case conjugations (愛する, 〜ずる, 減る, よい, あいまい).
+  const advCtx = {};
+  vm.runInNewContext(
+    fs.readFileSync("data/advanced.js", "utf8") + "\nthis.N3_WORDS = N3_WORDS; this.N2_WORDS = N2_WORDS;",
+    advCtx,
+  );
+  const n3wg = await import("../src/domain/levels/n3/wordGuide.ts");
+  const n2wg = await import("../src/domain/levels/n2/wordGuide.ts");
+
+  for (const [label, stage, wordsArr, mod, v1, v2, v3, ai, an, sg, vp, ap] of [
+    ["N3", 2, advCtx.N3_WORDS, n3wg, n3wg.N3_VERB_V1_IDS, n3wg.N3_VERB_V2_IDS, n3wg.N3_VERB_V3_IDS, n3wg.N3_ADJ_I_IDS, n3wg.N3_ADJ_NA_IDS, n3wg.N3_VERB_SCENE_GROUPS, n3wg.N3_VERB_PAIR_GROUPS, n3wg.N3_ADJ_PAIR_GROUPS],
+    ["N2", 3, advCtx.N2_WORDS, n2wg, n2wg.N2_VERB_V1_IDS, n2wg.N2_VERB_V2_IDS, n2wg.N2_VERB_V3_IDS, n2wg.N2_ADJ_I_IDS, n2wg.N2_ADJ_NA_IDS, n2wg.N2_VERB_SCENE_GROUPS, n2wg.N2_VERB_PAIR_GROUPS, n2wg.N2_ADJ_PAIR_GROUPS],
+  ]) {
+    const seen = new Set();
+    for (const s of [v1, v2, v3, ai, an]) {
+      for (const id of s) {
+        assert.ok(id >= 0 && id < wordsArr.length, `Invalid ${label} id ${id}`);
+        assert.ok(!seen.has(id), `Duplicate ${label} POS id ${id}`);
+        seen.add(id);
+      }
+    }
+    for (const g of sg) {
+      assert.ok(g.ids.length >= 10, `${label} scene ${g.id} too small`);
+      for (const id of g.ids) {
+        assert.equal(wg.classifyWord(stage, id).pos, "verb", `${label} scene ${id} (${wordsArr[id]?.[0]}) must be verb`);
+      }
+    }
+    for (const g of vp) {
+      for (const p of g.pairs) {
+        assert.equal(wg.classifyWord(stage, p.left).pos, "verb", `${label} verb pair left ${p.left}`);
+        assert.equal(wg.classifyWord(stage, p.right).pos, "verb", `${label} verb pair right ${p.right}`);
+      }
+    }
+    for (const g of ap) {
+      for (const p of g.pairs) {
+        assert.equal(wg.classifyWord(stage, p.left).pos, "adj", `${label} adj pair left ${p.left}`);
+        assert.equal(wg.classifyWord(stage, p.right).pos, "adj", `${label} adj pair right ${p.right}`);
+      }
+    }
+    assert.equal(wg.getWordGuideData(stage).levelLabel, label);
+    console.log(`${label} word guide OK: ${v1.size} v1, ${v2.size} v2, ${v3.size} v3, ${ai.size} adj-i, ${an.size} adj-na`);
+  }
+
+  // N3 edge cases
+  assert.equal(wg.classifyWord(2, 5).sub, "v1"); // 愛する
+  assert.deepEqual(wg.conjugateVerb("愛する", "あいする", "v1"), {
+    masu: "愛します",
+    te: "愛して",
+    nai: "愛さない",
+    ta: "愛した",
+  });
+  assert.equal(wg.classifyWord(2, 1415).tricky, "特殊一类"); // 減る
+  assert.deepEqual(wg.conjugateVerb("減る", "へる", "v1"), {
+    masu: "減ります",
+    te: "減って",
+    nai: "減らない",
+    ta: "減った",
+  });
+  assert.equal(wg.classifyWord(2, 1585).sub, "adj-i"); // よい
+  assert.deepEqual(wg.conjugateAdj("よい", "よい", "adj-i"), {
+    neg: "よくない",
+    past: "よかった",
+    mod: "よい＋名",
+  });
+  // N2 edge cases
+  assert.equal(wg.classifyWord(3, 150).sub, "v3"); // 応ずる
+  assert.deepEqual(wg.conjugateVerb("応ずる", "おうずる", "v3"), {
+    masu: "応じます",
+    te: "応じて",
+    nai: "応じない",
+    ta: "応じた",
+  });
+  assert.equal(wg.classifyWord(3, 2).tricky, "假い形"); // あいまい
+  assert.deepEqual(wg.conjugateAdj("あいまい", "あいまい", "adj-na"), {
+    neg: "あいまいじゃない",
+    past: "あいまいだった",
+    mod: "あいまいな＋名",
+  });
 })();

@@ -108,7 +108,11 @@ const askZhHtml = computed(() =>
 const wrongAnswerHtml = computed(() => {
   const q = currentQ.value;
   if (!q) return "";
-  return "正确答案为「" + mixedText(q.ans) + "」";
+  const ans = String(q.ans || "");
+  const rendered = /\{[^|{}]+\|[^{}]+\}/.test(ans)
+    ? passageText(ans)
+    : mixedText(ans);
+  return "正确答案为「" + rendered + "」";
 });
 
 const explanationHtml = computed(() => {

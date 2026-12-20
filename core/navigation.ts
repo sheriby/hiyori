@@ -42,6 +42,7 @@ const LESSON_ROUTES = [
   "topics",
   "topic",
   "guide",
+  "vocab",
   "words",
   "grammar",
   "point",

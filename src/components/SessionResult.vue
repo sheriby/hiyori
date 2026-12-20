@@ -1,7 +1,12 @@
 <script setup>
 import { computed } from "vue";
 import AppIcon from "./AppIcon.vue";
-import { esc, mixedText, pad } from "../utils/text.js";
+import { esc, mixedText, pad, passageText } from "../utils/text.js";
+
+function renderQuizText(text) {
+  const s = String(text || "");
+  return /\{[^|{}]+\|[^{}]+\}/.test(s) ? passageText(s) : mixedText(s);
+}
 import { audioState, toggleAudio } from "../stores/useAudioStore.ts";
 import { answerExplanation } from "../services/studyFlow.js";
 
@@ -148,7 +153,7 @@ function hrefFor(href) {
           <article v-for="err in errors" :key="err.index">
             <div>
               <span>{{ err.num }}</span>
-              <strong v-html="mixedText(err.prompt)"></strong>
+              <strong v-html="renderQuizText(err.prompt)"></strong>
               <button
                 v-if="err.clip"
                 type="button"
@@ -163,9 +168,9 @@ function hrefFor(href) {
             </div>
             <p>
               <template v-if="err.input">
-                <del v-html="esc(err.input)"></del>{{ " → " }}
+                <del v-html="renderQuizText(err.input)"></del>{{ " → " }}
               </template>
-              <b v-html="mixedText(err.answer)"></b>
+              <b v-html="renderQuizText(err.answer)"></b>
             </p>
             <small v-if="err.why" v-html="mixedText(err.why)"></small>
           </article>

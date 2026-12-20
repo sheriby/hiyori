@@ -372,7 +372,7 @@ export function packQuestions(i, n) {
     exam = n === 4,
     id = unit ? Math.floor(local / 3) : local;
   const paper = unit ? pack?.reviews?.[id] : exam ? pack?.papers?.[id] : null;
-  const tasks = paper ? paper.questions : episodes(i)[n].tasks;
+  const tasks = paper ? paper.questions : episodes(i)[n]?.tasks || [];
   const from = unit ? 6 : 9;
   const prefix = pack?.prefix || "";
   const idPrefix = (pack?.level || "n5").toLowerCase();

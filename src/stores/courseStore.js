@@ -1,14 +1,30 @@
 // Pure Course Data Store — zero DOM/rendering dependencies.
 // Mounts N5..N2 packs, lazy level tables, stable global IDs, story refs, and vocab indices.
 import { bindVocabLookup, pad, range } from "../utils/text.js";
+import { buildN4CoursePack } from "../domain/levels/n4/pack.ts";
+import { buildN3CoursePack } from "../domain/levels/n3/pack.ts";
+import { buildN2CoursePack } from "../domain/levels/n2/pack.ts";
 
+let mountedPacksCache = null;
 
 export const STAGES = ["N5", "N4", "N3", "N2"];
 export const loadedLevels = new Set([0]);
 export const packMounted = new Set();
 
 export function coursePacks() {
-  return typeof COURSE_PACKS !== "undefined" ? COURSE_PACKS : {};
+  if (mountedPacksCache) return mountedPacksCache;
+  const base = typeof COURSE_PACKS !== "undefined" ? COURSE_PACKS : {};
+  if (!base[1] && typeof buildN4CoursePack === "function") {
+    base[1] = buildN4CoursePack();
+  }
+  if (!base[2] && typeof buildN3CoursePack === "function") {
+    base[2] = buildN3CoursePack();
+  }
+  if (!base[3] && typeof buildN2CoursePack === "function") {
+    base[3] = buildN2CoursePack();
+  }
+  mountedPacksCache = base;
+  return mountedPacksCache;
 }
 
 export function packForStage(s) {
@@ -173,6 +189,7 @@ for (const s of packMounted) {
     );
   }
   for (const story of pack.stories || []) {
+    if (!story) continue;
     for (const line of story.lines || []) {
       if (line[2] && Object.keys(line[2]).length) {
         line[2] = Object.fromEntries(
@@ -284,7 +301,11 @@ export function episodes(i) {
   const p = packForLesson(i);
   if (!p?.stories?.length) return [];
   const loc = packLocalLesson(i);
-  return p.stories.slice(6 * loc, 6 * loc + 6);
+  return p.stories.slice(6 * loc, 6 * loc + 6).filter(Boolean);
+}
+
+export function dialogueCount(i) {
+  return PLAN[i]?.length || 0;
 }
 
 export function storyRef(n) {
@@ -403,12 +424,13 @@ export function storyWords() {
   for (const pack of Object.values(coursePacks())) {
     if (!pack?.stories?.length) continue;
     const baseS = (offsets[pack.stage]?.l || 0) * 6;
-    pack.stories.forEach(({ lines }, localS) =>
-      lines.forEach(([, , hits], j) => {
+    pack.stories.forEach((story, localS) => {
+      if (!story?.lines) return;
+      story.lines.forEach(([, , hits], j) => {
         for (const id of Object.keys(hits || {}))
           if (!storyIndex.has(+id)) storyIndex.set(+id, [baseS + localS, j]);
-      }),
-    );
+      });
+    });
   }
   return storyIndex;
 }

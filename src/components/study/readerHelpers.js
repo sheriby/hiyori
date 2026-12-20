@@ -72,9 +72,10 @@ export function buildNextChapterLink(
   storyLessonId,
   local,
   storyRoute,
+  epCount = 6,
 ) {
   if (mode !== "story") return null;
-  if (local < 5) {
+  if (local < epCount - 1) {
     const nextStory = storyRef(storyIndex + 1)?.story;
     if (!nextStory) return null;
     return {
@@ -161,6 +162,7 @@ export function resolveViewMeta(
     sceneMeta.storyLessonId,
     sceneMeta.local,
     storyRoute,
+    sceneMeta.episodeList.length || 6,
   );
   return {
     storyRoute,
@@ -170,7 +172,7 @@ export function resolveViewMeta(
       isMobile &&
       !props.hideChapterBar &&
       !props.sectionAction &&
-      sceneMeta.local < 5 &&
+      sceneMeta.local < (sceneMeta.episodeList.length || 6) - 1 &&
       !!nextChapterLink,
     rubyLabel: rubyModes[rubyMode] || rubyModes[0],
     isHoverKana: props.mode === "story" && rubyMode === 2,

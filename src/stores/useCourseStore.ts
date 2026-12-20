@@ -39,6 +39,7 @@ export interface CourseDataModule {
   unitName(i: number): string;
   kindOf: Record<string, string>;
   episodes(i: number): any[];
+  dialogueCount(i: number): number;
   storyRef(n: number): any;
   storyClipId(n: number, j: number): string;
   storyClips(n: number): string[];
@@ -74,7 +75,7 @@ export const {
   lessonLengths, offsets, owners, loadLevel, releaseLevels, WORDS, GRAMMAR,
   LESSONS, CLOZE, CUES, LISTEN, extraVoices, extraIds, PLAN, ACTIVE_STAGES,
   stages, isPreviewStage, packForLesson, packLocalLesson, chapters, localId,
-  levelOf, unitName, kindOf, episodes, storyRef, storyClipId, storyClips,
+  levelOf, unitName, kindOf, episodes, dialogueCount, storyRef, storyClipId, storyClips,
   inStage, sections, courseWords, courseGrammar, stagePassageBase, passageId,
   passageClips, isDialogue, extensionWords, extensionFor, vocabMap, wordSection,
   storyWords, resetCourseCaches, extrasMap, kana, lessonWords, firstWords,
@@ -95,7 +96,7 @@ export const useCourseStore = defineStore("course", () => ({
   PLAN: markRaw(PLAN), ACTIVE_STAGES: markRaw(ACTIVE_STAGES),
   stages: markRaw(stages), isPreviewStage, packForLesson, packLocalLesson,
   chapters: markRaw(chapters), localId, levelOf, unitName,
-  kindOf: markRaw(kindOf), episodes, storyRef, storyClipId, storyClips,
+  kindOf: markRaw(kindOf), episodes, dialogueCount, storyRef, storyClipId, storyClips,
   inStage, sections: markRaw(sections), courseWords, courseGrammar,
   stagePassageBase: markRaw(stagePassageBase), passageId, passageClips,
   isDialogue, extensionWords: markRaw(extensionWords), extensionFor,

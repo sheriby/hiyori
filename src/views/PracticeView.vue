@@ -13,6 +13,7 @@ import {
   uiState,
 } from "../stores/useAppStore.ts";
 import { skillsDue } from "../services/drills.js";
+import { STAGES } from "../stores/courseStore.js";
 import { dailyKey, quizNames, stageMistakes } from "../features/quiz/quizLogic.js";
 
 const isMobile = computed(() => {
@@ -138,6 +139,23 @@ const practiceGroups = computed(() => {
         :href="'#train/' + item.key"
       >
         <AppIcon :name="item.icon" />{{ item.label }}<AppIcon v-if="!isMobile" name="chev" />
+      </a>
+    </div>
+  </section>
+
+  <section v-else-if="stageRef >= 1" class="panel above">
+    <div class="panel-head">
+      <h2>{{ STAGES[stageRef] }} 专项学习</h2>
+    </div>
+    <div class="actions">
+      <a class="btn" href="#vocab">
+        <AppIcon name="book" />{{ STAGES[stageRef] }} 词汇书<AppIcon v-if="!isMobile" name="chev" />
+      </a>
+      <a class="btn" href="#guide/verbs">
+        <AppIcon name="cards" />动词梳理<AppIcon v-if="!isMobile" name="chev" />
+      </a>
+      <a class="btn" href="#guide/adjectives">
+        <AppIcon name="grammar" />形容词梳理<AppIcon v-if="!isMobile" name="chev" />
       </a>
     </div>
   </section>

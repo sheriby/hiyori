@@ -858,7 +858,15 @@ export function renderMaterials(
       .map(
         ({ headings, lines }: { headings?: string[]; lines?: string[] }) =>
           '<section class="source-note" data-reading-source>' +
-          (headings || []).map((h) => "<h3>" + f.esc(h) + "</h3>").join("") +
+          (headings || [])
+            .map((h) =>
+              "<h3>" +
+              (/\{[^|{}]+\|[^{}]+\}/.test(String(h || ""))
+                ? f.passageText(h, [], showRuby)
+                : f.esc(h)) +
+              "</h3>",
+            )
+            .join("") +
           (lines || [])
             .map((jp) => {
               const plain = String(jp || "")

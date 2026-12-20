@@ -2,7 +2,7 @@
 import { computed, reactive, ref, watch } from "vue";
 import AppIcon from "../AppIcon.vue";
 import { esc, mixedText, passageText, plain, wordLabel } from "../../utils/text.js";
-import { GRAMMAR } from "../../stores/courseStore.js";
+import { GRAMMAR, offsets } from "../../stores/courseStore.js";
 import {
   activity,
   db,
@@ -29,6 +29,7 @@ const props = withDefaults(
     sourceHighlights?: TextSpan[];
     packTheme?: { href: string; label: string } | null;
     neighbors?: { prev: number | null; next: number | null };
+    hideAudio?: boolean;
   }>(),
   {
     stage: 0,
@@ -39,6 +40,7 @@ const props = withDefaults(
     sourceHighlights: () => [],
     packTheme: null,
     neighbors: () => ({ prev: null, next: null }),
+    hideAudio: false,
   },
 );
 
@@ -72,8 +74,12 @@ const checkIdx = ref(0);
 const quizDone = ref(false);
 const checkAnswers = reactive<Record<number, number>>({});
 
-const entry = computed(() => getGrammarEntry(props.grammarId, props.stage));
-const chapter = computed(() => getGrammarChapter(props.grammarId, props.stage));
+const localGrammarId = computed(() =>
+  props.stage === 0 ? props.grammarId : props.grammarId - (offsets[props.stage]?.g || 0),
+);
+const showAudio = computed(() => !props.hideAudio);
+const entry = computed(() => getGrammarEntry(localGrammarId.value, props.stage));
+const chapter = computed(() => getGrammarChapter(localGrammarId.value, props.stage));
 const row = computed(() => GRAMMAR[props.grammarId] || null);
 
 const isStarred = computed(() => {
@@ -85,11 +91,11 @@ const sourceTerms = computed(() => {
   if (!props.sourceLine) return [];
   if (props.sourceHighlights.length) return props.sourceHighlights;
   if (props.sourcePhrase) return [props.sourcePhrase];
-  return extractGrammarHighlights(props.grammarId, plain(props.sourceLine[0]), props.stage);
+  return extractGrammarHighlights(localGrammarId.value, plain(props.sourceLine[0]), props.stage);
 });
 
 function demoTerms(jp: string) {
-  return extractGrammarHighlights(props.grammarId, plain(jp), props.stage);
+  return extractGrammarHighlights(localGrammarId.value, plain(jp), props.stage);
 }
 
 function contrastLineTerms(idx: number, jp: string) {
@@ -382,7 +388,7 @@ const connectionRows = computed<ConnRow[]>(() =>
           <p class="gp-zh" v-html="esc(sourceLine[1])"></p>
         </div>
         <button
-          v-if="sourceClip"
+          v-if="showAudio && sourceClip"
           type="button"
           class="gp-audio-btn"
           :class="{ playing: isSourcePlaying }"
@@ -400,6 +406,7 @@ const connectionRows = computed<ConnRow[]>(() =>
           <p class="gp-zh" v-html="esc(row[2])"></p>
         </div>
         <button
+          v-if="showAudio"
           type="button"
           class="gp-audio-btn"
           :class="{ playing: isDemoPlaying }"
@@ -435,6 +442,7 @@ const connectionRows = computed<ConnRow[]>(() =>
             <span class="gp-pair-mark" data-no-lookup>{{ idx === 0 ? "A" : "B" }}</span>
             <div class="jp gp-jp-sm gp-pair-jp" lang="ja" v-html="passageText(line, contrastLineTerms(idx, line))"></div>
             <button
+              v-if="showAudio"
               type="button"
               class="gp-audio-btn is-sm"
               :class="{ playing: isClipPlaying('g' + grammarId + '-' + (4 + idx)) }"
@@ -524,7 +532,7 @@ const connectionRows = computed<ConnRow[]>(() =>
               <p class="gp-zh" v-html="esc(sourceLine[1])"></p>
             </div>
             <button
-              v-if="sourceClip"
+              v-if="showAudio && sourceClip"
               type="button"
               class="gp-audio-btn"
               :class="{ playing: isSourcePlaying }"
@@ -548,6 +556,7 @@ const connectionRows = computed<ConnRow[]>(() =>
               <p class="gp-zh" v-html="esc(row[2])"></p>
             </div>
             <button
+              v-if="showAudio"
               type="button"
               class="gp-audio-btn"
               :class="{ playing: isDemoPlaying }"
@@ -571,6 +580,7 @@ const connectionRows = computed<ConnRow[]>(() =>
               <p class="gp-zh" v-html="esc(ex.zh)"></p>
             </div>
             <button
+              v-if="showAudio"
               type="button"
               class="gp-audio-btn"
               :class="{ playing: isClipPlaying('g' + grammarId + '-' + idx) }"

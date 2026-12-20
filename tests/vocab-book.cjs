@@ -116,4 +116,115 @@ const vm = require("node:vm");
   console.log(
     `N5 vocab book OK: ${allN5Ids.length} words (${core.ids.length} core + ${extra.ids.length} extra), themes ${JSON.stringify(themeCounts)}`,
   );
+
+  // 5. N4 vocab book invariants (630 words: 499 dialogue + 131 decoupled).
+  const { N4_DIALOGUE_WORD_IDS } = await import("../src/domain/levels/n4/wordGuide.ts");
+  const { classifyWord } = await import("../src/domain/wordGuide.ts");
+  const n4Ctx = {};
+  vm.runInNewContext(
+    fs.readFileSync(path.join(root, "data/n4.js"), "utf8") + "\nthis.N4_WORDS = N4_WORDS;",
+    n4Ctx,
+  );
+  const n4Offset = 10000;
+  const n4WordsMap = {};
+  const allN4Ids = [];
+  for (let i = 0; i < n4Ctx.N4_WORDS.length; i++) {
+    allN4Ids.push(n4Offset + i);
+    n4WordsMap[n4Offset + i] = n4Ctx.N4_WORDS[i];
+  }
+  assert.equal(allN4Ids.length, 630);
+  const n4CoreSet = new Set([...N4_DIALOGUE_WORD_IDS].map((id) => id + n4Offset));
+  const n4Packs = buildVocabPacks(allN4Ids, n4WordsMap, n4CoreSet, 1, n4Offset);
+  const n4Core = n4Packs.find((p) => p.id === "core");
+  const n4Extra = n4Packs.find((p) => p.id === "extra");
+  assert.equal(n4Core.ids.length, 500);
+  assert.equal(n4Extra.ids.length, 130);
+  assert.equal(n4Core.ids.length + n4Extra.ids.length, 630);
+
+  const n4PosUnion = new Set();
+  for (const pid of posIds) {
+    const p = n4Packs.find((x) => x.id === pid);
+    assert.ok(p && p.ids.length > 0, `N4 POS pack ${pid} must be non-empty`);
+    for (const id of p.ids) {
+      assert.ok(!n4PosUnion.has(id), `Duplicate N4 id ${id} across POS packs`);
+      n4PosUnion.add(id);
+    }
+  }
+  const n4OtherExpected = allN4Ids.filter(
+    (id) => classifyWord(1, id - n4Offset, n4WordsMap[id]).pos === "other",
+  );
+  const n4ThemeUnion = new Set();
+  const n4ThemeCounts = {};
+  for (const tid of themeIds) {
+    const p = n4Packs.find((x) => x.id === tid);
+    assert.ok(p && p.ids.length > 0, `N4 theme pack ${tid} must be non-empty`);
+    n4ThemeCounts[tid] = p.ids.length;
+    for (const id of p.ids) {
+      assert.ok(!n4ThemeUnion.has(id), `Duplicate N4 id ${id} across theme packs`);
+      n4ThemeUnion.add(id);
+    }
+  }
+  assert.equal(n4ThemeUnion.size, n4OtherExpected.length);
+  assert.ok(
+    n4ThemeCounts["expr-gram"] / n4OtherExpected.length < 0.55,
+    `N4 expr-gram bucket too lopsided: ${n4ThemeCounts["expr-gram"]}/${n4OtherExpected.length}`,
+  );
+  console.log(
+    `N4 vocab book OK: ${allN4Ids.length} words (${n4Core.ids.length} dialogue + ${n4Extra.ids.length} decoupled), themes ${JSON.stringify(n4ThemeCounts)}`,
+  );
+
+  // 6. N3 (1659 words: 540 lesson + 1119 contextual) & N2 (1778 words: 675 lesson + 1103 contextual) vocab books.
+  const advCtx = {};
+  vm.runInNewContext(
+    fs.readFileSync(path.join(root, "data/advanced.js"), "utf8") + "\nthis.N3_WORDS = N3_WORDS; this.N2_WORDS = N2_WORDS;",
+    advCtx,
+  );
+  const { buildN3CoursePack } = await import("../src/domain/levels/n3/pack.ts");
+  const { buildN2CoursePack } = await import("../src/domain/levels/n2/pack.ts");
+  for (const [label, stage, rows, pack, expectedTotal, expectedCore, offset] of [
+    ["N3", 2, advCtx.N3_WORDS, buildN3CoursePack(), 1659, 540, 20000],
+    ["N2", 3, advCtx.N2_WORDS, buildN2CoursePack(), 1778, 675, 30000],
+  ]) {
+    assert.equal(rows.length, expectedTotal);
+    const allIds = rows.map((_, i) => offset + i);
+    const wordsMap = Object.fromEntries(rows.map((r, i) => [offset + i, r]));
+    const ctxSet = new Set(pack.contextual || []);
+    const coreSet = new Set(allIds.filter((gid) => !ctxSet.has(gid - offset)));
+    assert.equal(coreSet.size, expectedCore, `${label} core count mismatch`);
+    const lvPacks = buildVocabPacks(allIds, wordsMap, coreSet, stage, offset);
+    const coreP = lvPacks.find((p) => p.id === "core");
+    const extraP = lvPacks.find((p) => p.id === "extra");
+    assert.equal(coreP.ids.length, expectedCore);
+    assert.equal(extraP.ids.length, expectedTotal - expectedCore);
+    assert.equal(coreP.ids.length + extraP.ids.length, expectedTotal);
+    const posUnion = new Set();
+    for (const pid of posIds) {
+      const p = lvPacks.find((x) => x.id === pid);
+      assert.ok(p && p.ids.length > 0, `${label} POS pack ${pid} must be non-empty`);
+      for (const id of p.ids) {
+        assert.ok(!posUnion.has(id), `Duplicate ${label} id ${id} across POS packs`);
+        posUnion.add(id);
+      }
+    }
+    const otherExpected = allIds.filter((id) => classifyWord(stage, id - offset, wordsMap[id]).pos === "other");
+    const themeUnion = new Set();
+    const tCounts = {};
+    for (const tid of themeIds) {
+      const p = lvPacks.find((x) => x.id === tid);
+      assert.ok(p && p.ids.length > 0, `${label} theme pack ${tid} must be non-empty`);
+      tCounts[tid] = p.ids.length;
+      for (const id of p.ids) {
+        assert.ok(!themeUnion.has(id), `Duplicate ${label} id ${id} across theme packs`);
+        themeUnion.add(id);
+      }
+    }
+    assert.equal(themeUnion.size, otherExpected.length, `${label} theme union mismatch`);
+    assert.ok(
+      tCounts["expr-gram"] / otherExpected.length < 0.65,
+      `${label} expr-gram bucket too lopsided: ${tCounts["expr-gram"]}/${otherExpected.length}`,
+    );
+    console.log(
+      `${label} vocab book OK: ${expectedTotal} words (${coreP.ids.length} core + ${extraP.ids.length} extra), themes ${JSON.stringify(tCounts)}`,
+    );
+  }
 })();

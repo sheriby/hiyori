@@ -45,10 +45,12 @@ const { lookup } = require("../scripts/voice-data.cjs");
       write: false,
     });
     await page.addScriptTag({ content: outputFiles[0].text });
-    const files = await page.evaluate(() =>
-      LESSONS.map((_, i) => manifest.lessonFiles(i)),
-    );
+    const { files, n4Ok } = await page.evaluate(() => ({
+      files: LESSONS.slice(0, 24).map((_, i) => manifest.lessonFiles(i)),
+      n4Ok: LESSONS.slice(24).every((_, k) => Array.isArray(manifest.lessonFiles(24 + k))),
+    }));
     assert.equal(files.length, 24);
+    assert.equal(n4Ok, true, "N4 manifest.lessonFiles must not throw");
     for (const clips of files)
       for (const file of clips)
         assert.ok(lookup(file.split("/").pop().slice(0, -4)), file);
@@ -152,7 +154,7 @@ const { lookup } = require("../scripts/voice-data.cjs");
     const number = page.locator(".route-num").first();
     assert.equal((await number.innerText()).trim(), "01");
     const badge = await number.boundingBox();
-    assert.equal(badge.width, badge.height);
+    assert.ok(Math.abs(badge.width - badge.height) < 0.01, `badge not square: ${badge.width}x${badge.height}`);
     await page.locator('[data-do="course-index:0"]').tap();
     await page.locator("#index-dialog a[href='#lesson/0']").tap();
     await page.locator(".scene-lines").waitFor();

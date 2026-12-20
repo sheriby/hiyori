@@ -3,6 +3,7 @@
 import { nextTick } from "vue";
 import { Hiyori } from "../domain/study.ts";
 import { extractDialogueHighlights } from "../domain/lessonGrammarMap.ts";
+import { extractGrammarHighlights } from "../domain/grammarHighlight.ts";
 import {
   $,
   aud,
@@ -32,11 +33,12 @@ import { followLine } from "../utils/dom.ts";
 
 
 export function parseLine(s, j) {
-  const story = storyRef(s).story;
-  const tokens =
-    story.tasks || s >= TOKEN_INDEX.lines.length
-      ? getStudyTokens()(plain(story.lines[j][0])).map(({ t, b, p }) => [t, b, p])
-      : TOKEN_INDEX.lines[s][j].map((key) => TOKEN_INDEX.tokens[key]);
+  const ref = storyRef(s);
+  const story = ref.story;
+  const useIndex = ref.pack?.stage === 0 && !story.tasks && Array.isArray(TOKEN_INDEX.lines[s]?.[j]);
+  const tokens = useIndex
+    ? TOKEN_INDEX.lines[s][j].map((key) => TOKEN_INDEX.tokens[key])
+    : getStudyTokens()(plain(story.lines[j][0])).map(({ t, b, p }) => [t, b, p]);
   const hits = story.lines[j][2] || {};
   return tokens.map(([t, b, p], k) => {
     const note = Hiyori.explain(tokens, k);
@@ -87,12 +89,19 @@ export function parseLine(s, j) {
   });
 }
 
-export function sentenceHTML(s, j) {
-  const story = storyRef(s).story;
-  const terms =
-    s >= 0 && s < 144 && s % 6 < 4
-      ? extractDialogueHighlights(Math.floor(s / 6), s % 6, j, plain(story.lines[j][0]), 0)
+function lineHighlightTerms(s, j, story, ref, plainJp) {
+  return s >= 0 && s < 144 && s % 6 < 4
+    ? extractDialogueHighlights(Math.floor(s / 6), s % 6, j, plainJp, 0)
+    : ref.pack?.stage >= 1 && Array.isArray(story.grammar)
+      ? story.grammar.flatMap((g) => extractGrammarHighlights(localId("g", g), plainJp, ref.pack.stage))
       : [story.focus || []].flat();
+}
+
+export function sentenceHTML(s, j) {
+  const ref = storyRef(s);
+  const story = ref.story;
+  const plainJp = plain(story.lines[j][0]);
+  const terms = lineHighlightTerms(s, j, story, ref, plainJp);
   return passageText(
     story.lines[j][0],
     terms,
@@ -159,10 +168,13 @@ export function computeBreakdown(s, j, k = -1) {
         )
       : rawTokens
   ).filter(({ p }) => p !== "标点");
+  const plainJp = plain(jp);
   const focus =
     s >= 0 && s < 144 && s % 6 < 4
-      ? extractDialogueHighlights(Math.floor(s / 6), s % 6, j, plain(jp), 0).length > 0
-      : [story.focus || []].flat().some((t) => plain(jp).includes(t));
+      ? extractDialogueHighlights(Math.floor(s / 6), s % 6, j, plainJp, 0).length > 0
+      : ref.pack?.stage >= 1 && Array.isArray(story.grammar)
+        ? lineHighlightTerms(s, j, story, ref, plainJp).length > 0
+        : [story.focus || []].flat().some((t) => plainJp.includes(t));
   return {
     s,
     j,

@@ -4,6 +4,7 @@ import {
   courseWords,
   firstWords,
   inStage,
+  offsets,
   owners,
   PLAN,
   STAGES,
@@ -23,6 +24,7 @@ import {
 } from "../stores/useAppStore.ts";
 import { stopSound } from "../stores/useAudioStore.ts";
 import { getVocabPack, selectVocabBatch } from "../domain/vocabBook.ts";
+import { N4_DIALOGUE_WORD_IDS } from "../domain/levels/n4/wordGuide.ts";
 
 export function startFlash(mode) {
   if (mode === "course" && /^\d+$/.test(uiState.part) && PLAN[+uiState.part]) {
@@ -38,9 +40,14 @@ export function startFlash(mode) {
     return;
   }
   if (mode === "pack") {
-    const allIds = allStageWords(0);
-    const coreSet = new Set(inStage("w", 0));
-    const pack = getVocabPack(uiState.part, allIds, WORDS, coreSet, 0);
+    const s = stageRef.value >= 0 && stageRef.value <= 3 ? stageRef.value : 0;
+    const wOff = offsets[s]?.w || 0;
+    const allIds = allStageWords(s);
+    const coreSet =
+      s === 1
+        ? new Set([...N4_DIALOGUE_WORD_IDS].map((id) => id + wOff))
+        : new Set(inStage("w", s));
+    const pack = getVocabPack(uiState.part, allIds, WORDS, coreSet, s, wOff);
     const dueSet = new Set(dueCards().filter((x) => typeof x === "number"));
     const ids = pack
       ? selectVocabBatch(pack.ids, db.review, dueSet, vocabBatchRef.value)
@@ -57,20 +64,44 @@ export function startFlash(mode) {
     };
     return;
   }
-  if (mode === "all-n5") {
-    const allIds = allStageWords(0);
-    const dueSet = new Set(dueCards().filter((x) => typeof x === "number"));
-    const ids = selectVocabBatch(allIds, db.review, dueSet, vocabBatchRef.value);
-    uiState.flash = {
-      ids,
-      idx: 0,
-      flip: false,
-      again: [],
-      mode: "all-n5",
-      lesson: null,
-      packTitle: "N5 全部词库",
-    };
-    return;
+  const allMatch = /^all-(n[2345])$/.exec(mode || "");
+  if (allMatch) {
+    const s = STAGES.indexOf(allMatch[1].toUpperCase());
+    if (s >= 0) {
+      const allIds = allStageWords(s);
+      const dueSet = new Set(dueCards().filter((x) => typeof x === "number"));
+      const ids = selectVocabBatch(allIds, db.review, dueSet, vocabBatchRef.value);
+      uiState.flash = {
+        ids,
+        idx: 0,
+        flip: false,
+        again: [],
+        mode,
+        lesson: null,
+        packTitle: `${STAGES[s]} 全部词库`,
+      };
+      return;
+    }
+  }
+  const dueMatch = /^due-(n[2345])$/.exec(mode || "");
+  if (dueMatch) {
+    const s = STAGES.indexOf(dueMatch[1].toUpperCase());
+    if (s >= 0) {
+      const stageSet = new Set(allStageWords(s));
+      const dueIds = dueCards()
+        .filter((x) => typeof x === "number" && stageSet.has(x))
+        .slice(0, vocabBatchRef.value);
+      uiState.flash = {
+        ids: dueIds,
+        idx: 0,
+        flip: false,
+        again: [],
+        mode,
+        lesson: null,
+        packTitle: `${STAGES[s]} 到期词复习`,
+      };
+      return;
+    }
   }
   const s =
     filterRef.value === "all" ? stageRef.value : STAGES.indexOf(filterRef.value);

@@ -85,6 +85,8 @@ const groupData = computed(() => {
   return {
     passedCount: doneList.length,
     totalCount: sections[i].length,
+    lessonHref: "#" + stepUrl(i, 1),
+    quizHref: "#" + stepUrl(i, 4),
     rows,
   };
 });
@@ -187,6 +189,10 @@ function onClose() {
         </button>
       </div>
       <div class="index-list">
+        <div class="course-shortcuts">
+          <a class="btn" :href="groupData.lessonHref" @click="close">课文</a>
+          <a class="btn" :href="groupData.quizHref" @click="close">整课测验</a>
+        </div>
         <div v-for="row in groupData.rows" :key="row.j" class="related">
           <strong v-html="row.titleHtml"></strong>
           <p lang="ja" v-html="row.bodyHtml"></p>

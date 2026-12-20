@@ -3,6 +3,9 @@
 // Zero DOM, storage, Vue, or upward layer imports.
 import type { TextSpan } from "./grammarGuide/types.ts";
 import { N5_HIGHLIGHT_RULES } from "./levels/n5/highlightRules.ts";
+import { N4_HIGHLIGHT_RULES } from "./levels/n4/highlightRules.ts";
+import { N3_HIGHLIGHT_RULES } from "./levels/n3/highlightRules.ts";
+import { N2_HIGHLIGHT_RULES } from "./levels/n2/highlightRules.ts";
 
 export type HighlightExtractor = (plainJp: string) => TextSpan[];
 
@@ -93,6 +96,9 @@ export function particleMatches(
 
 const STAGE_RULES: Record<number, Record<number, HighlightExtractor>> = {
   0: N5_HIGHLIGHT_RULES,
+  1: N4_HIGHLIGHT_RULES,
+  2: N3_HIGHLIGHT_RULES,
+  3: N2_HIGHLIGHT_RULES,
 };
 
 export function extractGrammarHighlights(

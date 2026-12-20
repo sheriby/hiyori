@@ -52,7 +52,9 @@ const currentId = computed(() => {
 
 const isCourse = computed(() => flash.value?.mode === "course");
 const isVocabBook = computed(
-  () => flash.value?.mode === "pack" || flash.value?.mode === "all-n5",
+  () =>
+    flash.value?.mode === "pack" ||
+    /^(?:all|due)-n[2345]$/.test(flash.value?.mode || ""),
 );
 
 const returnUrl = computed(() =>

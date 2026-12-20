@@ -12,6 +12,7 @@ import { pad } from "../utils/text.js";
 import {
   courseGrammar,
   courseWords,
+  dialogueCount,
   episodes,
   GRAMMAR,
   LESSONS,
@@ -66,6 +67,9 @@ const lessonEpisodes = computed(() =>
   lessonId.value >= 0 ? episodes(lessonId.value) : [],
 );
 const hasEpisodes = computed(() => lessonEpisodes.value.length > 0);
+const dlgCount = computed(() =>
+  lessonId.value >= 0 ? dialogueCount(lessonId.value) : 4,
+);
 const lessonSections = computed(() =>
   lessonId.value >= 0 ? sections[lessonId.value] || [] : [],
 );
@@ -87,7 +91,7 @@ const pointSectionIdx = computed(() => {
   void uiState.arg;
   void uiState.part;
   const raw = Number(location.hash.split("/")[3] || 0);
-  if (hasEpisodes.value) return [0, 1, 2, 3].includes(raw) ? raw : 0;
+  if (hasEpisodes.value) return raw >= 0 && raw < dlgCount.value ? raw : 0;
   return Number.isInteger(raw) && raw >= 0 ? raw : 0;
 });
 
@@ -291,7 +295,7 @@ const activeSectionIndex = computed(() => {
 });
 
 const activeStoryIndex = computed(() => {
-  if (uiState.route === "lesson" && hasEpisodes.value && sectionIdx.value < 4)
+  if (uiState.route === "lesson" && hasEpisodes.value && sectionIdx.value < dlgCount.value)
     return lessonId.value * 6 + sectionIdx.value;
   if (flashBodyKind.value === "app-reading")
     return lessonId.value * 6 + flashSectionIdx.value;
@@ -400,7 +404,7 @@ const chapterItems = computed(() => {
   if (uiState.route === "point") {
     return lessonEpisodes.value.map((ep, j) => [
       ep.label,
-      () => go(j < 4 ? `${stepUrl(i, 2)}/${j}` : `lesson/${i}/${j}`),
+      () => go(j < dlgCount.value ? `${stepUrl(i, 2)}/${j}` : `lesson/${i}/${j}`),
       null,
       j === pointSectionIdx.value,
     ]);
@@ -507,7 +511,7 @@ const toolItems = computed(() => {
 
   <template v-if="uiState.route === 'lesson' && lessonId >= 0">
     <PackExerciseSheet
-      v-if="hasEpisodes && sectionIdx >= 4"
+      v-if="hasEpisodes && sectionIdx >= dlgCount"
       :lesson-id="lessonId"
       :section="sectionIdx"
     />
