@@ -35,11 +35,12 @@ npm test
 
 ---
 
-## 闸门 B：跨模型独立只读盲审（首选 Astra，备选 `research` 子代理）
+## 闸门 B：独立只读对抗盲审（默认自有 `research` 子代理，按需外部 Astra）
 
-### 首选：Astra 跨模型只读对抗审校（`codex exec`）
-使用本地 `codex` CLI 启动完全独立模型、只读沙箱、无记忆的临时会话：
+### 首选：自有只读子代理（`invoke_subagent`，速度更快）
+并行启动 2 个全新上下文只读 `research` 子代理（分「内容/题目盲答」与「系统/高亮/映射 Node 内存全量扫描」两线），按完整 3 课单元（3 课＋对应单元复习卷）送审。
 
+### 可选：外部 `codex exec -m gpt-6.3-astra`（仅在用户明确指定时使用）
 ```sh
 codex exec -m gpt-6.3-astra -s read-only --ephemeral -o <报告输出路径.md> - <<'EOF'
 <填入下方对应 Prompt 模板>

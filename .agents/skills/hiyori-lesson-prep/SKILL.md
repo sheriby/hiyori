@@ -42,9 +42,9 @@ description: 为日和（Hiyori）N5、N4、N3、N2 日语课程、五十音与�
 - **闸门 A（确定性脚本 ＋ 自动化单测）**：
   - 课稿目录：`node .agents/skills/hiyori-lesson-prep/scripts/audit-curriculum.cjs --dir docs/n5/v4 --compile --ruby`（含 `--strict-coarse` 单文节分段解析校验）；
   - 结构化引擎与映射单测：`node tests/vocab-book.cjs`、`node tests/grammar-guide.cjs`、`node tests/lesson-grammar-map.cjs`（以及后续 N4 对应单测）与全量 `npm test`（含 `tests/audio.cjs` 离线清单校验）。
-- **闸门 B（跨模型只读对抗盲审・优先 Astra）**：
-  - 首选调用 `codex exec -m gpt-6.3-astra -s read-only --ephemeral -o <out.md>`（分「内容盲审」与「系统/高亮/映射 Node 内存全量扫描」两线）；无 `codex` 环境时备选 `invoke_subagent`（`TypeName: "research"`，只读全新上下文）。
-  - **多轮闭环铁律**：修完任意 P0 后必须重新发起复审轮次确认「原 P0 闭环 ＋ 无新增回归 P0」，直到返回 **`🟢 终审通过（0 项 P0）`** 才允许放行提交。
+- **闸门 B（全新上下文只读对抗盲审・优先自有 `research` 子代理）**：
+  - 默认并行拉起 2 个只读 `invoke_subagent`（`TypeName: "research"`，分别负责「内容/题目盲答」与「系统/高亮/映射 Node 内存全量扫描」），兼顾速度与独立上下文；仅在用户明确指定时才调用外部 `codex exec -m gpt-6.3-astra`。
+  - **多轮闭环铁律**：每完成 1 个完整 3 课单元（3 课＋对应单元复习卷）后审校一次；修完任意 P0 后必须重新发起复审轮次确认「原 P0 闭环 ＋ 无新增回归 P0」，直到返回 **`🟢 终审通过（0 项 P0）`** 才允许放行提交。
 
 ## 4. 工程与音频硬提醒
 
