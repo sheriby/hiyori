@@ -10,12 +10,11 @@ permissions:
 jobs:
   verify:
     uses: ./.github/workflows/ci.yml
-  publish:
+
+  build-android:
     needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    permissions:
-      contents: write
     environment: release
     env:
       TAG: ${{ github.ref_name }}
@@ -49,11 +48,147 @@ jobs:
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: bash scripts/sign-apk.sh "hiyori-${TAG#v}-android.apk"
-      - name: Publish verified files
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-android
+          path: hiyori-*-android.apk
+          if-no-files-found: error
+          retention-days: 1
+
+  build-desktop:
+    needs: verify
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macos-arm64
+            os: macos-latest
+            target: aarch64-apple-darwin
+          - name: macos-x64
+            os: macos-latest
+            target: x86_64-apple-darwin
+          - name: windows-x64
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+          - name: linux-x64
+            os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+    runs-on: ${{ matrix.os }}
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install Linux dependencies and ffmpeg
+        if: matrix.os == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf ffmpeg
+      - name: Ensure ffmpeg and Rust target on macOS
+        if: matrix.os == 'macos-latest'
+        run: |
+          command -v ffmpeg >/dev/null || brew install ffmpeg
+          if [[ "${{ matrix.target }}" == "x86_64-apple-darwin" ]]; then
+            rustup target add x86_64-apple-darwin
+          fi
+      - name: Install ffmpeg on Windows
+        if: matrix.os == 'windows-latest'
+        shell: bash
+        run: choco install ffmpeg --no-progress || true
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            src-tauri/target
+          key: ${{ matrix.name }}-cargo-release-${{ matrix.target }}-${{ hashFiles('src-tauri/Cargo.lock') }}
+          restore-keys: |
+            ${{ matrix.name }}-cargo-release-${{ matrix.target }}-
+      - run: npm ci
+      - name: Build desktop installer
+        env:
+          NO_STRIP: "true"
+        run: npm run desktop:build -- --target ${{ matrix.target }}
+      - name: Stage release files
+        shell: bash
+        run: |
+          set -euo pipefail
+          VER="${TAG#v}"
+          BUNDLE="src-tauri/target/${{ matrix.target }}/release/bundle"
+          mkdir -p release-files
+          case "${{ matrix.name }}" in
+            macos-*)
+              DMG="$(find "$BUNDLE/dmg" -maxdepth 1 -name '*.dmg' | head -n 1)"
+              test -n "$DMG"
+              cp "$DMG" "release-files/hiyori-${VER}-${{ matrix.name }}.dmg"
+              ;;
+            windows-x64)
+              EXE="$(find "$BUNDLE/nsis" -maxdepth 1 -name '*-setup.exe' | head -n 1)"
+              MSI="$(find "$BUNDLE/msi" -maxdepth 1 -name '*.msi' | head -n 1)"
+              test -n "$EXE" && test -n "$MSI"
+              cp "$EXE" "release-files/hiyori-${VER}-windows-x64-setup.exe"
+              cp "$MSI" "release-files/hiyori-${VER}-windows-x64.msi"
+              ;;
+            linux-x64)
+              APPIMAGE="$(find "$BUNDLE/appimage" -maxdepth 1 -name '*.AppImage' | head -n 1)"
+              DEB="$(find "$BUNDLE/deb" -maxdepth 1 -name '*.deb' | head -n 1)"
+              test -n "$APPIMAGE" && test -n "$DEB"
+              cp "$APPIMAGE" "release-files/hiyori-${VER}-linux-x64.AppImage"
+              cp "$DEB" "release-files/hiyori-${VER}-linux-x64.deb"
+              ;;
+          esac
+          ls -lh release-files/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-desktop-${{ matrix.name }}
+          path: release-files/*
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: [verify, build-android, build-desktop]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    environment: release
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Verify annotated tag, main ancestry and version files
+        run: |
+          test "$(git cat-file -t "refs/tags/$TAG")" = tag
+          git merge-base --is-ancestor HEAD origin/main
+          npm run check:release -- "$TAG"
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          pattern: release-*
+          path: release-artifacts
+          merge-multiple: true
+      - name: Generate unified SHA256SUMS and publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
+          cd release-artifacts
+          sha256sum * > SHA256SUMS
+          ls -lh
+          cd ..
           flags=()
           if [[ "$TAG" == *-beta.* ]]; then flags+=(--prerelease --latest=false); fi
           gh release create "$TAG" --verify-tag --title "Hiyori $TAG" \
-            --notes-file "docs/releases/$TAG.md" "${flags[@]}" "hiyori-${TAG#v}-android.apk" SHA256SUMS
+            --notes-file "docs/releases/$TAG.md" "${flags[@]}" release-artifacts/*
