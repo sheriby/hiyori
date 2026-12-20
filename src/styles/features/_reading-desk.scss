@@ -1,11 +1,20 @@
+@use "../mixins" as *;
+
 /* Full-width reading and grammar workspaces. Flashcards retain their own measure. */
 .study:has(.flowhead) {
-  width: min(94%, 1560px);
+  width: 100%;
+  padding-inline: clamp(16px, 3vw, 40px);
   --space: clamp(9px, 1.5vh, 20px);
   --inset: clamp(16px, 1.75vw, 30px);
 }
-.study > :is(.flowhead, .wide-study, .lesson-tools, .listening) {
-  max-width: none;
+.study:has(.flowhead) > :is(.flowhead, .wide-study, .lesson-tools, .listening, .lesson-sheet) {
+  width: 100%;
+  max-width: 1480px;
+  margin-inline: auto;
+}
+.study:has(.flowhead) > .narrow:not(.flowhead):not(.wide-study):not(.lesson-tools):not(.listening):not(.lesson-sheet) {
+  max-width: 830px;
+  margin-inline: auto;
 }
 .study:has(.flowhead) .flowhead {
   display: flex;
@@ -164,7 +173,7 @@
   flex: 1;
   overflow: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
+  @include sleek-scrollbar;
   border-top: 1px solid var(--line-dark);
 }
 .page-body > [hidden],

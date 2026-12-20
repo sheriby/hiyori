@@ -141,6 +141,8 @@ function isStarred(id) {
 </template>
 
 <style scoped lang="scss">
+@use "mixins" as *;
+
 .detail-actions {
   display: inline-flex;
   align-items: center;
@@ -188,8 +190,7 @@ function isStarred(id) {
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: var(--line-dark) transparent;
+  @include sleek-scrollbar;
 }
 
 .line-meaning {

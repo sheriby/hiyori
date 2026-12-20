@@ -165,9 +165,9 @@ export function initProgress(): ProgressHandle {
   const storyLines: Record<string, number[]> = {
     s: (typeof STORIES !== "undefined" ? (STORIES as Array<{ lines: unknown[] }>) : []).map((s) => s.lines.length),
   };
-  for (const p of Object.values(coursePacks()) as Array<{ prefix?: string; stories?: Array<{ lines: unknown[] }> }>) {
+  for (const p of Object.values(coursePacks()) as Array<{ prefix?: string; stories?: Array<{ lines?: unknown[] } | null> }>) {
     if (p?.prefix && p.stories?.length) {
-      storyLines[p.prefix + "s"] = p.stories.map((scene) => scene.lines.length);
+      storyLines[p.prefix + "s"] = p.stories.map((scene) => scene?.lines?.length || 0);
     }
   }
   const progressLimits = {
@@ -357,7 +357,12 @@ const studyTimeClock: TrackTimeFn = Insights.clock((start: number, end: number) 
 export function studyVisible(): boolean {
   if (typeof document === "undefined") return false;
   const appEl = $("#app");
-  return !document.hidden && document.hasFocus() && (Boolean(appEl?.classList.contains("study")) || uiState.route === "kana");
+  return (
+    !document.hidden &&
+    document.hasFocus() &&
+    (Boolean(appEl?.classList.contains("study")) ||
+      ["kana", "guide", "vocab", "point"].includes(uiState.route))
+  );
 }
 
 export function syncTime(): void { studyTimeClock(Date.now(), studyVisible()); }

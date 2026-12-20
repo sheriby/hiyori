@@ -1,9 +1,9 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import AppIcon from "../components/AppIcon.vue";
-import ConjugationStrip from "../components/ConjugationStrip.vue";
 import GrammarChapterList from "../components/GrammarChapterList.vue";
 import TopicsList from "../components/TopicsList.vue";
+import WordCatalogList from "../components/WordCatalogList.vue";
 import WordPosBar from "../components/WordPosBar.vue";
 import {
   ext,
@@ -44,23 +44,29 @@ import {
 import { updatePlayback } from "../stores/useAudioStore.ts";
 import { syncSlider } from "../composables/useSegmentedSlider.js";
 import {
-  classifyN5Word,
+  classifyWord,
   conjugateAdj,
   conjugateVerb,
+  hasWordGuide,
   verbDictForm,
 } from "../domain/wordGuide.ts";
+import { N4_DIALOGUE_WORD_IDS } from "../domain/levels/n4/wordGuide.ts";
 import {
   getGrammarChapters,
   getGrammarEntry,
+  hasGrammarGuide,
 } from "../domain/grammarGuide/index.ts";
 
-const tabs = [
-  ["lessons", "课程"],
-  ["topics", "专题"],
-  ["kana", "五十音"],
-  ["words", "词汇"],
-  ["grammar", "语法"],
-];
+const tabs = computed(() => {
+  const s = stageRef.value;
+  return [
+    ["lessons", "课程"],
+    ...((packForStage(s)?.themes?.length || 0) > 0 ? [["topics", "专题"]] : []),
+    ...(s === 0 ? [["kana", "五十音"]] : []),
+    ["words", "词汇"],
+    ["grammar", "语法"],
+  ];
+});
 
 const PAGE_SIZE = 40;
 const visibleLimit = ref(PAGE_SIZE);
@@ -73,6 +79,8 @@ const pageHeights = ref({});
 const tabbarRef = ref(null);
 const pageEls = new Map();
 let pageObserver = null;
+const loadMoreRef = ref(null);
+let loadMoreObserver = null;
 
 function setPageEl(idx, el) {
   if (el) {
@@ -177,6 +185,7 @@ const lessonUnits = computed(() => {
         num: pad(n + 1),
         name,
         reviewHref: "#quiz/unit/" + (offsets[s].l + n * 3),
+        hasReview: pack ? Boolean(pack.reviews?.[n]?.questions?.length) : true,
         themes: unitThemes,
         lessons: unitLessons.map((i) => {
           const done = finished(i);
@@ -198,40 +207,47 @@ const lessonUnits = computed(() => {
     .filter(Boolean);
 });
 
-const showN5WordPos = computed(
-  () => uiState.route === "words" && stageRef.value === 0,
+const showWordPos = computed(
+  () => uiState.route === "words" && hasWordGuide(stageRef.value),
 );
+const activeWordLevel = computed(() => STAGES[stageRef.value] || "N5");
+const activeWordOffset = computed(() => offsets[stageRef.value]?.w || 0);
 
-const coreWordIds = computed(() =>
-  showN5WordPos.value ? inStage("w", 0) : [],
-);
+const coreWordIds = computed(() => {
+  if (!showWordPos.value) return [];
+  if (stageRef.value === 1) {
+    return [...N4_DIALOGUE_WORD_IDS].map((id) => id + activeWordOffset.value);
+  }
+  return inStage("w", stageRef.value);
+});
 const coreWordSet = computed(() => new Set(coreWordIds.value));
-const allN5WordIds = computed(() =>
-  showN5WordPos.value ? allStageWords(0) : [],
+const allStageWordIds = computed(() =>
+  showWordPos.value ? allStageWords(stageRef.value) : [],
 );
-const activeN5WordIds = computed(() =>
-  wordScope.value === "all" ? allN5WordIds.value : coreWordIds.value,
+const activeWordIds = computed(() =>
+  wordScope.value === "all" ? allStageWordIds.value : coreWordIds.value,
 );
 
-const n5LearnedCount = computed(() => {
+const stageLearnedCount = computed(() => {
   void progressVersion.value;
-  if (!showN5WordPos.value) return 0;
+  if (!showWordPos.value) return 0;
   const rev = db?.review || {};
   let count = 0;
-  for (const id of allN5WordIds.value) {
+  for (const id of allStageWordIds.value) {
     if (rev[id]) count++;
   }
   return count;
 });
 
 const wordPosTabs = computed(() => {
-  if (!showN5WordPos.value) return [];
-  const all = activeN5WordIds.value;
+  if (!showWordPos.value) return [];
+  const all = activeWordIds.value;
+  const s = stageRef.value;
   let verbs = 0;
   let adjs = 0;
   let others = 0;
   for (const id of all) {
-    const pos = classifyN5Word(id, WORDS[id]).pos;
+    const pos = classifyWord(s, localId("w", id), WORDS[id]).pos;
     if (pos === "verb") verbs++;
     else if (pos === "adj") adjs++;
     else others++;
@@ -245,7 +261,7 @@ const wordPosTabs = computed(() => {
 });
 
 const wordSubTabs = computed(() => {
-  if (!showN5WordPos.value) return [];
+  if (!showWordPos.value) return [];
   if (wordPosFilter.value === "verb") {
     return [
       { key: "all", label: "全部" },
@@ -288,12 +304,12 @@ const filteredWordIds = computed(() => {
   if (uiState.route !== "words") return [];
   const s = stageRef.value;
   const q = uiState.query;
-  let ids = s === 0 ? activeN5WordIds.value : inStage("w", s);
-  if (s === 0 && wordPosFilter.value !== "all") {
+  let ids = hasWordGuide(s) ? activeWordIds.value : inStage("w", s);
+  if (hasWordGuide(s) && wordPosFilter.value !== "all") {
     const posTarget = wordPosFilter.value;
     const subTarget = wordSubFilter.value;
     ids = ids.filter((i) => {
-      const c = classifyN5Word(i, WORDS[i]);
+      const c = classifyWord(s, localId("w", i), WORDS[i]);
       if (c.pos !== posTarget) return false;
       if (subTarget !== "all" && c.sub !== subTarget) return false;
       return true;
@@ -305,8 +321,9 @@ const filteredWordIds = computed(() => {
 const wordPages = computed(() => {
   void progressVersion.value;
   const list = filteredWordIds.value.slice(0, visibleLimit.value);
+  const s = stageRef.value;
   const showMeta =
-    stageRef.value === 0 &&
+    hasWordGuide(s) &&
     (wordPosFilter.value === "verb" || wordPosFilter.value === "adj");
   const pages = [];
   for (let start = 0; start < list.length; start += PAGE_SIZE) {
@@ -316,7 +333,7 @@ const wordPages = computed(() => {
       items: isPageMounted(idx)
         ? list.slice(start, start + PAGE_SIZE).map((i) => {
             const [jp, kanaStr, gloss] = WORDS[i];
-            const cls = showMeta ? classifyN5Word(i, WORDS[i]) : null;
+            const cls = showMeta ? classifyWord(s, localId("w", i), WORDS[i]) : null;
             let forms = [];
             if (cls?.pos === "verb" && cls.sub) {
               const f = conjugateVerb(jp, kanaStr, cls.sub);
@@ -345,7 +362,7 @@ const wordPages = computed(() => {
               starred: db.stars.includes("w" + i),
               badge: cls?.badge || "",
               tricky: cls?.tricky || "",
-              isExtra: stageRef.value === 0 && !coreWordSet.value.has(i),
+              isExtra: hasWordGuide(s) && !coreWordSet.value.has(i),
               forms,
             };
           })
@@ -355,17 +372,18 @@ const wordPages = computed(() => {
   return pages;
 });
 
-const showN5GrammarChapters = computed(() => uiState.route === "grammar" && stageRef.value === 0);
+const showN5GrammarChapters = computed(() => uiState.route === "grammar" && hasGrammarGuide(stageRef.value));
 function setGrammarChapter(chId) {
   grammarChapterFilter.value = chId;
   visibleLimit.value = chId === "all" ? PAGE_SIZE : 100;
   activePage.value = 0;
 }
-const stageGrammarChapters = computed(() => getGrammarChapters(stageRef.value));
+const gOff = computed(() => offsets[stageRef.value]?.g || 0);
+const stageGrammarChapters = computed(() => getGrammarChapters(stageRef.value).map((ch) => ({ ...ch, ids: ch.ids.map((id) => id + gOff.value) })));
 const grammarChapterTabs = computed(() =>
   showN5GrammarChapters.value
     ? [
-        { id: "all", label: "全部", count: inStage("g", stageRef.value).length },
+        { id: "all", label: "全部", count: stageGrammarChapters.value.reduce((n, ch) => n + ch.ids.length, 0) },
         ...stageGrammarChapters.value.map((ch) => ({ id: ch.id, label: `${ch.num} ${ch.title.split("、")[0]}`, count: ch.ids.length })),
       ]
     : [],
@@ -375,7 +393,7 @@ const filteredGrammarIds = computed(() => {
   if (uiState.route !== "grammar") return [];
   const s = stageRef.value, q = uiState.query;
   let ids = inStage("g", s);
-  if (s === 0 && !q) {
+  if (hasGrammarGuide(s) && !q) {
     const ch = grammarChapterFilter.value !== "all" && stageGrammarChapters.value.find((c) => c.id === grammarChapterFilter.value);
     return ch ? [...ch.ids] : stageGrammarChapters.value.flatMap((c) => [...c.ids]);
   }
@@ -499,6 +517,21 @@ const kanaBeginnerGuide = [
   ),
 ];
 
+function setupLoadMoreObserver() {
+  loadMoreObserver?.disconnect();
+  loadMoreObserver = null;
+  if (!hasMore.value || !loadMoreRef.value || typeof IntersectionObserver === "undefined") return;
+  loadMoreObserver = new IntersectionObserver(
+    (entries) => {
+      if (entries.some((e) => e.isIntersecting) && hasMore.value) {
+        loadMore();
+      }
+    },
+    { rootMargin: "400px 0px" },
+  );
+  loadMoreObserver.observe(loadMoreRef.value);
+}
+
 function loadMore() {
   measureMountedPages();
   const nextPageIdx = Math.floor(visibleLimit.value / PAGE_SIZE);
@@ -507,6 +540,7 @@ function loadMore() {
   nextTick(() => {
     measureMountedPages();
     updatePlayback();
+    setupLoadMoreObserver();
   });
 }
 
@@ -536,6 +570,16 @@ function setupPageObserver() {
 }
 
 watch(
+  () => stageRef.value,
+  (s) => {
+    wordScope.value = s >= 1 ? "all" : "core";
+    wordPosFilter.value = "all";
+    wordSubFilter.value = "all";
+  },
+  { immediate: true },
+);
+
+watch(
   () => [uiState.route, stageRef.value, uiState.query],
   () => {
     visibleLimit.value = PAGE_SIZE;
@@ -544,7 +588,15 @@ watch(
     nextTick(() => {
       updatePlayback();
       setupPageObserver();
+      setupLoadMoreObserver();
     });
+  },
+);
+
+watch(
+  () => [hasMore.value, wordScope.value, wordPosFilter.value, wordSubFilter.value, grammarChapterFilter.value],
+  () => {
+    nextTick(setupLoadMoreObserver);
   },
 );
 
@@ -552,6 +604,7 @@ onMounted(() => {
   nextTick(() => {
     updatePlayback();
     setupPageObserver();
+    setupLoadMoreObserver();
     updateTabSlider();
   });
 });
@@ -566,6 +619,8 @@ watch(
 onBeforeUnmount(() => {
   pageObserver?.disconnect();
   pageObserver = null;
+  loadMoreObserver?.disconnect();
+  loadMoreObserver = null;
   pageEls.clear();
 });
 </script>
@@ -683,7 +738,7 @@ onBeforeUnmount(() => {
           <h3>
             <small>{{ u.stageName }} · {{ u.num }}</small>
             <span class="unit-title">{{ u.name }}</span>
-            <a class="section-link unit-review" :href="u.reviewHref">单元复习</a>
+            <a v-if="u.hasReview" class="section-link unit-review" :href="u.reviewHref">单元复习</a>
           </h3>
           <a
             v-for="th in u.themes"
@@ -734,72 +789,32 @@ onBeforeUnmount(() => {
 
     <template v-else-if="uiState.route === 'words'">
       <WordPosBar
-        v-if="showN5WordPos"
+        v-if="showWordPos"
         :pos-tabs="wordPosTabs"
         :sub-tabs="wordSubTabs"
         :pos-filter="wordPosFilter"
         :sub-filter="wordSubFilter"
         :scope="wordScope"
         :core-count="coreWordIds.length"
-        :all-count="allN5WordIds.length"
-        :learned-count="n5LearnedCount"
+        :all-count="allStageWordIds.length"
+        :learned-count="stageLearnedCount"
+        :level-label="activeWordLevel"
+        :core-label="stageRef >= 1 ? '课内对白' : '课内核心'"
+        :flash-all-href="'#flash/all-' + activeWordLevel.toLowerCase()"
+        :show-verb-train="stageRef === 0"
         @update:pos="setWordPos"
         @update:sub="setWordSub"
         @update:scope="setWordScope"
       />
-      <div v-if="wordPages.length" class="panel word-list" data-pages>
-        <div
-          v-for="pg in wordPages"
-          :key="'w-' + pg.idx"
-          :ref="(el) => setPageEl(pg.idx, el)"
-          :data-page-idx="pg.idx"
-          :style="pagePlaceholderStyle(pg.idx)"
-          class="catalog-page"
-        >
-          <div
-            v-for="w in pg.items"
-            :key="w.id"
-            class="listrow"
-            :class="{ 'has-forms': w.forms.length > 0 }"
-          >
-            <div class="word-main">
-              <div class="word-head-line">
-                <div class="word" lang="ja" v-html="w.wordHtml"></div>
-                <span v-if="w.isExtra" class="pos-tag extra" data-no-lookup>扩展</span>
-                <span v-if="w.badge" class="pos-tag" data-no-lookup>{{ w.badge }}</span>
-                <span v-if="w.tricky" class="pos-tag tricky" data-no-lookup>{{ w.tricky }}</span>
-              </div>
-              <span class="reading" v-html="w.readingHtml"></span>
-            </div>
-            <span class="gloss">{{ w.gloss }}</span>
-            <span class="push"></span>
-            <button
-              class="linkbtn"
-              :data-do="'audio:w' + w.id"
-              aria-label="播放发音"
-            >
-              <AppIcon name="speaker" />
-            </button>
-            <button
-              class="linkbtn"
-              :class="{ on: w.starred }"
-              :data-do="'star:w' + w.id"
-              :aria-label="w.starred ? '取消收藏' : '收藏'"
-              :aria-pressed="String(w.starred)"
-            >
-              <AppIcon name="bookmark" />
-            </button>
-            <ConjugationStrip
-              v-if="w.forms.length"
-              :items="w.forms"
-              class="word-conj"
-            />
-          </div>
-        </div>
-      </div>
+      <WordCatalogList
+        v-if="wordPages.length"
+        :pages="wordPages"
+        :page-placeholder-style="pagePlaceholderStyle"
+        :set-page-el="setPageEl"
+      />
       <div v-else class="empty">没有找到匹配的内容</div>
-      <div v-if="hasMore" class="actions center above">
-        <button class="btn" data-do="more" @click="loadMore">加载更多</button>
+      <div v-if="hasMore" ref="loadMoreRef" class="actions center above load-more-sentinel">
+        <button class="btn load-more-btn" data-do="more" @click="loadMore">正在加载更多…</button>
       </div>
     </template>
 
@@ -839,8 +854,8 @@ onBeforeUnmount(() => {
         </div>
       </div>
       <div v-else class="empty">没有找到匹配的内容</div>
-      <div v-if="hasMore" class="actions center above">
-        <button class="btn" data-do="more" @click="loadMore">加载更多</button>
+      <div v-if="hasMore" ref="loadMoreRef" class="actions center above load-more-sentinel">
+        <button class="btn load-more-btn" data-do="more" @click="loadMore">正在加载更多…</button>
       </div>
     </template>
   </div>
@@ -919,70 +934,6 @@ onBeforeUnmount(() => {
   }
 }
 
-.word-main {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-
-.word-head-line {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.pos-tag {
-  display: inline-flex;
-  align-items: center;
-  padding: 1px 6px;
-  border-radius: var(--radius-full);
-  background: var(--accent-soft);
-  color: var(--accent-text);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1.5;
-  white-space: nowrap;
-
-  &.tricky {
-    background: var(--gold-soft);
-    color: var(--gold);
-  }
-
-  &.extra {
-    background: var(--control-track);
-    color: var(--text-muted);
-  }
-}
-
-.listrow.has-forms {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: 4px 8px;
-
-  .push {
-    display: none;
-  }
-
-  .gloss {
-    grid-area: 2 / 1;
-  }
-
-  [data-do^="audio:"] {
-    grid-area: 1 / 2 / 3;
-  }
-
-  [data-do^="star:"] {
-    grid-area: 1 / 3 / 3;
-  }
-}
-
-.word-conj {
-  grid-column: 1 / -1;
-  margin-top: 4px;
-}
-
 .tile-conn {
   display: block;
   margin-top: 6px;
@@ -991,5 +942,17 @@ onBeforeUnmount(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.load-more-sentinel {
+  min-height: 44px;
+}
+
+.load-more-btn {
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 13px;
+  box-shadow: none;
 }
 </style>

@@ -13,10 +13,10 @@ import AppToast from "./components/AppToast.vue";
 import LexiconDialog from "./features/dictionary/LexiconDialog.vue";
 import { platformMobileRef, uiState } from "./stores/useAppStore.ts";
 
-const isStudy = computed(() =>
-  ["flash", "lesson", "listen", "point", "quiz", "train", "topic", "guide"].includes(
-    uiState.route,
-  ),
+const isStudy = computed(
+  () =>
+    ["flash", "lesson", "listen", "quiz", "train", "topic"].includes(uiState.route) ||
+    (uiState.route === "point" && Boolean(uiState.part)),
 );
 
 function openStageDialog() {

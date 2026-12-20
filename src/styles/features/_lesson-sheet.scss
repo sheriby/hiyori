@@ -1,3 +1,5 @@
+@use "../mixins" as *;
+
 #app.study > .lesson-sheet {
   --sheet-blue: var(--accent-text);
   --sheet-note: var(--accent-soft);
@@ -290,17 +292,26 @@
     min-height: 0;
     padding: 0;
     display: grid;
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
     gap: var(--sheet-gap);
+    @include sleek-scrollbar;
+  }
+  #app .lesson-sheet .sheet-body:has(> .cloze-sheet, > .sheet-reference, > .turn-context, > .lesson-rule) {
+    overflow: hidden;
+  }
+  #app .lesson-sheet .sheet-body:has(> .cloze-sheet) {
+    grid-template-columns: minmax(0, 1fr);
   }
   .lesson-sheet .rule-slider {
     align-self: flex-start;
-    width: calc((100% - var(--sheet-gap)) / 2);
+    width: fit-content;
+    min-width: min(100%, 420px);
+    max-width: 640px;
     margin: 0 0 4px;
     background: var(--sheet-note);
   }
-  .lesson-sheet .rule-slider button { padding: 7px 12px; }
+  .lesson-sheet .rule-slider button { padding: 7px 14px; }
   .lesson-sheet .sheet-ref { display: none; }
   .lesson-sheet .sheet-reference .sheet-sources { display: block; }
   .lesson-sheet .sheet-body > :is(.sheet-reference,.sheet-task,.turn-context,.source-note),
@@ -314,7 +325,7 @@
     padding: var(--sheet-pad);
     overflow: auto;
     overscroll-behavior: contain;
-    scrollbar-width: thin;
+    @include sleek-scrollbar;
   }
   .lesson-sheet .sheet-body > .lesson-rule {
     grid-column: 1/-1;

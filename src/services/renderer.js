@@ -149,6 +149,8 @@ export function render(reset = true) {
     "quiz",
     "saved",
     "flash",
+    "vocab",
+    "guide",
     "sources",
     "lesson",
     "listen",
@@ -234,15 +236,9 @@ export function render(reset = true) {
     ensureQuizSession(arg, part);
   }
 
-  const isStudy = [
-    "flash",
-    "lesson",
-    "listen",
-    "point",
-    "quiz",
-    "train",
-    "topic",
-  ].includes(route);
+  const isStudy =
+    ["flash", "lesson", "listen", "quiz", "train", "topic"].includes(route) ||
+    (route === "point" && Boolean(part));
   appEl.classList.toggle("study", isStudy);
   appEl.classList.toggle("desktop", !platform.mobile);
   syncTime();

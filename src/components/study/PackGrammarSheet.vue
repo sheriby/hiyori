@@ -16,7 +16,9 @@ import {
   resolvePackTheme,
 } from "../../utils/studyPackFormat.ts";
 import {
+  dialogueCount,
   episodes,
+  localId,
   packForLesson,
   packLocalLesson,
 } from "../../stores/courseStore.js";
@@ -60,8 +62,11 @@ const sheetBodyRef = ref(null);
 const ruleIndex = ref(0);
 const notesOpen = ref(!platformMobileRef.value);
 
+const dlgCount = computed(() => dialogueCount(props.lessonId));
 const packSection = computed(() =>
-  [0, 1, 2, 3].includes(props.section) ? props.section : 0,
+  props.section != null && props.section >= 0 && props.section < dlgCount.value
+    ? props.section
+    : 0,
 );
 const sectionEpisodes = computed(() => episodes(props.lessonId));
 const packStory = computed(() => sectionEpisodes.value[packSection.value] || null);
@@ -99,7 +104,9 @@ const resolvedGrammarId = computed(() =>
 );
 const guideEntry = computed(() => {
   const g = resolvedGrammarId.value;
-  return g != null && g >= 0 ? getGrammarEntry(g, packInfo.value?.stage ?? 0) : null;
+  if (g == null || g < 0) return null;
+  const stage = packInfo.value?.stage ?? 0;
+  return getGrammarEntry(stage === 0 ? g : localId("g", g), stage);
 });
 
 function cleanTab(raw) {
@@ -154,7 +161,7 @@ function packExampleClip(j) {
 }
 
 function packTabHref(k) {
-  return k < 4
+  return k < dlgCount.value
     ? "#" + pointUrl(props.lessonId, k)
     : `#lesson/${props.lessonId}/${k}`;
 }
@@ -423,6 +430,8 @@ function cellHtml(cell) {
 </template>
 
 <style scoped lang="scss">
+@use "mixins" as *;
+
 .gp-embedded-wrap {
   min-width: 0;
   padding-top: 8px;
@@ -432,21 +441,26 @@ function cellHtml(cell) {
   .lesson-sheet.has-guide-sheet .rule-slider {
     align-self: center;
     width: 100%;
-    max-width: 780px;
+    max-width: 840px;
   }
 
   .sheet-body.has-guide {
     display: block !important;
     width: 100%;
-    max-width: 780px;
-    align-self: center;
+    max-width: none;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+    padding: 0 4px 16px;
+    @include sleek-scrollbar;
   }
 
   .sheet-body.has-guide > .gp-embedded-wrap {
-    max-height: 100%;
-    overflow: auto;
-    overscroll-behavior: contain;
-    padding: 24px 28px;
+    max-width: 840px;
+    width: 100%;
+    margin: 0 auto;
+    max-height: none;
+    overflow: visible;
+    padding: 26px 32px;
   }
 }
 </style>

@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, reactive, ref, watch } from "vue";
 import AppIcon from "../AppIcon.vue";
+import ClozeSheet from "./ClozeSheet.vue";
 import { esc, mixedText, pad, passageText, ruby } from "../../utils/text.js";
 import { renderMaterials } from "../../utils/studyPackFormat.ts";
 import {
@@ -10,6 +11,7 @@ import {
 } from "../../stores/courseStore.js";
 import {
   activity,
+  platformMobileRef,
   rememberSection,
   uiState,
 } from "../../stores/useAppStore.ts";
@@ -34,6 +36,8 @@ const props = defineProps({
 
 const sheetBodyRef = ref(null);
 const feedbackRef = ref(null);
+const clozeRef = ref(null);
+const readingTab = ref("cloze");
 
 const work = reactive({
   step: 0,
@@ -41,22 +45,36 @@ const work = reactive({
   picks: [],
   open: false,
   ruby: undefined,
+  clozeAnswers: {},
+  tabs: {},
 });
 
 function syncFromSource() {
   const src = props.session?.work;
   if (src) {
+    readingTab.value = src.readingTab || "cloze";
     work.step = Number(src.step) || 0;
     work.answers = Array.isArray(src.answers) ? [...src.answers] : [];
     work.picks = Array.isArray(src.picks) ? [...src.picks] : [];
     work.open = Boolean(src.open);
     work.ruby = src.ruby;
+    work.clozeAnswers =
+      src.clozeAnswers && typeof src.clozeAnswers === "object"
+        ? { ...src.clozeAnswers }
+        : {};
+    work.tabs =
+      src.tabs && typeof src.tabs === "object"
+        ? JSON.parse(JSON.stringify(src.tabs))
+        : {};
   } else {
+    readingTab.value = "cloze";
     work.step = 0;
     work.answers = [];
     work.picks = [];
     work.open = false;
     work.ruby = undefined;
+    work.clozeAnswers = {};
+    work.tabs = {};
   }
 }
 
@@ -68,8 +86,51 @@ watch(
 
 const sectionEpisodes = computed(() => episodes(props.lessonId));
 const story = computed(() => sectionEpisodes.value[props.section] || null);
-const tasks = computed(() => story.value?.tasks || []);
-const isReading = computed(() => props.section === 4);
+const hasClozeMode = computed(() => Boolean(story.value?.reading && story.value?.cloze));
+const readPassages = computed(() => (Array.isArray(story.value?.passages) ? story.value.passages : []));
+const clozeDone = computed(() => {
+  if (!hasClozeMode.value) return true;
+  const total = story.value?.cloze?.blanks?.length || 0;
+  return total > 0 && Object.keys(work.clozeAnswers || {}).length >= total;
+});
+function passageTabState(p) {
+  if (!p) return { step: 0, answers: [] };
+  if (readingTab.value === p.id) return { step: work.step, answers: work.answers };
+  const saved = work.tabs?.[p.id];
+  return saved && typeof saved === "object"
+    ? { step: Number(saved.step) || 0, answers: Array.isArray(saved.answers) ? saved.answers : [] }
+    : { step: 0, answers: [] };
+}
+function isPassageDone(p) {
+  const st = passageTabState(p);
+  const count = p?.tasks?.length || 0;
+  return (
+    count > 0 &&
+    st.step > count &&
+    Array.from({ length: count }, (_, idx) => st.answers[idx]).every((v) => v != null)
+  );
+}
+const nextIncompleteReadingTab = computed(() => {
+  if (!hasClozeMode.value) return null;
+  if (!clozeDone.value) return { id: "cloze", label: "文章文法 5 空" };
+  for (const p of readPassages.value) {
+    if (!isPassageDone(p)) return { id: p.id, label: p.tabLabel };
+  }
+  return null;
+});
+const allReadingTabsDone = computed(
+  () => !hasClozeMode.value || nextIncompleteReadingTab.value === null,
+);
+const activePassage = computed(() => {
+  if (!hasClozeMode.value) return story.value;
+  return readPassages.value.find((p) => p.id === readingTab.value) || readPassages.value[0] || story.value;
+});
+const tasks = computed(() => activePassage.value?.tasks || []);
+const isReading = computed(() => Boolean(story.value?.reading));
+const isDesktopSplit = computed(() => !platformMobileRef.value && isReading.value);
+const readingDisplayStep = computed(() =>
+  isDesktopSplit.value && work.step === 0 ? 1 : work.step,
+);
 
 const pack = computed(() => packForLesson(props.lessonId));
 const localLesson = computed(() => packLocalLesson(props.lessonId));
@@ -78,7 +139,7 @@ const prefix = computed(() => pack.value?.prefix || "");
 const showRubyNow = computed(() => work.ruby ?? uiState.showRuby);
 
 const readingBlocks = computed(() => {
-  const s = story.value;
+  const s = activePassage.value;
   if (!isReading.value || !s?.sources) return [];
   return s.sources.map(({ start, headings }, j) => ({
     headings,
@@ -89,14 +150,14 @@ const readingBlocks = computed(() => {
 });
 
 const originalHtml = computed(() =>
-  isReading.value && story.value
-    ? renderMaterials(readingBlocks.value, showRubyNow.value, story.value.gloss)
+  isReading.value && activePassage.value
+    ? renderMaterials(readingBlocks.value, showRubyNow.value, activePassage.value.gloss)
     : "",
 );
 
 const currentReadingTask = computed(() =>
-  isReading.value && work.step >= 1 && work.step <= tasks.value.length
-    ? tasks.value[work.step - 1]
+  isReading.value && readingDisplayStep.value >= 1 && readingDisplayStep.value <= tasks.value.length
+    ? tasks.value[readingDisplayStep.value - 1]
     : null,
 );
 
@@ -149,6 +210,19 @@ function isClipPlaying(clipId) {
   );
 }
 
+function readingTextHtml(text) {
+  const s = String(text || "");
+  return s.includes("{") ? passageText(s, [], showRubyNow.value) : mixedText(s);
+}
+
+function readingOptionHtml(task, label, k) {
+  const annotated = task?.optionsAnnotated?.[k];
+  if (annotated) return showRubyNow.value ? ruby(annotated) : esc(label);
+  return String(label || "").includes("{")
+    ? passageText(label, [], showRubyNow.value)
+    : esc(label);
+}
+
 function speakOptionHtml(label, k) {
   const annotated = speakTask.value?.optionsAnnotated?.[k];
   return annotated ? ruby(annotated) : esc(label);
@@ -163,11 +237,24 @@ function speakChoiceClass(k) {
 
 function persistSession() {
   if (!props.session) return;
+  if (hasClozeMode.value && readingTab.value !== "cloze") {
+    work.tabs[readingTab.value] = {
+      step: work.step,
+      answers: [...work.answers],
+    };
+  }
   props.session.work = {
     step: work.step,
     answers: [...work.answers],
     picks: [...work.picks],
     open: work.open,
+    ...(hasClozeMode.value
+      ? {
+          readingTab: readingTab.value,
+          clozeAnswers: { ...work.clozeAnswers },
+          tabs: JSON.parse(JSON.stringify(work.tabs)),
+        }
+      : {}),
     ...(work.ruby !== undefined ? { ruby: work.ruby } : {}),
   };
   props.session.phase = !isReading.value
@@ -179,6 +266,11 @@ function persistSession() {
         : "comprehension";
   rememberSection(props.lessonId);
   activity();
+}
+
+function onUpdateClozeAnswers(next) {
+  work.clozeAnswers = { ...(next || {}) };
+  persistSession();
 }
 
 function scrollBodyTop() {
@@ -193,8 +285,32 @@ function onToggleRuby() {
   persistSession();
 }
 
+function onSwitchReadingTab(tab) {
+  if (tab === readingTab.value) return;
+  stopSound();
+  if (hasClozeMode.value && readingTab.value !== "cloze") {
+    work.tabs[readingTab.value] = {
+      step: work.step,
+      answers: [...work.answers],
+    };
+  }
+  readingTab.value = tab;
+  if (tab !== "cloze") {
+    const saved = work.tabs[tab];
+    const defaultStep = !platformMobileRef.value ? 1 : 0;
+    work.step = saved ? Number(saved.step) || defaultStep : defaultStep;
+    work.answers = saved && Array.isArray(saved.answers) ? [...saved.answers] : [];
+  }
+  persistSession();
+  scrollBodyTop();
+}
+
 function onReset() {
   stopSound();
+  if (hasClozeMode.value && readingTab.value === "cloze") {
+    clozeRef.value?.resetAll?.();
+    return;
+  }
   work.step = 0;
   work.answers = [];
   work.picks = [];
@@ -205,7 +321,15 @@ function onReset() {
 
 function onPickReading(k) {
   stopSound();
-  work.answers[work.step - 1] = k;
+  const step = readingDisplayStep.value;
+  if (work.step === 0 && isDesktopSplit.value) work.step = 1;
+  work.answers[step - 1] = k;
+  persistSession();
+}
+
+function onJumpReading(stepNum) {
+  stopSound();
+  work.step = stepNum;
   persistSession();
 }
 
@@ -238,6 +362,8 @@ function onNext() {
   stopSound();
   if (!isReading.value && !work.open && !speakAnswered.value) {
     work.open = true;
+  } else if (isDesktopSplit.value && work.step === 0) {
+    work.step = work.answers[0] != null ? 2 : 1;
   } else {
     work.step++;
     work.open = false;
@@ -274,8 +400,36 @@ function onDone() {
       </div>
     </div>
 
+    <div v-if="hasClozeMode" class="rule-slider" data-no-lookup>
+      <button
+        type="button"
+        :aria-pressed="String(readingTab === 'cloze')"
+        @click.stop="onSwitchReadingTab('cloze')"
+      >文章文法 5 空</button>
+      <button
+        v-for="p in readPassages"
+        :key="p.id"
+        type="button"
+        :aria-pressed="String(readingTab === p.id)"
+        @click.stop="onSwitchReadingTab(p.id)"
+      >{{ p.tabLabel }}</button>
+    </div>
+
     <div
-      v-if="isReading && work.step === 0"
+      v-if="hasClozeMode && readingTab === 'cloze'"
+      ref="sheetBodyRef"
+      class="sheet-body"
+    >
+      <ClozeSheet
+        ref="clozeRef"
+        :cloze="story.cloze"
+        :saved-answers="work.clozeAnswers"
+        @update:saved-answers="onUpdateClozeAnswers"
+      />
+    </div>
+
+    <div
+      v-else-if="isReading && !isDesktopSplit && work.step === 0"
       ref="sheetBodyRef"
       class="sheet-body"
       v-html="originalHtml"
@@ -284,12 +438,36 @@ function onDone() {
     <div v-else-if="isReading" ref="sheetBodyRef" class="sheet-body">
       <div class="sheet-reference">
         <details class="sheet-ref"><summary>查看原文</summary></details>
+        <div v-if="isDesktopSplit" class="sheet-ref-head" data-no-lookup>
+          <span>原文材料</span>
+          <button
+            type="button"
+            class="ref-ruby-btn"
+            data-do="sheet-ruby"
+            @click.stop="onToggleRuby"
+          >{{ showRubyNow ? "隐藏假名" : "显示假名" }}</button>
+        </div>
         <div class="sheet-sources" v-html="originalHtml"></div>
       </div>
 
       <div v-if="currentReadingTask" class="sheet-task">
-        <p class="sheet-count">阅读理解　{{ work.step }} / {{ tasks.length }}</p>
-        <h2 v-html="mixedText(currentReadingTask.ask)"></h2>
+        <div class="reading-task-head" data-no-lookup>
+          <p class="sheet-count">阅读理解　{{ readingDisplayStep }} / {{ tasks.length }}</p>
+          <div v-if="isDesktopSplit && tasks.length > 1" class="reading-dots">
+            <button
+              v-for="n in tasks.length"
+              :key="n"
+              type="button"
+              class="reading-dot"
+              :class="{
+                'is-active': readingDisplayStep === n,
+                'is-done': work.answers[n - 1] != null,
+              }"
+              @click.stop="onJumpReading(n)"
+            >{{ n }}</button>
+          </div>
+        </div>
+        <h2 v-html="readingTextHtml(currentReadingTask.ask)"></h2>
         <details v-if="currentReadingTask.askZh">
           <summary>查看题意</summary>
           <span v-html="esc(currentReadingTask.askZh)"></span>
@@ -301,11 +479,11 @@ function onDone() {
             type="button"
             class="choice"
             :data-do="'sheet-pick:' + k"
-            :aria-pressed="String(work.answers[work.step - 1] === k)"
+            :aria-pressed="String(work.answers[readingDisplayStep - 1] === k)"
             @click.stop="onPickReading(k)"
           >
             <b>{{ "ABCD"[k] }}</b>
-            <span data-no-lookup>{{ label }}</span>
+            <span lang="ja" data-no-lookup v-html="readingOptionHtml(currentReadingTask, label, k)"></span>
           </button>
         </div>
       </div>
@@ -313,13 +491,13 @@ function onDone() {
       <div v-else class="sheet-task">
         <div class="reading-summary">
           <strong>答对 {{ readingScore }} / {{ tasks.length }} 题</strong>
-          <div v-if="story.translation" class="unlocked-translation">
+          <div v-if="activePassage.translation" class="unlocked-translation">
             <h3>原文对照译文（已解锁）</h3>
-            <p v-html="esc(story.translation)"></p>
+            <p v-html="esc(activePassage.translation)"></p>
           </div>
         </div>
         <section v-for="(q, k) in tasks" :key="k" class="lesson-rule">
-          <h3 v-html="pad(k + 1) + '　' + mixedText(q.ask)"></h3>
+          <h3 v-html="pad(k + 1) + '　' + readingTextHtml(q.ask)"></h3>
           <p
             :class="q.answer === work.answers[k] ? 'sheet-right' : 'sheet-wrong'"
             v-html="
@@ -448,28 +626,46 @@ function onDone() {
     </div>
 
     <div class="actions sheet-footer">
-      <template v-if="isReading && work.step === 0">
+      <template v-if="hasClozeMode && readingTab === 'cloze'">
         <button
+          type="button"
+          class="btn"
+          data-do="sheet-reset"
+          @click.stop="onReset"
+        >重新练习</button>
+        <button
+          type="button"
+          class="btn primary"
+          @click.stop="onSwitchReadingTab(readPassages[0]?.id || 'cloze')"
+        >{{ readPassages[0]?.tabLabel || "继续阅读" }}<AppIcon name="arrow" /></button>
+      </template>
+
+      <template v-else-if="isReading && work.step === 0">
+        <button
+          v-if="!isDesktopSplit"
           type="button"
           class="btn"
           data-do="sheet-ruby"
           @click.stop="onToggleRuby"
         >{{ showRubyNow ? "隐藏假名" : "显示假名" }}</button>
+        <span v-else></span>
         <button
           type="button"
           class="btn primary"
           data-do="sheet-next"
           @click.stop="onNext"
-        >阅读理解<AppIcon name="arrow" /></button>
+        >{{ isDesktopSplit ? "开始答题" : "阅读理解" }}<AppIcon name="arrow" /></button>
       </template>
 
       <template v-else-if="isReading && currentReadingTask">
         <button
+          v-if="!isDesktopSplit || work.step > 1"
           type="button"
           class="btn"
           data-do="sheet-back"
           @click.stop="onBack"
         >{{ work.step === 1 ? "阅读课文" : "上一题" }}</button>
+        <span v-else></span>
         <button
           v-if="work.answers[work.step - 1] != null"
           type="button"
@@ -487,7 +683,13 @@ function onDone() {
           @click.stop="onReset"
         >重新练习</button>
         <button
-          v-if="session"
+          v-if="hasClozeMode && !allReadingTabsDone"
+          type="button"
+          class="btn primary"
+          @click.stop="onSwitchReadingTab(nextIncompleteReadingTab.id)"
+        >{{ nextIncompleteReadingTab.label }}<AppIcon name="arrow" /></button>
+        <button
+          v-else-if="session"
           type="button"
           class="btn primary"
           data-do="sheet-done"
@@ -496,7 +698,7 @@ function onDone() {
         <a
           v-else
           class="btn primary"
-          :href="'#lesson/' + lessonId + '/5'"
+          :href="'#lesson/' + lessonId + '/' + (section + 1)"
         >口语接话<AppIcon name="arrow" /></a>
       </template>
 
@@ -525,6 +727,11 @@ function onDone() {
           data-do="sheet-retry"
           @click.stop="onRetry"
         >重做本轮</button>
+        <a
+          v-if="work.step === tasks.length - 1 && session && section === sectionEpisodes.length - 1"
+          class="btn"
+          :href="'#quiz/read/' + lessonId"
+        >整课测验</a>
         <button
           v-if="work.step === tasks.length - 1 && session"
           type="button"
@@ -548,3 +755,77 @@ function onDone() {
     </div>
   </div>
 </template>
+
+<style scoped lang="scss">
+@media (min-width: 961px) {
+  .sheet-ref-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--sheet-line, var(--border));
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+
+  .ref-ruby-btn {
+    min-height: 28px;
+    padding: 4px 10px;
+    border-radius: var(--radius-full);
+    background: var(--sheet-neutral, var(--surface-raised));
+    color: var(--accent-text);
+    font-size: 12px;
+    font-weight: 600;
+
+    &:hover {
+      background: var(--sheet-note, var(--accent-soft));
+    }
+  }
+
+  .reading-task-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 14px;
+
+    .sheet-count {
+      margin: 0;
+    }
+  }
+
+  .reading-dots {
+    display: flex;
+    gap: 6px;
+  }
+
+  .reading-dot {
+    width: 28px;
+    height: 28px;
+    min-height: 0;
+    min-width: 0;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-secondary);
+    font-size: 12.5px;
+    font-weight: 600;
+
+    &.is-done {
+      border-color: var(--border-accent);
+      background: var(--surface-raised);
+      color: var(--accent-text);
+    }
+
+    &.is-active {
+      border-color: var(--accent);
+      background: var(--sheet-note, var(--accent-soft));
+      color: var(--sheet-blue, var(--accent-text));
+    }
+  }
+}
+</style>

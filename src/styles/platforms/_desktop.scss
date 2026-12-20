@@ -1,3 +1,5 @@
+@use "../mixins" as *;
+
 .desktop .level-tag {
   display: inline-block;
   vertical-align: middle;
@@ -151,7 +153,7 @@
     flex-direction: column;
     gap: var(--gap-xl);
   }
-  .desktop .session-summary { overflow: auto; scrollbar-width: thin; padding-inline: 12px }
+  .desktop .session-summary { overflow: auto; @include sleek-scrollbar; padding-inline: 12px }
   .desktop .session-result .actions { flex: none; margin: 0 }
   .desktop .session-result summary { cursor: pointer }
 }

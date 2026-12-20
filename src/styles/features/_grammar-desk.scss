@@ -1,3 +1,5 @@
+@use "../mixins" as *;
+
 .study > .wide-study.grammar-desk:last-child:not(.panel) {
   grid-template-columns: minmax(350px, 36%) minmax(0, 1fr);
 }
@@ -45,7 +47,7 @@
 }
 .rule-column .rule {
   overflow: auto;
-  scrollbar-width: thin;
+  @include sleek-scrollbar;
 }
 .rule-column .panel-head {
   margin-bottom: 12px;
@@ -214,7 +216,7 @@
 }
 .grammar-links {
   overflow: auto;
-  scrollbar-width: thin;
+  @include sleek-scrollbar;
   align-self: start;
   max-height: 100%;
 }
@@ -230,6 +232,5 @@
 
 .scene-lines {
   --row-space: clamp(6px, 1vh, 12px);
-  scrollbar-color: var(--line-dark) transparent;
   padding-right: 6px;
 }

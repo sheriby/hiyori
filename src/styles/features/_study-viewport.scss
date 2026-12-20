@@ -1,3 +1,5 @@
+@use "../mixins" as *;
+
 /* Keep document scrolling on browsing pages. Only lessons use a fixed viewport. */
 html:has(main.study),
 body:has(main.study) {
@@ -15,15 +17,18 @@ main.study + footer {
   min-height: 0;
   overflow: auto;
   --space: clamp(8px, 1.6dvh, 18px);
-  width: min(92%, 830px);
+  width: 100%;
+  padding-inline: clamp(16px, 4vw, 48px);
   padding-block: var(--space);
   display: flex;
   flex-direction: column;
   gap: var(--space);
+  @include sleek-scrollbar;
 }
 .study > .narrow {
   margin: 0 auto;
   width: 100%;
+  max-width: 830px;
   min-width: 0;
   flex: none;
 }
@@ -77,8 +82,7 @@ main.study + footer {
   margin-bottom: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: var(--line-dark) transparent;
+  @include sleek-scrollbar;
   padding: clamp(14px, 2.4dvh, 24px) clamp(15px, 3vw, 26px);
 }
 .study .panel.above {
@@ -118,8 +122,7 @@ main.study + footer {
   flex: 0 1 auto;
   display: flex;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: var(--line-dark) transparent;
+  @include sleek-scrollbar;
 }
 .word-copy {
   width: 100%;
@@ -181,7 +184,7 @@ main.study + footer {
   overflow: auto;
   padding: 0 20px 18px;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
+  @include sleek-scrollbar;
 }
 .index-list .related:first-child {
   border: 0;

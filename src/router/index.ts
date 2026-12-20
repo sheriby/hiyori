@@ -65,8 +65,8 @@ const routes: RouteRecordRaw[] = [
   { path: "/quiz/:arg?/:part?", name: "quiz", component: QuizView, meta: { route: "quiz", surface: "study" } },
   { path: "/train/:arg?/:part?", name: "train", component: DrillView, meta: { route: "train", surface: "study" } },
   { path: "/topic/:arg?/:part?", name: "topic", component: TopicView, meta: { route: "topic", surface: "study" } },
-  { path: "/guide/:arg?", name: "guide", component: WordGuideView, meta: { route: "guide", surface: "study" } },
-  { path: "/vocab", name: "vocab", component: VocabBookView, meta: { route: "vocab", surface: "study" } },
+  { path: "/guide/:arg?", name: "guide", component: WordGuideView, meta: { route: "guide", surface: "browse" } },
+  { path: "/vocab", name: "vocab", component: VocabBookView, meta: { route: "vocab", surface: "browse" } },
   { path: "/:pathMatch(.*)*", name: "not-found", component: HomeView, meta: { route: "home", surface: "browse" } },
 ];
 

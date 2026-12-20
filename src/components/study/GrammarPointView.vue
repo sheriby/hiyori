@@ -3,7 +3,7 @@ import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
 import AppIcon from "../AppIcon.vue";
 import GrammarGuideBody from "./GrammarGuideBody.vue";
-import { GRAMMAR } from "../../stores/courseStore.js";
+import { GRAMMAR, offsets } from "../../stores/courseStore.js";
 import { mixedText } from "../../utils/text.js";
 import { db, progressVersion } from "../../stores/useAppStore.ts";
 import {
@@ -23,9 +23,17 @@ const props = withDefaults(
 
 const router = useRouter();
 
-const entry = computed(() => getGrammarEntry(props.grammarId, props.stage));
-const chapter = computed(() => getGrammarChapter(props.grammarId, props.stage));
-const neighbors = computed(() => getGrammarNeighbors(props.grammarId, props.stage));
+const gOffset = computed(() => (props.stage === 0 ? 0 : offsets[props.stage]?.g || 0));
+const localGrammarId = computed(() => props.grammarId - gOffset.value);
+const entry = computed(() => getGrammarEntry(localGrammarId.value, props.stage));
+const chapter = computed(() => getGrammarChapter(localGrammarId.value, props.stage));
+const neighbors = computed(() => {
+  const raw = getGrammarNeighbors(localGrammarId.value, props.stage);
+  return {
+    prev: raw.prev == null ? null : raw.prev + gOffset.value,
+    next: raw.next == null ? null : raw.next + gOffset.value,
+  };
+});
 const activeTab = ref<"explain" | "examples" | "check">("explain");
 
 const isStarred = computed(() => {
@@ -125,6 +133,12 @@ function neighborLabel(id: number | null): string {
   gap: 14px;
   padding-bottom: 44px;
   min-width: 0;
+}
+
+@media (min-width: 961px) {
+  .gp-view {
+    padding-top: 20px;
+  }
 }
 
 .gp-topbar {

@@ -1,3 +1,5 @@
+@use "../mixins" as *;
+
 .dict-link,
 .lex-top,
 .lex-top label,
@@ -147,8 +149,7 @@
 }
 .lex-list,
 .lex-detail {
-  scrollbar-width: thin;
-  scrollbar-color: var(--line-dark) transparent;
+  @include sleek-scrollbar;
   overflow: auto;
   overscroll-behavior: contain;
   min-width: 0;
