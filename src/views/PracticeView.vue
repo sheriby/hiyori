@@ -4,8 +4,8 @@ import AppIcon from "../components/AppIcon.vue";
 import { Drills } from "../domain/drills.ts";
 import { today } from "../utils/text.js";
 import {
+  dailyReviewSummary,
   db,
-  dueCards,
   dueGrammar,
   platform,
   progressVersion,
@@ -24,17 +24,35 @@ const isMobile = computed(() => {
 const dailyData = computed(() => {
   void progressVersion.value;
   void uiState.renderTick;
-  const words = dueCards().length;
+  const review = dailyReviewSummary(stageRef.value);
+  const words = review.totalDue;
+  const wordBtnLabel = review.goalMet
+    ? `继续复习 · 余 ${review.totalDue}`
+    : review.backlog > 0
+      ? `今日词卡 · ${review.doneToday} / ${review.goal}`
+      : `到期词卡 · ${review.remainingToday}`;
+  const wordMobileTitle = review.goalMet
+    ? "继续复习"
+    : review.backlog > 0
+      ? "今日词卡"
+      : "到期词卡";
+  const wordMobileCount = review.goalMet
+    ? `余 ${review.totalDue}`
+    : review.backlog > 0
+      ? `${review.doneToday}/${review.goal}`
+      : String(review.remainingToday);
   const grammar = dueGrammar().length;
   const wrong = stageMistakes(stageRef.value).length;
   const completed = !!db.daily[dailyKey(stageRef.value)]?.completed;
   const reviewLinks = [
-    ...(words ? [{ href: "#flash/due", title: "到期词卡", count: words, icon: "cards" }] : []),
+    ...(words ? [{ href: "#flash/due", title: wordMobileTitle, count: wordMobileCount, icon: "cards" }] : []),
     ...(grammar ? [{ href: "#quiz/revisit", title: "到期语法", count: grammar, icon: "grammar" }] : []),
     ...(wrong ? [{ href: "#quiz/wrong", title: "错题重练", count: wrong, icon: "bookmark" }] : []),
   ];
   return {
     words,
+    wordBtnLabel,
+    backlog: review.backlog,
     grammar,
     wrong,
     completed,
@@ -93,8 +111,16 @@ const practiceGroups = computed(() => {
     <div class="actions">
       <template v-if="!isMobile">
         <a v-if="dailyData.words" class="btn" href="#flash/due">
-          到期词卡 · {{ dailyData.words }}
+          {{ dailyData.wordBtnLabel }}
         </a>
+        <button
+          v-if="dailyData.backlog > 0"
+          type="button"
+          class="btn"
+          data-do="snooze-due"
+        >
+          顺延积压 · {{ dailyData.backlog }}
+        </button>
         <a v-if="dailyData.grammar" class="btn" href="#quiz/revisit">
           到期语法 · {{ dailyData.grammar }}
         </a>
@@ -106,7 +132,7 @@ const practiceGroups = computed(() => {
         <AppIcon name="play" />{{ dailyData.completed ? "再次练习" : "开始练习" }}
       </a>
     </div>
-    <div v-if="isMobile && dailyData.reviewLinks.length" class="practice-review">
+    <div v-if="isMobile && (dailyData.reviewLinks.length || dailyData.backlog > 0)" class="practice-review">
       <a
         v-for="item in dailyData.reviewLinks"
         :key="item.href"
@@ -118,6 +144,17 @@ const practiceGroups = computed(() => {
         <b>{{ item.count }}</b>
         <AppIcon name="chev" />
       </a>
+      <button
+        v-if="dailyData.backlog > 0"
+        type="button"
+        class="btn"
+        data-do="snooze-due"
+      >
+        <AppIcon name="calendar" />
+        <span>顺延积压</span>
+        <b>{{ dailyData.backlog }}</b>
+        <AppIcon name="chev" />
+      </button>
     </div>
   </section>
 

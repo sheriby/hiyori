@@ -4,6 +4,7 @@ const fs = require("node:fs"),
   assert = require("node:assert/strict");
 const { Hiyori } = require("../src/domain/study.ts");
 const { Review } = require("../src/domain/review.ts");
+const { Insights } = require("../src/domain/insights.ts");
 const { Drills } = require("../src/domain/drills.ts");
 const { Romaji } = require("../src/domain/romaji.ts");
 const { STORIES, TOKEN_INDEX } = vm.runInNewContext(
@@ -167,6 +168,27 @@ for (const old of [null, { level: 3, due: now }]) {
   assert.ok(second.card.reps > good.card.reps && second.due > good.due);
   assert.equal(Review.due({ 1: again, 2: good }, again.due).join(","), "1");
 }
+// Known (permanently mastered) words leave the due queue while counting as mastered.
+const knownCard = Review.master(null, now);
+assert.equal(knownCard.known, true);
+assert.equal(knownCard.level, 5);
+assert.equal(Review.isKnown(knownCard), true);
+assert.equal(Review.due({ 1: knownCard }, now + 86400000 * 365).length, 0);
+assert.equal(Review.clock(knownCard, now), "已熟记");
+assert.equal(Insights.progress([1], { 1: knownCard }).mastered, 1);
+// Re-grading a known word as missed puts it back into active review.
+const regradedKnown = Review.grade(knownCard, false, now + 1000);
+assert.ok(!regradedKnown.known);
+assert.equal(Review.due({ 1: regradedKnown }, regradedKnown.due).length, 1);
+// Snoozing backlog spreads excess due cards across future days without touching known cards.
+const backlogQueue = { 999: Review.master(null, now) };
+for (let k = 0; k < 55; k++) backlogQueue[k] = { level: 1, due: now - (55 - k) * 1000 };
+const moved = Review.snoozeDue(backlogQueue, now, { keep: 20, dailyGoal: 20 });
+assert.equal(moved, 35);
+assert.equal(Review.due(backlogQueue, now).length, 20);
+assert.equal(Review.due(backlogQueue, now + 86400000).length, 40);
+assert.equal(Review.due(backlogQueue, now + 2 * 86400000).length, 55);
+assert.equal(backlogQueue[999].known, true);
 for (let i = 0; i < 24; i++)
   for (const mode of ["order", "particle"]) {
     const f = Drills.frame(i, mode);

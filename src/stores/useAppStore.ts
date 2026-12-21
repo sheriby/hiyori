@@ -66,7 +66,10 @@ type TrackTimeFn = (now: number, active: boolean, interact?: boolean) => void;
 export const progressKey = "hiyori-progress-3";
 export const timeKey = "hiyori-study-time";
 export const vocabBatchKey = "hiyori-vocab-batch";
+export const reviewGoalKey = "hiyori-review-goal";
+export const reviewDoneKey = "hiyori-review-done";
 export const VOCAB_BATCH_OPTIONS = [15, 20, 30, 50] as const;
+export const DEFAULT_REVIEW_GOAL = 20;
 
 export function stored(key: string): string | null {
   if (typeof localStorage === "undefined") return null;
@@ -117,6 +120,38 @@ export function setVocabBatch(size: number): void {
   vocabBatchRef.value = size;
   if (typeof localStorage === "undefined") return;
   try { localStorage.setItem(vocabBatchKey, String(size)); } catch {}
+}
+
+function readReviewGoal(): number {
+  const raw = Number(stored(reviewGoalKey));
+  return Number.isInteger(raw) && raw >= 5 && raw <= 200 ? raw : DEFAULT_REVIEW_GOAL;
+}
+
+export const dailyReviewGoalRef: Ref<number> = ref<number>(readReviewGoal());
+
+export function setDailyReviewGoal(goal: number): void {
+  if (!Number.isInteger(goal) || goal < 5 || goal > 200) return;
+  dailyReviewGoalRef.value = goal;
+  if (typeof localStorage === "undefined") return;
+  try { localStorage.setItem(reviewGoalKey, String(goal)); } catch {}
+}
+
+export function dailyReviewedCount(): number {
+  void progressVersion.value;
+  const saved = readJSON<{ date?: string; count?: number }>(reviewDoneKey);
+  if (saved?.date !== today()) return 0;
+  const n = Number(saved.count);
+  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
+}
+
+export function recordDailyReview(): void {
+  const date = today();
+  const saved = readJSON<{ date?: string; count?: number }>(reviewDoneKey);
+  const count = (saved?.date === date ? Math.max(0, Math.floor(Number(saved.count) || 0)) : 0) + 1;
+  if (typeof localStorage !== "undefined") {
+    try { localStorage.setItem(reviewDoneKey, JSON.stringify({ date, count })); } catch {}
+  }
+  progressVersion.value++;
 }
 
 export const uiState: UiState = reactive<UiState>({
@@ -260,6 +295,17 @@ export function scheduleWord(i: number | string, ok: boolean): void {
   if (typeof i === "string") schedule(extraQueue(db), i.slice(1), ok);
   else schedule(db.review, i, ok);
 }
+export function masterWord(i: number | string): void {
+  if (!db) return;
+  if (typeof i === "string") {
+    const q = extraQueue(db);
+    const key = i.slice(1);
+    q[key] = Review.master(q[key]);
+  } else {
+    db.review[i] = Review.master(db.review[i]);
+    if (db.weak) delete db.weak["w" + i];
+  }
+}
 
 export const dueWords = (): number[] => (db ? Review.due(db.review) : []);
 export const dueCards = (): Array<number | string> => {
@@ -269,6 +315,51 @@ export const dueCards = (): Array<number | string> => {
     typeof id === "string" ? extraQueue(curDb)[id.slice(1)].due : curDb.review[id].due;
   return [...dueWords(), ...dueLexiconCards(curDb)].sort((a, b) => when(a) - when(b));
 };
+export const dueCardsForStage = (s: number = stageRef.value): Array<number | string> => {
+  const all = dueCards();
+  const current: Array<number | string> = [];
+  const external: Array<number | string> = [];
+  const other: Array<number | string> = [];
+  for (const id of all) {
+    if (typeof id === "string") external.push(id);
+    else if (owners.w[id] === s) current.push(id);
+    else other.push(id);
+  }
+  return [...current, ...external, ...other];
+};
+export function dailyReviewSummary(s: number = stageRef.value) {
+  const totalDue = dueCardsForStage(s).length;
+  const goal = dailyReviewGoalRef.value;
+  const doneToday = dailyReviewedCount();
+  const remainingToday = Math.min(totalDue, Math.max(0, goal - doneToday));
+  const backlog = Math.max(0, totalDue - remainingToday);
+  const goalMet = totalDue === 0 || doneToday >= goal;
+  return { totalDue, goal, doneToday, remainingToday, backlog, goalMet };
+}
+export function snoozeBacklog(s: number = stageRef.value): number {
+  if (!db) return 0;
+  const summary = dailyReviewSummary(s);
+  if (summary.backlog <= 0) return 0;
+  const now = Date.now();
+  const ordered = dueCardsForStage(s);
+  const excess = ordered.slice(summary.remainingToday);
+  const exQ = extraQueue(db);
+  excess.forEach((id, idx) => {
+    const dayOffset = Math.floor(idx / summary.goal) + 1;
+    const nextDue = now + dayOffset * 86400000;
+    const entry = typeof id === "string" ? exQ[id.slice(1)] : db!.review[id];
+    if (!entry || entry.known) return;
+    entry.due = nextDue;
+    if (entry.card) {
+      entry.card = { ...entry.card, due: new Date(nextDue).toISOString() };
+    }
+  });
+  if (excess.length) {
+    save();
+    toast(`已将 ${excess.length} 个积压词卡顺延到未来几天`);
+  }
+  return excess.length;
+}
 export const cardClip = (id: number | string): string => (typeof id === "string" ? id : "w" + id);
 export const dueGrammar = (): number[] => (db ? Review.due(db.grammarReview) : []);
 export const passed = (i: number): number[] => db?.groups[i]?.passed || [];
@@ -403,10 +494,12 @@ export const useAppStore = defineStore("app", () => {
     platformMobile: platformMobileRef, progress: progressRef, db: dbRef,
     studyTimes: studyTimesRef, lastLocation: lastLocationRef, resumeClip: resumeClipRef,
     hasProgress, progressKey, timeKey, vocabBatchKey, vocabBatch: vocabBatchRef,
+    reviewGoalKey, reviewDoneKey, dailyReviewGoal: dailyReviewGoalRef, setDailyReviewGoal,
+    dailyReviewedCount, recordDailyReview, dailyReviewSummary, snoozeBacklog,
     setVocabBatch, platform: markRaw(platform), rubyModes: markRaw(rubyModes), rubyCycle,
     stored, readJSON, refreshPlatform, rememberReading, toast, setLastLocation,
     setResumeClip, initProgress, rememberLevel, selectStage, save, activity,
-    topicOf, trackWord, schedule, scheduleWord, dueWords, dueCards, cardClip,
+    topicOf, trackWord, schedule, scheduleWord, masterWord, dueWords, dueCards, dueCardsForStage, cardClip,
     dueGrammar, passed, studied, finished, nextGroup, groupSession, rememberSection,
     nextUnit, nextStep, star, studyVisible, syncTime, studyInteraction, bindTimeTracking,
     setRenderer, requestRender, selectListeningSentence,

@@ -281,6 +281,11 @@ const leftLabel = computed(() => (props.revealed ? "还不熟" : "查看释义")
         :data-do="action + ':1'"
       ><AppIcon name="check" />记住了</button>
     </div>
+    <button
+      type="button"
+      class="card-known-btn"
+      :data-do="action + ':2'"
+    >很熟悉，不再复习</button>
   </div>
 </template>
 
@@ -289,5 +294,26 @@ const leftLabel = computed(() => (props.revealed ? "还不熟" : "查看释义")
   margin: 12px auto 0;
   max-width: 340px;
   text-align: left;
+}
+.card-known-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  margin: 6px auto 0;
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted-dark);
+  font-size: var(--font-size-caption);
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 0.14s ease, background 0.14s ease;
+}
+.card-known-btn:hover {
+  color: var(--accent-text);
+  background: var(--surface-subtle);
 }
 </style>

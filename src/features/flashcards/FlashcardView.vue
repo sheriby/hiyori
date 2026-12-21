@@ -8,8 +8,10 @@ import { pad } from "../../utils/text.js";
 import { extensionFor, unitName } from "../../stores/courseStore.js";
 import {
   cardClip,
+  dailyReviewSummary,
   platform,
   platformMobileRef,
+  progressVersion,
   uiState,
 } from "../../stores/useAppStore.ts";
 import { audioState, playCurrent } from "../../stores/useAudioStore.ts";
@@ -93,6 +95,29 @@ const headingTitle = computed(() =>
 
 const hasCards = computed(() => Boolean(flash.value?.ids?.length));
 const hasAgain = computed(() => Boolean(flash.value?.again?.length));
+const reviewSummary = computed(() => {
+  void progressVersion.value;
+  return dailyReviewSummary();
+});
+const isDueGoalMet = computed(
+  () => flash.value?.mode === "due" && reviewSummary.value.goalMet,
+);
+const doneTitle = computed(() =>
+  isDueGoalMet.value
+    ? "今日复习已完成"
+    : hasCards.value
+      ? "本组复习完成"
+      : "当前没有待学词卡",
+);
+const doneHint = computed(() =>
+  isDueGoalMet.value
+    ? reviewSummary.value.totalDue > 0
+      ? `已完成今日目标，还有 ${reviewSummary.value.totalDue} 个积压词卡可随时加练或顺延。`
+      : "今天的到期词卡已全部清空，去学新课文吧。"
+    : hasCards.value
+      ? "已根据回忆结果安排下次复习。"
+      : "可以去词库浏览词条，或练习收藏的单词。",
+);
 
 const currentClip = computed(() =>
   currentId.value !== undefined ? cardClip(currentId.value) : "",
@@ -154,14 +179,8 @@ const currentExtension = computed(() => {
     </template>
 
     <div v-if="currentId === undefined" class="panel studybox">
-      <h2>{{ hasCards ? "本组复习完成" : "当前没有待学词卡" }}</h2>
-      <p class="hint">
-        {{
-          hasCards
-            ? "已根据回忆结果安排下次复习。"
-            : "可以去词库浏览词条，或练习收藏的单词。"
-        }}
-      </p>
+      <h2>{{ doneTitle }}</h2>
+      <p class="hint">{{ doneHint }}</p>
       <div class="actions center">
         <button
           v-if="hasAgain"
@@ -169,6 +188,18 @@ const currentExtension = computed(() => {
           class="btn primary"
           data-do="retry-flash"
         >再练不熟的词</button>
+        <button
+          v-if="isDueGoalMet && reviewSummary.totalDue > 0"
+          type="button"
+          class="btn"
+          data-do="new-flash"
+        >继续加练一组</button>
+        <button
+          v-if="isDueGoalMet && reviewSummary.totalDue > 0"
+          type="button"
+          class="btn"
+          data-do="snooze-due"
+        >顺延积压</button>
         <button
           v-if="(!flash?.mode || isVocabBook) && hasCards"
           type="button"

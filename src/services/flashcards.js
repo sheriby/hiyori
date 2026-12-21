@@ -12,9 +12,13 @@ import {
 } from "../stores/courseStore.js";
 import {
   activity,
+  dailyReviewSummary,
   db,
   dueCards,
+  dueCardsForStage,
   filterRef,
+  masterWord,
+  recordDailyReview,
   requestRender,
   scheduleWord,
   stageRef,
@@ -111,8 +115,13 @@ export function startFlash(mode) {
       ...inStage("w", s),
     ]),
   ];
-  const due = dueCards(),
+  const due = dueCardsForStage(stageRef.value),
     fresh = ids.filter((i) => !db.review[i]);
+  const summary = dailyReviewSummary(stageRef.value);
+  const batchLimit =
+    mode === "due" && summary.remainingToday > 0
+      ? Math.min(summary.remainingToday, vocabBatchRef.value)
+      : vocabBatchRef.value;
   const queue =
     mode === "saved"
       ? db.stars
@@ -122,7 +131,7 @@ export function startFlash(mode) {
         ? due
         : [...due, ...fresh];
   const idsToLearn =
-    mode === "saved" ? queue : queue.slice(0, vocabBatchRef.value);
+    mode === "saved" ? queue : queue.slice(0, batchLimit);
   uiState.flash = {
     ids: idsToLearn,
     idx: 0,
@@ -133,12 +142,20 @@ export function startFlash(mode) {
   };
 }
 
-export function grade(ok) {
+export function grade(outcome) {
   const f = uiState.flash;
   const i = f.ids[f.idx];
-  trackWord(i, ok);
-  scheduleWord(i, ok);
-  if (!ok) f.again.push(i);
+  if (outcome === 2) {
+    masterWord(i);
+    trackWord(i, true);
+    recordDailyReview();
+  } else {
+    const ok = Boolean(outcome);
+    trackWord(i, ok);
+    scheduleWord(i, ok);
+    if (ok) recordDailyReview();
+    else f.again.push(i);
+  }
   f.idx++;
   f.flip = false;
   activity();

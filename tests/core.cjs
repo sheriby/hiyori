@@ -8,7 +8,7 @@ assert.equal(resumeSection(6, group), 5);
 assert.equal(resumeSection(3, group), 1);
 assert.equal(resumeSection(1, group), -1);
 
-const { openProgress, migrateV2ToV3 } = require("../core/progress.ts");
+const { openProgress, migrateV2ToV3, encodeProgress, decodeProgress, mergeProgress } = require("../core/progress.ts");
 const disk = new Map();
 let quota = false;
 const open = () => openProgress(() => ({
@@ -68,3 +68,43 @@ assert.deepEqual(v3.state.done, [24]);
 assert.deepEqual(v3.state.heard, ["k0-0"]);
 assert.ok(!v3.state.groups[0] && v3.state.groups[24]);
 assert.deepEqual(v3.state.topics, []);
+
+// Permanently known words survive encode/decode round-trips and win in mergeProgress when newer.
+const baseNow = Date.UTC(2026, 1, 1);
+const oldReviewed = {
+  level: 2,
+  due: baseNow + 86400000,
+  card: {
+    due: new Date(baseNow + 86400000).toISOString(),
+    last_review: new Date(baseNow).toISOString(),
+    stability: 2,
+    difficulty: 5,
+    elapsed_days: 0,
+    scheduled_days: 1,
+    reps: 1,
+    lapses: 0,
+    learning_steps: 0,
+    state: 2,
+  },
+};
+const knownEntry = {
+  level: 5,
+  due: baseNow + 100 * 365 * 86400000,
+  known: true,
+  card: {
+    ...oldReviewed.card,
+    due: new Date(baseNow + 100 * 365 * 86400000).toISOString(),
+    last_review: new Date(baseNow + 60000).toISOString(),
+    reps: 2,
+  },
+};
+const kState = openProgress(() => ({ getItem: () => null, setItem() {} }), "k").state;
+kState.review[1] = knownEntry;
+const decoded = decodeProgress(encodeProgress(kState));
+assert.equal(decoded.review[1].known, true);
+assert.equal(decoded.review[1].level, 5);
+const olderState = openProgress(() => ({ getItem: () => null, setItem() {} }), "o").state;
+olderState.review[1] = oldReviewed;
+const mergedKnown = mergeProgress(olderState, decoded);
+assert.equal(mergedKnown.review[1].known, true);
+assert.equal(mergedKnown.review[1].level, 5);

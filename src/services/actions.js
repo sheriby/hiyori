@@ -29,6 +29,7 @@ import {
   rubyCycle,
   save,
   selectStage,
+  snoozeBacklog,
   stageRef,
   studied,
   toast,
@@ -553,7 +554,11 @@ export function bindGlobalEvents() {
         render(false);
         break;
       case "learn":
-        learnNext(+uiState.part, n === 1);
+        learnNext(+uiState.part, n);
+        break;
+      case "snooze-due":
+        snoozeBacklog();
+        render(false);
         break;
       case "flip":
         uiState.flash.flip = true;

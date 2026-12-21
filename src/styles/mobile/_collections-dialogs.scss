@@ -174,10 +174,12 @@ body #toast {
   border-radius: var(--border-radius-action);
   padding: 0 15px;
 }
-#app .practice-review a {
+#app .practice-review :is(a, button) {
   background: transparent;
   padding: 0;
+  border: 0;
   border-radius: 0;
+  width: 100%;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -185,8 +187,10 @@ body #toast {
   font-size: var(--font-size-body);
   color: var(--ink);
   font-weight: 500;
+  text-align: left;
+  justify-content: flex-start;
 }
-#app .practice-review a + a {
+#app .practice-review :is(a, button) + :is(a, button) {
   border-top: 1px solid var(--line-dark);
 }
 .practice-review b {

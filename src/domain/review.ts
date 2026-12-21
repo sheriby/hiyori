@@ -18,16 +18,41 @@ export interface StoredFsrsCard {
 export interface ReviewRecord {
   level: number;
   due: number;
+  known?: boolean;
   card?: StoredFsrsCard;
 }
 
 export interface GradedReviewRecord {
   level: number;
   due: number;
+  known?: boolean;
   card: StoredFsrsCard;
 }
 
+const KNOWN_HORIZON_MS = 100 * 365 * 86400000;
 const engine = FSRS.fsrs({ request_retention: 0.9, enable_fuzz: false });
+
+export function isKnown(card: { known?: boolean } | null | undefined): boolean {
+  return Boolean(card?.known);
+}
+
+export function master(
+  old: ReviewRecord | null | undefined,
+  now = Date.now(),
+): GradedReviewRecord {
+  const date = new Date(now);
+  const due = now + KNOWN_HORIZON_MS;
+  const base: any = old?.card
+    ? { ...old.card }
+    : FSRS.createEmptyCard(date);
+  const card: StoredFsrsCard = {
+    ...base,
+    due: new Date(due).toISOString(),
+    last_review: date.toISOString(),
+    reps: Math.max((Number(base.reps) || 0) + 1, 1),
+  };
+  return { level: 5, due, known: true, card };
+}
 
 export function grade(
   old: ReviewRecord | null | undefined,
@@ -64,20 +89,44 @@ export function grade(
 }
 
 export function due(
-  queue: Record<string | number, { due: number }>,
+  queue: Record<string | number, { due: number; known?: boolean }>,
   now = Date.now(),
 ): number[] {
   return Object.keys(queue)
-    .filter((k) => queue[k].due <= now)
+    .filter((k) => !queue[k].known && queue[k].due <= now)
     .sort((a, b) => queue[a].due - queue[b].due)
     .map(Number);
 }
 
+export function snoozeDue(
+  queue: Record<string | number, { due: number; known?: boolean; card?: StoredFsrsCard }>,
+  now = Date.now(),
+  opts: { keep?: number; dailyGoal?: number } = {},
+): number {
+  const keep = Math.max(0, Math.floor(opts.keep ?? 0));
+  const dailyGoal = Math.max(1, Math.floor(opts.dailyGoal ?? 20));
+  const dueKeys = Object.keys(queue)
+    .filter((k) => !queue[k].known && queue[k].due <= now)
+    .sort((a, b) => queue[a].due - queue[b].due);
+  const excess = dueKeys.slice(keep);
+  excess.forEach((k, idx) => {
+    const dayOffset = Math.floor(idx / dailyGoal) + 1;
+    const nextDue = now + dayOffset * 86400000;
+    const entry = queue[k];
+    entry.due = nextDue;
+    if (entry.card) {
+      entry.card = { ...entry.card, due: new Date(nextDue).toISOString() };
+    }
+  });
+  return excess.length;
+}
+
 export function clock(
-  card: { due: number } | null | undefined,
+  card: { due: number; known?: boolean } | null | undefined,
   now = Date.now(),
 ): string {
   if (!card) return "未练";
+  if (card.known) return "已熟记";
   const m = Math.ceil((card.due - now) / 60000);
   return m <= 0
     ? "到期"
@@ -88,4 +137,4 @@ export function clock(
         : Math.ceil(m / 1440) + " 天后";
 }
 
-export const Review = { grade, due, clock };
+export const Review = { grade, master, isKnown, due, snoozeDue, clock };

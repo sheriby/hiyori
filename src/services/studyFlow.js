@@ -35,6 +35,7 @@ import {
   db,
   finished,
   groupSession,
+  masterWord,
   nextGroup,
   passed,
   rememberSection,
@@ -464,14 +465,20 @@ export function answerExplanation(q) {
     : why;
 }
 
-export function learnNext(i, ok) {
+export function learnNext(i, outcome) {
   const n = nextGroup(i),
     b = groupSession(i);
   const ids = sections[i][n].words;
   if (b.pos >= ids.length) return;
   rememberSection(i);
-  trackWord(ids[b.pos], ok);
-  scheduleWord(ids[b.pos], ok);
+  if (outcome === 2) {
+    masterWord(ids[b.pos]);
+    trackWord(ids[b.pos], true);
+  } else {
+    const ok = Boolean(outcome);
+    trackWord(ids[b.pos], ok);
+    scheduleWord(ids[b.pos], ok);
+  }
   b.pos++;
   resetLastSpeak();
   b.flip = false;

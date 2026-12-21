@@ -28,8 +28,8 @@ import {
   WORDS,
 } from "../stores/courseStore.js";
 import {
+  dailyReviewSummary,
   db,
-  dueCards,
   dueGrammar,
   finished,
   nextGroup,
@@ -111,7 +111,18 @@ const reviewTasks = computed(() => {
   void progressVersion.value;
   void uiState.renderTick;
   const s = stageRef.value;
-  const words = dueCards().length;
+  const review = dailyReviewSummary(s);
+  const wordCountLabel = !review.totalDue
+    ? review.doneToday >= review.goal
+      ? "今日已完成"
+      : "背一组新词"
+    : review.goalMet
+      ? `今日已完成 · 余 ${review.totalDue}`
+      : review.backlog > 0
+        ? `今日 ${review.doneToday} / ${review.goal} · 积压 ${review.backlog}`
+        : review.doneToday > 0
+          ? `今日 ${review.doneToday} / ${review.doneToday + review.remainingToday}`
+          : `${review.remainingToday} 个到期`;
   const grammar = dueGrammar().length;
   const skills = skillsDue().length;
   const wrong = stageMistakes(stageRef.value).length;
@@ -119,8 +130,8 @@ const reviewTasks = computed(() => {
     {
       ic: "cards",
       name: "词汇复习",
-      count: words ? words + " 个到期" : "背一组新词",
-      url: words ? "flash/due" : "flash",
+      count: wordCountLabel,
+      url: review.totalDue ? "flash/due" : "flash",
     },
     {
       ic: "grammar",
