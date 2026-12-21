@@ -1,5 +1,4 @@
-// Incremental audio synthesizer and manifest builder for any authored level.
-// Words (w*.mp3) use VOICEVOX Shikoku Metan (speaker_id=2); dialogues/examples use SBV2.
+// Generic incremental Style-Bert-VITS2 (SBV2) synthesizer and audio manifest builder for any authored level.
 // Run: node scripts/build-audio.cjs --dir docs/n5/v4 [--force-words=all|w573,w576]
 const fs = require("node:fs");
 const os = require("node:os");
@@ -19,21 +18,6 @@ const sbv2Python =
   path.resolve(root, "../sbv2-sabbat/.venv/bin/python");
 const sbv2Script = path.join(root, ".sbv2/synth_course.py");
 const sbv2Cache = path.join(root, ".sbv2/cache");
-const voicevoxScript = path.join(root, "scripts/synth-words-voicevox.py");
-
-function resolveVoicevoxPython() {
-  const candidates = [];
-  if (process.env.VOICEVOX_DIR) candidates.push(process.env.VOICEVOX_DIR);
-  candidates.push(path.join(root, ".voicevox"));
-  candidates.push(path.resolve(root, "../shiori/.voicevox"));
-  for (const dir of candidates) {
-    const py = path.join(dir, "bin/python");
-    if (fs.existsSync(py) && fs.existsSync(path.join(dir, "0.vvm"))) {
-      return { dir, python: py };
-    }
-  }
-  return { dir: candidates[0], python: "" };
-}
 
 function stripRuby(s) {
   return String(s || "").replace(/\{([^|{}]+)\|([^|{}]+)\}/g, "$1");
@@ -179,20 +163,6 @@ function runSbv2Batch(jobsFile, force) {
   });
 }
 
-function runVoicevoxBatch(voicevoxPython, jobsFile) {
-  return new Promise((resolve, reject) => {
-    const child = spawn(voicevoxPython, [voicevoxScript, jobsFile], {
-      cwd: root,
-      stdio: "inherit",
-    });
-    child.on("error", reject);
-    child.on("close", (code) => {
-      if (code === 0) resolve();
-      else reject(new Error(`VOICEVOX synth-words-voicevox.py exited ${code}`));
-    });
-  });
-}
-
 function inferKind(clip, metaInfo) {
   if (metaInfo?.kind) return metaInfo.kind;
   if (clip.startsWith("w")) return "word";
@@ -233,30 +203,9 @@ async function main() {
     });
   }
 
-  const wordJobs = jobs.filter((j) => j.kind === "word");
-  const sbv2Jobs = jobs.filter((j) => j.kind !== "word");
-  console.log(
-    `Required bundled clips: ${required.length}, to synthesize: ${jobs.length} ` +
-      `(words via VOICEVOX: ${wordJobs.length}, others via SBV2: ${sbv2Jobs.length})`,
-  );
+  console.log(`Required bundled clips: ${required.length}, to synthesize: ${jobs.length}`);
 
-  if (wordJobs.length) {
-    const { python: voicevoxPython } = resolveVoicevoxPython();
-    if (!voicevoxPython) {
-      throw new Error(
-        "Missing VOICEVOX runtime (0.vvm + bin/python) in .voicevox or ../shiori/.voicevox (set VOICEVOX_DIR to override)",
-      );
-    }
-    const jobsFile = path.join(os.tmpdir(), `hiyori-voicevox-jobs-${Date.now()}.json`);
-    fs.writeFileSync(jobsFile, JSON.stringify(wordJobs, null, 2) + "\n", "utf8");
-    try {
-      await runVoicevoxBatch(voicevoxPython, jobsFile);
-    } finally {
-      if (fs.existsSync(jobsFile)) fs.unlinkSync(jobsFile);
-    }
-  }
-
-  if (sbv2Jobs.length) {
+  if (jobs.length) {
     if (!fs.existsSync(sbv2Python)) {
       throw new Error(`Missing SBV2 Python at ${sbv2Python} (set SBV2_PYTHON to override)`);
     }
@@ -264,13 +213,13 @@ async function main() {
       throw new Error(`Missing SBV2 runner at ${sbv2Script}`);
     }
     const jobsFile = path.join(os.tmpdir(), `hiyori-sbv2-jobs-${Date.now()}.json`);
-    fs.writeFileSync(jobsFile, JSON.stringify(sbv2Jobs, null, 2) + "\n", "utf8");
+    fs.writeFileSync(jobsFile, JSON.stringify(jobs, null, 2) + "\n", "utf8");
     try {
       await runSbv2Batch(jobsFile, forceSet.size > 0);
     } finally {
       if (fs.existsSync(jobsFile)) fs.unlinkSync(jobsFile);
     }
-    for (const { rel, abs, actor, clip } of sbv2Jobs) {
+    for (const { rel, abs, actor, clip } of jobs) {
       const cached = path.join(sbv2Cache, actor, clip + ".mp3");
       if (!fs.existsSync(cached)) throw new Error("SBV2 produced no file for " + rel);
       fs.mkdirSync(path.dirname(abs), { recursive: true });
