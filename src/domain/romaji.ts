@@ -107,7 +107,7 @@ function syllables(run: string, live = false): string {
         i++;
       } else {
         result += "ん";
-        i += next === "n" && !/[aiueoy]/.test(run[i + 2] || "") ? 2 : 1;
+        i += next === "n" ? 2 : 1;
       }
     } else if (
       (c === next && /[bcdfghjkmprstz]/.test(c)) ||

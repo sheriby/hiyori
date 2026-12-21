@@ -24,7 +24,11 @@ const assert = require("node:assert/strict");
       }, mode);
       for (const [keys, answer] of [
         ["gakkou", "がっこう"],
-        ["konnichiha", "こんにちは"],
+        ["konnnichiha", "こんにちは"],
+        ["honnya", "ほんや"],
+        ["kanni", "かんい"],
+        ["onnna", "おんな"],
+        ["honnnya", "ほんにゃ"],
         ["shashin", "しゃしn"],
         ["shashinn", "しゃしん"],
         ["shashin'", "しゃしん"],
@@ -250,6 +254,26 @@ const assert = require("node:assert/strict");
     await p.mouse.click(uBox.x + 2, uBox.y + uBox.height - 3);
     assert.ok(await slots.nth(1).evaluate((el) => el.classList.contains("active")));
     assert.equal(await dInput.evaluate((el) => el.selectionStart), 3);
+
+    // Double-n "honnya" must commit ん and type ほんや (not ほんにゃ) in dictation.
+    await p.evaluate(() => (location.hash = "listen/4/2/5"));
+    await p.waitForFunction(
+      () =>
+        location.hash === "#listen/4/2/5" &&
+        document.querySelectorAll(".dictate-guide .d-slot").length === 3,
+    );
+    if (!(await dInput.isVisible())) {
+      await p.locator('[data-do="write-line"]').click();
+      await dInput.waitFor();
+    }
+    await dInput.focus();
+    await dInput.pressSequentially("hai");
+    await dInput.pressSequentially("honnyahemo");
+    await dInput.pressSequentially("ikimasu");
+    assert.deepEqual(await slotTexts(), ["はい", "ほんやへも", "いきます"]);
+    await p.click(".dictate-submit");
+    assert.equal(await p.locator(".dictate-diff .d-wrong").count(), 0);
+    assert.equal(await p.locator(".dictate-diff .d-miss").count(), 0);
 
     assert.deepEqual(errors, []);
     console.log("Live romaji typing, corrections, IME guard, dictation and submission OK");
