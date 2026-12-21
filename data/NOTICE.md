@@ -8,7 +8,7 @@ N5《星川アニメ部》为原创故事。N4 的原创对话参考日本国际
 
 五十音的 104 个片段（`assets/voices/0/k*-*.mp3`）来自 WEB JAPANESE BOOKS 的 [Minimum Japanese 第二版（2022）](https://webjapanese.com/archives/6539)，原作者标注 CC BY-SA。日和从该站 `/sound/50/` 获取录音，裁剪静音、调整音量、转为单声道 MP3 。改编录音按 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 共享。文件名使用课程罗马音，ぢ、づ 对应 di、du，じ 对应 ji。
 
-站内课程语音使用开源引擎 [Style-Bert-VITS2](https://github.com/litagin02/Style-Bert-VITS2) 合成（含按 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 共享的 [JVNV](https://huggingface.co/litagin/style_bert_vits2_jvnv) 语音模型）。
+站内单词领读语音（`assets/voices/2/w*.mp3`）使用本地开源引擎 **VOICEVOX:四国めたん**（ノーマル，`speaker_id = 2`，`0.vvm`）合成；课文对话、例句等其余课程语音使用开源引擎 [Style-Bert-VITS2](https://github.com/litagin02/Style-Bert-VITS2) 合成（含按 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 共享的 [JVNV](https://huggingface.co/litagin/style_bert_vits2_jvnv) 语音模型）。
 
 ---
 
