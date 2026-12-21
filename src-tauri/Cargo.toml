@@ -1,6 +1,6 @@
 [package]
 name = "hiyori-desktop"
-version = "0.5.2"
+version = "0.5.3"
 edition = "2021"
 description = "Hiyori Japanese study desktop app (Tauri v2)"
 license = "Apache-2.0"

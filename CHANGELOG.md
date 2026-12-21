@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.5.3] - 2026-12-21
+
+### 音频调整
+
+- **单词领读切换为句尾带句号的 SBV2 心羽声线**：因 VOICEVOX 四国めたん单词听感偏机械，将全部 936 条 N5 打包词条与 31 条 `w80xx` 扩展词条重新合成为 Style-Bert-VITS2 心羽（`SabbatOfTheWitch` / `Meguru_めぐる`，`speaker_id = 1`），并在句尾自动补「。」改善词尾韵律。
+- 移除 `scripts/synth-words-voicevox.py` 与 `.gitignore` 中的 `.voicevox/`，`scripts/build-audio.cjs` 恢复全部词条走 SBV2 合成，`data/NOTICE.md` 恢复纯 Style-Bert-VITS2 署名说明。详细说明见[版本说明](docs/releases/v0.5.3.md)。
+
 ## [0.5.2] - 2026-12-21
 
 ### 音频与复习体验
