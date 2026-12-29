@@ -5,7 +5,7 @@ import { defineStore } from "pinia";
 import { ensurePinia } from "./pinia.ts";
 import { platformAdapter } from "../platform/adapter.ts";
 import { Insights } from "../domain/insights.ts";
-import { Review } from "../domain/review.ts";
+import { Review, type FsrsRating } from "../domain/review.ts";
 // @ts-ignore Pure JS icon helper without declaration file.
 import { icon } from "../utils/icons.js";
 // @ts-ignore Pure JS text/date helpers without declaration file.
@@ -39,6 +39,7 @@ export interface UiState {
   showTrans: boolean; showRuby: boolean; showScript: boolean;
   listening: ListeningState | null;
   flash: Record<string, any> | null;
+  customFlashIds: Array<number | string>;
   quiz: Record<string, any> | null;
   drill: Record<string, any> | null;
   chosenLine: number | null; patternIndex: number; lastSceneIndex: number;
@@ -68,9 +69,11 @@ type TrackTimeFn = (now: number, active: boolean, interact?: boolean) => void;
 export const progressKey = "hiyori-progress-3";
 export const timeKey = "hiyori-study-time";
 export const vocabBatchKey = "hiyori-vocab-batch";
+export const dailyGoalKey = "hiyori-daily-goal";
 export const reviewGoalKey = "hiyori-review-goal";
 export const reviewDoneKey = "hiyori-review-done";
 export const VOCAB_BATCH_OPTIONS = [15, 20, 30, 50] as const;
+export const DAILY_GOAL_OPTIONS = [15, 20, 30, 50] as const;
 export const DEFAULT_REVIEW_GOAL = 20;
 
 export function stored(key: string): string | null {
@@ -124,18 +127,36 @@ export function setVocabBatch(size: number): void {
   try { localStorage.setItem(vocabBatchKey, String(size)); } catch {}
 }
 
-function readReviewGoal(): number {
-  const raw = Number(stored(reviewGoalKey));
-  return Number.isInteger(raw) && raw >= 5 && raw <= 200 ? raw : DEFAULT_REVIEW_GOAL;
+function clampDailyGoal(raw: unknown): number | null {
+  if (raw == null || raw === "") return null;
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return null;
+  return Math.min(100, Math.max(10, Math.round(n)));
 }
 
-export const dailyReviewGoalRef: Ref<number> = ref<number>(readReviewGoal());
+function readDailyGoal(): number {
+  return (
+    clampDailyGoal(stored(dailyGoalKey)) ??
+    clampDailyGoal(stored(reviewGoalKey)) ??
+    DEFAULT_REVIEW_GOAL
+  );
+}
+
+export const dailyGoalRef: Ref<number> = ref<number>(readDailyGoal());
+export const dailyReviewGoalRef: Ref<number> = dailyGoalRef;
+
+export function setDailyGoal(n: number): void {
+  const clamped = clampDailyGoal(n);
+  if (clamped == null) return;
+  dailyGoalRef.value = clamped;
+  if (typeof localStorage !== "undefined") {
+    try { localStorage.setItem(dailyGoalKey, String(clamped)); } catch {}
+  }
+  progressVersion.value++;
+}
 
 export function setDailyReviewGoal(goal: number): void {
-  if (!Number.isInteger(goal) || goal < 5 || goal > 200) return;
-  dailyReviewGoalRef.value = goal;
-  if (typeof localStorage === "undefined") return;
-  try { localStorage.setItem(reviewGoalKey, String(goal)); } catch {}
+  setDailyGoal(goal);
 }
 
 interface DailyReviewDoneRecord {
@@ -210,7 +231,7 @@ export function decrementDailyReview(s: number = stageRef.value): void {
 export const uiState: UiState = reactive<UiState>({
   route: "home", arg: "", part: "", query: "", kType: 0, kGroup: 0,
   showTrans: false, showRuby: true, showScript: false,
-  listening: null, flash: null, quiz: null, drill: null,
+  listening: null, flash: null, customFlashIds: [], quiz: null, drill: null,
   chosenLine: null, patternIndex: 0, lastSceneIndex: 0, browsingSection: null,
   previewReading: false, scene: 0, renderTick: 0, breakdown: null,
   stageDialogOpen: false, themeDialogOpen: false, backupDialogOpen: false,
@@ -420,7 +441,12 @@ export function topicOf(q: QuestionLike): string | null {
 }
 
 export function trackWord(i: number | string, ok: boolean): void { if (db && typeof i === "number") Insights.track(db.weak, "w" + i, ok); }
-export function schedule(queue: Record<string | number, any>, i: number | string, ok: boolean | number): void { queue[i] = Review.grade(queue[i], ok); }
+export function schedule(queue: Record<string | number, any>, i: number | string, ok: boolean | number): void {
+  queue[i] =
+    typeof ok === "number"
+      ? Review.grade4(queue[i], ok as FsrsRating)
+      : Review.grade(queue[i], ok);
+}
 export function scheduleWord(i: number | string, ok: boolean | number): void {
   if (!db) return;
   if (typeof i === "string") schedule(extraQueue(db), i.slice(1), ok);
@@ -465,7 +491,7 @@ export const dueCardsForStage = (
 export function dailyReviewSummary(s: number = stageRef.value) {
   void clockMinuteRef.value;
   const totalDue = dueCardsForStage(s).length;
-  const goal = dailyReviewGoalRef.value;
+  const goal = dailyGoalRef.value;
   const doneToday = dailyReviewedCount(s);
   const remainingToday = Math.min(totalDue, Math.max(0, goal - doneToday));
   const backlog = Math.max(0, totalDue - remainingToday);
@@ -672,6 +698,7 @@ export const useAppStore = defineStore("app", () => {
     progress: progressRef, db: dbRef, studyTimes: studyTimesRef,
     lastLocation: lastLocationRef, resumeClip: resumeClipRef,
     hasProgress, progressKey, timeKey, vocabBatchKey, vocabBatch: vocabBatchRef,
+    dailyGoalKey, DAILY_GOAL_OPTIONS, dailyGoal: dailyGoalRef, setDailyGoal,
     reviewGoalKey, reviewDoneKey, dailyReviewGoal: dailyReviewGoalRef, setDailyReviewGoal,
     dailyReviewedCount, recordDailyReview, decrementDailyReview, dailyReviewSummary, snoozeBacklog,
     pruneDailyHistory,

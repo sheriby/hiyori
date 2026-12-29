@@ -9,12 +9,16 @@ import { Review } from "../../domain/review.ts";
 import { extensionFor, owners, STAGES, unitName } from "../../stores/courseStore.js";
 import {
   cardClip,
+  DAILY_GOAL_OPTIONS,
+  dailyGoalRef,
   dailyReviewSummary,
   db,
   platform,
   platformMobileRef,
   progressVersion,
+  setDailyGoal,
   stageRef,
+  toast,
   uiState,
 } from "../../stores/useAppStore.ts";
 import { audioState, playCurrent } from "../../stores/useAudioStore.ts";
@@ -48,8 +52,15 @@ function onUndo() {
   undoFlash();
 }
 
+function onSelectGoal(goal) {
+  if (dailyGoalRef.value === goal) return;
+  setDailyGoal(goal);
+  toast(`每日复习上限已设为 ${goal} 词`);
+}
+
 function onUndoKeydown(e) {
   if (
+    e.defaultPrevented ||
     uiState.route !== "flash" ||
     uiState.arg === "lesson" ||
     !(e.metaKey || e.ctrlKey) ||
@@ -99,6 +110,9 @@ const isDueMode = computed(
   () =>
     flash.value?.mode === "due" || /^due-n[2345]$/.test(flash.value?.mode || ""),
 );
+const isLeechMode = computed(() => flash.value?.mode === "leech");
+const isCustomMode = computed(() => flash.value?.mode === "custom");
+const showDailyGoalPicker = computed(() => !isCourse.value);
 
 const activeStage = computed(() => {
   const f = flash.value;
@@ -119,9 +133,11 @@ const returnUrl = computed(() =>
     ? "lessons"
     : isVocabBook.value
       ? "vocab"
-      : flash.value?.mode === "saved"
-        ? "saved"
-        : "words",
+      : isLeechMode.value
+        ? "practice"
+        : isCustomMode.value || flash.value?.mode === "saved"
+          ? "saved"
+          : "words",
 );
 
 const returnLabel = computed(() =>
@@ -129,9 +145,11 @@ const returnLabel = computed(() =>
     ? "课程"
     : isVocabBook.value
       ? "词汇书"
-      : flash.value?.mode === "saved"
-        ? "收藏"
-        : "返回词库",
+      : isLeechMode.value
+        ? "练习"
+        : isCustomMode.value || flash.value?.mode === "saved"
+          ? "收藏"
+          : "返回词库",
 );
 
 const backFallbackPath = computed(() => "/" + returnUrl.value);
@@ -163,6 +181,7 @@ const isDueGoalMet = computed(
     reviewSummary.value.goalMet,
 );
 const isEmptyDue = computed(() => isDueMode.value && !hasCards.value);
+const isEmptyLeech = computed(() => isLeechMode.value && !hasCards.value);
 const hasMoreDueToContinue = computed(
   () =>
     isDueMode.value &&
@@ -172,37 +191,51 @@ const hasMoreDueToContinue = computed(
     reviewSummary.value.totalDue > 0,
 );
 const doneTitle = computed(() =>
-  isEmptyDue.value
-    ? `${stageLabel.value} 暂无到期词卡`
-    : isDueMode.value && hasAgain.value
-      ? `本组有 ${flash.value.again.length} 个词还不熟`
-      : isDueGoalMet.value
-        ? "今日复习已完成"
-        : hasCards.value
-          ? "本组复习完成"
-          : "当前没有待学词卡",
+  isEmptyLeech.value
+    ? `${stageLabel.value} 暂无易忘难词`
+    : isEmptyDue.value
+      ? `${stageLabel.value} 暂无到期词卡`
+      : (isDueMode.value || isLeechMode.value) && hasAgain.value
+        ? `本组有 ${flash.value.again.length} 个词还不熟`
+        : isLeechMode.value && hasCards.value
+          ? "易忘词特训完成"
+          : isDueGoalMet.value
+            ? "今日复习已完成"
+            : hasCards.value
+              ? "本组复习完成"
+              : "当前没有待学词卡",
 );
 const doneHint = computed(() =>
-  isEmptyDue.value
-    ? reviewSummary.value.doneToday > 0
-      ? `今天已完成 ${reviewSummary.value.doneToday} 个 ${stageLabel.value} 词卡复习，可以去词汇书背一组新词或继续主线课程。`
-      : `${stageLabel.value} 当前没有待复习词卡，可以去独立词汇书背一组新词，或回到主线课程学习新内容。`
-    : isDueMode.value && hasAgain.value
-      ? "趁热再练一遍这些词，巩固印象后再结束本组复习。"
-      : isDueGoalMet.value
-        ? reviewSummary.value.totalDue > 0
-          ? `已完成今日目标，还有 ${reviewSummary.value.totalDue} 个积压词卡可随时加练或顺延。`
-          : "今天的到期词卡已全部清空，去学新课文吧。"
-        : hasMoreDueToContinue.value
-          ? `今日目标还剩 ${reviewSummary.value.remainingToday || reviewSummary.value.totalDue} 个到期词卡可继续复习。`
-          : hasCards.value
-            ? "已根据回忆结果安排下次复习。"
-            : "可以去词库浏览词条，或练习收藏的单词。",
+  isEmptyLeech.value
+    ? "目前没有遗忘次数达到 6 次的词条，保持当前节奏继续复习即可。"
+    : isEmptyDue.value
+      ? reviewSummary.value.doneToday > 0
+        ? `今天已完成 ${reviewSummary.value.doneToday} 个 ${stageLabel.value} 词卡复习，可以去词汇书背一组新词或继续主线课程。`
+        : `${stageLabel.value} 当前没有待复习词卡，可以去独立词汇书背一组新词，或回到主线课程学习新内容。`
+      : (isDueMode.value || isLeechMode.value) && hasAgain.value
+        ? "趁热再练一遍这些词，巩固印象后再结束本组复习。"
+        : isLeechMode.value && hasCards.value
+          ? "已完成本组顽固词强化，后续会按 FSRS-6 间隔继续巩固。"
+          : isDueGoalMet.value
+            ? reviewSummary.value.totalDue > 0
+              ? `已完成今日目标，还有 ${reviewSummary.value.totalDue} 个积压词卡可随时加练或顺延。`
+              : "今天的到期词卡已全部清空，去学新课文吧。"
+            : hasMoreDueToContinue.value
+              ? `今日目标还剩 ${reviewSummary.value.remainingToday || reviewSummary.value.totalDue} 个到期词卡可继续复习。`
+              : hasCards.value
+                ? "已根据回忆结果安排下次复习。"
+                : "可以去词库浏览词条，或练习收藏的单词。",
 );
 
 const sessionCountLabel = computed(() => {
   if (isDueMode.value) {
     return `${stageLabel.value} · 今日 ${reviewSummary.value.doneToday}/${reviewSummary.value.goal}`;
+  }
+  if (isLeechMode.value) {
+    return `${stageLabel.value} · 易忘词特训`;
+  }
+  if (isCustomMode.value) {
+    return "筛选词集 · 进度";
   }
   return `${stageLabel.value} · 本组进度`;
 });
@@ -292,6 +325,21 @@ const currentExtension = computed(() => {
     <div v-if="currentId === undefined" class="panel studybox">
       <h2>{{ doneTitle }}</h2>
       <p class="hint">{{ doneHint }}</p>
+      <div v-if="showDailyGoalPicker" class="goal-bar is-centered" role="group" aria-label="每日复习上限">
+        <span class="goal-label">每日上限</span>
+        <div class="goal-pills">
+          <button
+            v-for="opt in DAILY_GOAL_OPTIONS"
+            :key="opt"
+            type="button"
+            class="goal-pill"
+            :class="{ active: dailyGoalRef === opt }"
+            :data-goal="opt"
+            :aria-pressed="String(dailyGoalRef === opt)"
+            @click="onSelectGoal(opt)"
+          >{{ opt }}</button>
+        </div>
+      </div>
       <div class="actions center">
         <button
           v-if="hasAgain"
@@ -305,6 +353,11 @@ const currentExtension = computed(() => {
           class="btn primary"
           data-do="new-flash"
         >继续复习下一组</button>
+        <a
+          v-if="isEmptyLeech"
+          class="btn primary"
+          href="#flash/due"
+        >去今日复习</a>
         <a
           v-if="isEmptyDue"
           class="btn primary"
@@ -355,6 +408,21 @@ const currentExtension = computed(() => {
     <template v-else>
       <div class="section-tools" :data-speak="currentClip">
         <span>词卡</span>
+        <div v-if="showDailyGoalPicker" class="goal-bar" role="group" aria-label="每日复习上限">
+          <span class="goal-label">上限</span>
+          <div class="goal-pills">
+            <button
+              v-for="opt in DAILY_GOAL_OPTIONS"
+              :key="opt"
+              type="button"
+              class="goal-pill"
+              :class="{ active: dailyGoalRef === opt }"
+              :data-goal="opt"
+              :aria-pressed="String(dailyGoalRef === opt)"
+              @click="onSelectGoal(opt)"
+            >{{ opt }}</button>
+          </div>
+        </div>
         <button
           v-if="canUndo"
           type="button"
@@ -391,3 +459,72 @@ const currentExtension = computed(() => {
     </template>
   </div>
 </template>
+
+<style scoped lang="scss">
+.goal-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.goal-bar.is-centered {
+  justify-content: center;
+  margin: 0 auto 14px;
+}
+.goal-label {
+  font-size: var(--font-size-caption);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.goal-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px;
+  border-radius: var(--radius-full);
+  background: var(--control-track);
+}
+.goal-pill {
+  position: relative;
+  min-width: 34px;
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: var(--font-size-caption);
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-standard),
+    color var(--dur-fast) var(--ease-standard);
+}
+.goal-pill::after {
+  content: "";
+  position: absolute;
+  inset: -8px 0;
+}
+.goal-pill:hover {
+  color: var(--ink);
+}
+.goal-pill.active {
+  background: var(--control-thumb);
+  color: var(--accent-text);
+  font-weight: 650;
+  box-shadow: var(--shadow-xs);
+}
+.goal-pill:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+@media (max-width: 520px) {
+  .section-tools .goal-bar {
+    order: 4;
+    flex: 1 0 100%;
+    justify-content: space-between;
+    padding-top: 2px;
+  }
+}
+</style>

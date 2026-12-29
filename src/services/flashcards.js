@@ -30,6 +30,7 @@ import {
   vocabBatchRef,
 } from "../stores/useAppStore.ts";
 import { stopSound } from "../stores/useAudioStore.ts";
+import { Review } from "../domain/review.ts";
 import { getVocabPack, selectVocabBatch } from "../domain/vocabBook.ts";
 import { N4_DIALOGUE_WORD_IDS } from "../domain/levels/n4/wordGuide.ts";
 import { extraQueue } from "../features/dictionary/dictionaryData.js";
@@ -128,6 +129,57 @@ export function startFlash(mode) {
       return;
     }
   }
+  if (mode === "leech") {
+    const s = stageRef.value >= 0 && stageRef.value <= 3 ? stageRef.value : 0;
+    const leeches = Review.detectLeeches(db.review, allStageWords(s), 6);
+    const ids = leeches.map((item) => item.id).slice(0, vocabBatchRef.value);
+    uiState.flash = {
+      ids,
+      idx: 0,
+      flip: false,
+      again: [],
+      undo: null,
+      mode: "leech",
+      lesson: null,
+      packTitle: `${STAGES[s]} 易忘词特训`,
+    };
+    return;
+  }
+  if (mode === "custom") {
+    const raw = Array.isArray(uiState.customFlashIds) ? uiState.customFlashIds : [];
+    const seen = new Set();
+    const ids = [];
+    for (const item of raw) {
+      let normalized = null;
+      if (typeof item === "number" && Number.isInteger(item) && owners.w[item] != null) {
+        normalized = item;
+      } else if (typeof item === "string" && /^w\d+$/.test(item)) {
+        const wId = Number(item.slice(1));
+        if (owners.w[wId] != null) normalized = wId;
+      } else if (typeof item === "string" && /^x\d+$/.test(item)) {
+        normalized = item;
+      }
+      if (normalized !== null && !seen.has(normalized)) {
+        seen.add(normalized);
+        ids.push(normalized);
+      }
+    }
+    if (!ids.length) {
+      startFlash("saved");
+      return;
+    }
+    uiState.flash = {
+      ids,
+      idx: 0,
+      flip: false,
+      again: [],
+      undo: null,
+      mode: "custom",
+      lesson: null,
+      packTitle: "筛选词集复习",
+    };
+    return;
+  }
   const s =
     filterRef.value === "all" ? stageRef.value : STAGES.indexOf(filterRef.value);
   const ids = [
@@ -162,6 +214,66 @@ export function startFlash(mode) {
     mode,
     lesson: null,
   };
+}
+
+export function gradeRating(rating) {
+  const f = uiState.flash;
+  if (!f || !db || !f.flip || f.idx >= f.ids.length) return;
+  const r =
+    rating === 1 || rating === 2 || rating === 3 || rating === 4
+      ? rating
+      : rating < 2
+        ? 1
+        : rating > 4
+          ? 4
+          : 3;
+  const i = f.ids[f.idx];
+  const now = Date.now();
+  const prevReview =
+    typeof i === "string"
+      ? cloneEntry(extraQueue(db)[i.slice(1)])
+      : cloneEntry(db.review[i]);
+  const prevWeak =
+    typeof i === "number" && db.weak?.["w" + i]
+      ? { ...db.weak["w" + i] }
+      : null;
+  const wasDue = Boolean(prevReview && !prevReview.known && prevReview.due <= now);
+  const isDueSession =
+    f.mode === "due" || f.mode === "leech" || /^due-n[2345]$/.test(f.mode || "");
+  const cardStage = stageForWord(i);
+  const prevIdx = f.idx;
+  const prevAgainLen = f.again.length;
+  const isPass = r >= 2;
+  let countedDaily = false;
+
+  trackWord(i, isPass);
+  scheduleWord(i, r);
+  if (isPass) {
+    if (wasDue || isDueSession) {
+      recordDailyReview(cardStage);
+      countedDaily = true;
+    }
+  } else {
+    f.again.push(i);
+  }
+
+  f.undo = {
+    id: i,
+    outcome: isPass ? 1 : 0,
+    rating: r,
+    at: now,
+    prevIdx,
+    prevAgainLen,
+    prevReview,
+    prevWeak,
+    countedDaily,
+    stage: cardStage,
+  };
+  f.idx++;
+  f.flip = false;
+  activity();
+  stopSound();
+  requestRender(false);
 }
 
 export function grade(outcome) {

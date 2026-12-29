@@ -12,7 +12,7 @@ import {
   hasWordGuide,
   verbDictForm,
 } from "../../domain/wordGuide.ts";
-import { esc, wordLabel } from "../../utils/text.js";
+import { esc, passageText, wordLabel } from "../../utils/text.js";
 import { levelOf, localId, owners, WORDS } from "../../stores/courseStore.js";
 import {
   cardClip,
@@ -22,7 +22,8 @@ import {
   progressVersion,
   uiState,
 } from "../../stores/useAppStore.ts";
-import { audioState } from "../../stores/useAudioStore.ts";
+import { audioState, isPreviewClip } from "../../stores/useAudioStore.ts";
+import { gradeRating } from "../../services/flashcards.js";
 import { extraQueue, lexiconCard } from "../dictionary/dictionaryData.js";
 
 const props = defineProps({
@@ -120,6 +121,65 @@ const currentReview = computed(() => {
 });
 
 const isCardKnown = computed(() => Review.isKnown(currentReview.value));
+
+const CLIP_ID_RE = /^[a-z0-9_-]{1,32}$/i;
+const contextKey = computed(() =>
+  isExternal.value ? String(entryId.value) : "w" + props.wordId,
+);
+
+const miningContext = computed(() => {
+  void progressVersion.value;
+  const raw = db?.lexicon?.contexts?.[contextKey.value];
+  if (!raw || typeof raw !== "object" || typeof raw.jp !== "string") return null;
+  const jp = raw.jp.trim();
+  if (!jp) return null;
+  const zh = typeof raw.zh === "string" ? raw.zh.trim() : "";
+  const source = typeof raw.source === "string" ? raw.source.trim() : "";
+  const clipId =
+    typeof raw.clip === "string" && CLIP_ID_RE.test(raw.clip.trim())
+      ? raw.clip.trim()
+      : "";
+  const canPlay = Boolean(clipId) && !isPreviewClip(clipId);
+  return {
+    jpHtml: passageText(jp),
+    zh,
+    source,
+    clip: clipId,
+    canPlay,
+  };
+});
+
+const isMiningAudioPlaying = computed(
+  () =>
+    Boolean(miningContext.value?.canPlay) &&
+    !audioState.activePreview &&
+    (audioState.activeClip === miningContext.value.clip ||
+      audioState.activeAudio === miningContext.value.clip),
+);
+
+const useRate4 = computed(() => props.revealed && props.action === "grade");
+
+const intervalPreviews = computed(() => {
+  void progressVersion.value;
+  void props.wordId;
+  if (!useRate4.value) return null;
+  return Review.previewIntervals(currentReview.value);
+});
+
+const rateButtons = computed(() => {
+  const previews = intervalPreviews.value;
+  if (!previews) return [];
+  return [
+    { rating: 1, label: "再练", key: "1", cls: "is-again", hint: previews[1].label },
+    { rating: 2, label: "模糊", key: "2", cls: "is-hard", hint: previews[2].label },
+    { rating: 3, label: "记住", key: "3", cls: "is-good", hint: previews[3].label },
+    { rating: 4, label: "简单", key: "4", cls: "is-easy", hint: previews[4].label },
+  ];
+});
+
+function onRate(rating) {
+  gradeRating(rating);
+}
 
 const showSkillTimes = computed(() => Boolean(db && props.wordId !== undefined));
 
@@ -269,6 +329,23 @@ const leftLabel = computed(() => (props.revealed ? "还不熟" : "查看释义")
             :items="conjItems"
             class="card-conj"
           />
+          <div v-if="miningContext" class="mining-quote">
+            <div class="mining-quote-jp" lang="ja">
+              <span style="display: contents" v-html="miningContext.jpHtml"></span>
+              <button
+                v-if="miningContext.canPlay"
+                type="button"
+                class="linkbtn mining-quote-audio"
+                :class="{ playing: isMiningAudioPlaying }"
+                :data-do="'audio:' + miningContext.clip"
+                data-vue-managed="1"
+                aria-label="播放采词原句"
+                :aria-pressed="String(isMiningAudioPlaying)"
+              ><AppIcon name="speaker" /></button>
+            </div>
+            <small v-if="miningContext.zh">{{ miningContext.zh }}</small>
+            <small v-if="miningContext.source" class="mining-quote-src">{{ miningContext.source }}</small>
+          </div>
           <div
             v-if="exampleHtml"
             style="display: contents"
@@ -284,7 +361,27 @@ const leftLabel = computed(() => (props.revealed ? "还不熟" : "查看释义")
       </div>
     </div>
 
-    <div class="actions center">
+    <div
+      v-if="useRate4"
+      class="rate4-bar"
+      role="group"
+      aria-label="回忆熟练度评分"
+    >
+      <button
+        v-for="item in rateButtons"
+        :key="item.rating"
+        type="button"
+        :class="item.cls"
+        :data-do="'rate:' + item.rating"
+        :title="isMobile ? undefined : `${item.label}（快捷键 ${item.key}）`"
+        @click="onRate(item.rating)"
+      >
+        <kbd v-if="!isMobile" aria-hidden="true">{{ item.key }}</kbd>
+        <span>{{ item.label }}</span>
+        <small class="rate-iv">{{ item.hint }}</small>
+      </button>
+    </div>
+    <div v-else class="actions center">
       <button
         type="button"
         class="btn"
@@ -302,7 +399,7 @@ const leftLabel = computed(() => (props.revealed ? "还不熟" : "查看释义")
       class="card-known-btn"
       :data-do="action + ':2'"
     >很熟悉，不再复习</button>
-    <span v-else class="card-known-status">已设为熟记 · 点「还不熟」可恢复复习</span>
+    <span v-else class="card-known-status">已设为熟记 · 点「{{ useRate4 ? "再练" : "还不熟" }}」可恢复复习</span>
   </div>
 </template>
 
@@ -311,6 +408,26 @@ const leftLabel = computed(() => (props.revealed ? "还不熟" : "查看释义")
   margin: 12px auto 0;
   max-width: 340px;
   text-align: left;
+}
+.mining-quote {
+  max-width: 480px;
+  margin-inline: auto;
+}
+.mining-quote-jp {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.mining-quote-audio {
+  flex: none;
+}
+.mining-quote-src {
+  color: var(--dim);
+}
+.rate4-bar {
+  max-width: 480px;
+  margin-inline: auto;
+  flex: none;
 }
 .card-known-btn {
   display: inline-flex;
