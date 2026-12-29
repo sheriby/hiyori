@@ -39,6 +39,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
 
 const LESSON_ROUTES = [
   "kana",
+  "kana-lab",
   "topics",
   "topic",
   "guide",
@@ -52,9 +53,26 @@ const LESSON_ROUTES = [
   "roadmap",
 ];
 
+const PRACTICE_ROUTES = ["quiz", "train", "dojo"];
+
+const STUDY_ROUTES = [
+  "flash",
+  "lesson",
+  "listen",
+  "quiz",
+  "train",
+  "topic",
+  "dojo",
+  "kana-lab",
+];
+
+export function isStudyRoute(route: string, part = ""): boolean {
+  return STUDY_ROUTES.includes(route) || (route === "point" && Boolean(part));
+}
+
 export function navSection(route: string, flow = false): string {
   if (flow || LESSON_ROUTES.includes(route)) return "lessons";
-  return route === "quiz" || route === "train" ? "practice" : route;
+  return PRACTICE_ROUTES.includes(route) ? "practice" : route;
 }
 
 export function navigation(nav: HTMLElement, icon: (key: string) => string) {

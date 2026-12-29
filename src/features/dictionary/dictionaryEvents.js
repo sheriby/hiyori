@@ -1,5 +1,7 @@
 // Global Dictionary Interaction Listeners (Touch Tap, Double-Click, [data-lookup], Cmd/Ctrl+K).
 import { openLexicon, quickLookup } from "./dictionaryController.js";
+import { sanitizeContext } from "./dictionaryData.js";
+import { plain } from "../../utils/text.js";
 
 const fromTouch = (e) =>
   e.pointerType === "touch" || e.sourceCapabilities?.firesTouchEvents;
@@ -56,6 +58,201 @@ const lookupText = [
   '.speak-drill details p[lang="ja"]',
 ].join(",");
 
+const SKIP_TEXT_SEL = "button,svg,.icon,.gp-pair-mark,.gp-ex-tag,.gp-demo-label,.speaker,rp";
+
+function extractNodeRubyText(node) {
+  if (!node) return "";
+  if (node.nodeType === 3) return node.nodeValue || "";
+  if (node.nodeType !== 1) return "";
+  if (node.matches?.(SKIP_TEXT_SEL)) return "";
+  if (node.tagName === "RUBY") {
+    let base = "";
+    let rt = "";
+    for (const child of node.childNodes) {
+      if (child.nodeType === 1 && child.tagName === "RT") {
+        rt += child.textContent || "";
+      } else if (child.nodeType === 1 && child.tagName === "RP") {
+        continue;
+      } else {
+        base += extractNodeRubyText(child);
+      }
+    }
+    base = base.trim();
+    rt = rt.trim();
+    return base && rt ? `{${base}|${rt}}` : base;
+  }
+  if (node.tagName === "BR") return " ";
+  let out = "";
+  for (const child of node.childNodes) {
+    out += extractNodeRubyText(child);
+  }
+  return out;
+}
+
+function cleanNodePlain(node) {
+  if (!node) return "";
+  const copy = node.cloneNode(true);
+  copy.querySelectorAll?.("rt,rp,button,svg").forEach((n) => n.remove());
+  return (copy.textContent || "").replace(/\s+/g, " ").trim();
+}
+
+function pickSentenceContaining(rubyText, word = "") {
+  const normalized = String(rubyText || "").replace(/\s+/g, " ").trim();
+  if (!normalized) return "";
+  if (normalized.length <= 90) return normalized;
+  const parts = normalized
+    .split(/(?<=[。！？\n])\s*/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (parts.length > 1 && word) {
+    const hit = parts.find((seg) => plain(seg).includes(word) || seg.includes(word));
+    if (hit) return hit.slice(0, 240);
+  }
+  return (parts[0] || normalized).slice(0, 240);
+}
+
+function clipFromContainer(el) {
+  if (!el) return "";
+  if (el.dataset?.clip) return el.dataset.clip;
+  const audioBtn = el.querySelector?.('[data-do^="audio:"]');
+  if (audioBtn?.dataset?.do) return audioBtn.dataset.do.slice(6);
+  const starBtn = el.querySelector?.('[data-do^="star:"]');
+  const starId = starBtn?.dataset?.do?.slice(5) || "";
+  if (/^(?:(?:n\d+-)?s\d+-\d+|[lp]\d+-\d+)$/.test(starId)) return starId;
+  return "";
+}
+
+function pageSourceLabel() {
+  const candidates = [
+    ".story-head h2",
+    ".ear-heading h2",
+    ".gp-title",
+    ".panel-head h2",
+    ".flowhead .study-bar-title",
+    ".titleline h1",
+  ];
+  for (const sel of candidates) {
+    const el = document.querySelector(sel);
+    if (!el || el.closest("#lex-dialog")) continue;
+    const text = cleanNodePlain(el);
+    if (text) return text.slice(0, 48);
+  }
+  return "";
+}
+
+export function extractLookupContext(targetEl, word = "") {
+  if (!targetEl || typeof targetEl.closest !== "function") return null;
+  if (
+    targetEl.closest(".lex-list, .lex-title, .lex-picks, .lex-reading, .lex-kanji, .saved-row-head")
+  ) {
+    return null;
+  }
+
+  const explicit = targetEl.closest("[data-jp]");
+  if (explicit) {
+    return sanitizeContext({
+      jp: explicit.dataset.jp,
+      zh: explicit.dataset.zh || "",
+      clip: explicit.dataset.clip || clipFromContainer(explicit),
+      source: explicit.dataset.source || pageSourceLabel(),
+    });
+  }
+
+  const lexEx = targetEl.closest(".lex-example");
+  if (lexEx) {
+    const jpEl = lexEx.querySelector('[lang="ja"]');
+    const zhEl = lexEx.querySelector("small");
+    const srcEl = lexEx.querySelector("a");
+    return sanitizeContext({
+      jp: extractNodeRubyText(jpEl),
+      zh: cleanNodePlain(zhEl),
+      clip: clipFromContainer(lexEx),
+      source: cleanNodePlain(srcEl).replace(/\s*↗\s*$/, ""),
+    });
+  }
+
+  const detailPane = targetEl.closest(".detail-pane");
+  if (detailPane) {
+    const selectedJp = document.querySelector(".scene-lines .dialogline.selected .jp");
+    const jp = selectedJp
+      ? extractNodeRubyText(selectedJp)
+      : [...detailPane.querySelectorAll(".chunk-jp")]
+          .map((el) => extractNodeRubyText(el))
+          .join("");
+    const zh = cleanNodePlain(detailPane.querySelector(".line-meaning"));
+    return sanitizeContext({
+      jp,
+      zh,
+      clip: clipFromContainer(detailPane),
+      source: pageSourceLabel(),
+    });
+  }
+
+  const line = targetEl.closest(".dialogline, .line");
+  if (line) {
+    const jpEl = line.querySelector(".jp") || line;
+    const zhEl = line.querySelector(".hint, .zh");
+    return sanitizeContext({
+      jp: extractNodeRubyText(jpEl),
+      zh: cleanNodePlain(zhEl),
+      clip: clipFromContainer(line),
+      source: pageSourceLabel(),
+    });
+  }
+
+  const gpBox = targetEl.closest(
+    ".gp-ex-item, .gp-demo, .gp-pair-line, .rule-example, .example-deck article",
+  );
+  if (gpBox) {
+    const jpEl = gpBox.querySelector(".gp-jp, .gp-jp-sm, .jp, [lang='ja']");
+    const zhEl = gpBox.querySelector(".gp-zh, small, p:not(.hint)");
+    return sanitizeContext({
+      jp: extractNodeRubyText(jpEl),
+      zh: cleanNodePlain(zhEl),
+      clip: clipFromContainer(gpBox),
+      source: pageSourceLabel(),
+    });
+  }
+
+  const ear = targetEl.closest(".ear");
+  if (ear) {
+    const jpEl = ear.querySelector(".ear-line");
+    const zhEl = ear.querySelector(".ear-zh, .hint");
+    return sanitizeContext({
+      jp: extractNodeRubyText(jpEl),
+      zh: cleanNodePlain(zhEl),
+      clip: clipFromContainer(ear),
+      source: pageSourceLabel(),
+    });
+  }
+
+  const turn = targetEl.closest(".turn-prompt");
+  if (turn) {
+    const jpEl = turn.querySelector(".turn-text");
+    return sanitizeContext({
+      jp: extractNodeRubyText(jpEl),
+      clip: clipFromContainer(turn),
+      source: pageSourceLabel(),
+    });
+  }
+
+  const block = targetEl.closest(
+    ".cloze-text, .cmp-table td, .quiz-stem, .gp-q-stem, .usage, .extension-example, [data-reading-source] p, [data-reading-source] li, [data-reading-source], .speak-drill details p",
+  );
+  if (block) {
+    const rawJp = extractNodeRubyText(block);
+    const zhEl = block.classList.contains("usage") ? block.querySelector("small") : null;
+    return sanitizeContext({
+      jp: pickSentenceContaining(rawJp, word),
+      zh: cleanNodePlain(zhEl),
+      clip: clipFromContainer(block),
+      source: pageSourceLabel(),
+    });
+  }
+
+  return null;
+}
+
 export function selectionText() {
   const s = window.getSelection();
   if (!s || !s.rangeCount || s.isCollapsed) return "";
@@ -88,7 +285,12 @@ export function bindDictionaryEvents() {
       e.preventDefault();
       e.stopImmediatePropagation();
       const { entry, reading } = word.dataset;
-      openLexicon(word.dataset.word, Number(entry) || undefined, reading);
+      openLexicon(
+        word.dataset.word,
+        Number(entry) || undefined,
+        reading,
+        extractLookupContext(word, word.dataset.word),
+      );
     },
     true,
   );
@@ -102,7 +304,12 @@ export function bindDictionaryEvents() {
     e.preventDefault();
     window.getSelection()?.removeAllRanges();
     const { word, entry, reading } = token.dataset;
-    openLexicon(word, Number(entry) || undefined, reading);
+    openLexicon(
+      word,
+      Number(entry) || undefined,
+      reading,
+      extractLookupContext(token, word),
+    );
   });
 
   document.addEventListener("click", (e) => {
@@ -116,7 +323,12 @@ export function bindDictionaryEvents() {
     }
     const lookup = e.target?.closest?.("[data-lookup]");
     if (!lookup) return;
-    openLexicon(lookup.dataset.lookup, Number(lookup.dataset.entry) || undefined);
+    openLexicon(
+      lookup.dataset.lookup,
+      Number(lookup.dataset.entry) || undefined,
+      lookup.dataset.reading || undefined,
+      extractLookupContext(lookup, lookup.dataset.lookup),
+    );
   });
 
   document.addEventListener("keydown", (e) => {

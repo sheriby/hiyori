@@ -5,8 +5,13 @@ import PitchAccent from "../../components/PitchAccent.vue";
 import { lookupPitch } from "../../utils/pitch.ts";
 import { Review } from "../../domain/review.ts";
 import { aud, esc, mixedText, passageText, wordLabel } from "../../utils/text.js";
-import { db, progressVersion, save, uiState } from "../../stores/useAppStore.ts";
+import { db, progressVersion, save, toast, uiState } from "../../stores/useAppStore.ts";
+import { isPreviewClip } from "../../stores/useAudioStore.ts";
 import { render } from "../../services/renderer.js";
+import {
+  clearLookupContext,
+  lookupContextRef,
+} from "./dictionaryController.js";
 import {
   audioClipKey,
   cardKey,
@@ -19,14 +24,19 @@ import {
 } from "./dictionaryApi.js";
 import {
   addEntryToReview,
+  entryContextKey,
   extraQueue,
+  getEntryContext,
   keepEntry,
   lexiconState,
+  sanitizeContext,
+  saveEntryContext,
 } from "./dictionaryData.js";
 
 const props = defineProps({
   mode: { type: String, default: "page" },
   surface: { type: Object, required: true },
+  context: { type: Object, default: null },
 });
 const emit = defineEmits(["close", "expand"]);
 
@@ -50,6 +60,26 @@ const entryAudioClip = computed(() => (entry.value ? audioClipKey(entry.value, c
 const entryLevelLabel = computed(() => (entry.value ? entryLevel(entry.value, courseWordId.value) : ""));
 const courseLoc = computed(() => courseLocation(courseWordId.value));
 const exampleList = computed(() => (entry.value ? courseExamples(entry.value, courseWordId.value) : []));
+const entryCtxKey = computed(() => (entry.value ? entryContextKey(entry.value, courseWordId.value) : ""));
+const liveContext = computed(() => {
+  const shared = lookupContextRef.value;
+  const searched = props.surface.searchedQuery.value;
+  if (shared?.context && (!shared.query || !searched || shared.query === searched)) {
+    return shared.context;
+  }
+  if (props.context && shared === null && !searched) return sanitizeContext(props.context);
+  return null;
+});
+const savedContext = computed(() => {
+  void progressVersion.value;
+  return db && entryCtxKey.value ? getEntryContext(db, entryCtxKey.value) : null;
+});
+const shownContext = computed(() => liveContext.value || savedContext.value);
+const canSaveContextUpdate = computed(() => {
+  if (!liveContext.value || !entry.value) return false;
+  if (!reviewProgress.value && !isStarred.value) return false;
+  return savedContext.value?.jp !== liveContext.value.jp;
+});
 
 const isStarred = computed(() => {
   void progressVersion.value;
@@ -129,6 +159,7 @@ const historyMetaHtml = (x) =>
 const senseHtml = (zh, pos) => (pos ? `<small>${mixedText(pos)}</small>` : "") + mixedText(zh);
 
 function onInput(e) {
+  clearLookupContext();
   props.surface.onInput(e.target.value, e.isComposing);
 }
 function onKeydown(e) {
@@ -142,13 +173,47 @@ function onKeydown(e) {
     props.surface.moveSelection?.(e.key === "ArrowDown" ? 1 : -1);
     return;
   }
-  if (e.key === "Enter" && !e.isComposing) props.surface.onEnter(false);
+  if (e.key === "Enter" && !e.isComposing) {
+    clearLookupContext();
+    props.surface.onEnter(false);
+  }
+}
+function onPickRecent(word, id) {
+  clearLookupContext();
+  props.surface.openQuery(word, id);
+}
+function onPickSample(term) {
+  clearLookupContext();
+  props.surface.openQuery(term);
 }
 function onBeforeStar() {
-  if (entry.value && entryCardKey.value.startsWith("x")) keepEntry(db, entry.value);
+  if (!entry.value) return;
+  if (entryCardKey.value.startsWith("x")) keepEntry(db, entry.value);
+  if (!isStarred.value && liveContext.value && entryCtxKey.value) {
+    if (saveEntryContext(db, save, entryCtxKey.value, liveContext.value)) {
+      toast("已连同原句收藏");
+    }
+  }
 }
 function onAddReview() {
-  if (entry.value) addEntryToReview(db, save, entry.value, courseWordId.value);
+  if (!entry.value) return;
+  const res = addEntryToReview(
+    db,
+    save,
+    entry.value,
+    courseWordId.value,
+    liveContext.value,
+  );
+  if (res?.savedContext) {
+    toast("已连同原句加入复习");
+  }
+}
+function onSaveContextOnly() {
+  if (!entry.value || !liveContext.value || !entryCtxKey.value) return;
+  if (entryCardKey.value.startsWith("x")) keepEntry(db, entry.value);
+  if (saveEntryContext(db, save, entryCtxKey.value, liveContext.value)) {
+    toast("已更新原句语境");
+  }
 }
 function onSurfaceClick(e) {
   const jump = e.target?.closest?.("a[href]");
@@ -200,7 +265,7 @@ function onSurfaceClick(e) {
               class="lex-row"
               :data-lookup="x.word"
               :data-entry="x.id"
-              @click.stop="surface.openQuery(x.word, x.id)"
+              @click.stop="onPickRecent(x.word, x.id)"
             >
               <strong v-html="wordLabel(x.word, x.word, x.kana, x.id)"></strong>
               <small v-html="historyMetaHtml(x)"></small>
@@ -240,7 +305,7 @@ function onSurfaceClick(e) {
               type="button"
               :data-lookup="t"
               v-html="passageText(t)"
-              @click.stop="surface.openQuery(t)"
+              @click.stop="onPickSample(t)"
             ></button>
           </div>
         </template>
@@ -284,6 +349,31 @@ function onSurfaceClick(e) {
             <PitchAccent v-if="lookupPitch(entry.word, entry.kana) != null" :word="entry.word" :reading="entry.kana" />
             <span v-else v-html="wordLabel(entry.kana, entry.word, entry.kana, entry.id)"></span>
           </div>
+
+          <div v-if="shownContext" class="mining-quote">
+            <div class="mining-quote-head" data-no-lookup>
+              <span class="mining-quote-label">{{ liveContext ? "语境原句" : "已存原句" }}</span>
+              <small v-if="shownContext.source" class="mining-quote-src">{{ shownContext.source }}</small>
+              <button
+                v-if="canSaveContextUpdate"
+                type="button"
+                class="mining-quote-save"
+                @click.stop="onSaveContextOnly"
+              >更新原句</button>
+              <button
+                v-if="shownContext.clip && !isPreviewClip(shownContext.clip)"
+                type="button"
+                class="linkbtn mining-quote-audio"
+                :data-do="'audio:' + shownContext.clip"
+                aria-label="朗读原句"
+              >
+                <AppIcon name="speaker" />
+              </button>
+            </div>
+            <div class="mining-quote-jp" lang="ja" v-html="passageText(shownContext.jp)"></div>
+            <small v-if="shownContext.zh" class="mining-quote-zh">{{ shownContext.zh }}</small>
+          </div>
+
           <p v-if="hintHtml" class="lex-note" v-html="hintHtml"></p>
 
           <div v-if="courseLoc && courseClocks" class="lex-course">
@@ -308,3 +398,78 @@ function onSurfaceClick(e) {
     </div>
   </section>
 </template>
+
+<style scoped lang="scss">
+.mining-quote {
+  margin: 10px 0 12px;
+  padding: 8px 12px;
+  border-left: 2.5px solid var(--accent);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--surface-subtle);
+  display: grid;
+  gap: 4px;
+}
+
+.mining-quote-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.mining-quote-label {
+  font-size: 11px;
+  font-weight: 660;
+  color: var(--accent-text);
+  white-space: nowrap;
+}
+
+.mining-quote-src {
+  font-size: 11px;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.mining-quote-save {
+  position: relative;
+  margin-left: auto;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -9px -4px;
+  }
+}
+
+.mining-quote-audio {
+  margin-left: auto;
+  flex: none;
+}
+
+.mining-quote-save + .mining-quote-audio {
+  margin-left: 0;
+}
+
+.mining-quote-jp {
+  font-size: 14px;
+  line-height: 1.85;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.mining-quote-zh {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+</style>

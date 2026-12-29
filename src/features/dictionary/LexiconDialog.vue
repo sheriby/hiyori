@@ -2,21 +2,34 @@
 import { onMounted, onUnmounted, ref } from "vue";
 import { stopSound } from "../../stores/useAudioStore.ts";
 import DictionarySurface from "./DictionarySurface.vue";
-import { registerDialog, unregisterDialog } from "./dictionaryController.js";
+import {
+  clearLookupContext,
+  registerDialog,
+  setLookupContext,
+  unregisterDialog,
+} from "./dictionaryController.js";
+import { sanitizeContext } from "./dictionaryData.js";
 import { useDictionarySurface } from "./useDictionarySurface.js";
 
 const dialogRef = ref(null);
 const isOpen = ref(false);
+const activeContext = ref(null);
 const surface = useDictionarySurface();
 
-function openModal(query = "", id, reading) {
+function openModal(query = "", id, reading, context = null) {
+  const clean = sanitizeContext(context);
+  activeContext.value = clean;
+  setLookupContext(query, clean);
   isOpen.value = true;
   const d = dialogRef.value;
   if (d && !d.open) d.showModal();
   surface.openQuery(query, id, reading);
 }
 
-function openQuery(query = "", id, reading) {
+function openQuery(query = "", id, reading, context = null) {
+  const clean = sanitizeContext(context);
+  activeContext.value = clean;
+  setLookupContext(query, clean);
   surface.openQuery(query, id, reading);
 }
 
@@ -42,6 +55,8 @@ function onNativeClose() {
   if (dialogRef.value?.open) return;
   stopSound();
   isOpen.value = false;
+  activeContext.value = null;
+  clearLookupContext();
   surface.reset();
 }
 
@@ -80,6 +95,7 @@ onUnmounted(() => {
       v-if="isOpen"
       mode="dialog"
       :surface="surface"
+      :context="activeContext"
       @close="close"
       @expand="expand"
     />

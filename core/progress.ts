@@ -3,6 +3,11 @@ type Fields = Record<string, unknown>;
 const UNSAFE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 const MAX_LEXICON_HISTORY = 100;
 const MAX_LEXICON_COUNT = 999999;
+const MAX_LEXICON_CONTEXTS = 200;
+const MAX_CONTEXT_TEXT = 240;
+const MAX_CONTEXT_SOURCE = 80;
+const CONTEXT_KEY_RE = /^(?:w?\d{1,9})$/;
+const CONTEXT_CLIP_RE = /^[a-z0-9_-]{1,32}$/i;
 
 function isSafeKey(key: string): boolean {
   return !UNSAFE_KEYS.has(key);
@@ -45,6 +50,51 @@ interface LexiconHistoryItem {
   word: string;
   kana: string;
   count: number;
+}
+
+export interface LexiconContextEntry {
+  jp: string;
+  zh?: string;
+  clip?: string;
+  source?: string;
+}
+
+function sanitizeLexiconContextEntry(value: unknown): LexiconContextEntry | null {
+  if (!record(value)) return null;
+  if (typeof value.jp !== "string") return null;
+  const jp = value.jp.trim().slice(0, MAX_CONTEXT_TEXT);
+  if (!jp) return null;
+  const out: LexiconContextEntry = { jp };
+  if (typeof value.zh === "string") {
+    const zh = value.zh.trim().slice(0, MAX_CONTEXT_TEXT);
+    if (zh) out.zh = zh;
+  }
+  if (typeof value.clip === "string") {
+    const clip = value.clip.trim();
+    if (clip && CONTEXT_CLIP_RE.test(clip)) out.clip = clip;
+  }
+  if (typeof value.source === "string") {
+    const source = value.source.trim().slice(0, MAX_CONTEXT_SOURCE);
+    if (source) out.source = source;
+  }
+  return out;
+}
+
+export function sanitizeLexiconContexts(
+  raw: unknown,
+): Record<string, LexiconContextEntry> {
+  const out: Record<string, LexiconContextEntry> = {};
+  if (!record(raw)) return out;
+  let count = 0;
+  for (const [k, v] of safeEntries(raw)) {
+    if (count >= MAX_LEXICON_CONTEXTS) break;
+    if (!CONTEXT_KEY_RE.test(k)) continue;
+    const clean = sanitizeLexiconContextEntry(v);
+    if (!clean) continue;
+    out[k] = clean;
+    count++;
+  }
+  return out;
 }
 
 function sanitizeLexiconHistoryEntry(item: unknown): LexiconHistoryItem | null {
@@ -105,6 +155,11 @@ function sanitizeLexicon(value: unknown): Fields | null {
       review[k] = v;
     }
     out.review = review;
+  }
+  if ("contexts" in value && value.contexts !== undefined) {
+    if (!record(value.contexts)) return null;
+    const contexts = sanitizeLexiconContexts(value.contexts);
+    if (Object.keys(contexts).length) out.contexts = contexts;
   }
   return out;
 }
@@ -168,12 +223,19 @@ function unpack(table: unknown) {
 }
 
 function encode(state: ReturnType<typeof emptyProgress> & Fields) {
-  const lexicon = record(state.lexicon)
-    ? {
-        ...safeCopy(state.lexicon),
-        ...(record(state.lexicon.review) ? { review: pack(state.lexicon.review) } : {}),
-      }
-    : undefined;
+  let lexicon: Fields | undefined;
+  if (record(state.lexicon)) {
+    const base = safeCopy(state.lexicon);
+    delete base.contexts;
+    if (record(state.lexicon.review)) {
+      base.review = pack(state.lexicon.review);
+    }
+    if (record(state.lexicon.contexts)) {
+      const contexts = sanitizeLexiconContexts(state.lexicon.contexts);
+      if (Object.keys(contexts).length) base.contexts = contexts;
+    }
+    lexicon = base;
+  }
   const payload = JSON.stringify({
     ...safeCopy(state),
     version: 2,
@@ -669,6 +731,56 @@ function mergeLexiconHistory(
   return out.slice(0, MAX_LEXICON_HISTORY);
 }
 
+function contextScore(entry: LexiconContextEntry): [number, number] {
+  const fieldsCount =
+    1 + (entry.zh ? 1 : 0) + (entry.clip ? 1 : 0) + (entry.source ? 1 : 0);
+  const length =
+    entry.jp.length + (entry.zh?.length || 0) + (entry.source?.length || 0);
+  return [fieldsCount, length];
+}
+
+function mergeContextEntry(
+  a: LexiconContextEntry | undefined,
+  b: LexiconContextEntry | undefined,
+): LexiconContextEntry | undefined {
+  if (!a) return b;
+  if (!b) return a;
+  const sa = contextScore(a);
+  const sb = contextScore(b);
+  const bWins = sb[0] !== sa[0] ? sb[0] > sa[0] : sb[1] >= sa[1];
+  const primary = bWins ? b : a;
+  const secondary = bWins ? a : b;
+  const merged: LexiconContextEntry = { jp: primary.jp };
+  const zh = primary.zh || secondary.zh;
+  const clip = primary.clip || secondary.clip;
+  const source = primary.source || secondary.source;
+  if (zh) merged.zh = zh;
+  if (clip) merged.clip = clip;
+  if (source) merged.source = source;
+  return merged;
+}
+
+function mergeLexiconContexts(
+  aRaw: unknown,
+  bRaw: unknown,
+): Record<string, LexiconContextEntry> | undefined {
+  const ca = sanitizeLexiconContexts(aRaw);
+  const cb = sanitizeLexiconContexts(bRaw);
+  const keys = [...new Set([...Object.keys(cb), ...Object.keys(ca)])];
+  if (!keys.length) return undefined;
+  const out: Record<string, LexiconContextEntry> = {};
+  let count = 0;
+  for (const k of keys) {
+    if (count >= MAX_LEXICON_CONTEXTS) break;
+    const merged = mergeContextEntry(ca[k], cb[k]);
+    if (merged) {
+      out[k] = merged;
+      count++;
+    }
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
 function mergeLexicon(a: unknown, b: unknown): Fields | undefined {
   const la = record(a) ? a : null;
   const lb = record(b) ? b : null;
@@ -692,6 +804,8 @@ function mergeLexicon(a: unknown, b: unknown): Fields | undefined {
       lb && record(lb.review) ? lb.review : {},
     );
   }
+  const contexts = mergeLexiconContexts(la?.contexts, lb?.contexts);
+  if (contexts) out.contexts = contexts;
   return out;
 }
 

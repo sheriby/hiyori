@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, ref, watch } from "vue";
+import AppIcon from "../components/AppIcon.vue";
 import {
   aud,
   esc,
@@ -7,6 +8,7 @@ import {
   mixedText,
   pad,
   passageText,
+  plain,
   wordLabel,
 } from "../utils/text.js";
 import {
@@ -29,10 +31,27 @@ import {
   uiState,
 } from "../stores/useAppStore.ts";
 import { isPreviewClip, stopSound } from "../stores/useAudioStore.ts";
-import { savedRowInnerHtml } from "../features/dictionary/dictionaryData.js";
+import {
+  getEntryContext,
+  lexiconCard,
+  savedRowInnerHtml,
+} from "../features/dictionary/dictionaryData.js";
 
 const categories = { "": "全部", w: "词汇", g: "语法", l: "课文", s: "句子" };
+const levelOptions = [
+  { key: "all", label: "全部" },
+  { key: "N5", label: "N5" },
+  { key: "N4", label: "N4" },
+  { key: "N3", label: "N3" },
+  { key: "N2", label: "N2" },
+  { key: "lex", label: "词典采词" },
+];
 const selectedGroup = ref("");
+const selectedLevel = ref("all");
+const searchInputRef = ref(null);
+const searchText = ref("");
+const searchQuery = ref("");
+
 const STAGE_PREFIX_MAP = { 4: 1, 3: 2, 2: 3 };
 const stageTick = ref(0);
 const hydrating = ref(false);
@@ -106,6 +125,11 @@ function groupForKey(key) {
   return key[0];
 }
 
+function contextSearchText(ctx) {
+  if (!ctx) return "";
+  return [plain(ctx.jp), ctx.jp, ctx.zh || "", ctx.source || ""].join(" ");
+}
+
 const savedRows = computed(() => {
   void progressVersion.value;
   void uiState.renderTick;
@@ -118,7 +142,24 @@ const savedRows = computed(() => {
       if (key.startsWith("x")) {
         const innerHtml = savedRowInnerHtml(db, key);
         if (!innerHtml) return null;
-        return { key, group, innerHtml };
+        const card = lexiconCard(db, key) || [];
+        const context = getEntryContext(db, key.slice(1));
+        const haystack = [
+          card[0] || "",
+          card[1] || "",
+          card[2] || "",
+          contextSearchText(context),
+        ]
+          .join(" ")
+          .toLowerCase();
+        return {
+          key,
+          group,
+          levelBucket: "lex",
+          context,
+          haystack,
+          innerHtml,
+        };
       }
       if (/^[lp]\d+-\d+$/.test(key)) {
         const [i, j] = key.slice(1).split("-").map(Number);
@@ -130,9 +171,13 @@ const savedRows = computed(() => {
             : LESSONS[i]?.[3]?.[j];
         if (!pair) return null;
         const [jp, zh] = pair;
+        const lv = key[0] === "l" ? levelOf("l", i) || "N5" : "N5";
         return {
           key,
           group,
+          levelBucket: lv,
+          context: null,
+          haystack: [plain(jp), jp, zh].join(" ").toLowerCase(),
           innerHtml: `<div><strong>${passageText(jp)}</strong><small class="reading">${esc(zh)}</small></div><span class="push"></span>${audioBtn}${star(key)}`,
         };
       }
@@ -151,6 +196,11 @@ const savedRows = computed(() => {
         return {
           key,
           group,
+          levelBucket: pack.level || "N5",
+          context: null,
+          haystack: [pack.level, st.label, plain(item[0]), item[0], item[1]]
+            .join(" ")
+            .toLowerCase(),
           innerHtml: `${link('<small class="tiny">' + pack.level + " · " + pad(Math.floor(s / 6) + 1) + " · " + st.label + "</small><strong>" + passageText(item[0], [], false) + '</strong><small class="reading">' + esc(item[1]) + "</small>", "listen/" + globalLesson + "/" + (s % 6) + "/" + j, "")}<span class="push"></span>${audioBtn}${star(key)}`,
         };
       }
@@ -164,6 +214,7 @@ const savedRows = computed(() => {
       const lv = levelOf(t, i) || "",
         title = entry[0],
         sub = t === "w" ? entry[1] + " · " + entry[2] : entry[1];
+      const context = t === "w" ? getEntryContext(db, key) : null;
       const titleHtml =
         t === "w"
           ? wordLabel(title, title, entry[1])
@@ -180,6 +231,18 @@ const savedRows = computed(() => {
       return {
         key,
         group,
+        levelBucket: lv || "N5",
+        context,
+        haystack: [
+          lv,
+          plain(title),
+          title,
+          plain(sub),
+          sub,
+          contextSearchText(context),
+        ]
+          .join(" ")
+          .toLowerCase(),
         innerHtml:
           (t === "w"
             ? "<div>" + text + "</div>"
@@ -224,26 +287,65 @@ const filterButtons = computed(() => {
     }));
 });
 
-const displayedCount = computed(() => {
-  return groupCounts.value.get(activeGroup.value) || 0;
+const visibleRows = computed(() => {
+  const q = searchQuery.value.toLowerCase();
+  const group = activeGroup.value;
+  const lv = selectedLevel.value;
+  return savedRows.value.filter((row) => {
+    if (group && row.group !== group) return false;
+    if (lv !== "all" && row.levelBucket !== lv) return false;
+    if (q && !row.haystack.includes(q)) return false;
+    return true;
+  });
 });
 
-const hasWordStars = computed(() => {
-  void progressVersion.value;
-  void uiState.renderTick;
-  return db.stars.some((s) => /^[wx]/.test(s));
-});
+const filteredFlashIds = computed(() =>
+  visibleRows.value
+    .filter((row) => /^[wx]/.test(row.key))
+    .map((row) => (row.key[0] === "x" ? row.key : Number(row.key.slice(1)))),
+);
+
 const mistakeCount = computed(() => {
   void progressVersion.value;
   void uiState.renderTick;
   return Object.keys(db.mistakes).length;
 });
 
+function onSearchInput(e) {
+  searchText.value = e.target.value;
+  searchQuery.value = e.target.value.trim();
+}
+
+function clearSearch() {
+  searchText.value = "";
+  searchQuery.value = "";
+  searchInputRef.value?.focus();
+}
+
 function pickGroup(key) {
   stopSound();
   selectedGroup.value = key;
   const appEl = document.querySelector("#app");
   if (appEl) appEl.scrollTop = 0;
+}
+
+function pickLevel(key) {
+  stopSound();
+  selectedLevel.value = key;
+}
+
+function resetFilters() {
+  selectedGroup.value = "";
+  selectedLevel.value = "all";
+  searchText.value = "";
+  searchQuery.value = "";
+}
+
+function startFilteredFlash() {
+  if (!filteredFlashIds.value.length) return;
+  stopSound();
+  uiState.customFlashIds = [...filteredFlashIds.value];
+  location.hash = "flash/custom";
 }
 </script>
 
@@ -266,25 +368,98 @@ function pickGroup(key) {
         {{ btn.label }}
       </button>
     </div>
+
+    <div v-if="savedRows.length" class="saved-corpus-bar" data-no-lookup>
+      <div class="catalog-search saved-search">
+        <AppIcon name="search" />
+        <input
+          ref="searchInputRef"
+          type="search"
+          :value="searchText"
+          placeholder="搜索词形、假名、中文或采词原句…"
+          aria-label="搜索收藏"
+          autocomplete="off"
+          spellcheck="false"
+          @input="onSearchInput"
+          @keydown.esc.stop.prevent="clearSearch"
+        />
+        <span v-if="searchQuery" class="catalog-search-count" aria-live="polite">
+          {{ visibleRows.length }} 项
+        </span>
+        <button
+          v-if="searchText"
+          type="button"
+          aria-label="清空搜索"
+          @click="clearSearch"
+        >
+          <AppIcon name="close" />
+        </button>
+      </div>
+      <div class="saved-levels" role="group" aria-label="等级筛选">
+        <button
+          v-for="lv in levelOptions"
+          :key="lv.key"
+          type="button"
+          class="saved-level-pill"
+          :data-level-filter="lv.key"
+          :aria-pressed="String(selectedLevel === lv.key)"
+          @click="pickLevel(lv.key)"
+        >
+          {{ lv.label }}
+        </button>
+      </div>
+    </div>
+
     <div class="saved-tools">
-      <span v-if="savedRows.length" class="count">共 {{ displayedCount }} 项</span>
+      <span v-if="savedRows.length" class="count">共 {{ visibleRows.length }} 项</span>
       <div class="actions">
-        <a v-if="hasWordStars" class="btn" href="#flash/saved">复习收藏词</a>
+        <button
+          v-if="filteredFlashIds.length"
+          type="button"
+          class="btn primary saved-flash-btn"
+          data-do="saved-flash-filtered"
+          @click="startFilteredFlash"
+        >
+          复习当前筛选词（{{ filteredFlashIds.length }}）
+        </button>
         <a v-if="mistakeCount" class="btn" href="#quiz/wrong">
           错题本 · {{ mistakeCount }}
         </a>
       </div>
     </div>
-    <template v-if="savedRows.length">
+
+    <template v-if="visibleRows.length">
       <div
-        v-for="row in savedRows"
+        v-for="row in visibleRows"
         :key="row.key"
-        class="listrow"
+        class="listrow saved-row"
+        :class="{ 'has-context': Boolean(row.context) }"
         :data-group="row.group"
-        :hidden="!!activeGroup && row.group !== activeGroup"
-        v-html="row.innerHtml"
-      ></div>
+        :data-level-bucket="row.levelBucket"
+      >
+        <div class="saved-row-head" v-html="row.innerHtml"></div>
+        <div v-if="row.context" class="mining-quote saved-row-quote">
+          <div class="mining-quote-body">
+            <div class="mining-quote-jp" lang="ja" v-html="passageText(row.context.jp)"></div>
+            <small v-if="row.context.zh" class="mining-quote-zh">{{ row.context.zh }}</small>
+            <small v-if="row.context.source" class="mining-quote-src" data-no-lookup>{{ row.context.source }}</small>
+          </div>
+          <button
+            v-if="row.context.clip && !isPreviewClip(row.context.clip)"
+            type="button"
+            class="linkbtn mining-quote-audio"
+            :data-do="'audio:' + row.context.clip"
+            aria-label="朗读采词原句"
+          >
+            <AppIcon name="speaker" />
+          </button>
+        </div>
+      </div>
     </template>
+    <div v-else-if="savedRows.length" class="empty saved-no-match">
+      没有匹配的收藏内容
+      <button type="button" class="btn" @click="resetFilters">重置筛选</button>
+    </div>
     <div v-else-if="hydrating" class="empty">正在载入收藏内容…</div>
     <div v-else class="empty">
       <img src="assets/saved-book.svg" width="96" height="88" alt="" />
@@ -293,3 +468,131 @@ function pickGroup(key) {
     </div>
   </div>
 </template>
+
+<style scoped lang="scss">
+.saved-corpus-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin: 12px 0 8px;
+}
+
+.saved-search {
+  width: 100%;
+  max-width: none;
+  margin-left: 0;
+  flex: 1 1 auto;
+}
+
+.saved-levels {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 2px 0;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.saved-level-pill {
+  position: relative;
+  flex: none;
+  min-height: 34px;
+  padding: 5px 12px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-raised);
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 580;
+  white-space: nowrap;
+  transition:
+    background-color var(--dur-fast) var(--ease-standard),
+    border-color var(--dur-fast) var(--ease-standard),
+    color var(--dur-fast) var(--ease-standard);
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -4px 0;
+  }
+
+  &[aria-pressed="true"] {
+    background: var(--accent-soft);
+    border-color: var(--border-accent);
+    color: var(--accent-text);
+    font-weight: 660;
+  }
+}
+
+.saved-row {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.saved-row-head {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-sm);
+  width: 100%;
+  min-width: 0;
+
+  :deep(> :first-child) {
+    text-align: left;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.saved-row-quote {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 2px 0 0;
+  padding: 7px 10px;
+  border-left: 2.5px solid var(--accent);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--surface-subtle);
+  min-width: 0;
+}
+
+.mining-quote-body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.mining-quote-jp {
+  font-size: 13.5px;
+  line-height: 1.8;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.mining-quote-zh {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.mining-quote-src {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.mining-quote-audio {
+  flex: none;
+}
+
+.saved-no-match {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+}
+</style>

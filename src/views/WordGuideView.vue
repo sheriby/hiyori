@@ -26,6 +26,9 @@ const guideData = computed(() => getWordGuideData(activeStage.value));
 const stageAudioAvailable = computed(() => !isPreviewStage(activeStage.value));
 const levelLabel = computed(() => guideData.value.levelLabel);
 const wordOffset = computed(() => offsets[activeStage.value]?.w || 0);
+const dojoHref = computed(() =>
+  kind.value === "verbs" ? "#dojo/verbs" : "#dojo/adjectives",
+);
 
 function goBack() {
   goBackOr(router, "/topics");
@@ -157,12 +160,17 @@ const godanTeRules = [
         <AppIcon name="chev" class="guide-back-icon" />
         <span>返回</span>
       </button>
-      <a
-        class="guide-switch"
-        :href="kind === 'verbs' ? '#guide/adjectives' : '#guide/verbs'"
-      >
-        {{ kind === "verbs" ? "形容词整理 →" : "动词整理 →" }}
-      </a>
+      <div class="guide-top-actions">
+        <a
+          class="guide-switch"
+          :href="kind === 'verbs' ? '#guide/adjectives' : '#guide/verbs'"
+        >
+          {{ kind === "verbs" ? "形容词整理" : "动词整理" }}
+        </a>
+        <a class="btn primary guide-dojo-cta" :href="dojoHref">
+          开始活用特训<AppIcon name="arrow" />
+        </a>
+      </div>
     </div>
 
     <div class="guide-header" data-no-lookup>
@@ -604,7 +612,31 @@ const godanTeRules = [
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.guide-top-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.guide-dojo-cta {
+  position: relative;
+  min-height: 36px;
+  padding: 6px 13px;
+  border-radius: var(--radius-full);
+  font-size: 13px;
+  font-weight: 620;
+  white-space: nowrap;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -4px 0;
+  }
 }
 
 .guide-back {
