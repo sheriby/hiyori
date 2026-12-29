@@ -139,6 +139,44 @@ main:has(.dashboard) + footer {
 .dashboard .daily-phrase h2 {
   margin: 0;
 }
+
+/* Interactive heatmap cell selection + inline detail pill */
+.heat-detail {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: var(--radius-full);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: var(--font-size-caption);
+  font-weight: 600;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.heatmap :is([data-heat], .heat-cell) {
+  cursor: pointer;
+  transition:
+    transform var(--dur-fast) var(--ease-standard),
+    outline-color var(--dur-fast) var(--ease-standard);
+}
+.heatmap :is(.selected, .is-selected, [aria-pressed="true"], [aria-selected="true"]) {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 1px;
+  transform: scale(1.14);
+  position: relative;
+  z-index: 1;
+}
+.heatmap :is([data-heat], .heat-cell):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  position: relative;
+  z-index: 2;
+}
 @media (max-width: 1050px) {
   .dashboard .panel {
     padding: 16px;

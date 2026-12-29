@@ -1,3 +1,5 @@
+@use "../mixins" as *;
+
 .library-bar,
 .library-tools,
 .daily-drill,
@@ -122,4 +124,91 @@
   display: inherit;
   grid-template-columns: inherit;
   gap: inherit;
+}
+
+/* Apple-native catalog search pill (Light + Dark semantic tokens) */
+.catalog-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  width: min(100%, 280px);
+  flex: 0 1 280px;
+  margin-left: auto;
+  padding: 0 6px 0 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--input-fill);
+  color: var(--text-muted);
+  transition:
+    background-color var(--dur-fast) var(--ease-standard),
+    border-color var(--dur-fast) var(--ease-standard),
+    box-shadow var(--dur-fast) var(--ease-standard);
+}
+@include hover-only {
+  .catalog-search:hover {
+    border-color: var(--border);
+  }
+}
+.catalog-search:focus-within {
+  background: var(--surface);
+  border-color: var(--accent);
+  box-shadow: var(--shadow-focus);
+}
+.catalog-search > .icon,
+.catalog-search > svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--text-muted);
+}
+.catalog-search input {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: 0;
+  outline: 0;
+  padding: 8px 0;
+  color: var(--text-primary);
+  font-size: var(--font-size-control);
+  line-height: 1.4;
+}
+.catalog-search input:focus,
+.catalog-search input:focus-visible {
+  outline: none;
+}
+.catalog-search input::placeholder {
+  color: var(--text-muted);
+}
+.catalog-search input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+.catalog-search-count {
+  flex: none;
+  font-size: var(--font-size-caption);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  padding-right: 2px;
+}
+.catalog-search button {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--text-primary) 10%, transparent);
+  color: var(--text-muted);
+  line-height: 0;
+  @include touch-expand(-6px);
+}
+.catalog-search button .icon,
+.catalog-search button svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.4;
+  pointer-events: none;
 }

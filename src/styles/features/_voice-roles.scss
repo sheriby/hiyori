@@ -254,6 +254,7 @@ html:has(#voice-dialog[open]) {
   color: var(--subtle-text);
   background: transparent;
   white-space: nowrap;
+  @include touch-expand(-4px 0);
 }
 .kb-haptic-pills button.active {
   background: var(--control-thumb);

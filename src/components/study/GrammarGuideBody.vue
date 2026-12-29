@@ -188,6 +188,50 @@ function switchTab(tab: TabKey) {
   }
 }
 
+function findScrollContainer(el: HTMLElement): HTMLElement | null {
+  let cur: HTMLElement | null = el.parentElement;
+  while (cur && cur !== document.body && cur !== document.documentElement) {
+    const style = window.getComputedStyle(cur);
+    if (/(auto|scroll|overlay)/.test(style.overflowY) && cur.scrollHeight > cur.clientHeight + 2) {
+      return cur;
+    }
+    cur = cur.parentElement;
+  }
+  return null;
+}
+
+function ensureVisibleAboveNav(target: HTMLElement | null) {
+  if (!target) return;
+  const scroller = findScrollContainer(target);
+  const nav = document.querySelector<HTMLElement>("#nav");
+  const navRect = nav ? nav.getBoundingClientRect() : null;
+  const hasBottomNav =
+    navRect != null &&
+    navRect.height > 0 &&
+    navRect.width > 0 &&
+    navRect.top > window.innerHeight * 0.4 &&
+    navRect.top < window.innerHeight;
+  let safeBottom = hasBottomNav ? navRect.top - 12 : window.innerHeight - 16;
+  if (scroller) {
+    safeBottom = Math.min(safeBottom, scroller.getBoundingClientRect().bottom - 12);
+  }
+  const rect = target.getBoundingClientRect();
+  const behavior: ScrollBehavior =
+    typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? "auto"
+      : "smooth";
+  if (rect.bottom > safeBottom) {
+    const delta = Math.ceil(rect.bottom - safeBottom);
+    if (scroller) {
+      scroller.scrollBy({ top: delta, behavior });
+    } else {
+      window.scrollBy({ top: delta, behavior });
+    }
+    return;
+  }
+  target.scrollIntoView({ behavior, block: "nearest" });
+}
+
 function pickCheck(ci: number, oi: number) {
   if (checkAnswers[ci] !== undefined || !entry.value) return;
   checkAnswers[ci] = oi;
@@ -203,10 +247,7 @@ function pickCheck(ci: number, oi: number) {
     activity();
   }
   nextTick(() => {
-    (nextBtnRef.value || feedbackRef.value)?.scrollIntoView({
-      behavior: "smooth",
-      block: "nearest",
-    });
+    ensureVisibleAboveNav(nextBtnRef.value || feedbackRef.value);
   });
 }
 
@@ -648,6 +689,10 @@ const connectionRows = computed<ConnRow[]>(() =>
             :class="{
               correct: activeAnswer !== undefined && oi === activeCheck.ans,
               wrong: activeAnswer === oi && oi !== activeCheck.ans,
+              'is-dimmed':
+                activeAnswer !== undefined &&
+                oi !== activeCheck.ans &&
+                oi !== activeAnswer,
             }"
             :data-do="'answer:' + oi"
             :disabled="activeAnswer !== undefined"
@@ -1394,6 +1439,15 @@ const connectionRows = computed<ConnRow[]>(() =>
       color: var(--negative);
     }
   }
+
+  &.is-dimmed {
+    opacity: 0.72;
+
+    b {
+      background: var(--surface-muted);
+      color: var(--text-muted);
+    }
+  }
 }
 
 .gp-opt-mark {
@@ -1408,6 +1462,7 @@ const connectionRows = computed<ConnRow[]>(() =>
   border-radius: var(--radius-lg);
   font-size: 14px;
   line-height: 1.65;
+  scroll-margin-bottom: calc(104px + env(safe-area-inset-bottom, 0px));
 
   strong {
     display: block;
@@ -1555,5 +1610,6 @@ const connectionRows = computed<ConnRow[]>(() =>
 
 .gp-next-q {
   margin-top: 2px;
+  scroll-margin-bottom: calc(104px + env(safe-area-inset-bottom, 0px));
 }
 </style>

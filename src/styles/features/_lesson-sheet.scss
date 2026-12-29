@@ -59,7 +59,7 @@
   color: var(--text-secondary);
 }
 .lesson-sheet .sheet-count { color: var(--sheet-blue); font-weight: 600; margin: 20px 0 12px; }
-.lesson-sheet :is(.sheet-ref, .speak-drill details, .rule-main details) > summary {
+.lesson-sheet :is(.sheet-ref, .speak-drill details, .rule-main details:not(.cmp-block)) > summary {
   list-style: none;
   display: inline-flex;
   align-items: center;
@@ -71,10 +71,10 @@
   cursor: pointer;
   padding: 6px 0;
 }
-.lesson-sheet :is(.sheet-ref, .speak-drill details, .rule-main details) > summary::-webkit-details-marker {
+.lesson-sheet :is(.sheet-ref, .speak-drill details, .rule-main details:not(.cmp-block)) > summary::-webkit-details-marker {
   display: none;
 }
-.lesson-sheet :is(.sheet-ref, .speak-drill details, .rule-main details) > summary::after {
+.lesson-sheet :is(.sheet-ref, .speak-drill details, .rule-main details:not(.cmp-block)) > summary::after {
   content: "";
   width: 6px;
   height: 6px;
@@ -84,7 +84,7 @@
   transform: rotate(45deg);
   transition: transform var(--dur-fast) var(--ease-standard);
 }
-.lesson-sheet :is(.sheet-ref, .speak-drill details, .rule-main details)[open] > summary::after {
+.lesson-sheet :is(.sheet-ref, .speak-drill details, .rule-main details:not(.cmp-block))[open] > summary::after {
   transform: rotate(135deg);
 }
 .sheet-choices { display: grid; gap: 10px; margin: 18px 0; }

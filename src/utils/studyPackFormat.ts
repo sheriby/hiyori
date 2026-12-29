@@ -857,12 +857,14 @@ export function renderMaterials(
   fmt?: Partial<TopicFormatters>,
 ): string {
   const f = resolveFormatters(fmt);
+  const safeBlocks = Array.isArray(blocks) ? blocks : [];
+  const safeGloss = Array.isArray(gloss) ? gloss : [];
   return (
-    (blocks || [])
+    safeBlocks
       .map(
         ({ headings, lines }: { headings?: string[]; lines?: string[] }) =>
           '<section class="source-note" data-reading-source>' +
-          (headings || [])
+          (Array.isArray(headings) ? headings : [])
             .map((h) =>
               "<h3>" +
               (/\{[^|{}]+\|[^{}]+\}/.test(String(h || ""))
@@ -871,7 +873,7 @@ export function renderMaterials(
               "</h3>",
             )
             .join("") +
-          (lines || [])
+          (Array.isArray(lines) ? lines : [])
             .map((jp) => {
               const plain = String(jp || "")
                 .replace(/\{([^|]+)\|[^}]+\}/g, "$1")
@@ -889,9 +891,9 @@ export function renderMaterials(
           "</section>",
       )
       .join("") +
-    (gloss?.length
+    (safeGloss.length
       ? '<p class="reading-gloss">' +
-        gloss.map((g: unknown) => f.mixedText(g)).join(" ") +
+        safeGloss.map((g: unknown) => f.mixedText(g)).join(" ") +
         "</p>"
       : "")
   );

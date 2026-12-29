@@ -2,9 +2,10 @@
 import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
 import AppIcon from "../AppIcon.vue";
+import CompareTablesCard from "./CompareTablesCard.vue";
 import GrammarGuideBody from "./GrammarGuideBody.vue";
-import { GRAMMAR, isPreviewStage, offsets } from "../../stores/courseStore.js";
-import { mixedText } from "../../utils/text.js";
+import { GRAMMAR, isPreviewStage, offsets, packForStage } from "../../stores/courseStore.js";
+import { mixedText, plain } from "../../utils/text.js";
 import { db, progressVersion } from "../../stores/useAppStore.ts";
 import { stopSound } from "../../stores/useAudioStore.ts";
 import {
@@ -12,6 +13,7 @@ import {
   getGrammarEntry,
   getGrammarNeighbors,
 } from "../../domain/grammarGuide/index.ts";
+import type { TryCompareTable } from "../../domain/levels/shared/tryTypes.ts";
 import { goBackOr, resolveBackTarget } from "../../router/navHistory";
 
 const props = withDefaults(
@@ -45,6 +47,53 @@ const isStarred = computed(() => {
 const backTarget = computed(() => resolveBackTarget("/grammar", "语法手册"));
 
 const hideAudio = computed(() => isPreviewStage(props.stage));
+
+const currentPattern = computed(() => GRAMMAR[props.grammarId]?.[0] || "");
+
+const relatedCompareTables = computed<TryCompareTable[]>(() => {
+  if (props.stage < 1) return [];
+  const pack = packForStage(props.stage);
+  if (!pack) return [];
+  const chId = chapter.value?.id || "";
+  const m = /^u(\d+)$/.exec(chId);
+  let list: TryCompareTable[] = [];
+  if (m) {
+    const unitIdx = Number(m[1]) - 1;
+    list =
+      pack.lessonCompareTables?.[unitIdx] ||
+      pack.stories?.[unitIdx * 6]?.compareTables ||
+      [];
+  }
+  if (!list.length && Array.isArray(pack.stories)) {
+    const matchStory = pack.stories.find(
+      (st: any) =>
+        Array.isArray(st?.grammar) &&
+        st.grammar.includes(localGrammarId.value) &&
+        Array.isArray(st?.compareTables) &&
+        st.compareTables.length > 0,
+    );
+    if (matchStory) list = matchStory.compareTables;
+  }
+  if (!list.length) return [];
+  const tokens = plain(currentPattern.value)
+    .replace(/[〜～・()（）]/g, " ")
+    .split(/[\s／/]+/)
+    .map((t: string) => t.trim())
+    .filter((t: string) => t.length >= 2);
+  if (!tokens.length) return list;
+  const matched = list.filter((tbl) => {
+    const hay = plain(
+      [
+        tbl.title,
+        tbl.leftLabel,
+        tbl.rightLabel,
+        ...tbl.rows.map((r) => `${r.aspect} ${r.left} ${r.right}`),
+      ].join(" "),
+    );
+    return tokens.some((tok: string) => hay.includes(tok));
+  });
+  return matched.length ? matched : list;
+});
 
 function handleBack() {
   stopSound();
@@ -98,6 +147,11 @@ function neighborLabel(id: number | null): string {
         :hide-audio="hideAudio"
         @navigate-point="goSibling"
         @tab-change="(tab) => (activeTab = tab)"
+      />
+      <CompareTablesCard
+        v-if="activeTab === 'explain' && relatedCompareTables.length"
+        :tables="relatedCompareTables"
+        :focus-pattern="currentPattern"
       />
     </div>
 

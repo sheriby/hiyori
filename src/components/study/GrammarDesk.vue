@@ -2,6 +2,7 @@
 import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
 import AppIcon from "../AppIcon.vue";
+import CompareTablesCard from "./CompareTablesCard.vue";
 import GrammarPointView from "./GrammarPointView.vue";
 import PackGrammarSheet from "./PackGrammarSheet.vue";
 import { getGrammarEntry } from "../../domain/grammarGuide/index.ts";
@@ -9,7 +10,7 @@ import { goBackOr, resolveBackTarget } from "../../router/navHistory";
 import { esc, mixedText, pad, passageText, plain, wordLabel } from "../../utils/text.js";
 import {
   episodes, GRAMMAR, isPreviewStage, LESSONS, levelOf, localId, offsets, owners,
-  packForLesson, passageClips, passageId, PLAN, sections, storyClips, unitName,
+  packForLesson, packForStage, packLocalLesson, passageClips, passageId, PLAN, sections, storyClips, unitName,
 } from "../../stores/courseStore.js";
 import { db, platformMobileRef, progressVersion, uiState } from "../../stores/useAppStore.ts";
 import { audioState, isPreviewClip, stopSound } from "../../stores/useAudioStore.ts";
@@ -240,6 +241,36 @@ const lessonHasAudio = computed(() => {
   return !isPreviewStage(stage);
 });
 
+const deskCompareTables = computed(() => {
+  if (props.mode === "episode") {
+    const pack = packForLesson(props.lessonId);
+    return (
+      episodeData.value?.story?.compareTables ||
+      pack?.lessonCompareTables?.[packLocalLesson(props.lessonId)] ||
+      []
+    );
+  }
+  if (props.mode === "lesson-legacy") {
+    const pack = packForLesson(props.lessonId);
+    return pack?.lessonCompareTables?.[packLocalLesson(props.lessonId)] || [];
+  }
+  if (props.mode === "point" && !pointGuideEntry.value) {
+    const stage = owners.g[props.grammarId] ?? 0;
+    const pack = packForStage(stage);
+    if (!pack || !Array.isArray(pack.stories)) return [];
+    const localG = localId("g", props.grammarId);
+    const match = pack.stories.find(
+      (st) =>
+        Array.isArray(st?.grammar) &&
+        st.grammar.includes(localG) &&
+        Array.isArray(st?.compareTables) &&
+        st.compareTables.length > 0,
+    );
+    return match?.compareTables || [];
+  }
+  return [];
+});
+
 function audioAttrs(clipId, label = "播放发音") {
   const playing = isClipPlaying(clipId);
   return {
@@ -341,6 +372,11 @@ function audioAttrs(clipId, label = "播放发音") {
           class="contrast"
           v-html="mixedText(episodeData.story.tip)"
         ></div>
+        <CompareTablesCard
+          v-if="deskCompareTables.length"
+          :tables="deskCompareTables"
+          :focus-pattern="episodeData.gs[0] != null ? GRAMMAR[episodeData.gs[0]]?.[0] || '' : ''"
+        />
       </section>
 
       <section v-else-if="mode === 'application' && appData" class="panel rule">
@@ -493,6 +529,11 @@ function audioAttrs(clipId, label = "播放发音") {
         </div>
         <p v-html="mixedText(legacyData.explained)"></p>
         <p v-if="legacyData.explained !== legacyData.g[1]" v-html="esc(legacyData.g[1])"></p>
+        <CompareTablesCard
+          v-if="deskCompareTables.length"
+          :tables="deskCompareTables"
+          :focus-pattern="legacyData.g[0]"
+        />
       </section>
 
       <div v-if="!platformMobileRef" class="actions story-next">
@@ -612,6 +653,12 @@ function audioAttrs(clipId, label = "播放发音") {
         </div>
         <p>「行く」的て形是「行って」。来る读 くる，来ます读 きます，来ない读 こない。</p>
       </details>
+
+      <CompareTablesCard
+        v-if="deskCompareTables.length"
+        :tables="deskCompareTables"
+        :focus-pattern="pointRow[0]"
+      />
 
       <div class="above">
         <a class="btn primary" :href="'#quiz/point/' + grammarId">

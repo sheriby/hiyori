@@ -34,12 +34,28 @@
   padding: 4px;
 }
 .study:has(.flowhead) .flowtabs a {
-  padding: 5px;
-  gap: 6px;
+  padding: 5px 6px;
+  gap: 5px;
   font-size: var(--font-size-control);
+  white-space: nowrap;
 }
 .study:has(.flowhead) .flowtabs b {
   font-size: var(--font-size-caption);
+}
+@media (max-width: 920px) {
+  .study:has(.flowhead) .flowhead {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .study:has(.flowhead) .flowtabs {
+    flex: none;
+    width: 100%;
+  }
+  .study:has(.flowhead) .flowtabs a {
+    font-size: 13px;
+    padding: 6px 4px;
+  }
 }
 .chapter-bar,
 .story-tabs,
@@ -225,6 +241,9 @@
   padding-top: 10px;
   min-height: 40px;
   margin-top: 4px;
+}
+.reader-tools .touch-gloss {
+  @include touch-expand(-5px -2px);
 }
 .reader-tools button {
   padding: 5px 10px;

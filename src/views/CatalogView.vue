@@ -5,57 +5,17 @@ import GrammarChapterList from "../components/GrammarChapterList.vue";
 import TopicsList from "../components/TopicsList.vue";
 import WordCatalogList from "../components/WordCatalogList.vue";
 import WordPosBar from "../components/WordPosBar.vue";
+import { ext, mixedText, pad, passageText, plain, wordLabel } from "../utils/text.js";
 import {
-  ext,
-  mixedText,
-  pad,
-  passageText,
-  plain,
-  wordLabel,
-} from "../utils/text.js";
-import {
-  allStageWords,
-  chapters,
-  courseGrammar,
-  courseWords,
-  episodes,
-  GRAMMAR,
-  inStage,
-  kana,
-  LESSONS,
-  levelOf,
-  localId,
-  offsets,
-  packForStage,
-  sections,
-  STAGES,
-  WORDS,
+  allStageWords, chapters, courseGrammar, courseWords, episodes, GRAMMAR,
+  inStage, kana, LESSONS, levelOf, localId, offsets, packForStage, sections, STAGES, WORDS,
 } from "../stores/courseStore.js";
-import {
-  db,
-  finished,
-  nextUnit,
-  passed,
-  platform,
-  progressVersion,
-  stageRef,
-  uiState,
-} from "../stores/useAppStore.ts";
+import { db, finished, nextUnit, passed, platform, progressVersion, stageRef, uiState } from "../stores/useAppStore.ts";
 import { updatePlayback } from "../stores/useAudioStore.ts";
 import { syncSlider } from "../composables/useSegmentedSlider.js";
-import {
-  classifyWord,
-  conjugateAdj,
-  conjugateVerb,
-  hasWordGuide,
-  verbDictForm,
-} from "../domain/wordGuide.ts";
+import { classifyWord, conjugateAdj, conjugateVerb, hasWordGuide, verbDictForm } from "../domain/wordGuide.ts";
 import { N4_DIALOGUE_WORD_IDS } from "../domain/levels/n4/wordGuide.ts";
-import {
-  getGrammarChapters,
-  getGrammarEntry,
-  hasGrammarGuide,
-} from "../domain/grammarGuide/index.ts";
+import { getGrammarChapters, getGrammarEntry, hasGrammarGuide } from "../domain/grammarGuide/index.ts";
 
 const tabs = computed(() => {
   const s = stageRef.value;
@@ -81,6 +41,28 @@ const pageEls = new Map();
 let pageObserver = null;
 const loadMoreRef = ref(null);
 let loadMoreObserver = null;
+const searchInputRef = ref(null);
+const searchText = ref(uiState.query || "");
+const showCatalogSearch = computed(() => ["lessons", "words", "grammar"].includes(uiState.route));
+const searchPlaceholder = computed(() =>
+  uiState.route === "lessons"
+    ? "搜索课文、标题或对白…"
+    : uiState.route === "words"
+      ? "搜索词汇、假名或释义…"
+      : "搜索语法、接续或释义…",
+);
+watch(() => uiState.query, (val) => {
+  if ((val || "") !== searchText.value.trim()) searchText.value = val || "";
+});
+function onSearchInput(e) {
+  searchText.value = e.target.value;
+  uiState.query = e.target.value.trim();
+}
+function clearSearch() {
+  searchText.value = "";
+  uiState.query = "";
+  searchInputRef.value?.focus();
+}
 
 function setPageEl(idx, el) {
   if (el) {
@@ -137,7 +119,7 @@ const lessonUnits = computed(() => {
   void uiState.renderTick;
   if (uiState.route !== "lessons") return [];
   const s = stageRef.value;
-  const q = uiState.query;
+  const q = uiState.query.toLowerCase();
   let ids = inStage("l", s);
   if (q) {
     ids = ids.filter((i) => {
@@ -153,7 +135,7 @@ const lessonUnits = computed(() => {
               ...scene.lines.flatMap(([jp, zh]) => [jp, zh]),
             ])
           : []),
-      ].some((line) => plain(line).includes(q) || line.includes(q));
+      ].some((line) => plain(line).toLowerCase().includes(q) || String(line || "").toLowerCase().includes(q));
     });
   }
   const visible = new Set(ids);
@@ -306,7 +288,7 @@ const filteredWordIds = computed(() => {
   void uiState.renderTick;
   if (uiState.route !== "words") return [];
   const s = stageRef.value;
-  const q = uiState.query;
+  const q = uiState.query.toLowerCase();
   let ids = hasWordGuide(s) ? activeWordIds.value : inStage("w", s);
   if (hasWordGuide(s) && wordPosFilter.value !== "all") {
     const posTarget = wordPosFilter.value;
@@ -318,7 +300,7 @@ const filteredWordIds = computed(() => {
       return true;
     });
   }
-  return q ? ids.filter((i) => WORDS[i].join("").includes(q)) : ids;
+  return q ? ids.filter((i) => WORDS[i].join("").toLowerCase().includes(q)) : ids;
 });
 
 const wordPages = computed(() => {
@@ -394,7 +376,7 @@ const grammarChapterTabs = computed(() =>
 const filteredGrammarIds = computed(() => {
   void uiState.renderTick;
   if (uiState.route !== "grammar") return [];
-  const s = stageRef.value, q = uiState.query;
+  const s = stageRef.value, q = uiState.query.toLowerCase();
   let ids = inStage("g", s);
   if (hasGrammarGuide(s) && !q) {
     const ch = grammarChapterFilter.value !== "all" && stageGrammarChapters.value.find((c) => c.id === grammarChapterFilter.value);
@@ -402,7 +384,7 @@ const filteredGrammarIds = computed(() => {
   }
   return q ? ids.filter((i) => {
     const e = getGrammarEntry(localId("g", i), s);
-    return (GRAMMAR[i].join("") + (e ? e.meaning + e.connection.join(" ") : "")).includes(q);
+    return (GRAMMAR[i].join("") + (e ? e.meaning + e.connection.join(" ") : "")).toLowerCase().includes(q);
   }) : ids;
 });
 
@@ -465,6 +447,14 @@ const grammarChapterSections = computed(() => {
     })
     .filter(Boolean);
 });
+
+const searchHitCount = computed(() =>
+  uiState.route === "lessons"
+    ? lessonUnits.value.reduce((n, u) => n + u.lessons.length, 0)
+    : uiState.route === "words"
+      ? filteredWordIds.value.length
+      : filteredGrammarIds.value.length,
+);
 
 const hasMore = computed(() => {
   if (uiState.route === "words")
@@ -642,6 +632,24 @@ onBeforeUnmount(() => {
       >
         {{ label }}
       </a>
+    </div>
+    <div v-if="showCatalogSearch" class="catalog-search" data-no-lookup>
+      <AppIcon name="search" />
+      <input
+        ref="searchInputRef"
+        type="search"
+        :value="searchText"
+        :placeholder="searchPlaceholder"
+        :aria-label="searchPlaceholder"
+        autocomplete="off"
+        spellcheck="false"
+        @input="onSearchInput"
+        @keydown.esc.stop.prevent="clearSearch"
+      />
+      <span v-if="uiState.query" class="catalog-search-count" aria-live="polite">{{ searchHitCount }} 项</span>
+      <button v-if="searchText" type="button" aria-label="清除搜索" @click="clearSearch">
+        <AppIcon name="close" />
+      </button>
     </div>
   </div>
 

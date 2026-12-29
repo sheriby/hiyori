@@ -313,6 +313,12 @@ rt {
   cursor: pointer;
   font-weight: 600;
   color: var(--accent-text);
+  line-height: 1.45;
+  text-wrap: balance;
+}
+@media (max-width: 374px) {
+  .phonetics { padding: 11px 12px; }
+  .phonetics summary { font-size: 13px; }
 }
 .phonetics summary::-webkit-details-marker {
   display: none;

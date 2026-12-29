@@ -1,3 +1,5 @@
+@use "../mixins" as *;
+
 .route-item .route-num {
   display: grid;
   place-items: center;
@@ -152,4 +154,28 @@
   .section-tools {
     gap: 5px;
   }
+}
+
+/* Secondary control >=40px invisible touch targets (no neighbor overlap) */
+.gp-reset-btn {
+  @include touch-expand(-8px -6px);
+}
+.vb-batch-btn {
+  @include touch-expand(-5px 0);
+}
+.gp-seg button {
+  @include touch-expand(-4px 0);
+}
+.gp-next-q,
+[data-do="next"] {
+  scroll-margin-bottom: calc(104px + var(--safe-bottom));
+}
+
+/* Neutralize unselected option badges after grading so green/red shine cleanly */
+#app .gp-opt:is(.is-dimmed, :disabled:not(.correct):not(.wrong)) {
+  opacity: 0.72;
+}
+#app .gp-opt:is(.is-dimmed, :disabled:not(.correct):not(.wrong)) b {
+  background: var(--surface-muted);
+  color: var(--text-muted);
 }

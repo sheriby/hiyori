@@ -40,6 +40,7 @@ import {
   resolveMappingSpans,
 } from "../../domain/lessonGrammarMap.ts";
 import GrammarGuideBody from "./GrammarGuideBody.vue";
+import CompareTablesCard from "./CompareTablesCard.vue";
 
 const props = defineProps({
   lessonId: {
@@ -65,6 +66,7 @@ const sliderRef = ref(null);
 const sheetBodyRef = ref(null);
 const ruleIndex = ref(0);
 const notesOpen = ref(!platformMobileRef.value);
+const guideTab = ref("explain");
 
 const dlgCount = computed(() => dialogueCount(props.lessonId));
 const packSection = computed(() =>
@@ -107,10 +109,20 @@ watch([() => props.lessonId, packSection, ruleIndex, platformMobileRef], () => {
   notesOpen.value = !platformMobileRef.value;
 });
 
+watch([() => props.lessonId, packSection, ruleIndex], () => {
+  guideTab.value = "explain";
+});
+
 const packRule = computed(() => packRules.value[ruleIndex.value] || null);
 const packInfo = computed(() => packForLesson(props.lessonId));
 const stageAudioAvailable = computed(() => !isPreviewStage(packInfo.value?.stage ?? 0));
 const localLesson = computed(() => packLocalLesson(props.lessonId));
+const lessonCompareTables = computed(
+  () =>
+    packStory.value?.compareTables ||
+    packInfo.value?.lessonCompareTables?.[localLesson.value] ||
+    [],
+);
 const packPrefix = computed(() => packInfo.value?.prefix || "");
 const n5Mapping = computed(() =>
   packInfo.value?.stage === 0
@@ -302,6 +314,12 @@ function cellHtml(cell) {
           :pack-theme="packTheme"
           :hide-audio="!stageAudioAvailable"
           embedded
+          @tab-change="(tab) => (guideTab = tab)"
+        />
+        <CompareTablesCard
+          v-if="guideTab === 'explain' && lessonCompareTables.length"
+          :tables="lessonCompareTables"
+          :focus-pattern="packRuleParts.heading"
         />
       </div>
       <section v-else class="lesson-rule">
@@ -390,6 +408,12 @@ function cellHtml(cell) {
               <small v-html="esc(packRuleParts.source[1])"></small>
             </div>
           </div>
+
+          <CompareTablesCard
+            v-if="lessonCompareTables.length"
+            :tables="lessonCompareTables"
+            :focus-pattern="packRuleParts.heading"
+          />
         </div>
 
         <div class="rule-examples">

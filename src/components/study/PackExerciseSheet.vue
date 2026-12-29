@@ -676,27 +676,19 @@ function onDone() {
         >{{ readPassages[0]?.tabLabel || "继续阅读" }}<AppIcon name="arrow" /></button>
       </template>
 
-      <template v-else-if="isReading && work.step === 0">
+      <template v-else-if="isReading && !isDesktopSplit && work.step === 0">
         <button
-          v-if="!isDesktopSplit"
           type="button"
           class="btn"
           data-do="sheet-ruby"
           @click.stop="onToggleRuby"
         >{{ showRubyNow ? "隐藏假名" : "显示假名" }}</button>
-        <span v-else></span>
         <button
           type="button"
           class="btn primary"
           data-do="sheet-next"
           @click.stop="onNext"
-        >{{
-          isDesktopSplit
-            ? work.answers[0] != null
-              ? "下一题"
-              : "开始答题"
-            : "阅读理解"
-        }}<AppIcon name="arrow" /></button>
+        >阅读理解<AppIcon name="arrow" /></button>
       </template>
 
       <template v-else-if="isReading && currentReadingTask">

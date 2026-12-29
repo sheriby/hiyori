@@ -139,7 +139,12 @@
   color: var(--accent-text);
   border-radius: 50%;
 }
-.volume-mute[aria-pressed="true"]::after {
+.volume-mute::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+}
+.volume-mute[aria-pressed="true"]::before {
   content: "";
   position: absolute;
   width: 22px;
@@ -147,6 +152,7 @@
   background: currentColor;
   transform: rotate(-45deg);
   box-shadow: 0 -2px var(--accent-soft);
+  pointer-events: none;
 }
 #voice-volume {
   width: 100%;
