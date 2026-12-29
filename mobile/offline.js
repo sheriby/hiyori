@@ -1,7 +1,9 @@
 import { Capacitor, registerPlugin } from "@capacitor/core";
-import { lessonFiles } from "./lesson";
+import { dailyFiles, grammarGuideFiles, lessonFiles } from "./lesson";
 const plugin = registerPlugin("CourseAudio");
 import { audioIndex } from "./audio-index";
+const HOST_KEY = "hiyori-lan-host";
+const LEGACY_HOST_KEY = "macHost";
 const { source, available, ready, files, clear } = audioIndex(
   window.bundledAudio,
   () => Capacitor.isNativePlatform() ? plugin.list() : Promise.resolve({}),
@@ -18,12 +20,15 @@ dialog.innerHTML = `<div class="voice-title"><h2>离线课程</h2><button type="
 <p role="status"></p><div class="packages"></div>`;
 document.body.append(dialog);
 const [host, pin] = dialog.querySelectorAll("input");
-host.value = localStorage.getItem("macHost") || "";
+host.value = localStorage.getItem(HOST_KEY) || localStorage.getItem(LEGACY_HOST_KEY) || "";
 const status = dialog.querySelector("p");
 const rows = dialog.querySelector(".packages");
 dialog.querySelector("button").onclick = () => dialog.close();
 dialog.onclose = () => {
   cancel = true;
+  if (busy && Capacitor.isNativePlatform()) {
+    plugin.cancel?.().catch(() => {});
+  }
 };
 let cancel = false;
 function show() {
@@ -40,11 +45,18 @@ function show() {
     STAGES[stage] + " · " + pad(j + 1) + " " + LESSONS[id][0],
     lessonFiles(id),
   ]);
-  if (!stage)
-    groups.unshift([
-      "五十音",
-      kana.flat().map((k) => voiceSource(k.id, voices.reader)),
-    ]);
+  if (!stage) {
+    groups.unshift(
+      [
+        "五十音",
+        kana.flat().map((k) => voiceSource(k.id, voices.reader).split("?")[0]),
+      ],
+      [
+        "语法手账与每日一句",
+        [...new Set([...grammarGuideFiles(), ...dailyFiles()])],
+      ],
+    );
+  }
   for (const [title, paths] of groups) {
     const missing = paths.filter((path) => !available(path));
     const row = document.createElement("div");
@@ -64,7 +76,7 @@ function show() {
       if (busy) return;
       if (!missing.length) {
         if (!confirm("删除本课下载的音频？共用音频会保留。")) return;
-      } else if (!host.value.trim() || pin.value.length !== 8) {
+      } else if (!host.value.trim() || pin.value.trim().length !== 8) {
         status.textContent = "请输入 Mac 地址和 8 位配对码";
         return;
       }
@@ -79,7 +91,7 @@ function show() {
                 ([_, other]) =>
                   other !== paths &&
                   other.includes(path) &&
-                  other.every(available),
+                  other.some((p) => p !== path && Boolean(files[p])),
               )
             )
               continue;
@@ -87,7 +99,11 @@ function show() {
             delete files[path];
           }
         } else {
-          localStorage.setItem("macHost", host.value.trim());
+          const cleanHost = host.value.trim();
+          try {
+            localStorage.setItem(HOST_KEY, cleanHost);
+            localStorage.removeItem(LEGACY_HOST_KEY);
+          } catch {}
           let count = paths.length - missing.length;
           for (const path of missing) {
             if (cancel) break;
@@ -95,14 +111,14 @@ function show() {
             files[path] = (
               await plugin.download({
                 path,
-                host: host.value.trim(),
+                host: cleanHost,
                 pin: pin.value.trim(),
               })
             ).file;
           }
         }
       } catch (e) {
-        status.textContent = e.message;
+        if (!cancel) status.textContent = e?.message || "操作失败，请重试";
       } finally {
         busy = false;
         show();
@@ -122,7 +138,7 @@ button.onclick = async () => {
   dialog.showModal();
   dialog.querySelector("button").focus();
 };
-document.querySelector(".account").append(button);
+document.querySelector(".account")?.append(button);
 
 document.addEventListener("visibilitychange", () => {
   if (document.hidden && !busy && !dialog.open) {
@@ -133,22 +149,32 @@ document.addEventListener("visibilitychange", () => {
 let poll;
 function resetPlayer() {
   clearInterval(poll);
+  poll = undefined;
   document.querySelector(".screen-listen")?.replaceChildren("锁屏连播");
 }
 window.mobileAudio.stop = () => {
-  if (Capacitor.isNativePlatform()) plugin.stop();
+  if (Capacitor.isNativePlatform()) plugin.stop().catch(() => {});
   resetPlayer();
 };
 async function refreshPlayer() {
-  if (document.hidden) return;
-  if ((await plugin.status()).active) {
-    document.querySelector(".screen-listen")?.replaceChildren("停止锁屏连播");
-  } else resetPlayer();
+  if (document.hidden || !Capacitor.isNativePlatform()) return;
+  try {
+    if ((await plugin.status()).active) {
+      document.querySelector(".screen-listen")?.replaceChildren("停止锁屏连播");
+    } else resetPlayer();
+  } catch {
+    resetPlayer();
+  }
 }
 document.addEventListener("click", async (e) => {
-  if (!e.target.closest(".screen-listen")) return;
+  if (!(e.target instanceof Element) || !e.target.closest(".screen-listen")) return;
+  if (!Capacitor.isNativePlatform()) return;
   const session = listening;
-  if ((await plugin.status()).active) return window.mobileAudio.stop();
+  try {
+    if ((await plugin.status()).active) return window.mobileAudio.stop();
+  } catch {
+    return resetPlayer();
+  }
   if (!session || listening !== session) return;
   if (typeof isPreviewClip === "function" && listening.ids.some((id) => isPreviewClip(id))) {
     return toast("该预览课程暂未内置配音");
@@ -179,6 +205,6 @@ document.addEventListener("click", async (e) => {
     clearInterval(poll);
     poll = setInterval(refreshPlayer, 900);
   } catch (error) {
-    toast(error.message);
+    toast(error?.message || "无法开启锁屏连播");
   }
 });

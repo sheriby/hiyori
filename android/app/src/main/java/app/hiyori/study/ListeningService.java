@@ -36,29 +36,56 @@ public class ListeningService extends MediaSessionService {
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent == null || !intent.hasExtra("clips")) return super.onStartCommand(intent, flags, startId);
+        String[] clips = intent.getStringArrayExtra("clips");
+        if (clips == null || clips.length == 0 || session == null) {
+            stopSelf();
+            return START_NOT_STICKY;
+        }
         Player player = session.getPlayer();
         player.clearMediaItems();
-        String[] clips = intent.getStringArrayExtra("clips");
+        String title = intent.getStringExtra("title");
+        if (title == null || title.isEmpty()) title = "hiyori";
         for (int i = 0; i < clips.length; i++) {
-            File file = new File(getFilesDir(), "lessons-v1/" + clips[i]);
-            Uri uri = file.isFile() ? Uri.fromFile(file) : Uri.parse("asset:///public/" + clips[i]);
+            String clip = clips[i];
+            if (!CourseAudio.valid(clip)) continue;
+            File file = new File(getFilesDir(), "lessons-v1/" + clip);
+            Uri uri = file.isFile() ? Uri.fromFile(file) : Uri.parse("asset:///public/" + clip);
             MediaMetadata metadata = new MediaMetadata.Builder()
-                .setTitle(intent.getStringExtra("title"))
+                .setTitle(title)
                 .setArtist("hiyori · " + (i + 1) + " / " + clips.length).build();
             player.addMediaItem(new MediaItem.Builder().setUri(uri).setMediaMetadata(metadata).build());
         }
-        player.seekToDefaultPosition(intent.getIntExtra("index", 0));
-        player.setPlaybackSpeed(intent.getFloatExtra("speed", 1f));
-        player.setVolume(intent.getFloatExtra("volume", 1f));
+        if (player.getMediaItemCount() == 0) {
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+        int index = Math.max(0, Math.min(player.getMediaItemCount() - 1, intent.getIntExtra("index", 0)));
+        float rawSpeed = intent.getFloatExtra("speed", 1f);
+        float speed = (Float.isFinite(rawSpeed) && rawSpeed >= 0.25f && rawSpeed <= 4f) ? rawSpeed : 1f;
+        float rawVolume = intent.getFloatExtra("volume", 1f);
+        float volume = Float.isFinite(rawVolume) ? Math.max(0f, Math.min(1f, rawVolume)) : 1f;
+        player.seekToDefaultPosition(index);
+        player.setPlaybackSpeed(speed);
+        player.setVolume(volume);
         player.prepare();
         player.play();
         return START_NOT_STICKY;
     }
 
+    @Override public void onTaskRemoved(Intent rootIntent) {
+        if (session == null || !session.getPlayer().getPlayWhenReady()) {
+            stopSelf();
+        }
+        super.onTaskRemoved(rootIntent);
+    }
+
     @Override public void onDestroy() {
         active = false;
-        session.getPlayer().release();
-        session.release();
+        if (session != null) {
+            session.getPlayer().release();
+            session.release();
+            session = null;
+        }
         super.onDestroy();
     }
 }

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- LAN audio download and progress sync connect to user-entered private IPv4 addresses on port 5287.
+         Android network-security-config cannot wildcard arbitrary private IPv4 subnets, so cleartext
+         is permitted here and strictly gated to private LAN IPv4 addresses inside CourseAudio & StudyProgress. -->
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

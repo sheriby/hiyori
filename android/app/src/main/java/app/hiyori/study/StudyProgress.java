@@ -1,13 +1,20 @@
 package app.hiyori.study;
 
+import android.app.Activity;
+import android.content.ClipData;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
+import android.net.Uri;
+import androidx.core.content.FileProvider;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -15,16 +22,36 @@ import java.net.HttpURLConnection;
 import java.net.InetAddress;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.Iterator;
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.regex.Pattern;
+import org.json.JSONObject;
 
 @CapacitorPlugin(name = "StudyProgress")
 public class StudyProgress extends Plugin {
     private static final int MAX_SYNC_BYTES = 4 * 1024 * 1024;
+    private static final Pattern KEY_PATTERN = Pattern.compile("^hiyori-[a-z0-9-]{1,48}$");
+    private static final Pattern EXPORT_NAME = Pattern.compile("^[A-Za-z0-9._-]{1,80}\\.json$");
+    // Core progress slots retained for schema guards and legacy migration.
     private static final String[] KEYS = {
         "hiyori-progress-2", "hiyori-progress-2-previous",
         "hiyori-progress-2-manual", "hiyori-progress-2-damaged",
         "hiyori-progress-3", "hiyori-progress-3-previous",
-        "hiyori-progress-3-manual", "hiyori-progress-3-damaged"
+        "hiyori-progress-3-manual", "hiyori-progress-3-damaged",
+        "hiyori-study-time", "hiyori-review-goal", "hiyori-review-done",
+        "hiyori-vocab-batch", "hiyori-theme", "hiyori-level",
+        "hiyori-voices", "hiyori-auto", "hiyori-reading",
+        "hiyori-keyboard", "hiyori-desk", "hiyori-lan-host",
+        "hiyori-daily-time", "hiyori-system-keyboard"
     };
+
+    private final ExecutorService syncWorker = Executors.newSingleThreadExecutor();
+
+    static boolean isValidKey(String key) {
+        return key != null && KEY_PATTERN.matcher(key).matches();
+    }
 
     private SharedPreferences storage() {
         return getContext().getSharedPreferences("study-progress", Context.MODE_PRIVATE);
@@ -33,9 +60,15 @@ public class StudyProgress extends Plugin {
     @PluginMethod public void load(PluginCall call) {
         JSObject result = new JSObject();
         SharedPreferences prefs = storage();
-        for (String key : KEYS) {
-            String value = prefs.getString(key, null);
-            if (value != null) result.put(key, value);
+        Map<String, ?> all = prefs.getAll();
+        if (all != null) {
+            for (Map.Entry<String, ?> entry : all.entrySet()) {
+                String key = entry.getKey();
+                Object val = entry.getValue();
+                if (isValidKey(key) && val instanceof String) {
+                    result.put(key, (String) val);
+                }
+            }
         }
         call.resolve(result);
     }
@@ -43,20 +76,109 @@ public class StudyProgress extends Plugin {
     // Capacitor invokes plugins on its worker thread. Resolve after the disk write.
     @PluginMethod public void write(PluginCall call) {
         SharedPreferences.Editor edit = storage().edit();
-        for (String key : KEYS) {
-            String value = call.getString(key);
-            if (value != null) edit.putString(key, value);
+        JSObject data = call.getData();
+        Iterator<String> keys = data.keys();
+        while (keys.hasNext()) {
+            String key = keys.next();
+            if (!isValidKey(key)) continue;
+            if (data.isNull(key)) {
+                edit.remove(key);
+            } else {
+                String value = call.getString(key);
+                if (value != null) edit.putString(key, value);
+            }
         }
         if (edit.commit()) call.resolve();
         else call.reject("无法写入学习进度");
+    }
+
+    @PluginMethod public void exportFile(PluginCall call) {
+        String rawName = call.getString("filename", "hiyori-progress.json").trim();
+        String filename = EXPORT_NAME.matcher(rawName).matches() ? rawName : "hiyori-progress.json";
+        String content = call.getString("content", "");
+        if (content.isEmpty()) {
+            call.reject("没有可导出的学习进度");
+            return;
+        }
+        byte[] bytes = content.getBytes(StandardCharsets.UTF_8);
+        if (bytes.length > MAX_SYNC_BYTES) {
+            call.reject("导出文件超出大小限制");
+            return;
+        }
+        Context ctx = getContext();
+        Activity activity = getActivity();
+        if (ctx == null || activity == null) {
+            call.reject("应用未就绪，请重试");
+            return;
+        }
+        File exportDir = new File(ctx.getCacheDir(), "exports");
+        if (!exportDir.isDirectory() && !exportDir.mkdirs()) {
+            call.reject("无法创建导出目录");
+            return;
+        }
+        File[] stale = exportDir.listFiles();
+        if (stale != null) {
+            for (File old : stale) {
+                if (old.isFile()) old.delete();
+            }
+        }
+        File outFile = new File(exportDir, filename);
+        try (FileOutputStream out = new FileOutputStream(outFile)) {
+            out.write(bytes);
+            out.flush();
+        } catch (IOException ex) {
+            call.reject("写入导出文件失败");
+            return;
+        }
+        final Uri uri;
+        try {
+            uri = FileProvider.getUriForFile(ctx, ctx.getPackageName() + ".fileprovider", outFile);
+        } catch (IllegalArgumentException ex) {
+            call.reject("无法生成分享文件地址");
+            return;
+        }
+        Intent share = new Intent(Intent.ACTION_SEND);
+        share.setType("application/json");
+        share.putExtra(Intent.EXTRA_STREAM, uri);
+        share.putExtra(Intent.EXTRA_SUBJECT, filename);
+        share.setClipData(ClipData.newRawUri(filename, uri));
+        share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        Intent chooser = Intent.createChooser(share, "导出学习进度");
+        activity.runOnUiThread(() -> {
+            try {
+                activity.startActivity(chooser);
+                call.resolve(new JSObject().put("saved", true).put("filename", filename));
+            } catch (Exception ex) {
+                call.reject("未能打开系统分享面板");
+            }
+        });
+    }
+
+    private static String readStream(InputStream in, int maxBytes) throws IOException {
+        if (in == null) return "";
+        ByteArrayOutputStream buf = new ByteArrayOutputStream();
+        byte[] chunk = new byte[16384];
+        int len;
+        while ((len = in.read(chunk)) != -1) {
+            if (buf.size() + len > maxBytes) throw new IOException("too-large");
+            buf.write(chunk, 0, len);
+        }
+        return buf.toString(StandardCharsets.UTF_8.name());
     }
 
     @PluginMethod public void sync(PluginCall call) {
         String host = call.getString("host", "").trim();
         String pin = call.getString("pin", "").trim();
         String body = call.getString("body", "");
-        if (!host.matches("[0-9]{1,3}(\\.[0-9]{1,3}){3}") || !pin.matches("[0-9]{8}") || body.isEmpty()) {
+        if (!pin.matches("[0-9]{8}") || body.isEmpty()) {
             call.reject("请检查局域网地址和 8 位配对码");
+            return;
+        }
+        final InetAddress addr;
+        try {
+            addr = CourseAudio.parseLanAddress(host);
+        } catch (IOException ex) {
+            call.reject("请输入有效的局域网 IPv4 地址");
             return;
         }
         byte[] payload = body.getBytes(StandardCharsets.UTF_8);
@@ -64,11 +186,13 @@ public class StudyProgress extends Plugin {
             call.reject("同步数据超出大小限制");
             return;
         }
-        new Thread(() -> {
+        if (syncWorker.isShutdown()) {
+            call.reject("同步服务不可用，请重试");
+            return;
+        }
+        syncWorker.execute(() -> {
             HttpURLConnection conn = null;
             try {
-                InetAddress addr = InetAddress.getByName(host);
-                if (!addr.isSiteLocalAddress()) throw new IOException("non-local");
                 URL url = new URL("http", addr.getHostAddress(), 5287, "/" + pin + "/api/sync");
                 conn = (HttpURLConnection) url.openConnection();
                 conn.setInstanceFollowRedirects(false);
@@ -87,24 +211,31 @@ public class StudyProgress extends Plugin {
                     return;
                 }
                 if (code != 200) {
-                    call.reject("同步失败（HTTP " + code + "）");
+                    String serverMsg = "";
+                    try (InputStream errIn = conn.getErrorStream()) {
+                        String raw = readStream(errIn, 65536);
+                        if (!raw.isEmpty()) {
+                            serverMsg = new JSONObject(raw).optString("error", "");
+                        }
+                    } catch (Exception ignored) {}
+                    call.reject(!serverMsg.isEmpty() ? serverMsg : "同步失败（HTTP " + code + "）");
                     return;
                 }
-                ByteArrayOutputStream buf = new ByteArrayOutputStream();
+                String reply;
                 try (InputStream in = conn.getInputStream()) {
-                    byte[] chunk = new byte[16384];
-                    int len;
-                    while ((len = in.read(chunk)) != -1) {
-                        if (buf.size() + len > MAX_SYNC_BYTES) throw new IOException("too-large");
-                        buf.write(chunk, 0, len);
-                    }
+                    reply = readStream(in, MAX_SYNC_BYTES);
                 }
-                call.resolve(new JSObject().put("body", buf.toString(StandardCharsets.UTF_8.name())));
+                call.resolve(new JSObject().put("body", reply));
             } catch (IOException ex) {
                 call.reject("连接失败，请确认与电脑在同一 Wi-Fi 且已开启局域网同步");
             } finally {
                 if (conn != null) conn.disconnect();
             }
-        }).start();
+        });
+    }
+
+    @Override protected void handleOnDestroy() {
+        syncWorker.shutdownNow();
+        super.handleOnDestroy();
     }
 }

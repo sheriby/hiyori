@@ -1,5 +1,6 @@
 package app.hiyori.study;
 
+import android.app.Activity;
 import android.content.Context;
 import android.media.AudioAttributes;
 import android.os.Build;
@@ -7,7 +8,10 @@ import android.os.VibrationAttributes;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
+import android.provider.Settings;
 import android.view.HapticFeedbackConstants;
+import android.view.View;
+import com.getcapacitor.Bridge;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
@@ -25,17 +29,59 @@ public class StudyFeedback extends Plugin {
         return (Vibrator) ctx.getSystemService(Context.VIBRATOR_SERVICE);
     }
 
-    @PluginMethod public void setStatusBarBackground(PluginCall call) {
-        MainActivity activity = (MainActivity) getActivity();
+    @SuppressWarnings("deprecation")
+    private boolean isSystemHapticsEnabled() {
+        Context ctx = getContext();
+        if (ctx == null) return false;
+        try {
+            return Settings.System.getInt(
+                ctx.getContentResolver(), Settings.System.HAPTIC_FEEDBACK_ENABLED, 1) != 0;
+        } catch (Exception ignored) {
+            return true;
+        }
+    }
+
+    private void performViewHaptic(int effect, int flags, PluginCall call) {
+        Activity activity = getActivity();
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) {
+            call.resolve();
+            return;
+        }
         activity.runOnUiThread(() -> {
-            activity.setStatusBarBackground(
-                0xff000000 | call.getInt("rgb", 0), call.getBoolean("dark", false));
+            Bridge bridge = getBridge();
+            View webView = bridge != null ? bridge.getWebView() : null;
+            if (webView != null) {
+                if (flags != 0) webView.performHapticFeedback(effect, flags);
+                else webView.performHapticFeedback(effect);
+            }
             call.resolve();
         });
     }
 
+    @PluginMethod public void setStatusBarBackground(PluginCall call) {
+        Activity raw = getActivity();
+        if (!(raw instanceof MainActivity) || raw.isFinishing() || raw.isDestroyed()) {
+            call.resolve();
+            return;
+        }
+        MainActivity activity = (MainActivity) raw;
+        int color = 0xff000000 | call.getInt("rgb", 0);
+        boolean dark = call.getBoolean("dark", false);
+        activity.runOnUiThread(() -> {
+            if (!activity.isFinishing() && !activity.isDestroyed()) {
+                activity.setStatusBarBackground(color, dark);
+            }
+            call.resolve();
+        });
+    }
+
+    @SuppressWarnings("deprecation")
     @PluginMethod public void pulse(PluginCall call) {
         String kind = call.getString("kind", "tick");
+        if (!isSystemHapticsEnabled()) {
+            call.resolve();
+            return;
+        }
         if ("key-light".equals(kind) || "key-medium".equals(kind) || "key-strong".equals(kind)) {
             long ms = "key-light".equals(kind) ? 9L : "key-strong".equals(kind) ? 22L : 14L;
             int amp = "key-light".equals(kind) ? 95 : "key-strong".equals(kind) ? 245 : 175;
@@ -69,24 +115,29 @@ public class StudyFeedback extends Plugin {
             } catch (Exception ignored) {
                 // Fall back to view haptic feedback below.
             }
-            getActivity().runOnUiThread(() -> {
-                getBridge().getWebView().performHapticFeedback(
-                    HapticFeedbackConstants.KEYBOARD_TAP,
-                    HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING
-                );
-                call.resolve();
-            });
+            performViewHaptic(HapticFeedbackConstants.KEYBOARD_TAP, 0, call);
             return;
         }
-        getActivity().runOnUiThread(() -> {
-            int effect = HapticFeedbackConstants.CLOCK_TICK;
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                if ("correct".equals(kind)) effect = HapticFeedbackConstants.CONFIRM;
-                if ("wrong".equals(kind)) effect = HapticFeedbackConstants.REJECT;
-            }
-            // View feedback honours Android's system touch-feedback setting.
-            getBridge().getWebView().performHapticFeedback(effect);
-            call.resolve();
-        });
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R && "wrong".equals(kind)) {
+            try {
+                Vibrator v = getVibrator();
+                if (v != null && v.hasVibrator()) {
+                    long[] pattern = new long[]{0L, 16L, 34L, 16L};
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        v.vibrate(VibrationEffect.createWaveform(pattern, -1));
+                    } else {
+                        v.vibrate(pattern, -1);
+                    }
+                    call.resolve();
+                    return;
+                }
+            } catch (Exception ignored) {}
+        }
+        int effect = HapticFeedbackConstants.CLOCK_TICK;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            if ("correct".equals(kind)) effect = HapticFeedbackConstants.CONFIRM;
+            if ("wrong".equals(kind)) effect = HapticFeedbackConstants.REJECT;
+        }
+        performViewHaptic(effect, 0, call);
     }
 }

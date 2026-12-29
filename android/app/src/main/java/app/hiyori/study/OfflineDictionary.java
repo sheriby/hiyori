@@ -2,7 +2,7 @@ package app.hiyori.study;
 
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
-import android.database.sqlite.SQLiteDatabaseCorruptException;
+import android.database.sqlite.SQLiteException;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -12,6 +12,7 @@ import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.zip.GZIPInputStream;
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -25,23 +26,34 @@ public class OfflineDictionary extends Plugin {
     private JSONObject manifest;
 
     @PluginMethod public void read(PluginCall call) {
-        worker.execute(() -> {
-            try {
-                JSONArray requests = call.getArray("requests");
-                if (requests == null || requests.length() > 128) throw new JSONException("Invalid batch");
-                JSObject result = new JSObject();
+        if (worker.isShutdown()) {
+            call.reject("词库已关闭");
+            return;
+        }
+        try {
+            worker.execute(() -> {
                 try {
-                    result.put("rows", query(requests));
-                } catch (SQLiteDatabaseCorruptException corrupt) {
-                    close();
-                    install();
-                    result.put("rows", query(requests));
+                    JSONArray requests = call.getArray("requests");
+                    if (requests == null || requests.length() > 128) throw new JSONException("Invalid batch");
+                    JSObject result = new JSObject();
+                    try {
+                        result.put("rows", query(requests));
+                    } catch (SQLiteException broken) {
+                        close();
+                        try {
+                            if (manifest != null) file().delete();
+                        } catch (Exception ignored) {}
+                        install();
+                        result.put("rows", query(requests));
+                    }
+                    call.resolve(result);
+                } catch (Exception error) {
+                    call.reject("词库读取失败", error);
                 }
-                call.resolve(result);
-            } catch (Exception error) {
-                call.reject("词库读取失败", error);
-            }
-        });
+            });
+        } catch (RejectedExecutionException rejected) {
+            call.reject("词库已关闭", rejected);
+        }
     }
 
     private File file() throws JSONException {
@@ -54,9 +66,26 @@ public class OfflineDictionary extends Plugin {
             SQLiteDatabase.OPEN_READONLY | SQLiteDatabase.NO_LOCALIZED_COLLATORS);
     }
 
+    private void loadManifest() throws IOException, JSONException {
+        if (manifest != null) return;
+        ByteArrayOutputStream buf = new ByteArrayOutputStream();
+        try (InputStream in = getContext().getAssets().open("public/lookup.json")) {
+            byte[] chunk = new byte[4096];
+            int n;
+            while ((n = in.read(chunk)) != -1) buf.write(chunk, 0, n);
+        }
+        String text = buf.toString(StandardCharsets.UTF_8.name());
+        if (text.startsWith("\uFEFF")) text = text.substring(1);
+        manifest = new JSONObject(text);
+    }
+
     private void install() throws IOException, JSONException {
+        loadManifest();
         File target = file();
         File dir = target.getParentFile();
+        if (dir != null && !dir.isDirectory() && !dir.mkdirs()) {
+            throw new IOException("Cannot create dictionary directory");
+        }
         File temp = new File(dir, "dictionary.tmp");
         try {
             try (InputStream in = new GZIPInputStream(
@@ -68,25 +97,27 @@ public class OfflineDictionary extends Plugin {
             }
             if (temp.length() != manifest.getLong("size")) throw new IOException("Incomplete dictionary");
             try (SQLiteDatabase check = open(temp)) {
-                check.compileStatement("SELECT id FROM words LIMIT 1").close();
+                for (String tbl : new String[]{"words", "terms", "notes", "contrast", "kanji"}) {
+                    check.compileStatement("SELECT 1 FROM " + tbl + " LIMIT 1").close();
+                }
+            }
+            if (target.exists() && !target.delete()) {
+                throw new IOException("Cannot replace corrupted dictionary");
             }
             if (!temp.renameTo(target)) throw new IOException("Cannot install dictionary");
         } finally {
             temp.delete();
         }
-        File[] old = dir.listFiles((folder, name) -> name.matches("dictionary-[a-f0-9]{64}\\.sqlite"));
+        File[] old = dir != null
+            ? dir.listFiles((folder, name) -> name.matches("dictionary-[a-f0-9]{64}\\.sqlite"))
+            : null;
         if (old != null) for (File item : old) if (!item.equals(target)) item.delete();
     }
 
     private void connect() throws IOException, JSONException {
-        if (manifest == null) {
-            try (BufferedReader reader = new BufferedReader(new InputStreamReader(
-                    getContext().getAssets().open("public/lookup.json"), StandardCharsets.UTF_8))) {
-                manifest = new JSONObject(reader.readLine());
-            }
-        }
+        loadManifest();
         File target = file();
-        if (target.length() != manifest.getLong("size")) install();
+        if (!target.isFile() || target.length() != manifest.getLong("size")) install();
         db = open(target);
     }
 
@@ -98,7 +129,9 @@ public class OfflineDictionary extends Plugin {
             JSONArray request = requests.getJSONArray(i);
             String sql = statements.getString(request.getString(0));
             String[] args = new String[request.length() - 1];
-            for (int j = 0; j < args.length; j++) args[j] = request.getString(j + 1);
+            for (int j = 0; j < args.length; j++) {
+                args[j] = request.isNull(j + 1) ? "" : request.getString(j + 1);
+            }
             JSONArray rows = new JSONArray();
             try (Cursor cursor = db.rawQuery(sql, args)) {
                 String[] names = cursor.getColumnNames();
@@ -127,11 +160,15 @@ public class OfflineDictionary extends Plugin {
 
     @Override protected void handleOnStop() {
         // Serialize with pending reads. The next lookup reopens the same file.
-        worker.execute(this::close);
+        if (!worker.isShutdown()) {
+            try { worker.execute(this::close); } catch (RejectedExecutionException ignored) {}
+        }
     }
 
     @Override protected void handleOnDestroy() {
-        worker.execute(this::close);
-        worker.shutdown();
+        if (!worker.isShutdown()) {
+            try { worker.execute(this::close); } catch (RejectedExecutionException ignored) {}
+            worker.shutdown();
+        }
     }
 }

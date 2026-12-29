@@ -33,6 +33,11 @@ fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(path.join(out, "assets"), { recursive: true });
 
 // 2. Copy Vite-built Vue 3 app chunks & allow-listed runtime assets
+const skipDataFiles = new Set([
+  path.join("data", "advanced.js"),
+  path.join("data", "n4.js"),
+  path.join("data", "lessons.js"),
+]);
 fs.cpSync(path.join(viteOut, "app"), path.join(out, "app"), { recursive: true });
 for (const file of [
   "data",
@@ -46,20 +51,14 @@ for (const file of [
   "assets/avatar-guest-f.jpg",
   "assets/mark-cat.svg",
   "assets/hiyori.svg",
-  "assets/checklist.svg",
   "assets/saved-book.svg",
   ...coverSheets,
-  "assets/illustrations.md",
-  "assets/n5-v3-art.md",
 ]) {
   const src = path.join(root, file);
   if (!fs.existsSync(src)) continue;
   fs.cpSync(src, path.join(out, file), {
     recursive: true,
-    filter: (name) =>
-      !["data/advanced.js", "data/n4.js", "data/lessons.js"].some((skip) =>
-        name.endsWith(skip),
-      ),
+    filter: (name) => !skipDataFiles.has(path.relative(root, name)),
   });
 }
 
@@ -161,7 +160,7 @@ async function finalize() {
       `
 @media (max-width: 432px) {
   #app .dashboard .hero {
-    background-image: linear-gradient(20deg, #071930ed, #10254666 40%, transparent 66%), url("../assets/coast-phone.jpg");
+    background-image: linear-gradient(20deg, var(--cover-hero-end), var(--cover-hero-mid) 40%, transparent 66%), url("../assets/coast-phone.jpg");
   }
 }
 #app .album.n5-cover { background-size: cover; }

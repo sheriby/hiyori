@@ -1,9 +1,17 @@
 import { icon } from "../src/utils/icons.js";
 import { triggerKeyFeedback } from "../src/utils/keyboardFeedback.ts";
 
+const PREF_KEY = "hiyori-system-keyboard";
+const LEGACY_PREF_KEY = "hiyori.systemKeyboard";
+const controllers = new WeakMap();
+
 // Set inputMode before focus so Android doesn't open the IME over the pad.
 export function setupRomajiPad(input) {
-  const preference = "hiyori.systemKeyboard";
+  controllers.get(input)?.abort();
+  const controller = new AbortController();
+  const { signal } = controller;
+  controllers.set(input, controller);
+
   const anchor = input.closest(".dictate form") || input;
   const isDictate = Boolean(input.closest(".dictate"));
   const toggle = document.createElement("button");
@@ -29,10 +37,62 @@ export function setupRomajiPad(input) {
     pad.hidden = system;
   }
 
+  function applyKey(label) {
+    if (label === "收起") {
+      input.blur();
+      pad.hidden = true;
+      return;
+    }
+    const letter = label === "空格" ? " " : label;
+    const erase = letter === "⌫";
+    const end = input.selectionEnd ?? input.value.length;
+    let start = input.selectionStart ?? end;
+    if (erase && start === end) {
+      if (!start) {
+        input.dispatchEvent(
+          new KeyboardEvent("keydown", {
+            key: "Backspace",
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+        input.focus({ preventScroll: true });
+        return;
+      }
+      const prev = Array.from(input.value.slice(0, start)).pop();
+      start -= prev ? prev.length : 1;
+    }
+    input.setRangeText(erase ? "" : letter, start, end, "end");
+    input.dispatchEvent(
+      new InputEvent("input", {
+        bubbles: true,
+        inputType: erase ? "deleteContentBackward" : "insertText",
+        data: erase ? null : letter,
+      }),
+    );
+    input.focus({ preventScroll: true });
+  }
+
+  let repeatDelay;
+  let repeatTimer;
+  let repeatedBackspace = false;
+
+  function stopRepeat() {
+    clearTimeout(repeatDelay);
+    clearInterval(repeatTimer);
+    repeatDelay = undefined;
+    repeatTimer = undefined;
+  }
+
+  signal.addEventListener("abort", stopRepeat);
+
   toggle.onclick = () => {
     input.blur();
     select(!pad.hidden);
-    localStorage.setItem(preference, String(pad.hidden));
+    try {
+      localStorage.setItem(PREF_KEY, String(pad.hidden));
+      localStorage.removeItem(LEGACY_PREF_KEY);
+    } catch {}
     input.focus({ preventScroll: true });
   };
 
@@ -52,13 +112,23 @@ export function setupRomajiPad(input) {
     pad.append(row);
   }
 
-  select(localStorage.getItem(preference) === "true");
-  input.addEventListener("focus", () => {
-    if (input.inputMode === "none") pad.hidden = false;
-  });
+  const savedSystem =
+    localStorage.getItem(PREF_KEY) ?? localStorage.getItem(LEGACY_PREF_KEY);
+  select(savedSystem === "true");
+
+  input.addEventListener(
+    "focus",
+    () => {
+      if (input.inputMode === "none" && pad.isConnected) pad.hidden = false;
+    },
+    { signal },
+  );
+
   pad.onpointerdown = (event) => {
     event.preventDefault();
-    const key = event.target.closest("button");
+    stopRepeat();
+    repeatedBackspace = false;
+    const key = event.target instanceof Element ? event.target.closest("button") : null;
     if (!key) return;
     const label = key.value;
     const kind =
@@ -68,34 +138,32 @@ export function setupRomajiPad(input) {
           ? "mod"
           : "key";
     triggerKeyFeedback(kind);
+    if (label === "⌫") {
+      repeatDelay = setTimeout(() => {
+        repeatedBackspace = true;
+        applyKey("⌫");
+        triggerKeyFeedback("delete");
+        repeatTimer = setInterval(() => {
+          if (!pad.isConnected || pad.hidden) return stopRepeat();
+          applyKey("⌫");
+          triggerKeyFeedback("delete");
+        }, 65);
+      }, 380);
+    }
   };
+
+  pad.onpointerup = stopRepeat;
+  pad.onpointercancel = stopRepeat;
+  pad.onpointerleave = stopRepeat;
+
   pad.onclick = (event) => {
-    const key = event.target.closest("button");
+    stopRepeat();
+    const key = event.target instanceof Element ? event.target.closest("button") : null;
     if (!key || key === toggle) return;
-    const label = key.value;
-    if (label === "收起") {
-      input.blur();
-      pad.hidden = true;
+    if (key.value === "⌫" && repeatedBackspace) {
+      repeatedBackspace = false;
       return;
     }
-    const letter = label === "空格" ? " " : label;
-    const erase = letter === "⌫";
-    const end = input.selectionEnd;
-    let start = input.selectionStart;
-    if (erase && start === end) {
-      if (!start) {
-        input.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true, cancelable: true }));
-        input.focus({ preventScroll: true });
-        return;
-      }
-      start -= Array.from(input.value.slice(0, start)).pop().length;
-    }
-    input.setRangeText(erase ? "" : letter, start, end, "end");
-    input.dispatchEvent(new InputEvent("input", {
-      bubbles: true,
-      inputType: erase ? "deleteContentBackward" : "insertText",
-      data: erase ? null : letter,
-    }));
-    input.focus({ preventScroll: true });
+    applyKey(key.value);
   };
 }

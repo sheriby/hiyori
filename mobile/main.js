@@ -5,15 +5,86 @@ import { runAsync } from "../scripts/lookup.cjs";
 import { nativeProgress } from "./progress";
 import { setupRomajiPad } from "./romaji-pad";
 
+const AUX_KEY_RE = /^hiyori-[a-z0-9-]{1,48}$/;
+const PROGRESS_SLOT_RE = /^hiyori-progress-/;
+const AUX_KNOWN_KEYS = [
+  "hiyori-study-time",
+  "hiyori-review-goal",
+  "hiyori-review-done",
+  "hiyori-vocab-batch",
+  "hiyori-theme",
+  "hiyori-level",
+  "hiyori-voices",
+  "hiyori-auto",
+  "hiyori-reading",
+  "hiyori-keyboard",
+  "hiyori-desk",
+  "hiyori-lan-host",
+  "hiyori-daily-time",
+  "hiyori-system-keyboard",
+];
+
 let backBound = false;
+let dialogStackBound = false;
+const dialogStack = [];
+
+function trackDialogStack() {
+  if (dialogStackBound || typeof MutationObserver === "undefined") return;
+  dialogStackBound = true;
+  const syncDialog = (el) => {
+    if (!(el instanceof HTMLDialogElement)) return;
+    const idx = dialogStack.indexOf(el);
+    if (el.open && el.isConnected) {
+      if (idx >= 0) dialogStack.splice(idx, 1);
+      dialogStack.push(el);
+    } else if (idx >= 0) {
+      dialogStack.splice(idx, 1);
+    }
+  };
+  for (const d of document.querySelectorAll("dialog[open]")) syncDialog(d);
+  const observer = new MutationObserver((records) => {
+    for (const r of records) {
+      if (r.type === "attributes" && r.target instanceof HTMLDialogElement) {
+        syncDialog(r.target);
+      } else if (r.type === "childList") {
+        for (const node of r.addedNodes) {
+          if (node instanceof HTMLDialogElement) syncDialog(node);
+          else if (node instanceof Element) {
+            node.querySelectorAll("dialog[open]").forEach(syncDialog);
+          }
+        }
+        for (const node of r.removedNodes) {
+          if (node instanceof HTMLDialogElement) syncDialog(node);
+          else if (node instanceof Element) {
+            node.querySelectorAll("dialog").forEach(syncDialog);
+          }
+        }
+      }
+    }
+  });
+  observer.observe(document.documentElement, {
+    subtree: true,
+    childList: true,
+    attributes: true,
+    attributeFilter: ["open"],
+  });
+}
+
+function topOpenDialog() {
+  for (let i = dialogStack.length - 1; i >= 0; i--) {
+    const el = dialogStack[i];
+    if (el.isConnected && el.open) return el;
+    dialogStack.splice(i, 1);
+  }
+  return [...document.querySelectorAll("dialog[open]")].at(-1) || null;
+}
 
 function bindBackButton() {
   if (backBound) return;
   backBound = true;
+  trackDialogStack();
   App.addListener("backButton", ({ canGoBack }) => {
-    const modal =
-      document.querySelector("dialog[open]:last-of-type") ||
-      [...document.querySelectorAll("dialog[open]")].at(-1);
+    const modal = topOpenDialog();
     const results = (modal || document).querySelector(
       '.lex[data-view="detail"] [data-lex="results"]',
     );
@@ -68,6 +139,82 @@ function setupOfflineLookup() {
     Capacitor.getPlatform() === "android" ? nativeLookup : browserLookup;
 }
 
+function isAuxKey(key) {
+  return AUX_KEY_RE.test(key) && !PROGRESS_SLOT_RE.test(key);
+}
+
+function setupNativePreferencesMirror(progressPlugin, initialSnapshot) {
+  const mirrored = Object.create(null);
+  // Restore any persisted hiyori-* auxiliary preferences missing from WebView localStorage.
+  for (const [key, val] of Object.entries(initialSnapshot || {})) {
+    if (!isAuxKey(key) || typeof val !== "string") continue;
+    mirrored[key] = val;
+    try {
+      if (localStorage.getItem(key) === null) localStorage.setItem(key, val);
+    } catch {}
+  }
+
+  function flushAuxKeys() {
+    const patch = {};
+    let dirty = false;
+    const seen = new Set(Object.keys(mirrored));
+    for (const key of AUX_KNOWN_KEYS) seen.add(key);
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && isAuxKey(k)) seen.add(k);
+      }
+    } catch {}
+    for (const key of seen) {
+      if (!isAuxKey(key)) continue;
+      let val = null;
+      try {
+        val = localStorage.getItem(key);
+      } catch {}
+      const prev = Object.prototype.hasOwnProperty.call(mirrored, key)
+        ? mirrored[key]
+        : null;
+      if (val !== prev) {
+        patch[key] = val;
+        if (val === null) delete mirrored[key];
+        else mirrored[key] = val;
+        dirty = true;
+      }
+    }
+    if (dirty) progressPlugin.write(patch).catch(() => {});
+  }
+
+  // Persist theme lock immediately so MainActivity.onCreate() reads it on next cold start.
+  window.addEventListener("hiyori-theme", () => {
+    let val = null;
+    try {
+      val = localStorage.getItem("hiyori-theme");
+    } catch {}
+    const prev = Object.prototype.hasOwnProperty.call(mirrored, "hiyori-theme")
+      ? mirrored["hiyori-theme"]
+      : null;
+    if (val !== prev) {
+      if (val === null) delete mirrored["hiyori-theme"];
+      else mirrored["hiyori-theme"] = val;
+      progressPlugin.write({ "hiyori-theme": val }).catch(() => {});
+    }
+  });
+
+  const flushAll = () => {
+    flushAuxKeys();
+    try {
+      window.studyStorage?.flush?.().catch?.(() => {});
+      window.progress?.flush?.().catch?.(() => {});
+    } catch {}
+  };
+
+  App.addListener("pause", flushAll);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) flushAll();
+  });
+  window.addEventListener("pagehide", flushAll);
+}
+
 export async function initMobilePreMount() {
   bindBackButton();
   setupOfflineLookup();
@@ -83,10 +230,19 @@ export async function initMobilePreMount() {
         const res = await progressPlugin.sync({ host, pin, body });
         return res.body;
       },
+      async exportFile(filename, content) {
+        const res = await progressPlugin.exportFile({ filename, content });
+        return { saved: Boolean(res?.saved ?? true) };
+      },
     };
     try {
+      const initialSnapshot = await progressPlugin.load();
+      setupNativePreferencesMirror(progressPlugin, initialSnapshot);
       window.studyStorage = await nativeProgress(
-        progressPlugin,
+        {
+          load: async () => initialSnapshot,
+          write: (changes) => progressPlugin.write(changes),
+        },
         localStorage,
       );
     } catch {
