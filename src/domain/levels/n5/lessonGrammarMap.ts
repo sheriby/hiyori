@@ -22,7 +22,7 @@ export const N5_LESSON_GRAMMAR_DATA: Record<string, LessonGrammarMapping> = {
   // L03
   "2-0-0": { g: 76, line: 0, highlight: "どこ" },
   "2-1-0": { g: null, dialoguePatterns: ["こちら", "そちら", "あちら", "どちら"] },
-  "2-2-0": { g: null, line: 4, highlight: "インドの紅茶", dialoguePatterns: ["どこの", "日本のお菓子", "フランスのケーキ", "インドの紅茶"] },
+  "2-2-0": { g: null, line: 4, highlight: "インドの紅茶", dialoguePatterns: ["日本のお菓子", "フランスのケーキ", "インドの紅茶"] },
   "2-3-0": { g: 41, line: 4, highlight: "をください" },
   // L04
   "3-0-0": { g: 17, line: 2, highlight: "から" },
@@ -33,13 +33,13 @@ export const N5_LESSON_GRAMMAR_DATA: Record<string, LessonGrammarMapping> = {
   "4-0-0": { g: 8, line: 1, highlight: "へ", context: "どこへ" },
   "4-1-0": { g: 10, line: 0, highlight: "で", context: "自転車で" },
   "4-2-0": { g: 12, line: 2, highlight: "と", context: "家族と" },
-  "4-3-0": { g: null, dialoguePatterns: ["行きました", "来ました", "帰りました", "行きませんでした", "四月何日", "二十七日", "四月十九日"] },
+  "4-3-0": { g: null, dialoguePatterns: ["行きました", "行きませんでした", "四月何日", "二十七日", "四月十九日"] },
   // L06
   "5-0-0": { g: 2, line: 1, highlight: "を", context: "まんがを" },
   "5-1-0": { g: 64, line: 1, highlight: "にします" },
   "5-1-1": { g: 72, line: 5, highlights: [{ highlight: "何も" }, { highlight: "ませんでした" }] },
   "5-2-0": { g: 38, line: 0, highlight: "ませんか" },
-  "5-3-0": { g: null, dialoguePatterns: ["いつも", "時々", "会います", "会いました", "会いませんか", "会いましょう"] },
+  "5-3-0": { g: null, dialoguePatterns: ["いつも", "時々", "会いませんか", "会いましょう"] },
   // L07
   "6-0-0": { g: 10, line: 0, highlight: "で", context: "はさみで" },
   "6-1-0": { g: 6, line: 1, highlight: "に", context: "美織さんに" },
@@ -50,7 +50,7 @@ export const N5_LESSON_GRAMMAR_DATA: Record<string, LessonGrammarMapping> = {
   "7-1-0": { g: 67, line: 0, highlights: [{ highlight: "あまり" }, { highlight: "くない" }] },
   "7-2-0": { g: 78, line: 0, highlight: "な", context: "静かな" },
   "7-2-1": { g: null, dialoguePatterns: ["静かな", "きれいです", "にぎやかです"] },
-  "7-3-0": { g: null, dialoguePatterns: ["どうですか", "どんな"] },
+  "7-3-0": { g: null, dialoguePatterns: ["どうですか"] },
   // L09
   "8-0-0": { g: 57, line: 4, highlight: "が好き" },
   "8-1-0": { g: 58, line: 0, highlight: "が上手" },
@@ -59,13 +59,13 @@ export const N5_LESSON_GRAMMAR_DATA: Record<string, LessonGrammarMapping> = {
   // L10
   "9-0-0": { g: 59, line: 3, highlight: "があります" },
   "9-1-0": { g: 5, line: 5, highlight: "に", context: "前に" },
-  "9-2-0": { g: null, dialoguePatterns: ["の間", "の上", "の下", "の中", "の隣", "の前", "の後ろ", "の近く", "の右", "の左"] },
+  "9-2-0": { g: null, dialoguePatterns: ["の間", "の近く", "の右"] },
   "9-3-0": { g: 13, line: 1, highlights: [{ highlight: "や", context: "本や" }, { highlight: "など" }] },
   // L11
-  "10-0-0": { g: null, dialoguePatterns: ["一つ", "二つ", "三つ", "四つ", "五つ", "六つ", "七つ", "八つ", "九つ", "いくつ"] },
+  "10-0-0": { g: null, dialoguePatterns: ["一つ", "二つ", "三つ", "四つ", "六つ", "いくつ"] },
   "10-1-0": { g: 69, line: 5, highlight: "だけ" },
   "10-2-0": { g: 7, line: 0, highlight: "に", context: "一週間に" },
-  "10-3-0": { g: null, dialoguePatterns: ["一人", "二人", "三人", "四人", "五人", "何人"] },
+  "10-3-0": { g: null, dialoguePatterns: ["二人", "三人", "四人", "五人", "何人"] },
   // L12
   "11-0-0": { g: 29, line: 4, highlights: [{ highlight: "でした", context: "雨でした" }, { highlight: "じゃありませんでした" }] },
   "11-1-0": { g: 77, line: 0, highlights: [{ highlight: "暖かかった" }, { highlight: "くなかった" }] },
@@ -91,14 +91,14 @@ export const N5_LESSON_GRAMMAR_DATA: Record<string, LessonGrammarMapping> = {
   "15-0-0": { g: 49, line: 3, highlights: [{ highlight: "乗って" }, { highlight: "降りて" }, { highlight: "歩いて" }] },
   "15-1-0": { g: 50, line: 0, highlight: "てから" },
   "15-2-0": { g: 79, line: 0, highlights: [{ highlight: "くて", context: "広くて" }, { highlight: "で", context: "きれいで" }] },
-  "15-3-0": { g: null, dialoguePatterns: ["まず", "それから", "入れて", "押してください", "出して"] },
+  "15-3-0": { g: null, dialoguePatterns: ["まず", "入れて", "押してください", "出して"] },
   // L17
   "16-0-0": { g: 43, line: 2, highlight: "ないでください" },
   "16-1-0": { g: 46, line: 0, highlight: "なければなりません" },
   "16-2-0": { g: 47, line: 1, highlight: "なくてもいい" },
   "16-3-0": { g: null, dialoguePatterns: ["ないでください", "行かなければなりません"] },
   // L18
-  "17-0-0": { g: null, dialoguePatterns: ["ことができます", "ことができません", "ことはできます", "できます"] },
+  "17-0-0": { g: null, dialoguePatterns: ["ことができます", "ことはできます", "できます"] },
   "17-1-0": { g: null, dialoguePatterns: ["ことです", "ことと、", "こともできます"] },
   "17-2-0": { g: 53, line: 0, highlight: "前に" },
   "17-3-0": { g: null, dialoguePatterns: ["ことができます", "できます", "ぜひ"] },
@@ -114,7 +114,7 @@ export const N5_LESSON_GRAMMAR_DATA: Record<string, LessonGrammarMapping> = {
   "19-3-0": { g: null, line: 1, highlight: "僕", dialoguePatterns: ["僕", "君", "要る？"] },
   // L21
   "20-0-0": { g: null, dialoguePatterns: ["と思います", "について"] },
-  "20-1-0": { g: null, dialoguePatterns: ["と言いました", "と言っていました", "と言います", "と言って"] },
+  "20-1-0": { g: null, dialoguePatterns: ["と言いました", "と言っていました", "と言って"] },
   "20-2-0": { g: 80, line: 1, highlight: "という" },
   "20-3-0": { g: 62, line: 1, highlight: "でしょう" },
   // L22
@@ -128,9 +128,9 @@ export const N5_LESSON_GRAMMAR_DATA: Record<string, LessonGrammarMapping> = {
   "22-2-0": { g: null, dialoguePatterns: ["渡ると、", "右に"] },
   "22-3-0": { g: null, dialoguePatterns: ["とき"] },
   // L24
-  "23-0-0": { g: null, line: 3, highlight: "くれた", dialoguePatterns: ["くれます", "くれました", "くれた", "くれて"] },
-  "23-1-0": { g: null, line: 6, highlight: "紹介してあげた", dialoguePatterns: ["あげます", "あげました", "てあげた", "あげて"] },
-  "23-2-0": { g: null, line: 2, highlight: "教えてもらいました", dialoguePatterns: ["てもらいました", "てもらった", "もらいます", "もらいました"] },
+  "23-0-0": { g: null, line: 3, highlight: "くれた", dialoguePatterns: ["くれた"] },
+  "23-1-0": { g: null, line: 6, highlight: "紹介してあげた", dialoguePatterns: ["てあげた"] },
+  "23-2-0": { g: null, line: 2, highlight: "教えてもらいました", dialoguePatterns: ["てもらいました", "てもらった", "もらいました", "てくれました", "てくれて"] },
   "23-3-0": { g: null, line: 5, highlight: "送りますよ", dialoguePatterns: ["送りますよ"] }, // summary dialogue (Kinoshita offering a ride)
   "23-3-1": { g: null, dialoguePatterns: [] }, // 3-perspective summary table
 };

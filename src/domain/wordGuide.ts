@@ -199,6 +199,7 @@ export const N5_EXTRA_VERB_V1 = new Set<string>([
   "回します",
   "動きます",
   "連れて行きます",
+  "役に立ちます",
 ]);
 
 export const N5_EXTRA_ADJ_I = new Set<string>([
@@ -378,10 +379,17 @@ export function conjugateVerb(
   if (dict === "愛する") {
     return { masu: "愛します", te: "愛して", nai: "愛さない", ta: "愛した" };
   }
-  if (dict === "ある" || kana === "ある") {
+  if (dict === "ある" || (kana === "ある" && dict.length <= 2)) {
     return { masu: "あります", te: "あって", nai: "ない", ta: "あった" };
   }
-  if (dict === "行く" || dict.endsWith("行く") || kana === "いく") {
+  if (
+    dict === "行く" ||
+    dict.endsWith("行く") ||
+    dict === "いく" ||
+    dict.endsWith("ていく") ||
+    dict.endsWith("でいく") ||
+    kana === "いく"
+  ) {
     const stem = dict.slice(0, -1);
     return {
       masu: stem + "きます",
@@ -400,8 +408,8 @@ export function conjugateVerb(
       ta: stem + "うた",
     };
   }
-  // Special honorific Godan verbs (いらっしゃる/おっしゃる/くださる/なさる): ます形 -> います
-  if (/^(?:いらっしゃる|おっしゃる|くださる|なさる)$/.test(dict)) {
+  // Special honorific Godan verbs (いらっしゃる/おっしゃる/くださる/なさる/ござる): ます形 -> います
+  if (/^(?:いらっしゃる|おっしゃる|くださる|下さる|なさる|為さる|ござる)$/.test(dict)) {
     const stem = dict.slice(0, -1);
     return {
       masu: stem + "います",
@@ -440,6 +448,7 @@ const NO_ADJ_MOD_WORDS = new Set<string>([
   "永久",
   "逆",
   "共通",
+  "偶然",
   "最高",
   "最低",
   "同一",
@@ -454,8 +463,17 @@ const NO_ADJ_MOD_WORDS = new Set<string>([
   "俄",
   "謙遜",
   "久しぶり",
+  "必死",
   "普通",
   "別",
+  "本当",
+  "専用",
+  "独自",
+  "一般",
+  "本来",
+  "全体",
+  "無限",
+  "無数",
 ]);
 
 const N4_EXCLUDED_ADJ_NA_IDS = new Set<number>([504, 522, 534]);
@@ -464,21 +482,30 @@ const N3_PAIR_ADJ_IDS = new Set<number>(
   N3_ADJ_PAIR_GROUPS.flatMap((g) => g.pairs.flatMap((p) => [p.left, p.right])),
 );
 const N3_EXCLUDED_ADJ_NA_IDS = new Set<number>(
-  [141, 142, 365, 366, 388, 524, 581, 585, 1118, 1345, 1366, 1380, 1394].filter(
+  [141, 142, 365, 366, 388, 416, 524, 581, 585, 1118, 1345, 1366, 1380, 1394].filter(
     (id) => !N3_PAIR_ADJ_IDS.has(id),
   ),
 );
+const N3_ADDED_ADJ_NA_IDS = new Set<number>([1316]); // ハンサム
 const N2_EXCLUDED_ADJ_I_IDS = new Set<number>([201, 739, 844, 1639, 1681]);
-const N2_EXCLUDED_ADJ_NA_IDS = new Set<number>([323, 476, 584, 585, 1225, 1259]);
+const N2_EXCLUDED_ADJ_NA_IDS = new Set<number>([323, 476, 584, 585, 1225, 1259, 1533]);
 
-function filterSet(src: ReadonlySet<number>, excluded: ReadonlySet<number>): ReadonlySet<number> {
-  if (!excluded.size) return src;
-  return new Set([...src].filter((id) => !excluded.has(id)));
+function filterSet(
+  src: ReadonlySet<number>,
+  excluded: ReadonlySet<number>,
+  added?: ReadonlySet<number>,
+): ReadonlySet<number> {
+  if (!excluded.size && !added?.size) return src;
+  const out = new Set<number>([...src].filter((id) => !excluded.has(id)));
+  if (added) {
+    for (const id of added) out.add(id);
+  }
+  return out;
 }
 
 const CLEAN_N4_ADJ_NA_IDS = filterSet(N4_ADJ_NA_IDS, N4_EXCLUDED_ADJ_NA_IDS);
 const CLEAN_N3_ADJ_I_IDS = filterSet(N3_ADJ_I_IDS, N3_EXCLUDED_ADJ_I_IDS);
-const CLEAN_N3_ADJ_NA_IDS = filterSet(N3_ADJ_NA_IDS, N3_EXCLUDED_ADJ_NA_IDS);
+const CLEAN_N3_ADJ_NA_IDS = filterSet(N3_ADJ_NA_IDS, N3_EXCLUDED_ADJ_NA_IDS, N3_ADDED_ADJ_NA_IDS);
 const CLEAN_N2_ADJ_I_IDS = filterSet(N2_ADJ_I_IDS, N2_EXCLUDED_ADJ_I_IDS);
 const CLEAN_N2_ADJ_NA_IDS = filterSet(N2_ADJ_NA_IDS, N2_EXCLUDED_ADJ_NA_IDS);
 
@@ -516,37 +543,37 @@ export function conjugateAdj(
   };
 }
 
-// Curated N5 Verb Guide: grouped by everyday life scenes.
+// Curated N5 Verb Guide: grouped by everyday life scenes (100% coverage of all 109 base verbs).
 export const VERB_SCENE_GROUPS: readonly WordGroupSpec[] = [
   {
     id: "move",
     title: "出行与移动",
-    desc: "去、来、回、乘车与进出场所最常用的一组",
-    ids: [47, 214, 146, 40, 494, 479, 134, 484, 407, 399, 387, 437, 579, 672],
+    desc: "去、来、回、乘车、户外与进出场所最常用的一组",
+    ids: [47, 214, 146, 40, 494, 479, 134, 484, 407, 399, 387, 437, 579, 672, 16, 133, 436, 458, 476],
   },
   {
     id: "daily",
     title: "日常起居与穿戴",
-    desc: "从起床、洗漱、穿衣到休息睡觉的高频动作",
-    ids: [101, 474, 37, 31, 591, 197, 486, 470, 323, 360, 627, 385, 320, 498],
+    desc: "从起床、洗漱、穿衣到休息、生命与变化的高频动作",
+    ids: [101, 474, 37, 31, 591, 197, 486, 470, 323, 360, 627, 385, 320, 498, 80, 285, 289, 307, 265, 460],
   },
   {
     id: "eat-shop",
     title: "饮食、购物与拥有",
-    desc: "点餐、买东西、做饭和表示存在与需要",
-    ids: [368, 478, 389, 144, 82, 39, 70, 71, 147, 617, 384, 153, 169, 145],
+    desc: "点餐、买东西、做饭、给予和表示存在与需要",
+    ids: [368, 478, 389, 144, 82, 39, 70, 71, 147, 617, 384, 153, 169, 145, 9, 630, 671, 364, 449],
   },
   {
     id: "study-talk",
     title: "学习、交流与感官",
-    desc: "课堂、图书室和朋友聊天离不开的动词",
-    ids: [604, 180, 504, 44, 645, 149, 107, 457, 129, 669, 668, 302, 239, 0, 584, 644],
+    desc: "课堂、图书室、职场与朋友聊天离不开的动词",
+    ids: [604, 180, 504, 44, 645, 149, 107, 457, 129, 669, 668, 302, 239, 0, 584, 644, 79, 135, 151, 249, 250, 376, 391, 401, 490, 520, 596],
   },
   {
     id: "action",
     title: "开关、操作与天气",
-    desc: "教室设备操作、递交物品和天气变化",
-    ids: [7, 8, 288, 290, 390, 179, 220, 72, 359, 102, 108, 442, 443, 510, 210, 547, 322],
+    desc: "教室设备操作、动手整理和自然天气变化",
+    ids: [7, 8, 288, 290, 390, 179, 220, 72, 359, 102, 108, 442, 443, 510, 210, 547, 322, 196, 263, 448, 459, 508, 519, 539],
   },
 ];
 
@@ -560,6 +587,8 @@ export const VERB_PAIR_GROUPS: readonly PairGroupSpec[] = [
       { left: 288, right: 290, note: "自动（自己关）↔ 他动（人去关）" },
       { left: 179, right: 220, note: "自动（熄灭/消失）↔ 他动（关掉/擦掉）" },
       { left: 458, right: 459, note: "自动（排队）↔ 他动（摆放整齐）" },
+      { left: 484, right: 72, note: "自动（进去）↔ 他动（放进去）" },
+      { left: 407, right: 359, note: "自动（出来）↔ 他动（拿出来）" },
     ],
   },
   {
@@ -621,6 +650,8 @@ export const ADJ_PAIR_GROUPS: readonly PairGroupSpec[] = [
       { left: 93, right: 580 }, // おいしい ↔ まずい
       { left: 132, right: 392 }, // おもしろい ↔ つまらない
       { left: 505, right: 109 }, // 早い ↔ 遅い
+      { left: 506, right: 109 }, // 速い ↔ 遅い
+      { left: 33, right: 167 }, // 甘い ↔ 辛い
       { left: 394, right: 648 }, // 強い ↔ 弱い
       { left: 198, right: 183 }, // きれい ↔ 汚い
     ],
