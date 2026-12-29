@@ -2,9 +2,9 @@
 
 N5 至 N2 的词汇、语法条目及日语例句参考 [OpenJLPT](https://github.com/evanclan/OpenJLPT)。日和修订了部分词形，补充中文词义、语法讲解及译文，改编数据按 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 共享。分级供学习参考。
 
-N3 与 N2 词条根据 JMdict ID 匹配 [Tomoshi 开放词典](https://github.com/tomoshi-app/tomoshi-dict-data/releases/tag/v2026-11-16) 的简体中文释义，择取常用义项，并作缩写、修订和补充。Tomoshi 的释义基于 EDRDG 的 JMdict，并采用模型辅助翻译与校对，按 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 共享。N3 与 N2 的校园短片和动画工作室系列为原创会话。
+N3 与 N2 词条根据 JMdict ID 匹配 [Tomoshi 开放词典](https://github.com/tomoshi-app/tomoshi-dict-data/releases/tag/v2026-11-16) 的简体中文释义，择取常用义项，并作缩写、修订和补充。Tomoshi 的释义基于 EDRDG 的 JMdict，并采用模型辅助翻译与校对，按 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 共享。
 
-N5《星川アニメ部》为原创故事。N4 的原创对话参考日本国际交流基金《彩》的生活主题，课文页附相应的 [入门](https://www.irodori.jpf.go.jp/starter/pdf.html)、[初级 1](https://www.irodori.jpf.go.jp/elementary01/pdf.html) 或 [初级 2](https://www.irodori.jpf.go.jp/elementary02/pdf.html) 教材和原声链接。
+N5 至 N2 的《星川图书室与喫茶店「ほしぞら」》连续校园日常故事为原创内容，贯穿高中开学、夏日祭、学园祭、秋日读书周与春日书市。部分生活主题参考日本国际交流基金《彩》的实用交际场景，相关扩展链接指向官方 [入门](https://www.irodori.jpf.go.jp/starter/pdf.html)、[初级 1](https://www.irodori.jpf.go.jp/elementary01/pdf.html) 与 [初级 2](https://www.irodori.jpf.go.jp/elementary02/pdf.html) 公开教材页面。
 
 五十音的 104 个片段（`assets/voices/0/k*-*.mp3`）来自 WEB JAPANESE BOOKS 的 [Minimum Japanese 第二版（2022）](https://webjapanese.com/archives/6539)，原作者标注 CC BY-SA。日和从该站 `/sound/50/` 获取录音，裁剪静音、调整音量、转为单声道 MP3 。改编录音按 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 共享。文件名使用课程罗马音，ぢ、づ 对应 di、du，じ 对应 ji。
 

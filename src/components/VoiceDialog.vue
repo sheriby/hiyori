@@ -13,8 +13,8 @@ import {
   setKeyboardHapticDraft,
   setKeyboardSoundStyleDraft,
   setKeyboardSoundVolumeDraft,
+  setPlaybackRate,
   speeds,
-  stopSound,
   toggleAutoReadDraft,
   toggleKeyboardSoundDraft,
   toggleMuteDraft,
@@ -41,25 +41,37 @@ const castSamples = [
     key: "kohane",
     name: "心羽",
     avatar: "assets/avatar-kohane.jpg",
-    clip: "s0-4",
+    clip: "s0-2",
   },
   {
     key: "yuzuha",
     name: "柚叶",
     avatar: "assets/avatar-yuzuha.jpg",
-    clip: "s0-5",
+    clip: "s0-3",
   },
   {
     key: "nanase",
     name: "七濑学姐",
     avatar: "assets/avatar-nanase.jpg",
-    clip: "s7-1",
+    clip: "s2-4",
   },
   {
     key: "miori",
     name: "美织",
     avatar: "assets/avatar-miori.jpg",
-    clip: "s140-7",
+    clip: "s2-5",
+  },
+  {
+    key: "teacher_f",
+    name: "星野老师",
+    avatar: "assets/avatar-hoshino.jpg",
+    clip: "s1-3",
+  },
+  {
+    key: "shopkeeper",
+    name: "木下先生",
+    avatar: "assets/avatar-kinoshita.jpg",
+    clip: "s13-2",
   },
 ];
 
@@ -69,7 +81,7 @@ function isPlayingCast(key) {
 
 function onSpeedChange(v) {
   voiceDialogState.draft.speed = v;
-  stopSound();
+  setPlaybackRate(v);
 }
 
 function onSubmit() {

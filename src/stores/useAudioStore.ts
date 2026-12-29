@@ -61,13 +61,10 @@ export interface AudioState {
 
 export interface VoiceDialogState {
   open: boolean;
-  role: VoiceRole;
-  showOptions: boolean;
   draft: VoicePreferences;
   draftAutoRead: boolean;
   draftKeyboard: KeyboardFeedbackPrefs;
   previousVolume: number;
-  picks: Record<string, number>;
 }
 
 const VOICE_ROLES: readonly VoiceRole[] = ["reader", "a", "b"];
@@ -120,13 +117,22 @@ export function setVoices(next: VoicePreferences): void {
 
 function createAudioElement(): HTMLAudioElement {
   if (typeof Audio !== "undefined") {
-    return new Audio();
+    const el = new Audio();
+    try {
+      (el as HTMLAudioElement & { preservesPitch?: boolean }).preservesPitch = true;
+    } catch {}
+    return el;
   }
   const stub = {
     src: "",
     volume: 1,
     currentTime: 0,
+    duration: NaN,
+    readyState: 0,
+    defaultPlaybackRate: 1,
     playbackRate: 1,
+    preservesPitch: true,
+    onloadedmetadata: null,
     onplaying: null,
     onended: null,
     onerror: null,
@@ -226,10 +232,12 @@ export function voiceFor(
   }
   if (clip.startsWith("p")) {
     const [k, j] = clip.slice(1).split("-").map(Number);
+    if (!Number.isFinite(k) || !Number.isFinite(j)) return prefs.reader;
     return isDialogue(k) ? prefs[j % 2 ? "b" : "a"] : prefs.reader;
   }
   if (!clip.startsWith("l")) return prefs.reader;
   const [lesson, line] = clip.slice(1).split("-").map(Number);
+  if (!Number.isFinite(lesson) || !Number.isFinite(line)) return prefs.reader;
   return prefs[speakerRole(lesson, line)];
 }
 
@@ -241,10 +249,12 @@ export function voiceSource(clip: string, actor: number): string {
   clip = recording
     ? recording[0]
     : clip.replace(/^p(\d+)-/, (_, k: string) => "p" + (+k - mainLen + 72) + "-");
-  clip = clip.replace(/^([glw])(\d+)/, (_, k: string, i: string) => {
+  clip = clip.replace(/^([glw])(\d+)/, (match, k: string, i: string) => {
     const idx = Number(i);
     if (k === "w" && extraVoices.has(idx)) return "w" + extraVoices.get(idx);
-    const off = offsets[owners[k][idx]];
+    const owner = owners[k]?.[idx];
+    const off = owner != null ? offsets[owner] : undefined;
+    if (!off || off[k] == null || off.voice == null) return match;
     return k + (idx - off[k] + off.voice);
   });
   return (
@@ -255,6 +265,17 @@ export function voiceSource(clip: string, actor: number): string {
     ".mp3" +
     (/^[sgpld]/.test(clip) ? "?intonation=1" : "")
   );
+}
+
+export function hasStageAudio(stage: number): boolean {
+  return !isPreviewStage(stage);
+}
+
+export function hasAudioForClip(clip: string): boolean {
+  if (!clip) return false;
+  if (clip.startsWith("x")) return false;
+  if (clip === "demo" || clip.startsWith("k")) return true;
+  return !isPreviewClip(clip);
 }
 
 // Detect whether a clip belongs to a preview stage without bundled Style-Bert-VITS2 audio
@@ -477,10 +498,23 @@ export function prepareChapter(): void {
   }
 }
 
-export function stopSound(): void {
-  if (typeof draftAudio !== "undefined") draftAudio.stop();
+let currentLoadedSrc = "";
+
+export function setPlaybackRate(rate: number): void {
+  const next = Number.isFinite(rate) && rate > 0 ? rate : voices.speed;
+  audio.defaultPlaybackRate = next;
+  audio.playbackRate = next;
+  if (audioState.activeAudio || audioState.activeClip) {
+    audioState.activeRate = next;
+    updatePlayback();
+  }
+}
+
+export function stopSound(keepNative = false): void {
+  if (!keepNative) platformAdapter.stopAudio();
   clearTimeout(gapTimer);
   clearTimeout(loadingAudio);
+  audio.onloadedmetadata = null;
   audio.onplaying = null;
   playToken++;
   audio.onended = audio.onerror = null;
@@ -519,7 +553,6 @@ export function toggleAudio(
   gap = 0,
 ): void {
   const key = ids.join(",");
-  platformAdapter.stopAudio();
   const replay = ids.length === 1 && /^[wkx]/.test(key);
   if (
     !replay &&
@@ -540,6 +573,9 @@ export function toggleAudio(
 
   async function next(): Promise<void> {
     if (token !== playToken) return;
+    clearTimeout(loadingAudio);
+    clearTimeout(gapTimer);
+    audio.onloadedmetadata = null;
     if (index >= ids.length) {
       stopSound();
       return;
@@ -567,6 +603,10 @@ export function toggleAudio(
         if (!automatic) toast("该预览课程暂未内置配音");
         return;
       }
+      if (id.startsWith("x")) {
+        if (!automatic) toast("词典扩展词暂未内置配音");
+        return;
+      }
       toast(
         typeof location !== "undefined" && location.protocol === "file:"
           ? "请从本地网站打开扩展词库音频"
@@ -576,6 +616,7 @@ export function toggleAudio(
 
     audio.onended = () => {
       if (token !== playToken) return;
+      clearTimeout(loadingAudio);
       if (gap && index < ids.length) {
         gapTimer = setTimeout(() => void next(), gap * 1000);
       } else {
@@ -593,8 +634,14 @@ export function toggleAudio(
       }
     }, 1100);
     audio.onplaying = () => {
+      if (token !== playToken || audioState.activeClip !== id) return;
       if (!preview) studyInteraction();
       clearTimeout(loadingAudio);
+      const targetRate = audioState.activeRate || rate;
+      if (audio.playbackRate !== targetRate) {
+        audio.defaultPlaybackRate = targetRate;
+        audio.playbackRate = targetRate;
+      }
       if (audioState.blocked) {
         audioState.blocked = false;
         if (typeof document !== "undefined") {
@@ -611,9 +658,6 @@ export function toggleAudio(
         }
       }
     };
-    if (typeof draftAudio !== "undefined" && draftAudio.play(id, rate, audio)) {
-      return;
-    }
     if (isPreviewClip(id)) {
       stopSound();
       if (!automatic) toast("该预览课程暂未内置配音");
@@ -634,7 +678,7 @@ export function toggleAudio(
       if (!automatic) {
         toast(
           id.startsWith("x")
-            ? "词典扩展发音需在电脑播放"
+            ? "词典扩展词暂未内置配音"
             : isPreviewClip(id)
               ? "该预览课程暂未内置配音"
               : "请先下载当前声线的课程音频",
@@ -642,12 +686,37 @@ export function toggleAudio(
       }
       return;
     }
-    audio.src = src;
+    const targetRate = audioState.activeRate || rate;
+    audio.defaultPlaybackRate = targetRate;
+    audio.playbackRate = targetRate;
     const position =
       resumeClip?.id === id && resumeClip.actor === speaker ? resumeClip.at : 0;
     if (!preview) setResumeClip(null);
-    if (position > 0) audio.currentTime = position;
-    audio.playbackRate = rate;
+    const applySeek = () => {
+      if (token !== playToken || audioState.activeClip !== id) return;
+      const limit = Number.isFinite(audio.duration)
+        ? Math.max(0, audio.duration - 0.05)
+        : position;
+      if (position > 0) audio.currentTime = Math.min(position, limit);
+      const liveRate = audioState.activeRate || rate;
+      audio.defaultPlaybackRate = liveRate;
+      audio.playbackRate = liveRate;
+    };
+    if (currentLoadedSrc === src && audio.readyState >= 1) {
+      audio.currentTime = position > 0 ? position : 0;
+      applySeek();
+    } else {
+      currentLoadedSrc = src;
+      audio.onloadedmetadata = () => {
+        audio.onloadedmetadata = null;
+        applySeek();
+      };
+      audio.src = src;
+      if (audio.readyState >= 1) {
+        audio.onloadedmetadata = null;
+        applySeek();
+      }
+    }
     audio.play().catch(fail);
     if (!preview && /^[pls]/.test(id)) {
       clearTimeout(warmTimer);
@@ -675,53 +744,13 @@ export function toggleAudio(
 }
 
 // Voice audition & settings dialog (declarative state consumed by VoiceDialog.vue)
-const toneNames: Record<string, string> = {
-  ノーマル: "标准",
-  あまあま: "甜美",
-  ツンツン: "傲娇",
-  セクシー: "性感",
-  ささやき: "耳语",
-  ヒソヒソ: "低语",
-};
-
-const styleById = new Map<number, VoiceStyleItem>(cast.map((v) => [v.id, v]));
-
-export const castGroups = new Map<string, VoiceStyleItem[]>();
-for (const style of cast) {
-  let group = castGroups.get(style.name);
-  if (!group) {
-    group = [];
-    castGroups.set(style.name, group);
-  }
-  group.push(style);
-}
-
-export const toneLabel = (v: Pick<VoiceStyleItem, "tone">): string =>
-  toneNames[v.tone] || v.tone;
-
 export const voiceDialogState: VoiceDialogState = reactive<VoiceDialogState>({
   open: false,
-  role: "reader",
-  showOptions: false,
   draft: { ...voices },
   draftAutoRead: audioState.autoRead,
   draftKeyboard: readKeyboardPrefs(),
   previousVolume: voices.volume || 100,
-  picks: {},
 });
-
-function seedDraftPicks(): void {
-  const next: Record<string, number> = {};
-  for (const id of [
-    voiceDialogState.draft.b,
-    voiceDialogState.draft.a,
-    voiceDialogState.draft.reader,
-  ]) {
-    const v = styleById.get(id);
-    if (v) next[v.name] = v.id;
-  }
-  voiceDialogState.picks = next;
-}
 
 export function draftVoices(): VoicePreferences {
   return {
@@ -736,8 +765,6 @@ export function draftVoices(): VoicePreferences {
 export function showVoices(): void {
   if (voiceDialogState.open) return;
   stopSound();
-  voiceDialogState.role = "reader";
-  voiceDialogState.showOptions = false;
   voiceDialogState.draft.reader = voices.reader;
   voiceDialogState.draft.a = voices.a;
   voiceDialogState.draft.b = voices.b;
@@ -750,30 +777,8 @@ export function showVoices(): void {
   voiceDialogState.draftKeyboard.soundVolume = kb.soundVolume;
   voiceDialogState.draftKeyboard.haptic = kb.haptic;
   voiceDialogState.previousVolume = voices.volume || 100;
-  seedDraftPicks();
   audio.volume = voiceDialogState.draft.volume / 100;
   voiceDialogState.open = true;
-}
-
-export function selectVoiceRole(key: VoiceRole): void {
-  voiceDialogState.role = key;
-  const v = styleById.get(voiceDialogState.draft[key]);
-  if (v) voiceDialogState.picks[v.name] = v.id;
-}
-
-export function pickVoiceTone(name: string, id: number): void {
-  voiceDialogState.picks[name] = id;
-}
-
-export function useVoiceForRole(
-  name: string,
-  variants: readonly VoiceStyleItem[],
-): void {
-  const chosen = voiceDialogState.picks[name] ?? variants[0]?.id;
-  if (chosen != null) {
-    voiceDialogState.draft[voiceDialogState.role] = chosen;
-  }
-  if (audioState.activePreview === "dialog") stopSound();
 }
 
 export function resetDraftVoices(): void {
@@ -790,7 +795,6 @@ export function resetDraftVoices(): void {
   voiceDialogState.draftKeyboard.haptic = DEFAULT_KEYBOARD_PREFS.haptic;
   voiceDialogState.previousVolume = voiceDefaults.volume;
   audio.volume = voiceDefaults.volume / 100;
-  seedDraftPicks();
 }
 
 export function toggleAutoReadDraft(): void {
@@ -902,7 +906,6 @@ export function bindVoiceStorageSync(): void {
 
 export const useAudioStore = defineStore("audio", () => ({
   cast: markRaw(cast),
-  castGroups: markRaw(castGroups),
   voiceDefaults: markRaw(voiceDefaults),
   speeds: markRaw(speeds),
   audio: markRaw(audio),
@@ -920,20 +923,19 @@ export const useAudioStore = defineStore("audio", () => ({
   voiceFor,
   voiceSource,
   isPreviewClip,
+  hasStageAudio,
+  hasAudioForClip,
   autoButton,
   blockedAudio,
   updatePlayback,
+  setPlaybackRate,
   stopSound,
   playCurrent,
   warmClips,
   prepareChapter,
   toggleAudio,
-  toneLabel,
   draftVoices,
   showVoices,
-  selectVoiceRole,
-  pickVoiceTone,
-  useVoiceForRole,
   resetDraftVoices,
   setDraftVolume,
   toggleMuteDraft,

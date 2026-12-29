@@ -1,5 +1,5 @@
 // Generic incremental Style-Bert-VITS2 (SBV2) synthesizer and audio manifest builder for any authored level.
-// Run: node scripts/build-audio.cjs --dir docs/n5/v4 [--force-words=all|w573,w576]
+// Run: node scripts/build-audio.cjs --dir docs/n5/v4 [--force-words=all|w573,w576] [--force-clips=g3-2,w589] [--prune-all-orphans]
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -29,9 +29,17 @@ function activeDemoActors() {
   return new Set(list.map((v) => String(v.id)));
 }
 
+function isLegacyVoicevoxFile(absPath) {
+  if (!fs.existsSync(absPath)) return false;
+  const raw = fs.readFileSync(absPath);
+  return speechBytes(raw).length !== raw.length;
+}
+
 function parseArgs(argv) {
   let dir = "docs/n5/v4";
   let force = [];
+  let forceClips = [];
+  let pruneAllOrphans = false;
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === "--dir") dir = argv[++i];
     else if (argv[i] === "--level") {
@@ -39,9 +47,18 @@ function parseArgs(argv) {
       dir = meta.levelSources?.[lv.toUpperCase()] || (lv === "n5" ? "docs/n5/v4" : `docs/${lv}/v1`);
     } else if (argv[i].startsWith("--force-words=")) {
       force = argv[i].slice(14).split(",").filter(Boolean);
+    } else if (argv[i].startsWith("--force-clips=")) {
+      forceClips = argv[i].slice(14).split(",").filter(Boolean);
+    } else if (argv[i] === "--prune-all-orphans") {
+      pruneAllOrphans = true;
     }
   }
-  return { dir, forceSet: new Set(force) };
+  return {
+    dir,
+    forceSet: new Set([...force, ...forceClips]),
+    forceAllWords: force.includes("all"),
+    pruneAllOrphans,
+  };
 }
 
 function requiredBundledFiles(dir) {
@@ -171,18 +188,20 @@ function inferKind(clip, metaInfo) {
 }
 
 async function main() {
-  const { dir, forceSet } = parseArgs(process.argv.slice(2));
+  const { dir, forceSet, forceAllWords, pruneAllOrphans } = parseArgs(process.argv.slice(2));
   const { files: required, audioManifestPath, localClips, clipMeta } = requiredBundledFiles(dir);
   const requiredSet = new Set(required);
   const jobs = [];
+  let legacyReplaced = 0;
 
-  const forceAllWords = forceSet.has("all");
   for (const rel of required) {
     const abs = path.join(root, rel);
     const [, , actor, filename] = rel.split("/");
     const clip = filename.replace(/\.mp3$/, "");
     const forced = forceSet.has(clip) || (forceAllWords && clip.startsWith("w"));
-    if (!forced && fs.existsSync(abs)) continue;
+    const legacyVoicevox = isLegacyVoicevoxFile(abs);
+    if (legacyVoicevox) legacyReplaced++;
+    if (!forced && !legacyVoicevox && fs.existsSync(abs)) continue;
     const pair = localClips.get(clip) || lookup(clip);
     if (!pair) throw new Error("Missing lookup for " + rel);
     if (!styles.has(actor)) throw new Error("Unknown voice actor " + actor);
@@ -203,7 +222,9 @@ async function main() {
     });
   }
 
-  console.log(`Required bundled clips: ${required.length}, to synthesize: ${jobs.length}`);
+  console.log(
+    `Required bundled clips: ${required.length}, to synthesize: ${jobs.length}${legacyReplaced ? ` (incl. ${legacyReplaced} legacy VOICEVOX replacements)` : ""}`,
+  );
 
   if (jobs.length) {
     if (!fs.existsSync(sbv2Python)) {
@@ -215,15 +236,20 @@ async function main() {
     const jobsFile = path.join(os.tmpdir(), `hiyori-sbv2-jobs-${Date.now()}.json`);
     fs.writeFileSync(jobsFile, JSON.stringify(jobs, null, 2) + "\n", "utf8");
     try {
-      await runSbv2Batch(jobsFile, forceSet.size > 0);
+      await runSbv2Batch(jobsFile, forceSet.size > 0 || legacyReplaced > 0);
     } finally {
       if (fs.existsSync(jobsFile)) fs.unlinkSync(jobsFile);
     }
     for (const { rel, abs, actor, clip } of jobs) {
       const cached = path.join(sbv2Cache, actor, clip + ".mp3");
       if (!fs.existsSync(cached)) throw new Error("SBV2 produced no file for " + rel);
+      const rawBytes = fs.readFileSync(cached);
+      const cleanBytes = speechBytes(rawBytes);
+      if (cleanBytes.length !== rawBytes.length) {
+        throw new Error("Refusing legacy VOICEVOX padded audio in SBV2 cache: " + rel);
+      }
       fs.mkdirSync(path.dirname(abs), { recursive: true });
-      fs.writeFileSync(abs, speechBytes(fs.readFileSync(cached)));
+      fs.writeFileSync(abs, cleanBytes);
     }
   }
 
@@ -231,6 +257,7 @@ async function main() {
   const prevFiles = fs.existsSync(audioManifestPath)
     ? JSON.parse(fs.readFileSync(audioManifestPath, "utf8"))
     : [];
+  const protectedPaths = new Set();
   const protectedClips = new Set();
   const assetsDir = path.join(root, "assets");
   if (fs.existsSync(assetsDir)) {
@@ -239,6 +266,7 @@ async function main() {
       const full = path.join(assetsDir, file);
       if (path.resolve(full) === path.resolve(audioManifestPath)) continue;
       for (const rel of JSON.parse(fs.readFileSync(full, "utf8"))) {
+        protectedPaths.add(rel);
         const m = rel.match(/\/(s\d+-\d+)\.mp3$/);
         if (m) protectedClips.add(m[1]);
       }
@@ -253,13 +281,31 @@ async function main() {
     for (const m of text.matchAll(/s\d+-\d+/g)) protectedClips.add(m[0]);
   }
   for (const rel of prevFiles) {
-    if (requiredSet.has(rel)) continue;
+    if (requiredSet.has(rel) || protectedPaths.has(rel)) continue;
     const m = rel.match(/\/(s\d+-\d+)\.mp3$/);
-    if (!m || protectedClips.has(m[1])) continue;
+    if (m && protectedClips.has(m[1])) continue;
     const abs = path.join(root, rel);
     if (fs.existsSync(abs)) {
       fs.unlinkSync(abs);
       pruned++;
+    }
+  }
+  if (pruneAllOrphans) {
+    const voicesDir = path.join(root, "assets", "voices");
+    if (fs.existsSync(voicesDir)) {
+      for (const actor of fs.readdirSync(voicesDir)) {
+        const actorDir = path.join(voicesDir, actor);
+        if (!fs.statSync(actorDir).isDirectory()) continue;
+        for (const fname of fs.readdirSync(actorDir)) {
+          if (!fname.endsWith(".mp3")) continue;
+          const rel = `assets/voices/${actor}/${fname}`;
+          if (requiredSet.has(rel) || protectedPaths.has(rel)) continue;
+          const m = rel.match(/\/(s\d+-\d+)\.mp3$/);
+          if (m && protectedClips.has(m[1])) continue;
+          fs.unlinkSync(path.join(actorDir, fname));
+          pruned++;
+        }
+      }
     }
   }
 
@@ -274,4 +320,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { requiredBundledFiles };
+module.exports = { requiredBundledFiles, isLegacyVoicevoxFile, parseArgs };

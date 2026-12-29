@@ -27,7 +27,6 @@ const HIYORI_META = (() => {
     七瀬: "nanase",
     学姐: "nanase",
     "七濑学姐・柚叶": "nanase",
-    交出部室钥匙的七瀬学姐: "nanase",
     美织: "miori",
     美織: "miori",
     美织学妹: "miori",
@@ -43,9 +42,6 @@ const HIYORI_META = (() => {
     木下: "shopkeeper",
     木下さん: "shopkeeper",
     木下店长: "shopkeeper",
-    书店店长: "shopkeeper",
-    书店木下店长: "shopkeeper",
-    送来点心的木下店长: "shopkeeper",
     店长: "shopkeeper",
   };
 
@@ -139,8 +135,6 @@ const HIYORI_META = (() => {
     朋友: "b",
     同学: 2,
     学生: 2,
-    社团学姐: 2,
-    社团后辈: 46,
     女性の客: 14,
     来場の女性: 14,
     来店女客人: 14,
@@ -161,11 +155,7 @@ const HIYORI_META = (() => {
     翔太: 11,
     琴音: 14,
     顾问老师: 20,
-    工作室前辈: 11,
-    合作工作室前辈: 11,
-    工作室负责人: 13,
     参观来宾: 11,
-    同人展运营人员: 14,
     活动主办方工作人员: 11,
     影院工作人员: 14,
     リン: 14,
@@ -174,14 +164,16 @@ const HIYORI_META = (() => {
     店主: 11,
     staff_m: 11,
     馆员: 11,
-    大学前辈: 2,
-    大学社团学妹: 46,
+    館員: 11,
+    "星川印刷所・田村さん": 11,
+    田村さん: 11,
+    来访客人: 11,
+    客: 11,
     同龄好友: "b",
     同龄搭档: "b",
     焦急的同级好友: "b",
     来关心进度的同班好友: "b",
     后辈: 46,
-    大学学长: 11,
   };
 
   function normalizeSpeaker(raw) {
@@ -207,7 +199,9 @@ const HIYORI_META = (() => {
   }
 
   function avatarFor(raw) {
-    const exact = roleAliases[String(raw || "").trim()];
+    const trimmed = String(raw || "").trim();
+    if (cast[trimmed]) return cast[trimmed].avatar;
+    const exact = roleAliases[trimmed];
     if (exact) return cast[exact].avatar;
     const norm = normalizeSpeaker(raw);
     const id = roleAliases[norm] || resolveKnownCast(raw);
@@ -221,9 +215,10 @@ const HIYORI_META = (() => {
   function voiceKeyFor(raw) {
     const trimmed = String(raw || "").trim();
     if (!trimmed) return "reader";
+    if (cast[trimmed]) return cast[trimmed].voice;
     if (roleAliases[trimmed]) return cast[roleAliases[trimmed]].voice;
     if (guestVoices[trimmed] != null) return guestVoices[trimmed];
-    // Handle patterns like "乙（心羽）" or "来宾・校门口" or "大学前辈・七瀬"
+    // Handle patterns like "乙（心羽）" or "来宾・校门口" or "图书室・七瀬"
     const paren = trimmed.match(/（([^）]+)）/);
     if (paren && roleAliases[paren[1]]) return cast[roleAliases[paren[1]]].voice;
     const parts = trimmed.split("・").map((p) => p.trim()).filter(Boolean);
@@ -282,7 +277,7 @@ const HIYORI_META = (() => {
     "きっと大人気だと思います",
     "ユズハが作ったクッキー",
     "橋を渡ると、広場が見えます",
-    "みんなで市集を手伝ってくれました",
+    "写真を撮ってもらいました",
   ];
 
   const n5WordOverrides = {
