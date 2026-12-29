@@ -1,7 +1,9 @@
 <script setup>
 import { computed, ref } from "vue";
 import AppIcon from "../components/AppIcon.vue";
+import WelcomeSheet from "../components/WelcomeSheet.vue";
 import { Insights } from "../domain/insights.ts";
+import { Review } from "../domain/review.ts";
 import {
   day,
   indexDay,
@@ -200,6 +202,7 @@ const reviewTasks = computed(() => {
   const grammar = dueGrammar(s).length;
   const skills = s === 0 ? skillsDue().length : 0;
   const wrong = stageMistakes(s).length;
+  const leeches = Review.detectLeeches(db?.review, allStageWords(s), 6).length;
   return [
     {
       ic: "cards",
@@ -207,6 +210,16 @@ const reviewTasks = computed(() => {
       count: wordCountLabel,
       url: review.totalDue ? "flash/due" : "flash",
     },
+    ...(leeches
+      ? [
+          {
+            ic: "bookmark",
+            name: "易忘词速清",
+            count: leeches + " 个待练",
+            url: "flash/leech",
+          },
+        ]
+      : []),
     {
       ic: "grammar",
       name: "语法复习",
@@ -247,6 +260,52 @@ const reviewTasks = computed(() => {
       url: "quiz/daily",
     },
   ];
+});
+
+const dailyAllDone = computed(() => {
+  void progressVersion.value;
+  void uiState.renderTick;
+  void clockMinuteRef.value;
+  const s = stageRef.value;
+  const review = dailyReviewSummary(s);
+  return Boolean(db?.daily?.[dailyKey(s)]?.completed) && review.goalMet;
+});
+
+const WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];
+const selectedForecastIdx = ref(-1);
+
+function toggleForecastDay(idx) {
+  selectedForecastIdx.value = selectedForecastIdx.value === idx ? -1 : idx;
+}
+
+const forecastData = computed(() => {
+  void progressVersion.value;
+  void uiState.renderTick;
+  void clockMinuteRef.value;
+  const s = stageRef.value;
+  const days = Review.forecastDue(db?.review, allStageWords(s), 7, Date.now());
+  const max = Math.max(1, ...days.map((d) => d.count));
+  const total = days.reduce((acc, d) => acc + d.count, 0);
+  const items = days.map((d, idx) => {
+    const wd = WEEKDAYS[new Date(d.start).getDay()] || "";
+    const shortLabel = idx === 0 ? "今" : idx === 1 ? "明" : wd;
+    const fullLabel = idx === 0 ? "今天" : idx === 1 ? "明天" : "周" + wd;
+    const pct = d.count > 0 ? Math.max(18, Math.round((d.count / max) * 100)) : 12;
+    return {
+      ...d,
+      idx,
+      shortLabel,
+      fullLabel,
+      pct,
+      detail: `${fullLabel} · ${d.count ? d.count + " 词到期" : "暂无到期"}`,
+    };
+  });
+  return { items, total };
+});
+
+const selectedForecastItem = computed(() => {
+  const idx = selectedForecastIdx.value;
+  return idx >= 0 ? forecastData.value.items[idx] || null : null;
 });
 
 const dailyPhrase = computed(() => {
@@ -407,6 +466,7 @@ const weakItems = computed(() => {
 
 <template>
   <div class="dashboard">
+    <WelcomeSheet />
     <div class="home-main">
       <section class="hero">
         <div class="hero-copy">
@@ -475,6 +535,9 @@ const weakItems = computed(() => {
           <span>{{ task.count }}</span>
           <AppIcon name="chev" />
         </a>
+        <p v-if="dailyAllDone" class="home-closure-note" role="status">
+          心羽：今日の分、お疲れさま！明天也一起加油吧。
+        </p>
       </section>
     </div>
 
@@ -578,6 +641,38 @@ const weakItems = computed(() => {
         </a>
         <div class="meter-key">
           <span>已掌握</span><span>学习中</span><span>已接触</span>
+        </div>
+        <div class="forecast-strip" data-no-lookup>
+          <div class="forecast-head">
+            <span>未来 7 日待复习</span>
+            <span class="forecast-pill" role="status" aria-live="polite">
+              {{
+                selectedForecastItem
+                  ? selectedForecastItem.detail
+                  : forecastData.total
+                    ? `共 ${forecastData.total} 词`
+                    : "暂无待复习"
+              }}
+            </span>
+          </div>
+          <div class="forecast-bars" role="group" aria-label="未来 7 日待复习负载">
+            <button
+              v-for="d in forecastData.items"
+              :key="d.date"
+              type="button"
+              class="forecast-col"
+              :class="{ 'is-today': d.idx === 0, 'is-empty': d.count === 0 }"
+              :title="d.detail"
+              :aria-label="d.detail"
+              :aria-pressed="String(selectedForecastIdx === d.idx)"
+              @click="toggleForecastDay(d.idx)"
+            >
+              <span class="forecast-track" aria-hidden="true">
+                <i class="forecast-fill" :style="{ height: d.pct + '%' }"></i>
+              </span>
+              <span>{{ d.shortLabel }}</span>
+            </button>
+          </div>
         </div>
       </section>
     </div>

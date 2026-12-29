@@ -35,7 +35,7 @@
 #app .home-heading + .home-task {
   border-radius: var(--radius-xl) var(--radius-xl) 0 0;
 }
-#app .home-task:last-child {
+#app .home-task:last-of-type {
   border-radius: 0 0 var(--radius-xl) var(--radius-xl);
 }
 #app .home-task strong {

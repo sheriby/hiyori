@@ -171,12 +171,12 @@
   .desktop .session-result summary { cursor: pointer }
 }
 @media (min-width: 900px) {
-  .desktop.study .narrow:has(.options,.drill,.session-result) > .back {
+  .desktop.study .narrow:not(.dojo-stage):has(.options,.drill,.session-result) > .back {
     align-self: flex-start;
     z-index: 1;
     margin: 6px 0 0;
   }
-  .desktop.study .narrow:has(.options,.drill,.session-result) > .back + .titleline {
+  .desktop.study .narrow:not(.dojo-stage):has(.options,.drill,.session-result) > .back + .titleline {
     margin: -32px 0 8px;
     min-height: 40px;
     justify-content: center;
