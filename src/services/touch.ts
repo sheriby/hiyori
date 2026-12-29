@@ -13,7 +13,7 @@ interface TouchGesture {
 
 const EDGE_GUARD_PX = 24;
 const BLOCKED_ANCESTORS =
-  "input,textarea,select,dialog,.glossary,.detail-pane,.loop-settings,.topic-matrix-wrap,.romaji-pad,.cmp-table,.catalog-search";
+  "input,textarea,select,dialog,.glossary,.detail-pane,.loop-settings,.topic-matrix-wrap,.romaji-pad,.cmp-table,.catalog-search,.dojo-stage,.kana-lab,.welcome-card,.shadow-bar,.rate4-bar,.saved-tools";
 
 let bound = false;
 
@@ -175,8 +175,8 @@ export function initTouch(): void {
     if (!card) return;
     const actions =
       dx > 0
-        ? ["learn:1", "grade:1"]
-        : ["learn:0", "grade:0", "reveal", "flip"];
+        ? ["learn:1", "grade:1", "rate:3"]
+        : ["learn:0", "grade:0", "rate:1", "reveal", "flip"];
     card
       .querySelector<HTMLElement>(
         actions.map((a) => '[data-do="' + a + '"]').join(","),

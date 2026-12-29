@@ -1,5 +1,10 @@
 import { Capacitor, registerPlugin } from "@capacitor/core";
-import { dailyFiles, grammarGuideFiles, lessonFiles } from "./lesson";
+import {
+  clampPlaybackSpeed,
+  dailyFiles,
+  grammarGuideFiles,
+  lessonFiles,
+} from "./lesson";
 const plugin = registerPlugin("CourseAudio");
 import { audioIndex } from "./audio-index";
 const HOST_KEY = "hiyori-lan-host";
@@ -70,8 +75,8 @@ window.mobileAudio = {
   source,
   setSpeed(rate) {
     if (!Capacitor.isNativePlatform()) return Promise.resolve(false);
-    const speed = Number(rate);
-    if (!Number.isFinite(speed) || speed < 0.25 || speed > 4) {
+    const speed = clampPlaybackSpeed(rate, NaN);
+    if (!Number.isFinite(speed)) {
       return Promise.resolve(false);
     }
     return plugin
@@ -79,11 +84,33 @@ window.mobileAudio = {
       .then((res) => Boolean(res?.updated))
       .catch(() => false);
   },
+  yieldFocus() {
+    if (!Capacitor.isNativePlatform()) return Promise.resolve(false);
+    resetPlayer();
+    return plugin
+      .yieldFocus()
+      .then((res) => Boolean(res?.yielded))
+      .catch(() => false);
+  },
 };
 window.addEventListener("hiyori-speed", (event) => {
   const next = event?.detail?.speed ?? event?.detail;
   window.mobileAudio?.setSpeed?.(next);
 });
+window.addEventListener("hiyori-shadowing", (event) => {
+  const active = Boolean(event?.detail?.enabled ?? event?.detail);
+  if (active) window.mobileAudio?.yieldFocus?.();
+});
+document.addEventListener(
+  "click",
+  (event) => {
+    if (!(event.target instanceof Element)) return;
+    if (event.target.closest('[data-shortcut="shadow-toggle"]')) {
+      window.mobileAudio?.yieldFocus?.();
+    }
+  },
+  true,
+);
 
 let busy = false;
 const dialog = document.createElement("dialog");
@@ -281,7 +308,7 @@ document.addEventListener("click", async (e) => {
           return copy.textContent;
         })
         .join(""),
-      speed: listening.slow ? 0.75 : voices.speed,
+      speed: clampPlaybackSpeed(listening.slow ? 0.75 : voices.speed, 1),
       volume: voices.volume / 100,
     });
     clearInterval(poll);

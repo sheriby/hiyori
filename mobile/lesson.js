@@ -80,3 +80,9 @@ export function dailyFiles(prefs = voices) {
     ),
   ];
 }
+
+export function clampPlaybackSpeed(rate, fallback = 1) {
+  const n = Number(rate);
+  if (!Number.isFinite(n) || n < 0.25 || n > 4) return fallback;
+  return Math.round(n * 100) / 100;
+}

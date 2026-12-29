@@ -14,6 +14,7 @@ public class ListeningService extends MediaSessionService {
     static final String ACTION_SET_SPEED = "app.hiyori.study.action.SET_SPEED";
     static volatile boolean active;
     private static volatile ListeningService instance;
+    private static volatile float currentSpeed = 1f;
     private MediaSession session;
 
     private static float clampSpeed(float rawSpeed) {
@@ -21,14 +22,34 @@ public class ListeningService extends MediaSessionService {
     }
 
     static boolean updateSpeed(float rawSpeed) {
+        float speed = clampSpeed(rawSpeed);
+        currentSpeed = speed;
         ListeningService svc = instance;
         if (svc == null || !active) return false;
-        float speed = clampSpeed(rawSpeed);
         new Handler(Looper.getMainLooper()).post(() -> {
             MediaSession s = svc.session;
             if (s != null) {
-                s.getPlayer().setPlaybackSpeed(speed);
+                Player player = s.getPlayer();
+                float prev = player.getPlaybackParameters().speed;
+                if (Math.abs(prev - speed) > 0.001f) {
+                    // Apply seamlessly in-place without seeking or re-preparing.
+                    player.setPlaybackParameters(new PlaybackParameters(speed));
+                }
             }
+        });
+        return true;
+    }
+
+    // Yield native ExoPlayer audio focus cleanly when WebView enters Shadowing gap/playback.
+    static boolean yieldFocus() {
+        ListeningService svc = instance;
+        if (svc == null || !active) return false;
+        new Handler(Looper.getMainLooper()).post(() -> {
+            MediaSession s = svc.session;
+            if (s != null) {
+                s.getPlayer().stop();
+            }
+            svc.stopSelf();
         });
         return true;
     }
@@ -60,7 +81,12 @@ public class ListeningService extends MediaSessionService {
         if (intent == null) return super.onStartCommand(intent, flags, startId);
         if (ACTION_SET_SPEED.equals(intent.getAction())) {
             if (session != null) {
-                session.getPlayer().setPlaybackSpeed(clampSpeed(intent.getFloatExtra("speed", 1f)));
+                float speed = clampSpeed(intent.getFloatExtra("speed", currentSpeed));
+                currentSpeed = speed;
+                Player player = session.getPlayer();
+                if (Math.abs(player.getPlaybackParameters().speed - speed) > 0.001f) {
+                    player.setPlaybackParameters(new PlaybackParameters(speed));
+                }
             }
             return START_NOT_STICKY;
         }
@@ -89,11 +115,12 @@ public class ListeningService extends MediaSessionService {
             return START_NOT_STICKY;
         }
         int index = Math.max(0, Math.min(player.getMediaItemCount() - 1, intent.getIntExtra("index", 0)));
-        float speed = clampSpeed(intent.getFloatExtra("speed", 1f));
+        float speed = clampSpeed(intent.getFloatExtra("speed", currentSpeed));
+        currentSpeed = speed;
         float rawVolume = intent.getFloatExtra("volume", 1f);
         float volume = Float.isFinite(rawVolume) ? Math.max(0f, Math.min(1f, rawVolume)) : 1f;
         player.seekToDefaultPosition(index);
-        player.setPlaybackSpeed(speed);
+        player.setPlaybackParameters(new PlaybackParameters(speed));
         player.setVolume(volume);
         player.prepare();
         player.play();

@@ -29,14 +29,16 @@ const shortcutGroups = computed(() => [
     heading: "学习与答题",
     items: [
       { keys: ["Space"], label: "翻卡或播放 / 停止朗读" },
-      { keys: ["Enter"], label: "确认、下一题或记住了" },
-      { keys: ["1–4"], label: "选择答案选项" },
+      { keys: ["Enter"], label: "确认、提交活用、下一题或记住了" },
+      { keys: ["1–4"], label: "词卡四档评分（再练 / 模糊 / 记住 / 简单）或选择答案" },
       { keys: ["←", "→"], label: "切换句子、翻页或评定词卡" },
     ],
   },
   {
-    heading: "显示与收藏",
+    heading: "影读、显示与收藏",
     items: [
+      { keys: ["G"], label: "开启 / 关闭影读跟读模式" },
+      { keys: ["L"], label: "开启 / 关闭单句循环复读" },
       { keys: ["F"], label: "翻转词卡或显示原文" },
       { keys: ["R"], label: "切换假名注音模式" },
       { keys: ["T"], label: "显示或隐藏译文" },
@@ -50,7 +52,10 @@ const shortcutGroups = computed(() => [
       { keys: ["Esc"], label: "关闭弹窗、收起拆句或返回" },
       { keys: ["?"], label: "打开快捷键一览" },
       ...(isTauri
-        ? [{ keys: [modKey, shiftKey, "B"], label: "同步与备份" }]
+        ? [
+            { keys: [modKey, shiftKey, "R"], label: "全局切换假名注音" },
+            { keys: [modKey, shiftKey, "B"], label: "同步与备份" },
+          ]
         : []),
     ],
   },
@@ -253,6 +258,9 @@ function onClose() {
 .key-guide {
   display: grid;
   gap: 14px;
+  max-height: min(68vh, 560px);
+  overflow-y: auto;
+  padding-right: 4px;
 }
 
 .key-group {
@@ -312,6 +320,7 @@ function onClose() {
 .key-row dd {
   margin: 0;
   font-size: var(--font-size-control);
+  line-height: 1.45;
   color: var(--subtle-text);
   text-align: right;
 }

@@ -11,6 +11,8 @@ const AUX_KNOWN_KEYS = [
   "hiyori-study-time",
   "hiyori-review-goal",
   "hiyori-review-done",
+  "hiyori-daily-goal",
+  "hiyori-welcomed",
   "hiyori-vocab-batch",
   "hiyori-theme",
   "hiyori-level",

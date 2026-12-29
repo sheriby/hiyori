@@ -76,39 +76,53 @@ public class StudyFeedback extends Plugin {
     }
 
     @SuppressWarnings("deprecation")
+    private void vibrateGentle(long ms, int amp, int fallbackPredefined) {
+        try {
+            Vibrator v = getVibrator();
+            if (v == null || !v.hasVibrator()) return;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                VibrationEffect effect = v.hasAmplitudeControl()
+                    ? VibrationEffect.createOneShot(ms, amp)
+                    : VibrationEffect.createPredefined(fallbackPredefined);
+                VibrationAttributes attrs = new VibrationAttributes.Builder()
+                    .setUsage(VibrationAttributes.USAGE_TOUCH)
+                    .build();
+                v.vibrate(effect, attrs);
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                v.vibrate(VibrationEffect.createPredefined(fallbackPredefined));
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                int useAmp = v.hasAmplitudeControl() ? amp : VibrationEffect.DEFAULT_AMPLITUDE;
+                AudioAttributes attrs = new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build();
+                v.vibrate(VibrationEffect.createOneShot(ms, useAmp), attrs);
+            } else {
+                v.vibrate(ms);
+            }
+        } catch (Exception ignored) {}
+    }
+
+    @SuppressWarnings("deprecation")
     @PluginMethod public void pulse(PluginCall call) {
-        String kind = call.getString("kind", "tick");
+        String kind = call.getString("kind", "light");
         if (!isSystemHapticsEnabled()) {
             call.resolve();
             return;
         }
+        // Built-in romaji keyboard tactile profiles (kept crisp & short <= 22ms).
         if ("key-light".equals(kind) || "key-medium".equals(kind) || "key-strong".equals(kind)) {
-            long ms = "key-light".equals(kind) ? 9L : "key-strong".equals(kind) ? 22L : 14L;
-            int amp = "key-light".equals(kind) ? 95 : "key-strong".equals(kind) ? 245 : 175;
+            long ms = "key-light".equals(kind) ? 9L : "key-strong".equals(kind) ? 20L : 14L;
+            int amp = "key-light".equals(kind) ? 90 : "key-strong".equals(kind) ? 225 : 165;
+            int predefined = "key-light".equals(kind)
+                ? VibrationEffect.EFFECT_TICK
+                : "key-strong".equals(kind)
+                    ? VibrationEffect.EFFECT_HEAVY_CLICK
+                    : VibrationEffect.EFFECT_CLICK;
             try {
                 Vibrator v = getVibrator();
                 if (v != null && v.hasVibrator()) {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        VibrationEffect effect = v.hasAmplitudeControl()
-                            ? VibrationEffect.createOneShot(ms, amp)
-                            : VibrationEffect.createPredefined(
-                                "key-light".equals(kind) ? VibrationEffect.EFFECT_TICK
-                                    : "key-strong".equals(kind) ? VibrationEffect.EFFECT_HEAVY_CLICK
-                                    : VibrationEffect.EFFECT_CLICK);
-                        VibrationAttributes attrs = new VibrationAttributes.Builder()
-                            .setUsage(VibrationAttributes.USAGE_TOUCH)
-                            .build();
-                        v.vibrate(effect, attrs);
-                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                        int useAmp = v.hasAmplitudeControl() ? amp : VibrationEffect.DEFAULT_AMPLITUDE;
-                        AudioAttributes attrs = new AudioAttributes.Builder()
-                            .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
-                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                            .build();
-                        v.vibrate(VibrationEffect.createOneShot(ms, useAmp), attrs);
-                    } else {
-                        v.vibrate(ms);
-                    }
+                    vibrateGentle(ms, amp, predefined);
                     call.resolve();
                     return;
                 }
@@ -118,26 +132,57 @@ public class StudyFeedback extends Plugin {
             performViewHaptic(HapticFeedbackConstants.KEYBOARD_TAP, 0, call);
             return;
         }
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R && "wrong".equals(kind)) {
+
+        // Layered study haptics:
+        // - light / tick: subtle tap for flips, tab switches, toggles
+        // - success / correct: crisp confirmation for Remember / Master / streaks
+        // - warn / wrong: gentle double-pulse or native REJECT for Again / incorrect
+        boolean isSuccess = "success".equals(kind) || "correct".equals(kind);
+        boolean isWarn = "warn".equals(kind) || "wrong".equals(kind);
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            int effect = isSuccess
+                ? HapticFeedbackConstants.CONFIRM
+                : isWarn
+                    ? HapticFeedbackConstants.REJECT
+                    : HapticFeedbackConstants.CLOCK_TICK;
+            performViewHaptic(effect, 0, call);
+            return;
+        }
+
+        if (isWarn) {
             try {
                 Vibrator v = getVibrator();
                 if (v != null && v.hasVibrator()) {
-                    long[] pattern = new long[]{0L, 16L, 34L, 16L};
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                        v.vibrate(VibrationEffect.createWaveform(pattern, -1));
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        v.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_DOUBLE_CLICK));
+                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        long[] timings = new long[]{0L, 10L, 28L, 10L};
+                        int[] amps = v.hasAmplitudeControl()
+                            ? new int[]{0, 110, 0, 110}
+                            : new int[]{0, VibrationEffect.DEFAULT_AMPLITUDE, 0, VibrationEffect.DEFAULT_AMPLITUDE};
+                        v.vibrate(VibrationEffect.createWaveform(timings, amps, -1));
                     } else {
-                        v.vibrate(pattern, -1);
+                        v.vibrate(new long[]{0L, 10L, 28L, 10L}, -1);
                     }
                     call.resolve();
                     return;
                 }
             } catch (Exception ignored) {}
+            performViewHaptic(HapticFeedbackConstants.CLOCK_TICK, 0, call);
+            return;
         }
-        int effect = HapticFeedbackConstants.CLOCK_TICK;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            if ("correct".equals(kind)) effect = HapticFeedbackConstants.CONFIRM;
-            if ("wrong".equals(kind)) effect = HapticFeedbackConstants.REJECT;
+
+        if (isSuccess) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                vibrateGentle(12L, 150, VibrationEffect.EFFECT_CLICK);
+                call.resolve();
+                return;
+            }
+            performViewHaptic(HapticFeedbackConstants.CONTEXT_CLICK, 0, call);
+            return;
         }
-        performViewHaptic(effect, 0, call);
+
+        performViewHaptic(HapticFeedbackConstants.CLOCK_TICK, 0, call);
     }
 }

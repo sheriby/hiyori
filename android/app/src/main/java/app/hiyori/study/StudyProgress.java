@@ -42,6 +42,7 @@ public class StudyProgress extends Plugin {
         "hiyori-progress-3", "hiyori-progress-3-previous",
         "hiyori-progress-3-manual", "hiyori-progress-3-damaged",
         "hiyori-study-time", "hiyori-review-goal", "hiyori-review-done",
+        "hiyori-daily-goal", "hiyori-welcomed",
         "hiyori-vocab-batch", "hiyori-theme", "hiyori-level",
         "hiyori-voices", "hiyori-auto", "hiyori-reading",
         "hiyori-keyboard", "hiyori-desk", "hiyori-lan-host",

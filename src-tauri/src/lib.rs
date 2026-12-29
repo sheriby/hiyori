@@ -12,8 +12,9 @@ use std::net::Ipv6Addr;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Condvar, Mutex};
 use std::thread;
+use std::time::{Duration, Instant};
 use tauri::{
     AppHandle, Manager, PhysicalPosition, PhysicalSize, RunEvent, State, WebviewWindow,
     WindowEvent,
@@ -29,6 +30,10 @@ const MAX_EXPORT_BYTES: usize = 4 * 1024 * 1024;
 const MAX_EXTERNAL_URL_BYTES: usize = 2048;
 const MIN_WINDOW_WIDTH: u32 = 980;
 const MIN_WINDOW_HEIGHT: u32 = 640;
+const MAX_WINDOW_WIDTH: u32 = 7680;
+const MAX_WINDOW_HEIGHT: u32 = 4320;
+const MAX_WINDOW_STATE_BYTES: u64 = 16 * 1024;
+const WINDOW_SAVE_DEBOUNCE: Duration = Duration::from_millis(400);
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -54,19 +59,53 @@ struct WindowState {
 }
 
 impl WindowState {
-    fn fits_in_bounds(&self, monitors: &[(i32, i32, u32, u32)]) -> bool {
-        if self.width < MIN_WINDOW_WIDTH || self.height < MIN_WINDOW_HEIGHT {
-            return false;
+    fn has_valid_size(&self) -> bool {
+        (MIN_WINDOW_WIDTH..=MAX_WINDOW_WIDTH).contains(&self.width)
+            && (MIN_WINDOW_HEIGHT..=MAX_WINDOW_HEIGHT).contains(&self.height)
+    }
+
+    /// Find a monitor visible work area `(x, y, width, height)` that keeps both
+    /// the window's center and draggable titlebar strip safely on screen.
+    fn find_matching_monitor(
+        &self,
+        monitors: &[(i32, i32, u32, u32)],
+    ) -> Option<(i32, i32, u32, u32)> {
+        if !self.has_valid_size() {
+            return None;
         }
-        let win_right = i64::from(self.x) + i64::from(self.width);
-        let win_bottom = i64::from(self.y) + i64::from(self.height);
-        monitors.iter().any(|&(mx, my, mw, mh)| {
-            let mon_right = i64::from(mx) + i64::from(mw);
-            let mon_bottom = i64::from(my) + i64::from(mh);
-            let overlap_w = win_right.min(mon_right) - i64::from(self.x).max(i64::from(mx));
-            let overlap_h = win_bottom.min(mon_bottom) - i64::from(self.y).max(i64::from(my));
-            overlap_w >= 200 && overlap_h >= 160
+        let win_x = i64::from(self.x);
+        let win_y = i64::from(self.y);
+        let win_w = i64::from(self.width);
+        let win_h = i64::from(self.height);
+        let win_right = win_x + win_w;
+        let win_bottom = win_y + win_h;
+        let center_x = win_x + win_w / 2;
+        let center_y = win_y + win_h / 2;
+
+        monitors.iter().copied().find(|&(mx, my, mw, mh)| {
+            if mw == 0 || mh == 0 {
+                return false;
+            }
+            let mon_x = i64::from(mx);
+            let mon_y = i64::from(my);
+            let mon_right = mon_x + i64::from(mw);
+            let mon_bottom = mon_y + i64::from(mh);
+
+            let overlap_w = win_right.min(mon_right) - win_x.max(mon_x);
+            let overlap_h = win_bottom.min(mon_bottom) - win_y.max(mon_y);
+            let titlebar_y_ok = win_y >= mon_y - 24 && win_y <= mon_bottom - 64;
+            let center_in_mon = center_x >= mon_x
+                && center_x < mon_right
+                && center_y >= mon_y
+                && center_y < mon_bottom;
+
+            titlebar_y_ok && center_in_mon && overlap_w >= 200 && overlap_h >= 160
         })
+    }
+
+    #[cfg(test)]
+    fn fits_in_bounds(&self, monitors: &[(i32, i32, u32, u32)]) -> bool {
+        self.find_matching_monitor(monitors).is_some()
     }
 }
 
@@ -75,24 +114,225 @@ fn window_state_file(app_data_dir: Option<&Path>) -> Option<PathBuf> {
 }
 
 fn load_window_state(path: &Path) -> Option<WindowState> {
+    let meta = fs::metadata(path).ok()?;
+    if meta.len() == 0 || meta.len() > MAX_WINDOW_STATE_BYTES {
+        return None;
+    }
     let raw = fs::read_to_string(path).ok()?;
-    serde_json::from_str::<WindowState>(&raw).ok()
+    let state = serde_json::from_str::<WindowState>(&raw).ok()?;
+    if !state.has_valid_size() {
+        return None;
+    }
+    Some(state)
 }
 
-fn save_window_state(window: &WebviewWindow, path: &Path) {
-    if window.is_minimized().unwrap_or(false) {
-        return;
+fn write_window_state_to_path(state: &WindowState, path: &Path) -> std::io::Result<()> {
+    if !state.has_valid_size() {
+        return Ok(());
+    }
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    let bytes = serde_json::to_vec(state)
+        .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
+    let tmp = path.with_extension("json.tmp");
+    fs::write(&tmp, bytes)?;
+    if fs::rename(&tmp, path).is_err() {
+        let _ = fs::remove_file(path);
+        if let Err(err) = fs::rename(&tmp, path) {
+            let _ = fs::remove_file(&tmp);
+            return Err(err);
+        }
+    }
+    Ok(())
+}
+
+struct PendingWindowSave {
+    state: WindowState,
+    deadline: Instant,
+}
+
+struct DebouncerInner {
+    pending: Option<PendingWindowSave>,
+    last_written: Option<WindowState>,
+    shutdown: bool,
+}
+
+#[derive(Clone)]
+struct WindowStateDebouncer {
+    path: PathBuf,
+    debounce: Duration,
+    shared: Arc<(Mutex<DebouncerInner>, Condvar)>,
+    write_lock: Arc<Mutex<()>>,
+}
+
+impl WindowStateDebouncer {
+    fn new(path: PathBuf, debounce: Duration) -> Self {
+        let shared = Arc::new((
+            Mutex::new(DebouncerInner {
+                pending: None,
+                last_written: None,
+                shutdown: false,
+            }),
+            Condvar::new(),
+        ));
+        let write_lock = Arc::new(Mutex::new(()));
+        let worker_shared = Arc::clone(&shared);
+        let worker_write = Arc::clone(&write_lock);
+        let worker_path = path.clone();
+
+        let _ = thread::Builder::new()
+            .name("hiyori-winstate-saver".to_string())
+            .spawn(move || {
+                let (lock, cvar) = &*worker_shared;
+                loop {
+                    let mut guard = match lock.lock() {
+                        Ok(g) => g,
+                        Err(poisoned) => poisoned.into_inner(),
+                    };
+                    let due = loop {
+                        if let Some(pending) = guard.pending.as_ref() {
+                            let now = Instant::now();
+                            if now >= pending.deadline || guard.shutdown {
+                                break true;
+                            }
+                            let wait = pending.deadline.saturating_duration_since(now);
+                            let (g, _) = match cvar.wait_timeout(guard, wait) {
+                                Ok(r) => r,
+                                Err(poisoned) => poisoned.into_inner(),
+                            };
+                            guard = g;
+                        } else if guard.shutdown {
+                            return;
+                        } else {
+                            guard = match cvar.wait(guard) {
+                                Ok(g) => g,
+                                Err(poisoned) => poisoned.into_inner(),
+                            };
+                        }
+                    };
+                    drop(guard);
+                    if due {
+                        Self::commit_due(&worker_shared, &worker_write, &worker_path);
+                    }
+                }
+            });
+
+        Self {
+            path,
+            debounce,
+            shared,
+            write_lock,
+        }
+    }
+
+    fn commit_due(
+        shared: &Arc<(Mutex<DebouncerInner>, Condvar)>,
+        write_lock: &Arc<Mutex<()>>,
+        path: &Path,
+    ) {
+        let _write_guard = match write_lock.lock() {
+            Ok(g) => g,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        let (lock, _) = &**shared;
+        let to_write = {
+            let mut guard = match lock.lock() {
+                Ok(g) => g,
+                Err(poisoned) => poisoned.into_inner(),
+            };
+            let ready = guard
+                .pending
+                .as_ref()
+                .is_some_and(|p| Instant::now() >= p.deadline || guard.shutdown);
+            if !ready {
+                return;
+            }
+            let state = guard.pending.take().map(|p| p.state);
+            match state {
+                Some(s) if guard.last_written.as_ref() != Some(&s) => {
+                    guard.last_written = Some(s.clone());
+                    Some(s)
+                }
+                _ => None,
+            }
+        };
+        if let Some(state) = to_write {
+            let _ = write_window_state_to_path(&state, path);
+        }
+    }
+
+    fn schedule(&self, state: WindowState) {
+        if !state.has_valid_size() {
+            return;
+        }
+        let (lock, cvar) = &*self.shared;
+        let mut guard = match lock.lock() {
+            Ok(g) => g,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        if guard.shutdown {
+            return;
+        }
+        if guard.pending.is_none() && guard.last_written.as_ref() == Some(&state) {
+            return;
+        }
+        guard.pending = Some(PendingWindowSave {
+            state,
+            deadline: Instant::now() + self.debounce,
+        });
+        cvar.notify_one();
+    }
+
+    fn flush_now(&self, state_override: Option<WindowState>) {
+        let _write_guard = match self.write_lock.lock() {
+            Ok(g) => g,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        let (lock, _) = &*self.shared;
+        let to_write = {
+            let mut guard = match lock.lock() {
+                Ok(g) => g,
+                Err(poisoned) => poisoned.into_inner(),
+            };
+            let pending_state = guard.pending.take().map(|p| p.state);
+            let candidate = state_override
+                .filter(|s| s.has_valid_size())
+                .or(pending_state);
+            match candidate {
+                Some(s) if guard.last_written.as_ref() != Some(&s) => {
+                    guard.last_written = Some(s.clone());
+                    Some(s)
+                }
+                _ => None,
+            }
+        };
+        if let Some(state) = to_write {
+            let _ = write_window_state_to_path(&state, &self.path);
+        }
+    }
+
+    fn shutdown(&self) {
+        {
+            let (lock, cvar) = &*self.shared;
+            let mut guard = match lock.lock() {
+                Ok(g) => g,
+                Err(poisoned) => poisoned.into_inner(),
+            };
+            guard.shutdown = true;
+            cvar.notify_all();
+        }
+        self.flush_now(None);
+    }
+}
+
+fn capture_window_state(window: &WebviewWindow) -> Option<WindowState> {
+    if window.is_minimized().unwrap_or(false) || window.is_fullscreen().unwrap_or(false) {
+        return None;
     }
     let maximized = window.is_maximized().unwrap_or(false);
-    let Ok(size) = window.inner_size() else {
-        return;
-    };
-    let Ok(pos) = window.outer_position() else {
-        return;
-    };
-    if size.width < MIN_WINDOW_WIDTH || size.height < MIN_WINDOW_HEIGHT {
-        return;
-    }
+    let size = window.inner_size().ok()?;
+    let pos = window.outer_position().ok()?;
     let state = WindowState {
         width: size.width,
         height: size.height,
@@ -100,16 +340,10 @@ fn save_window_state(window: &WebviewWindow, path: &Path) {
         y: pos.y,
         maximized,
     };
-    if let Some(parent) = path.parent() {
-        let _ = fs::create_dir_all(parent);
+    if !state.has_valid_size() {
+        return None;
     }
-    if let Ok(bytes) = serde_json::to_vec(&state) {
-        let tmp = path.with_extension("json.tmp");
-        if fs::write(&tmp, bytes).is_ok() && fs::rename(&tmp, path).is_err() {
-            let _ = fs::remove_file(path);
-            let _ = fs::rename(&tmp, path);
-        }
-    }
+    Some(state)
 }
 
 fn restore_window_state(window: &WebviewWindow, path: &Path) {
@@ -121,21 +355,50 @@ fn restore_window_state(window: &WebviewWindow, path: &Path) {
         .unwrap_or_default()
         .into_iter()
         .map(|m| {
-            let p = m.position();
-            let s = m.size();
-            (p.x, p.y, s.width, s.height)
+            let area = m.work_area();
+            (
+                area.position.x,
+                area.position.y,
+                area.size.width,
+                area.size.height,
+            )
         })
         .collect();
-    if !monitors.is_empty() && !state.fits_in_bounds(&monitors) {
+    let Some((_, my, mw, mh)) = state.find_matching_monitor(&monitors) else {
         return;
-    }
-    let _ = window.set_size(PhysicalSize::new(
-        state.width.max(MIN_WINDOW_WIDTH),
-        state.height.max(MIN_WINDOW_HEIGHT),
-    ));
-    let _ = window.set_position(PhysicalPosition::new(state.x, state.y));
+    };
+    let target_w = if mw >= MIN_WINDOW_WIDTH {
+        state.width.clamp(MIN_WINDOW_WIDTH, mw)
+    } else {
+        state.width.max(MIN_WINDOW_WIDTH)
+    };
+    let target_h = if mh >= MIN_WINDOW_HEIGHT {
+        state.height.clamp(MIN_WINDOW_HEIGHT, mh)
+    } else {
+        state.height.max(MIN_WINDOW_HEIGHT)
+    };
+    let target_y = if state.maximized {
+        state.y
+    } else {
+        state.y.max(my)
+    };
+    let _ = window.set_size(PhysicalSize::new(target_w, target_h));
+    let _ = window.set_position(PhysicalPosition::new(state.x, target_y));
     if state.maximized {
         let _ = window.maximize();
+    }
+}
+
+#[cfg(any(target_os = "macos", test))]
+fn menu_id_to_action(id: &str) -> Option<&'static str> {
+    match id {
+        "menu-lookup" => Some("lookup"),
+        "menu-dojo" => Some("dojo"),
+        "menu-kana-lab" => Some("kana-lab"),
+        "menu-backup" => Some("backup"),
+        "menu-keys" => Some("keys"),
+        "menu-toggle-ruby" => Some("toggle-ruby"),
+        _ => None,
     }
 }
 
@@ -457,12 +720,36 @@ pub fn run() {
                         &PredefinedMenuItem::select_all(handle, None)?,
                     ],
                 )?;
+                let toggle_ruby_item = MenuItem::with_id(
+                    handle,
+                    "menu-toggle-ruby",
+                    "切换假名注音",
+                    true,
+                    Some("CmdOrCtrl+Shift+R"),
+                )?;
+                let view_menu =
+                    Submenu::with_items(handle, "显示", true, &[&toggle_ruby_item])?;
+
                 let lookup_item = MenuItem::with_id(
                     handle,
                     "menu-lookup",
-                    "日中查词",
+                    "快速查词",
                     true,
                     Some("CmdOrCtrl+K"),
+                )?;
+                let dojo_item = MenuItem::with_id(
+                    handle,
+                    "menu-dojo",
+                    "活用特训台",
+                    true,
+                    None::<&str>,
+                )?;
+                let kana_lab_item = MenuItem::with_id(
+                    handle,
+                    "menu-kana-lab",
+                    "五十音易混诊所",
+                    true,
+                    None::<&str>,
                 )?;
                 let backup_item = MenuItem::with_id(
                     handle,
@@ -482,7 +769,15 @@ pub fn run() {
                     handle,
                     "学习",
                     true,
-                    &[&lookup_item, &backup_item, &keys_item],
+                    &[
+                        &lookup_item,
+                        &PredefinedMenuItem::separator(handle)?,
+                        &dojo_item,
+                        &kana_lab_item,
+                        &PredefinedMenuItem::separator(handle)?,
+                        &backup_item,
+                        &keys_item,
+                    ],
                 )?;
                 let window_menu = Submenu::with_items(
                     handle,
@@ -496,17 +791,13 @@ pub fn run() {
                         &PredefinedMenuItem::close_window(handle, None)?,
                     ],
                 )?;
-                let menu =
-                    Menu::with_items(handle, &[&app_menu, &edit_menu, &study_menu, &window_menu])?;
+                let menu = Menu::with_items(
+                    handle,
+                    &[&app_menu, &edit_menu, &view_menu, &study_menu, &window_menu],
+                )?;
                 app.set_menu(menu)?;
                 app.on_menu_event(|app_handle, event| {
-                    let action = match event.id().as_ref() {
-                        "menu-lookup" => Some("lookup"),
-                        "menu-backup" => Some("backup"),
-                        "menu-keys" => Some("keys"),
-                        _ => None,
-                    };
-                    if let Some(act) = action {
+                    if let Some(act) = menu_id_to_action(event.id().as_ref()) {
                         if let Some(w) = app_handle.get_webview_window("main") {
                             let _ = w.show();
                             let _ = w.set_focus();
@@ -524,22 +815,27 @@ pub fn run() {
                 .or_else(|| app.path().app_cache_dir().ok())
                 .unwrap_or_else(|| std::env::temp_dir().join("hiyori-cache"));
 
+            let state_debouncer = window_state_file(app_data_dir.as_deref())
+                .map(|path| WindowStateDebouncer::new(path, WINDOW_SAVE_DEBOUNCE));
+
             if let Some(main_win) = app.get_webview_window("main") {
-                let state_path = window_state_file(app_data_dir.as_deref());
-                if let Some(ref path) = state_path {
-                    restore_window_state(&main_win, path);
+                if let Some(ref debouncer) = state_debouncer {
+                    restore_window_state(&main_win, &debouncer.path);
                 }
                 let win_handle = main_win.clone();
+                let win_debouncer = state_debouncer.clone();
                 let quitting_win = Arc::clone(&quitting_setup);
                 main_win.on_window_event(move |event| match event {
                     WindowEvent::Resized(_) | WindowEvent::Moved(_) => {
-                        if let Some(ref path) = state_path {
-                            save_window_state(&win_handle, path);
+                        if let Some(ref debouncer) = win_debouncer {
+                            if let Some(state) = capture_window_state(&win_handle) {
+                                debouncer.schedule(state);
+                            }
                         }
                     }
                     WindowEvent::CloseRequested { api, .. } => {
-                        if let Some(ref path) = state_path {
-                            save_window_state(&win_handle, path);
+                        if let Some(ref debouncer) = win_debouncer {
+                            debouncer.flush_now(capture_window_state(&win_handle));
                         }
                         #[cfg(target_os = "macos")]
                         {
@@ -555,6 +851,10 @@ pub fn run() {
                     }
                     _ => {}
                 });
+            }
+
+            if let Some(debouncer) = state_debouncer {
+                app.manage(debouncer);
             }
 
             let audio_server = AudioServer::start(resource_dir.clone(), app_data_dir)?;
@@ -597,6 +897,9 @@ pub fn run() {
         }
         RunEvent::Exit => {
             quitting.store(true, Ordering::Release);
+            if let Some(debouncer) = handle.try_state::<WindowStateDebouncer>() {
+                debouncer.shutdown();
+            }
             if let Some(sync) = handle.try_state::<LanSyncState>() {
                 sync.stop();
             }
@@ -654,26 +957,75 @@ mod tests {
     }
 
     #[test]
-    fn window_state_bounds_validation() {
-        let monitors = vec![(0, 0, 1920, 1080)];
-        let good = WindowState {
+    fn window_state_bounds_multi_monitor_unplug_and_limits() {
+        let primary = (0, 25, 1920, 1015);
+        let right_ext = (1920, 0, 2560, 1440);
+        let left_ext = (-1920, 0, 1920, 1080);
+        let dual_monitors = vec![primary, right_ext, left_ext];
+        let laptop_only = vec![primary];
+
+        let on_primary = WindowState {
             width: 1280,
             height: 820,
             x: 100,
             y: 80,
             maximized: false,
         };
-        assert!(good.fits_in_bounds(&monitors));
+        assert!(on_primary.fits_in_bounds(&laptop_only));
 
-        let offscreen = WindowState {
+        // Window placed on right external monitor: valid when connected, rejected when unplugged
+        let on_right_ext = WindowState {
             width: 1280,
             height: 820,
-            x: 3200,
+            x: 2200,
+            y: 120,
+            maximized: false,
+        };
+        assert!(on_right_ext.fits_in_bounds(&dual_monitors));
+        assert!(!on_right_ext.fits_in_bounds(&laptop_only));
+
+        // Window placed on left external monitor (negative coordinates): valid when connected, rejected when unplugged
+        let on_left_ext = WindowState {
+            width: 1280,
+            height: 800,
+            x: -1600,
+            y: 100,
+            maximized: false,
+        };
+        assert!(on_left_ext.fits_in_bounds(&dual_monitors));
+        assert!(!on_left_ext.fits_in_bounds(&laptop_only));
+
+        // Titlebar pushed above visible work area must be rejected even if body overlaps
+        let titlebar_above_screen = WindowState {
+            width: 1280,
+            height: 820,
+            x: 100,
+            y: -260,
+            maximized: false,
+        };
+        assert!(!titlebar_above_screen.fits_in_bounds(&laptop_only));
+
+        // Titlebar buried below bottom edge must be rejected
+        let titlebar_below_screen = WindowState {
+            width: 1280,
+            height: 820,
+            x: 100,
+            y: 1000,
+            maximized: false,
+        };
+        assert!(!titlebar_below_screen.fits_in_bounds(&laptop_only));
+
+        // Center pushed outside screen (only small corner overlaps) must be rejected
+        let offscreen_center = WindowState {
+            width: 1280,
+            height: 820,
+            x: 1500,
             y: 80,
             maximized: false,
         };
-        assert!(!offscreen.fits_in_bounds(&monitors));
+        assert!(!offscreen_center.fits_in_bounds(&laptop_only));
 
+        // Undersized and oversized windows must be rejected
         let too_small = WindowState {
             width: 500,
             height: 400,
@@ -681,7 +1033,124 @@ mod tests {
             y: 80,
             maximized: false,
         };
-        assert!(!too_small.fits_in_bounds(&monitors));
+        assert!(!too_small.fits_in_bounds(&laptop_only));
+
+        let too_large = WindowState {
+            width: MAX_WINDOW_WIDTH + 1,
+            height: 900,
+            x: 0,
+            y: 25,
+            maximized: false,
+        };
+        assert!(!too_large.fits_in_bounds(&laptop_only));
+
+        // Empty or degenerate monitor list must safely reject
+        assert!(!on_primary.fits_in_bounds(&[]));
+        assert!(!on_primary.fits_in_bounds(&[(0, 0, 0, 0)]));
+    }
+
+    #[test]
+    fn window_state_load_handles_corrupted_oversized_and_round_trip() {
+        let base = std::env::temp_dir().join(format!(
+            "hiyori-winstate-load-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&base);
+        fs::create_dir_all(&base).unwrap();
+        let path = base.join("window-state.json");
+
+        // Missing file -> None
+        assert!(load_window_state(&path).is_none());
+
+        // Corrupted JSON -> None
+        fs::write(&path, b"{not-valid-json").unwrap();
+        assert!(load_window_state(&path).is_none());
+
+        // Out-of-range size in valid JSON -> None
+        fs::write(
+            &path,
+            br#"{"width":999999,"height":800,"x":100,"y":100,"maximized":false}"#,
+        )
+        .unwrap();
+        assert!(load_window_state(&path).is_none());
+
+        // Oversized file -> None
+        fs::write(&path, vec![b' '; (MAX_WINDOW_STATE_BYTES as usize) + 64]).unwrap();
+        assert!(load_window_state(&path).is_none());
+
+        // Valid round-trip via atomic writer
+        let saved = WindowState {
+            width: 1360,
+            height: 860,
+            x: 120,
+            y: 64,
+            maximized: true,
+        };
+        write_window_state_to_path(&saved, &path).unwrap();
+        assert_eq!(load_window_state(&path), Some(saved));
+        assert!(!path.with_extension("json.tmp").exists());
+
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn window_state_debouncer_coalesces_and_flushes_immediately() {
+        let base = std::env::temp_dir().join(format!(
+            "hiyori-winstate-debounce-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&base);
+        fs::create_dir_all(&base).unwrap();
+        let path = base.join("window-state.json");
+
+        let debouncer = WindowStateDebouncer::new(path.clone(), Duration::from_millis(80));
+        let s1 = WindowState {
+            width: 1100,
+            height: 700,
+            x: 40,
+            y: 50,
+            maximized: false,
+        };
+        let s2 = WindowState {
+            width: 1280,
+            height: 820,
+            x: 140,
+            y: 90,
+            maximized: false,
+        };
+
+        // Schedule rapid burst: nothing written synchronously yet; final state persisted after debounce
+        debouncer.schedule(s1);
+        debouncer.schedule(s2.clone());
+        assert!(load_window_state(&path).is_none());
+
+        thread::sleep(Duration::from_millis(180));
+        assert_eq!(load_window_state(&path), Some(s2));
+
+        // Immediate flush on close persists latest geometry without waiting for debounce
+        let s3 = WindowState {
+            width: 1440,
+            height: 900,
+            x: 80,
+            y: 60,
+            maximized: true,
+        };
+        debouncer.flush_now(Some(s3.clone()));
+        assert_eq!(load_window_state(&path), Some(s3));
+
+        debouncer.shutdown();
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn native_menu_ids_map_to_expected_frontend_actions() {
+        assert_eq!(menu_id_to_action("menu-lookup"), Some("lookup"));
+        assert_eq!(menu_id_to_action("menu-dojo"), Some("dojo"));
+        assert_eq!(menu_id_to_action("menu-kana-lab"), Some("kana-lab"));
+        assert_eq!(menu_id_to_action("menu-backup"), Some("backup"));
+        assert_eq!(menu_id_to_action("menu-keys"), Some("keys"));
+        assert_eq!(menu_id_to_action("menu-toggle-ruby"), Some("toggle-ruby"));
+        assert_eq!(menu_id_to_action("menu-unknown"), None);
     }
 
     #[test]

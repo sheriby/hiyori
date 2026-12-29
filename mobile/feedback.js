@@ -4,23 +4,62 @@ const feedback = registerPlugin("StudyFeedback");
 function pulse(kind) {
   if (Capacitor.isNativePlatform()) feedback.pulse({ kind }).catch(() => {});
 }
-window.mobileFeedback = { pulse };
+window.mobileFeedback = {
+  pulse,
+  light: () => pulse("light"),
+  success: () => pulse("success"),
+  warn: () => pulse("warn"),
+};
 
-// Both swipes and taps dispatch the same grading actions.
+// Layered haptics across swipes, taps, 4-grade FSRS cards, shadowing toggles, and quizzes.
 document.addEventListener("click", (event) => {
   if (!(event.target instanceof Element)) return;
+
+  const shortcut = event.target.closest("[data-shortcut]");
+  if (shortcut && !shortcut.matches(':disabled,[aria-disabled="true"]')) {
+    const sc = shortcut.dataset.shortcut;
+    if (sc === "shadow-toggle" || sc === "loop-toggle") {
+      pulse("light");
+      return;
+    }
+  }
+
   const button = event.target.closest("[data-do]");
-  if (!button || button.matches(':disabled,[aria-disabled="true"]')) return;
+  if (!button || button.matches(':disabled,[aria-disabled="true"]')) {
+    // Subtle tick for Wave 4 segmented controls / speed chips inside ShadowingBar, Dojo, KanaLab
+    const softBtn = event.target.closest(
+      ".shadow-bar button, .dojo-stage button[aria-pressed], .kana-lab button[aria-pressed]",
+    );
+    if (softBtn && !softBtn.matches(':disabled,[aria-disabled="true"]')) {
+      pulse("light");
+    }
+    return;
+  }
+
   const [action, arg] = button.dataset.do.split(":");
-  if ((action === "learn" || action === "grade") && arg === "2") {
-    pulse("correct");
-  } else if (["learn", "grade", "star", "tile-in", "tile-out"].includes(action)) {
-    pulse("tick");
+  if (action === "rate") {
+    if (arg === "1") pulse("warn");
+    else if (arg === "2") pulse("light");
+    else if (arg === "3" || arg === "4") pulse("success");
+    return;
+  }
+  if (action === "learn" || action === "grade") {
+    if (arg === "0") pulse("warn");
+    else if (arg === "1" || arg === "2") pulse("success");
+    else pulse("light");
+    return;
+  }
+  if (
+    ["reveal", "flip", "star", "tile-in", "tile-out", "rule-page"].includes(
+      action,
+    )
+  ) {
+    pulse("light");
   }
   if (["answer", "drill-check"].includes(action)) {
     requestAnimationFrame(() => {
       const result = document.querySelector("main [data-correct]");
-      if (result) pulse(result.dataset.correct === "true" ? "correct" : "wrong");
+      if (result) pulse(result.dataset.correct === "true" ? "success" : "warn");
     });
   }
 });

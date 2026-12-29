@@ -32,6 +32,145 @@ let initPromise: Promise<void> | null = null;
 let unlistenMerge: UnlistenFn | null = null;
 let unlistenMenu: UnlistenFn | null = null;
 let externalClickHandler: ((event: MouseEvent) => void) | null = null;
+let desktopShortcutHandler: ((event: KeyboardEvent) => void) | null = null;
+
+function isAppleDesktop(): boolean {
+  if (typeof navigator === "undefined") return false;
+  return /Mac|iPhone|iPad|iPod/i.test(
+    navigator.platform || navigator.userAgent || "",
+  );
+}
+
+function isVisibleControl(el: HTMLElement | null): el is HTMLElement {
+  if (!el || el.hidden) return false;
+  if (el.style.display === "none") return false;
+  return el.offsetParent !== null || getComputedStyle(el).display !== "none";
+}
+
+function closeOpenDialogs(exceptId?: string): void {
+  if (typeof document === "undefined") return;
+  for (const dialog of document.querySelectorAll<HTMLDialogElement>(
+    "dialog[open]",
+  )) {
+    if (exceptId && dialog.id === exceptId) continue;
+    try {
+      dialog.close();
+    } catch {
+      // Ignore already-closed dialog errors
+    }
+  }
+}
+
+function navigateToHashRoute(hashRoute: string): void {
+  const normalized = hashRoute.startsWith("#") ? hashRoute : `#${hashRoute}`;
+  closeOpenDialogs();
+  void import("../stores/useAppStore.ts").then(({ uiState }) => {
+    uiState.studyDialog = null;
+    uiState.stageDialogOpen = false;
+    uiState.themeDialogOpen = false;
+    uiState.backupDialogOpen = false;
+    uiState.indexDialog = null;
+  });
+  if (window.location.hash !== normalized) {
+    window.location.hash = normalized;
+  }
+}
+
+function handleDesktopMenuAction(action: string): void {
+  if (action === "lookup") {
+    closeOpenDialogs("lex-dialog");
+    const link = document.querySelector<HTMLElement>(".dict-link");
+    if (isVisibleControl(link)) {
+      link.click();
+    } else {
+      navigateToHashRoute("#dictionary");
+    }
+    return;
+  }
+  if (action === "dojo") {
+    navigateToHashRoute("#dojo");
+    return;
+  }
+  if (action === "kana-lab") {
+    navigateToHashRoute("#kana-lab");
+    return;
+  }
+  if (action === "backup") {
+    closeOpenDialogs("backup-dialog");
+    const btn = document.getElementById("backup-button");
+    if (isVisibleControl(btn)) {
+      btn.click();
+    } else {
+      void import("../stores/useAppStore.ts").then(({ uiState }) => {
+        uiState.backupDialogOpen = true;
+      });
+    }
+    return;
+  }
+  if (action === "keys") {
+    closeOpenDialogs("study-dialog");
+    void import("../stores/useAppStore.ts").then(({ uiState }) => {
+      uiState.studyDialog = { tool: "keys" };
+    });
+    return;
+  }
+  if (action === "toggle-ruby") {
+    const candidates = document.querySelectorAll<HTMLElement>('[data-do="ruby"]');
+    for (const btn of candidates) {
+      if (isVisibleControl(btn)) {
+        btn.click();
+        return;
+      }
+    }
+    void import("../stores/useAppStore.ts").then(
+      ({ readerSettings, rememberReading, rubyCycle, rubyModes, toast, uiState }) => {
+        const nextIdx = rubyCycle.indexOf(readerSettings.mode) + 1;
+        const nextMode = rubyCycle[nextIdx % rubyCycle.length] ?? 0;
+        readerSettings.mode = nextMode;
+        rememberReading();
+        uiState.showRuby = nextMode !== 3;
+        uiState.renderTick++;
+        const label =
+          rubyModes[nextMode] || (uiState.showRuby ? "显示假名" : "隐藏假名");
+        toast(`假名注音：${label}`);
+      },
+    );
+  }
+}
+
+function detachDesktopShortcutHandler(): void {
+  if (desktopShortcutHandler && typeof document !== "undefined") {
+    document.removeEventListener("keydown", desktopShortcutHandler);
+    desktopShortcutHandler = null;
+  }
+}
+
+function attachDesktopShortcutHandler(): void {
+  detachDesktopShortcutHandler();
+  if (typeof document === "undefined" || isAppleDesktop()) return;
+  desktopShortcutHandler = (event: KeyboardEvent) => {
+    if (
+      !event.ctrlKey ||
+      !event.shiftKey ||
+      event.altKey ||
+      event.metaKey ||
+      event.isComposing ||
+      event.repeat
+    ) {
+      return;
+    }
+    const target = event.target as Element | null;
+    if (target?.closest?.("input,textarea,select,[contenteditable]")) return;
+    if (event.code === "KeyB") {
+      event.preventDefault();
+      handleDesktopMenuAction("backup");
+    } else if (event.code === "KeyR") {
+      event.preventDefault();
+      handleDesktopMenuAction("toggle-ruby");
+    }
+  };
+  document.addEventListener("keydown", desktopShortcutHandler);
+}
 
 function isSafeExternalHttpUrl(raw: string): boolean {
   try {
@@ -132,6 +271,7 @@ async function setupTauriDesktop(): Promise<void> {
   };
 
   attachExternalClickHandler();
+  attachDesktopShortcutHandler();
 
   window.offlineLookup = (params: string | URLSearchParams): Promise<any> => {
     const steps = plan(new URL("https://localhost/?" + String(params)));
@@ -221,16 +361,7 @@ async function setupTauriDesktop(): Promise<void> {
     unlistenMenu = null;
   }
   unlistenMenu = await listen<string>("hiyori:menu-action", (event) => {
-    const action = event.payload;
-    if (action === "lookup") {
-      document.querySelector<HTMLElement>(".dict-link")?.click();
-    } else if (action === "backup") {
-      document.getElementById("backup-button")?.click();
-    } else if (action === "keys") {
-      void import("../stores/useAppStore.ts").then(({ uiState }) => {
-        uiState.studyDialog = { tool: "keys" };
-      });
-    }
+    handleDesktopMenuAction(event.payload);
   });
 
   initialized = true;
@@ -250,6 +381,7 @@ export async function initTauriDesktop(): Promise<void> {
       unlistenMenu = null;
     }
     detachExternalClickHandler();
+    detachDesktopShortcutHandler();
     initPromise = null;
     console.error("[hiyori-tauri] desktop bridge initialization failed:", err);
   });
