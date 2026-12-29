@@ -5,18 +5,22 @@ import AppIcon from "../../components/AppIcon.vue";
 import WordCard from "./WordCard.vue";
 import { goBackOr, resolveBackTarget } from "../../router/navHistory";
 import { pad } from "../../utils/text.js";
-import { extensionFor, unitName } from "../../stores/courseStore.js";
+import { Review } from "../../domain/review.ts";
+import { extensionFor, owners, STAGES, unitName } from "../../stores/courseStore.js";
 import {
   cardClip,
   dailyReviewSummary,
+  db,
   platform,
   platformMobileRef,
   progressVersion,
+  stageRef,
   uiState,
 } from "../../stores/useAppStore.ts";
 import { audioState, playCurrent } from "../../stores/useAudioStore.ts";
 import { startFlash, undoFlash } from "../../services/flashcards.js";
 import { wordScene } from "../../services/readerViews.js";
+import { extraQueue } from "../dictionary/dictionaryData.js";
 
 const router = useRouter();
 
@@ -91,6 +95,24 @@ const isVocabBook = computed(
     flash.value?.mode === "pack" ||
     /^(?:all|due)-n[2345]$/.test(flash.value?.mode || ""),
 );
+const isDueMode = computed(
+  () =>
+    flash.value?.mode === "due" || /^due-n[2345]$/.test(flash.value?.mode || ""),
+);
+
+const activeStage = computed(() => {
+  const f = flash.value;
+  if (f?.mode === "course" && Number.isInteger(f.lesson) && owners.l[f.lesson] != null) {
+    return owners.l[f.lesson];
+  }
+  const m = /^(?:all|due)-(n[2345])$/.exec(f?.mode || "");
+  if (m) {
+    const idx = STAGES.indexOf(m[1].toUpperCase());
+    if (idx >= 0) return idx;
+  }
+  return stageRef.value;
+});
+const stageLabel = computed(() => STAGES[activeStage.value] || "N5");
 
 const returnUrl = computed(() =>
   isCourse.value
@@ -123,7 +145,7 @@ function handleBack() {
 const headingTitle = computed(() =>
   isCourse.value
     ? unitName(flash.value.lesson) + " · 单词"
-    : flash.value?.packTitle || "单词记忆",
+    : flash.value?.packTitle || `${stageLabel.value} 单词记忆`,
 );
 
 const hasCards = computed(() => Boolean(flash.value?.ids?.length));
@@ -131,43 +153,78 @@ const hasAgain = computed(() => Boolean(flash.value?.again?.length));
 const canUndo = computed(() => Boolean(flash.value?.undo));
 const reviewSummary = computed(() => {
   void progressVersion.value;
-  return dailyReviewSummary();
+  return dailyReviewSummary(activeStage.value);
 });
 const isDueGoalMet = computed(
   () =>
-    flash.value?.mode === "due" &&
+    isDueMode.value &&
+    hasCards.value &&
     !hasAgain.value &&
     reviewSummary.value.goalMet,
 );
+const isEmptyDue = computed(() => isDueMode.value && !hasCards.value);
 const hasMoreDueToContinue = computed(
   () =>
-    flash.value?.mode === "due" &&
+    isDueMode.value &&
+    hasCards.value &&
     !isDueGoalMet.value &&
     !hasAgain.value &&
     reviewSummary.value.totalDue > 0,
 );
 const doneTitle = computed(() =>
-  flash.value?.mode === "due" && hasAgain.value
-    ? `本组有 ${flash.value.again.length} 个词还不熟`
-    : isDueGoalMet.value
-      ? "今日复习已完成"
-      : hasCards.value
-        ? "本组复习完成"
-        : "当前没有待学词卡",
+  isEmptyDue.value
+    ? `${stageLabel.value} 暂无到期词卡`
+    : isDueMode.value && hasAgain.value
+      ? `本组有 ${flash.value.again.length} 个词还不熟`
+      : isDueGoalMet.value
+        ? "今日复习已完成"
+        : hasCards.value
+          ? "本组复习完成"
+          : "当前没有待学词卡",
 );
 const doneHint = computed(() =>
-  flash.value?.mode === "due" && hasAgain.value
-    ? "趁热再练一遍这些词，巩固印象后再结束本组复习。"
-    : isDueGoalMet.value
-      ? reviewSummary.value.totalDue > 0
-        ? `已完成今日目标，还有 ${reviewSummary.value.totalDue} 个积压词卡可随时加练或顺延。`
-        : "今天的到期词卡已全部清空，去学新课文吧。"
-      : hasMoreDueToContinue.value
-        ? `今日目标还剩 ${reviewSummary.value.remainingToday || reviewSummary.value.totalDue} 个到期词卡可继续复习。`
-        : hasCards.value
-          ? "已根据回忆结果安排下次复习。"
-          : "可以去词库浏览词条，或练习收藏的单词。",
+  isEmptyDue.value
+    ? reviewSummary.value.doneToday > 0
+      ? `今天已完成 ${reviewSummary.value.doneToday} 个 ${stageLabel.value} 词卡复习，可以去词汇书背一组新词或继续主线课程。`
+      : `${stageLabel.value} 当前没有待复习词卡，可以去独立词汇书背一组新词，或回到主线课程学习新内容。`
+    : isDueMode.value && hasAgain.value
+      ? "趁热再练一遍这些词，巩固印象后再结束本组复习。"
+      : isDueGoalMet.value
+        ? reviewSummary.value.totalDue > 0
+          ? `已完成今日目标，还有 ${reviewSummary.value.totalDue} 个积压词卡可随时加练或顺延。`
+          : "今天的到期词卡已全部清空，去学新课文吧。"
+        : hasMoreDueToContinue.value
+          ? `今日目标还剩 ${reviewSummary.value.remainingToday || reviewSummary.value.totalDue} 个到期词卡可继续复习。`
+          : hasCards.value
+            ? "已根据回忆结果安排下次复习。"
+            : "可以去词库浏览词条，或练习收藏的单词。",
 );
+
+const sessionCountLabel = computed(() => {
+  if (isDueMode.value) {
+    return `${stageLabel.value} · 今日 ${reviewSummary.value.doneToday}/${reviewSummary.value.goal}`;
+  }
+  return `${stageLabel.value} · 本组进度`;
+});
+
+// Wave 4 M1 hook: precomputed 4-tier FSRS interval previews (Again/Hard/Good/Easy)
+// for the current card, zero side effects.
+const currentIntervalPreviews = computed(() => {
+  void progressVersion.value;
+  const id = currentId.value;
+  if (id === undefined || !db) return null;
+  const rec =
+    typeof id === "string"
+      ? extraQueue(db)?.[id.slice(1)]
+      : db.review?.[id];
+  return Review.previewIntervals(rec);
+});
+
+const fsrsPreviewAttr = computed(() => {
+  const p = currentIntervalPreviews.value;
+  if (!p) return undefined;
+  return `${p[1].label}|${p[2].label}|${p[3].label}|${p[4].label}`;
+});
 
 const currentClip = computed(() =>
   currentId.value !== undefined ? cardClip(currentId.value) : "",
@@ -201,7 +258,11 @@ const currentExtension = computed(() => {
 </script>
 
 <template>
-  <div class="narrow" data-vue-managed="1">
+  <div
+    class="narrow"
+    data-vue-managed="1"
+    :data-fsrs-preview="fsrsPreviewAttr"
+  >
     <div v-if="isMobile" class="study-bar practice-bar">
       <a
         class="back"
@@ -244,6 +305,16 @@ const currentExtension = computed(() => {
           class="btn primary"
           data-do="new-flash"
         >继续复习下一组</button>
+        <a
+          v-if="isEmptyDue"
+          class="btn primary"
+          href="#vocab"
+        >去 {{ stageLabel }} 词汇书背新词</a>
+        <a
+          v-if="isEmptyDue"
+          class="btn"
+          href="#lessons"
+        >去学课程</a>
         <button
           v-if="isDueGoalMet && reviewSummary.totalDue > 0"
           type="button"
@@ -274,7 +345,7 @@ const currentExtension = computed(() => {
           :href="'#lesson/' + flash.lesson"
         >阅读课文</a>
         <a
-          v-else
+          v-else-if="!isEmptyDue"
           class="btn"
           :href="'#' + returnUrl"
         >{{ returnLabel }}</a>
@@ -301,7 +372,7 @@ const currentExtension = computed(() => {
         ><AppIcon name="speaker" />{{ autoReadLabel }}</button>
       </div>
       <div class="progresslabel">
-        <span>本组进度</span>
+        <span>{{ sessionCountLabel }}</span>
         <span>{{ pad(flash.idx + 1) }} / {{ pad(flash.ids.length) }}</span>
       </div>
       <div class="progressbar">

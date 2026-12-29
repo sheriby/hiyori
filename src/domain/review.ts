@@ -29,6 +29,35 @@ export interface GradedReviewRecord {
   card: StoredFsrsCard;
 }
 
+export type FsrsRating = 1 | 2 | 3 | 4;
+
+export interface IntervalPreview {
+  rating: FsrsRating;
+  due: number;
+  ms: number;
+  days: number;
+  label: string;
+}
+
+export type IntervalPreviewMap = Record<FsrsRating, IntervalPreview>;
+
+export interface ForecastDay {
+  dayOffset: number;
+  date: string;
+  start: number;
+  count: number;
+  overdue: number;
+}
+
+export interface LeechItem<Id extends number | string = number | string> {
+  id: Id;
+  lapses: number;
+  difficulty: number;
+  stability: number;
+  reps: number;
+  due: number;
+}
+
 export const STUDY_DAY_ROLLOVER_HOUR = 4;
 const KNOWN_HORIZON_MS = 100 * 365 * 86400000;
 // Single 10m step for learning/relearning:
@@ -283,6 +312,154 @@ export function snoozeDue(
   return excess.length;
 }
 
+function formatLocalDayKey(ts: number): string {
+  const d = new Date(ts);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const dayNum = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${dayNum}`;
+}
+
+export function formatShortInterval(ms: number): string {
+  if (!Number.isFinite(ms) || ms <= 0) return "现在";
+  const minutes = Math.max(1, Math.round(ms / 60000));
+  if (minutes < 60) return `${minutes}分`;
+  const hours = Math.round(ms / 3600000);
+  if (hours < 24) return `${Math.max(1, hours)}小时`;
+  const days = Math.max(1, Math.round(ms / 86400000));
+  if (days < 30) return `${days}天`;
+  const months = Math.max(1, Math.round(days / 30));
+  if (months < 12) return `${months}个月`;
+  const years = (days / 365).toFixed(1).replace(/\.0$/, "");
+  return `${years}年`;
+}
+
+export function grade4(
+  old: ReviewRecord | null | undefined,
+  rating: FsrsRating,
+  now = Date.now(),
+): GradedReviewRecord {
+  const normalized: FsrsRating =
+    rating === 1 || rating === 2 || rating === 3 || rating === 4
+      ? rating
+      : rating < 2
+        ? 1
+        : rating > 4
+          ? 4
+          : 3;
+  return grade(old, normalized, now);
+}
+
+export function previewIntervals(
+  old: ReviewRecord | null | undefined,
+  now = Date.now(),
+): IntervalPreviewMap {
+  const safeNow = Number.isFinite(now) ? now : Date.now();
+  const ratings: readonly FsrsRating[] = [1, 2, 3, 4];
+  const out = {} as IntervalPreviewMap;
+  for (const rating of ratings) {
+    const next = grade4(old, rating, safeNow);
+    const ms = Math.max(0, next.due - safeNow);
+    const days = ms / 86400000;
+    const label = next.known ? "已熟记" : formatShortInterval(ms);
+    out[rating] = {
+      rating,
+      due: next.due,
+      ms,
+      days,
+      label,
+    };
+  }
+  return out;
+}
+
+export function forecastDue(
+  reviewMap: Record<string | number, ReviewRecord | undefined> | null | undefined,
+  wordIds?: readonly (number | string)[] | null,
+  days = 7,
+  now = Date.now(),
+): ForecastDay[] {
+  const safeNow = Number.isFinite(now) ? now : Date.now();
+  const dayCount = Math.max(1, Math.min(90, Math.floor(Number(days)) || 7));
+  const starts: number[] = [];
+  for (let d = 0; d <= dayCount; d++) {
+    starts.push(studyDayStart(safeNow, d));
+  }
+  const result: ForecastDay[] = [];
+  for (let d = 0; d < dayCount; d++) {
+    result.push({
+      dayOffset: d,
+      date: formatLocalDayKey(starts[d]),
+      start: starts[d],
+      count: 0,
+      overdue: 0,
+    });
+  }
+  if (!reviewMap || typeof reviewMap !== "object") return result;
+
+  const keys: readonly (number | string)[] =
+    Array.isArray(wordIds) ? wordIds : Object.keys(reviewMap);
+  const windowEnd = starts[dayCount];
+  const day1Start = starts[1];
+  const seen = new Set<string | number>();
+
+  for (const id of keys) {
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const entry = reviewMap[id];
+    if (!entry || entry.known || !Number.isFinite(entry.due)) continue;
+    const dueMs = entry.due;
+    if (dueMs >= windowEnd) continue;
+    if (dueMs < day1Start) {
+      result[0].count++;
+      if (dueMs <= safeNow) result[0].overdue++;
+      continue;
+    }
+    for (let d = 1; d < dayCount; d++) {
+      if (dueMs >= starts[d] && dueMs < starts[d + 1]) {
+        result[d].count++;
+        break;
+      }
+    }
+  }
+  return result;
+}
+
+export function detectLeeches<Id extends number | string = number | string>(
+  reviewMap: Record<string | number, ReviewRecord | undefined> | null | undefined,
+  wordIds?: readonly Id[] | null,
+  lapseThreshold = 6,
+): LeechItem<Id>[] {
+  if (!reviewMap || typeof reviewMap !== "object") return [];
+  const threshold = Math.max(1, Math.floor(Number(lapseThreshold)) || 6);
+  const keys = (Array.isArray(wordIds) ? wordIds : Object.keys(reviewMap)) as readonly Id[];
+  const leeches: LeechItem<Id>[] = [];
+  const seen = new Set<string | number>();
+  for (const id of keys) {
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const entry = reviewMap[id];
+    if (!entry || entry.known) continue;
+    const lapses = Number(entry.card?.lapses) || 0;
+    if (lapses < threshold) continue;
+    leeches.push({
+      id,
+      lapses,
+      difficulty: Number(entry.card?.difficulty) || 0,
+      stability: Number(entry.card?.stability) || 0,
+      reps: Number(entry.card?.reps) || 0,
+      due: Number.isFinite(entry.due) ? entry.due : 0,
+    });
+  }
+  leeches.sort(
+    (a, b) =>
+      b.lapses - a.lapses ||
+      b.difficulty - a.difficulty ||
+      a.stability - b.stability,
+  );
+  return leeches;
+}
+
 export function clock(
   card: { due: number; known?: boolean } | null | undefined,
   now = Date.now(),
@@ -302,10 +479,15 @@ export function clock(
 
 export const Review = {
   grade,
+  grade4,
+  previewIntervals,
+  forecastDue,
+  detectLeeches,
   master,
   isKnown,
   due,
   snoozeDue,
   clock,
   studyDayStart,
+  formatShortInterval,
 };

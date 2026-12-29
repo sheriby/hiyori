@@ -650,6 +650,85 @@ export function accepts(q: DrillQuestion, input: string): boolean {
   );
 }
 
+export type DrillStage = 0 | 1 | 2 | 3;
+
+export const n4Frames: DrillFrameRow[] = [
+  ["図書室で|本を|調べ|ながら|ノートを取ります", 3, "在图书室一边查书一边记笔记。", "动词ます形词干加ながら表示同时进行两个动作。"],
+  ["雨が|降りそう|なので|傘を持って行きます", 2, "看起来快要下雨了，所以带上伞。", "ので客观温和地说明原因或理由。"],
+  ["この本は|とても|読み|やすい|です", 3, "这本书非常容易读。", "动词ます形词干加やすい表示“容易……”。"],
+  ["会議は|三時|までに|終わるはずです", 2, "会议应该会在三点之前结束。", "までに表示动作完成的最终期限。"],
+  ["星野先生|に|資料を|見ていただきました", 1, "请星野老师帮我看了资料。", "に标明动作的施惠方（敬语ていただく）。"],
+  ["窓が|開いた|まま|になっていました", 2, "窗户一直开着没关。", "动词た形加まま表示保持某种状态不变。"],
+  ["明日の|発表|のために|準備しています", 2, "为了明天的发表正在做准备。", "名词加のために表示目的“为了……”。"],
+  ["文化祭は|来年|も|開かれるそうです", 2, "听说文化节明年也会举办。", "も表示“也”，そうです表示传闻。"],
+  ["木下さん|に|コーヒーを|淹れてもらいました", 1, "请木下先生帮我冲了咖啡。", "に标明施惠者，てもらう表示受惠。"],
+  ["忘れ物を|しない|ように|メモを書きました", 2, "为了不忘记东西写了备忘录。", "动词ない形加ように表示“为了不……”。"],
+  ["もうすぐ|図書館の|イベントが|始まる|ところです", 4, "图书馆的活动马上就要开始了。", "辞书形加ところです表示动作即将开始。"],
+  ["七瀬先輩|が|丁寧に|案内してくださいました", 1, "七濑学姐细致地为我们带了路。", "が提示尊敬行为的主语，くださる表敬意。"],
+];
+
+export const n3Frames: DrillFrameRow[] = [
+  ["企画書の|締切|まで|あと三日です", 2, "离企划书截稿还有三天。", "まで标明时间终点，あと表示剩余。"],
+  ["雨の|せい|で|屋外展示は中止になりました", 2, "因为下雨的缘故，户外展览取消了。", "せいで用于引出消极结果的原因。"],
+  ["図書室の|規則|によって|貸出期間が違います", 2, "根据图书室的规定，借阅期限不同。", "によって表示依据或因情况而异。"],
+  ["柚葉の|おかげ|で|ポスターが間に合いました", 2, "多亏了柚叶，海报及时赶上了。", "おかげで用于引出积极结果的感谢原因。"],
+  ["時間を|かける|ほど|いい作品になります", 2, "越花时间，作品就会越好。", "ほど表示程度递进“越……越……”。"],
+  ["会議の|途中|で|新しい案が出ました", 2, "开会途中提出了新方案。", "途中で表示动作或事件进行到一半时。"],
+  ["心羽は|疲れている|のに|笑顔で手伝いました", 2, "心羽明明很累，却笑着帮忙了。", "のに表示前后事实出乎意料的逆接。"],
+  ["調べた|結果|に|基づいて報告します", 2, "根据调查结果进行汇报。", "に基づいて表示“基于、以……为依据”。"],
+  ["喫茶店は|週末|に限って|とても混みます", 2, "咖啡店偏偏一到周末就非常拥挤。", "に限って表示“唯独在……时候（偏偏）”。"],
+  ["展示会に|向けて|準備を|進めています", 2, "正朝着展览会推进准备工作。", "に向けて表示面向某目标持续推进。"],
+  ["美織は|原稿を|読み直す|たびに|表現を磨きます", 3, "美织每次重读稿件都会打磨措辞。", "たびに表示“每当……就总是……”。"],
+  ["来月の|特集|について|みんなで話し合いました", 2, "大家一起讨论了下个月的特刊。", "について表示谈论或思考的主题“关于……”。"],
+];
+
+export const n2Frames: DrillFrameRow[] = [
+  ["予算の|範囲|内で|企画をまとめました", 2, "在预算范围内整理好了企划。", "内で限定在某个范围之内。"],
+  ["この本は|初心者|にとって|分かりやすいです", 2, "这本书对初学者来说很容易懂。", "にとって表示从某立场/角度来看。"],
+  ["天候|次第|で|会場を変更します", 2, "视天气情况变更会场。", "次第で表示结果完全取决于前项条件。"],
+  ["締切を|前|にして|作業が山積みです", 2, "临近截稿，工作堆积如山。", "を前にして表示面临即将到来的节点。"],
+  ["展示は|年齢|を問わず|誰でも参加できます", 2, "展览不限年龄，任何人都能参加。", "を問わず表示“不论、不问……”。"],
+  ["案を|比べる|上で|費用も確認します", 2, "在比较方案的基础上也确认费用。", "上で表示完成前项前提后再做后项。"],
+  ["会議は|予定|どおり|十時に始まりました", 2, "会议按原计划在十点开始了。", "どおり表示完全按照计划或指示进行。"],
+  ["記録を|残す|ことこそ|次の改善につながります", 2, "正是留下记录才有助于下次改进。", "こそ强调前项为最关键的要素。"],
+  ["星野先生は|経験|をもとに|助言してくださいました", 2, "星野老师基于经验给了我们建议。", "をもとに表示以某素材或经验为基础。"],
+  ["当日|になって|初めて|準備の大切さが分かりました", 2, "到了当天才真正体会到准备的重要性。", "て初めて表示经历某事后才首次领悟。"],
+  ["資料は|学年|ごとに|分けて保管します", 2, "资料按年级分类保管。", "ごとに表示“每隔……、按每个单位”。"],
+  ["アンケートを|通じて|読者の声を|集めました", 2, "通过问卷收集了读者的声音。", "を通じて表示经由某种媒介或途径。"],
+  ["企画は|予想|以上に|好評でした", 2, "企划比预想的还要受欢迎。", "以上に表示超出某基准程度。"],
+  ["安全面|に関して|再点検を|行いました", 2, "关于安全方面进行了复查。", "に関して表示围绕某主题（较正式）。"],
+  ["一年間の|活動|を通して|大きく成長しました", 2, "通过这一年的活动获得了很大成长。", "を通して表示贯穿某过程或借助某经历。"],
+];
+
+export const stageFrames: Record<DrillStage, readonly DrillFrameRow[]> = {
+  0: frames,
+  1: n4Frames,
+  2: n3Frames,
+  3: n2Frames,
+};
+
+export function stageDrillModes(
+  stage: DrillStage | number = 0,
+  hasAudio = stage === 0,
+): DrillMode[] {
+  const s: DrillStage = stage === 1 || stage === 2 || stage === 3 ? stage : 0;
+  if (s === 0) return ["hear", "recall", "particle", "order", "verb"];
+  return hasAudio
+    ? ["hear", "recall", "verb", "particle", "order"]
+    : ["recall", "verb", "particle", "order"];
+}
+
+export function frameForStage(
+  stage: DrillStage | number,
+  localIndex: number,
+  mode: string,
+): DrillFrame {
+  const s: DrillStage = stage === 1 || stage === 2 || stage === 3 ? stage : 0;
+  const bank = stageFrames[s];
+  const clamped = Math.max(0, Math.min(bank.length - 1, localIndex));
+  return frame(clamped, mode, bank[clamped]);
+}
+
 export function practiceFrames(
   i: number,
   mode: string,
@@ -663,10 +742,45 @@ export function practiceFrames(
   return qs;
 }
 
+export function practiceFramesForStage(
+  stage: DrillStage | number,
+  localIndex: number,
+  mode: string,
+  previous: readonly number[],
+): DrillFrame[] {
+  const s: DrillStage = stage === 1 || stage === 2 || stage === 3 ? stage : 0;
+  if (s === 0) return practiceFrames(localIndex, mode, previous);
+  const bank = stageFrames[s];
+  const clamped = Math.max(0, Math.min(bank.length - 1, localIndex));
+  const indices: number[] = [];
+  const seen = new Set<number>();
+  for (const j of [clamped, ...previous]) {
+    if (j >= 0 && j < bank.length && !seen.has(j)) {
+      seen.add(j);
+      indices.push(j);
+    }
+    if (indices.length >= 10) break;
+  }
+  for (let j = 0; j < bank.length && indices.length < Math.min(5, bank.length); j++) {
+    if (!seen.has(j)) {
+      seen.add(j);
+      indices.push(j);
+    }
+  }
+  return indices.map((j) => frame(j, mode, bank[j]));
+}
+
 export const Drills = {
   practiceFrames,
+  practiceFramesForStage,
   frame,
+  frameForStage,
   frames,
+  n4Frames,
+  n3Frames,
+  n2Frames,
+  stageFrames,
+  stageDrillModes,
   verbs,
   modes,
   reading,

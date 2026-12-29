@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import AppIcon from "../components/AppIcon.vue";
 import { Insights } from "../domain/insights.ts";
 import {
@@ -40,6 +40,7 @@ import {
   platform,
   progressVersion,
   selectStage,
+  stageLoadingRef,
   stageRef,
   studyTimes,
   uiState,
@@ -99,11 +100,37 @@ const heroData = computed(() => {
       ? s + 1
       : -1;
   const i = nextUnit(s);
+  const lesson = LESSONS[i];
+  if (!lesson) {
+    const stageName = STAGES[s] || "N5";
+    const chapterName = chapters[s]?.[0] || stageName;
+    const loading = stageLoadingRef.value;
+    const fallbackSub = loading
+      ? "正在获取本阶段课程内容"
+      : "网络恢复后可点击重试加载";
+    return {
+      i,
+      step: 0,
+      nextStageIdx: -1,
+      tag: `${stageName} · ${chapterName}`,
+      titleHtml: loading ? `正在加载 ${stageName} 课程…` : `${stageName} 课程暂未就绪`,
+      isLong: true,
+      showSub: true,
+      sub: fallbackSub,
+      subHtml: fallbackSub,
+      passedCount: 0,
+      totalCount: 0,
+      pct: 0,
+      label: loading ? "加载中…" : "重试加载",
+      href: "#home",
+      preview: true,
+      unavailable: true,
+    };
+  }
   const step = nextStep(i);
-  const unit = LESSONS[i];
   const done = finished(i);
   const n = passed(i).length;
-  const total = sections[i].length;
+  const total = sections[i]?.length || 0;
   const label =
     nextStageIdx >= 0
       ? `进入 ${STAGES[nextStageIdx]} 课程`
@@ -114,28 +141,39 @@ const heroData = computed(() => {
             ? sectionLabel(i)
             : "开始学习"
           : "继续" + flowLabels[step];
-  const titlePlain = plain(unit[1]).trim();
-  const subPlain = plain(unit[0]).trim();
+  const titleSrc = typeof lesson[1] === "string" ? lesson[1] : "";
+  const subSrc = typeof lesson[0] === "string" ? lesson[0] : "";
+  const titlePlain = plain(titleSrc).trim();
+  const subPlain = plain(subSrc).trim();
+  const localIdx = owners.l[i] != null ? localId("l", i) : 0;
+  const chapterName = chapters[s]?.[Math.floor(localIdx / 3)] || STAGES[s];
+  const lessonTag = owners.l[i] != null ? unitName(i) : STAGES[s];
   return {
     i,
     step,
     nextStageIdx,
-    tag: `${unitName(i)} · ${chapters[s][Math.floor(localId("l", i) / 3)]}`,
-    titleHtml: passageText(unit[1]),
+    tag: `${lessonTag} · ${chapterName}`,
+    titleHtml: passageText(titleSrc),
     isLong: titlePlain.length > 8,
     showSub: Boolean(subPlain) && subPlain !== titlePlain,
-    sub: unit[0],
-    subHtml: passageText(unit[0]),
+    sub: subSrc,
+    subHtml: passageText(subSrc),
     passedCount: n,
     totalCount: total,
     pct: total ? (n / total) * 100 : 0,
     label,
     href: nextStageIdx >= 0 ? "#home" : "#" + stepUrl(i, step),
     preview: isPreviewStage(s),
+    unavailable: false,
   };
 });
 
 function onHeroPrimaryClick(e) {
+  if (heroData.value.unavailable) {
+    e.preventDefault();
+    selectStage(stageRef.value);
+    return;
+  }
   if (heroData.value.nextStageIdx >= 0) {
     e.preventDefault();
     selectStage(heroData.value.nextStageIdx);
@@ -188,7 +226,7 @@ const reviewTasks = computed(() => {
           {
             ic: "headphones",
             name: "听力练习",
-            count: "听音选义",
+            count: isPreviewStage(s) ? "预览 · 文本练" : "听音选义",
             url: "quiz/listen",
           },
         ]),
@@ -221,12 +259,33 @@ const dailyPhrase = computed(() => {
     ? stageGrammar[indexDay() % stageGrammar.length]
     : indexDay() % GRAMMAR.length;
   const g = GRAMMAR[di];
+  if (!g) {
+    return { id: di, jpHtml: "", zh: "" };
+  }
   return {
     id: di,
-    jpHtml: passageText(g[3]),
-    zh: g[2],
+    jpHtml: passageText(g[3] || ""),
+    zh: g[2] || "",
   };
 });
+
+const selectedHeatDate = ref("");
+
+function toggleHeatCell(cell) {
+  if (!cell || cell.future) return;
+  selectedHeatDate.value =
+    selectedHeatDate.value === cell.date ? "" : cell.date;
+}
+
+function onHeatKeydown(e, cell) {
+  if (e.key === "Enter" || e.key === " ") {
+    e.preventDefault();
+    toggleHeatCell(cell);
+  } else if (e.key === "Escape" && selectedHeatDate.value) {
+    e.preventDefault();
+    selectedHeatDate.value = "";
+  }
+}
 
 const activityData = computed(() => {
   void progressVersion.value;
@@ -250,6 +309,15 @@ const activityData = computed(() => {
     })),
     heatScale: range(5),
   };
+});
+
+const selectedHeatCell = computed(() => {
+  if (!selectedHeatDate.value) return null;
+  return (
+    activityData.value.cells.find(
+      (c) => !c.future && c.date === selectedHeatDate.value,
+    ) || null
+  );
 });
 
 const progressRows = computed(() => {
@@ -323,6 +391,7 @@ const weakItems = computed(() => {
     .map(([key, stat]) => {
       const id = +key.slice(1);
       const isWord = key[0] === "w";
+      if (isWord ? !WORDS[id] : !GRAMMAR[id]) return null;
       return {
         key,
         href: "#quiz/" + (isWord ? "word/" : "point/") + id,
@@ -331,7 +400,8 @@ const weakItems = computed(() => {
           : mixedText(GRAMMAR[id][0]),
         misses: stat.misses,
       };
-    });
+    })
+    .filter(Boolean);
 });
 </script>
 
@@ -376,6 +446,7 @@ const weakItems = computed(() => {
               <AppIcon name="play" /><template v-if="!isMobile">{{ heroData.label }}</template>
             </a>
             <button
+              v-if="!heroData.preview"
               class="btn softplay"
               data-do="scene-audio"
               :aria-label="isMobile ? '试听' : undefined"
@@ -430,7 +501,14 @@ const weakItems = computed(() => {
       <section class="panel home-activity">
         <div class="home-heading">
           <h2>学习记录</h2>
-          <span>近 16 周</span>
+          <span
+            v-if="selectedHeatCell"
+            class="heat-detail"
+            role="status"
+            aria-live="polite"
+            @click="selectedHeatDate = ''"
+          >{{ selectedHeatCell.title }}</span>
+          <span v-else>近 16 周</span>
         </div>
         <div class="activity-summary">
           <dl>
@@ -449,10 +527,17 @@ const weakItems = computed(() => {
                 <i v-if="cell.future"></i>
                 <i
                   v-else
+                  role="button"
+                  tabindex="0"
                   :data-heat="cell.level"
+                  :data-date="cell.date"
+                  :data-selected="selectedHeatDate === cell.date ? 'true' : undefined"
                   :title="cell.title"
                   :aria-label="cell.title"
+                  :aria-pressed="String(selectedHeatDate === cell.date)"
                   :aria-current="cell.isToday ? 'date' : undefined"
+                  @click="toggleHeatCell(cell)"
+                  @keydown="onHeatKeydown($event, cell)"
                 ></i>
               </template>
             </div>
@@ -569,9 +654,29 @@ const weakItems = computed(() => {
     outline-offset: 0;
   }
 
-  [data-heat]:hover {
+  [data-heat] {
+    cursor: pointer;
+  }
+
+  [data-heat]:hover,
+  [data-heat]:focus-visible {
     outline: 2px solid var(--accent-strong);
   }
+}
+
+.home-heading > .heat-detail {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: var(--radius-full);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: var(--font-size-caption);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  white-space: nowrap;
+  cursor: pointer;
 }
 
 .heatmap i,
@@ -621,7 +726,7 @@ const weakItems = computed(() => {
   align-items: center;
   flex: 1;
   min-height: 35px;
-  grid-template-columns: auto 1fr 74px;
+  grid-template-columns: auto 1fr minmax(74px, auto);
   gap: 18px;
   font-size: var(--font-size-control);
   font-weight: 550;

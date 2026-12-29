@@ -1,8 +1,7 @@
 <script setup>
-import { computed } from "vue";
+import { computed, onUnmounted, ref } from "vue";
 import AppIcon from "../components/AppIcon.vue";
 import { Drills } from "../domain/drills.ts";
-import { today } from "../utils/text.js";
 import {
   dailyReviewSummary,
   db,
@@ -12,9 +11,24 @@ import {
   stageRef,
   uiState,
 } from "../stores/useAppStore.ts";
-import { skillsDue } from "../services/drills.js";
-import { isPreviewStage, owners, STAGES } from "../stores/courseStore.js";
+import {
+  skillsDue,
+  stageDrillModes,
+  stageDrillStats,
+} from "../services/drills.js";
+import { isPreviewStage, onStageLoaded, owners, STAGES } from "../stores/courseStore.js";
 import { dailyKey, quizNames, stageMistakes } from "../features/quiz/quizLogic.js";
+
+const stagePackTick = ref(0);
+const offStageLoaded =
+  typeof onStageLoaded === "function"
+    ? onStageLoaded(() => {
+        stagePackTick.value++;
+      })
+    : null;
+onUnmounted(() => {
+  offStageLoaded?.();
+});
 
 const isMobile = computed(() => {
   void uiState.renderTick;
@@ -24,6 +38,7 @@ const isMobile = computed(() => {
 const dailyData = computed(() => {
   void progressVersion.value;
   void uiState.renderTick;
+  void stagePackTick.value;
   const review = dailyReviewSummary(stageRef.value);
   const words = review.totalDue;
   const wordBtnLabel = review.goalMet
@@ -68,7 +83,10 @@ const dailyData = computed(() => {
 const drillData = computed(() => {
   void progressVersion.value;
   void uiState.renderTick;
-  const due = skillsDue().length;
+  void stagePackTick.value;
+  const s = stageRef.value;
+  const stats = stageDrillStats(s);
+  const due = skillsDue(s).length;
   const symbols = {
     hear: "headphones",
     recall: "cards",
@@ -78,13 +96,12 @@ const drillData = computed(() => {
   };
   return {
     due,
-    items: Object.entries(Drills.modes)
-      .filter(([k]) => k !== "due")
-      .map(([k, v]) => ({
-        key: k,
-        label: v,
-        icon: symbols[k],
-      })),
+    stats,
+    items: stageDrillModes(s).map((k) => ({
+      key: k,
+      label: Drills.modes[k],
+      icon: symbols[k] || "cards",
+    })),
   };
 });
 
@@ -162,16 +179,19 @@ const practiceGroups = computed(() => {
     </div>
   </section>
 
-  <section v-if="stageRef === 0" class="panel above">
+  <section class="panel above">
     <div class="panel-head">
-      <h2>N5 专项练习</h2>
+      <h2>{{ STAGES[stageRef] }} 专项练习</h2>
       <a v-if="drillData.due" class="section-link" href="#train/due">
         到期训练 · {{ drillData.due }}
       </a>
+      <span v-else-if="stageRef >= 1" class="stage-drill-meta">
+        已学 {{ drillData.stats.reviewedWords }} / {{ drillData.stats.totalWords }} 词
+      </span>
     </div>
     <div class="actions">
       <a class="btn" href="#vocab">
-        <AppIcon name="book" />N5 词汇书<AppIcon v-if="!isMobile" name="chev" />
+        <AppIcon name="book" />{{ STAGES[stageRef] }} 词汇书<AppIcon v-if="!isMobile" name="chev" />
       </a>
       <a
         v-for="item in drillData.items"
@@ -181,23 +201,14 @@ const practiceGroups = computed(() => {
       >
         <AppIcon :name="item.icon" />{{ item.label }}<AppIcon v-if="!isMobile" name="chev" />
       </a>
-    </div>
-  </section>
-
-  <section v-else-if="stageRef >= 1" class="panel above">
-    <div class="panel-head">
-      <h2>{{ STAGES[stageRef] }} 专项学习</h2>
-    </div>
-    <div class="actions">
-      <a class="btn" href="#vocab">
-        <AppIcon name="book" />{{ STAGES[stageRef] }} 词汇书<AppIcon v-if="!isMobile" name="chev" />
-      </a>
-      <a class="btn" href="#guide/verbs">
-        <AppIcon name="cards" />动词梳理<AppIcon v-if="!isMobile" name="chev" />
-      </a>
-      <a class="btn" href="#guide/adjectives">
-        <AppIcon name="grammar" />形容词梳理<AppIcon v-if="!isMobile" name="chev" />
-      </a>
+      <template v-if="stageRef >= 1">
+        <a class="btn" href="#guide/verbs">
+          <AppIcon name="cards" />动词梳理<AppIcon v-if="!isMobile" name="chev" />
+        </a>
+        <a class="btn" href="#guide/adjectives">
+          <AppIcon name="grammar" />形容词梳理<AppIcon v-if="!isMobile" name="chev" />
+        </a>
+      </template>
     </div>
   </section>
 
@@ -221,6 +232,11 @@ const practiceGroups = computed(() => {
 </template>
 
 <style scoped lang="scss">
+.stage-drill-meta {
+  font-size: var(--font-size-caption);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
 .tile-note {
   margin-left: 6px;
   padding: 2px 6px;

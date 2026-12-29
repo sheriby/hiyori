@@ -1,4 +1,12 @@
 // Dates are local calendar days, including across daylight-saving changes.
+import {
+  detectLeeches,
+  forecastDue,
+  type ForecastDay,
+  type LeechItem,
+} from "./review.ts";
+
+export { detectLeeches, forecastDue, type ForecastDay, type LeechItem };
 
 export interface CalendarCell {
   date: string;
@@ -160,4 +168,11 @@ export function track(
   else if (errors[key] && ++errors[key].correct >= 2) delete errors[key];
 }
 
-export const Insights = { calendar, clock, progress, track };
+export const Insights = {
+  calendar,
+  clock,
+  progress,
+  track,
+  forecastDue,
+  detectLeeches,
+};

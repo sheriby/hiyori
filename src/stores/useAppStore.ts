@@ -12,6 +12,8 @@ import { icon } from "../utils/icons.js";
 import { $, day, today } from "../utils/text.js";
 // @ts-ignore Pure JS dictionary data helpers without declaration file.
 import { dueLexiconCards, extraQueue } from "../features/dictionary/dictionaryData.js";
+// @ts-ignore Pure JS course data store; W3-02 adds optional async ensureStageLoaded/isStageLoaded.
+import * as CourseStore from "./courseStore.js";
 import {
   ACTIVE_STAGES, CLOZE, coursePacks, episodes, GRAMMAR, inStage, LESSONS,
   lessonLengths, offsets, owners, PLAN, sections, STAGES, WORDS,
@@ -241,13 +243,44 @@ const lastLocationRef: Ref<Record<string, any> | null> = ref(lastLocation);
 const resumeClipRef: Ref<ResumeClipState | null> = ref(resumeClip);
 
 export const stageRef: Ref<number> = ref(0);
+export const stageLoadingRef: Ref<boolean> = ref(false);
 export const filterRef: Ref<string> = ref("N5");
 export const progressVersion: Ref<number> = ref(0);
 export const breakdownTargetRef: ShallowRef<HTMLElement | null> = shallowRef(null);
 export const sectionQuizTargetRef: ShallowRef<HTMLElement | null> = shallowRef(null);
 
+const courseStoreApi = CourseStore as Record<string, any>;
+if (typeof courseStoreApi.onStageLoaded === "function") {
+  courseStoreApi.onStageLoaded(() => {
+    uiState.renderTick++;
+    progressVersion.value++;
+  });
+}
+
 export function setLastLocation(v: Record<string, any> | null): void { lastLocation = v; lastLocationRef.value = v; }
 export function setResumeClip(v: ResumeClipState | null): void { resumeClip = v; resumeClipRef.value = v; }
+
+export function pruneDailyHistory(
+  daily: Record<string, any> | null | undefined,
+  now = Date.now(),
+  keepDays = 30,
+): number {
+  if (!daily || typeof daily !== "object") return 0;
+  const cutoff = new Date(Number.isFinite(now) ? now : Date.now());
+  cutoff.setHours(12, 0, 0, 0);
+  cutoff.setDate(cutoff.getDate() - Math.max(1, Math.floor(keepDays)));
+  const cutoffKey = day(cutoff);
+  let removed = 0;
+  for (const k of Object.keys(daily)) {
+    const m = /^(\d{4}-\d{2}-\d{2})(?:-s\d+)?$/.exec(k);
+    if (!m) continue;
+    if (m[1] < cutoffKey) {
+      delete daily[k];
+      removed++;
+    }
+  }
+  return removed;
+}
 
 export function initProgress(): ProgressHandle {
   const storyLines: Record<string, number[]> = {
@@ -274,6 +307,7 @@ export function initProgress(): ProgressHandle {
   db = handle.state;
   progressRef.value = handle;
   dbRef.value = handle.state;
+  pruneDailyHistory(db.daily);
   if (!db.weak) {
     db.weak = {};
     for (const q of Object.values(db.mistakes) as QuestionLike[]) {
@@ -284,12 +318,20 @@ export function initProgress(): ProgressHandle {
   const requestedStage =
     typeof location !== "undefined" && location.href ? new URL(location.href).searchParams.get("stage") : null;
   const requestedIndex = STAGES.indexOf(requestedStage || stored("hiyori-level") || ACTIVE_STAGES[0]);
-  const initialStage = ACTIVE_STAGES.includes(STAGES[requestedIndex])
+  const preferredStage = ACTIVE_STAGES.includes(STAGES[requestedIndex])
     ? requestedIndex
     : STAGES.indexOf(ACTIVE_STAGES[0]);
+  const stageUnavailable =
+    preferredStage > 0 &&
+    typeof courseStoreApi.isStageLoaded === "function" &&
+    !courseStoreApi.isStageLoaded(preferredStage);
+  const initialStage = stageUnavailable ? 0 : preferredStage;
   stageRef.value = initialStage;
   filterRef.value = STAGES[initialStage];
-  uiState.scene = nextUnit();
+  uiState.scene = nextUnit(initialStage);
+  if (stageUnavailable) {
+    toast("课程包加载失败，已暂切回 N5");
+  }
   if (
     typeof location !== "undefined" && typeof history !== "undefined" && !location.hash &&
     typeof lastLocation?.hash === "string" &&
@@ -303,19 +345,55 @@ export function rememberLevel(): void {
   try { localStorage.setItem("hiyori-level", STAGES[stageRef.value]); } catch {}
 }
 
+let stageSwitchSeq = 0;
+
 export function selectStage(s: number): void {
-  stageRef.value = s;
-  filterRef.value = STAGES[s];
-  rememberLevel();
-  if (typeof location !== "undefined" && typeof history !== "undefined" && location.href) {
-    const u = new URL(location.href);
-    u.searchParams.set("stage", STAGES[s]);
-    history.replaceState(history.state, "", u.href);
+  if (!Number.isInteger(s) || s < 0 || s >= STAGES.length) return;
+  const reqSeq = ++stageSwitchSeq;
+  const courseApi = CourseStore as Record<string, any>;
+  const hasLoader = typeof courseApi.ensureStageLoaded === "function";
+  const isLoaded =
+    typeof courseApi.isStageLoaded === "function"
+      ? Boolean(courseApi.isStageLoaded(s))
+      : !hasLoader;
+
+  const commitStage = (): void => {
+    if (reqSeq !== stageSwitchSeq) return;
+    stageRef.value = s;
+    filterRef.value = STAGES[s];
+    rememberLevel();
+    if (typeof location !== "undefined" && typeof history !== "undefined" && location.href) {
+      const u = new URL(location.href);
+      u.searchParams.set("stage", STAGES[s]);
+      history.replaceState(history.state, "", u.href);
+    }
+    uiState.scene = nextUnit(s);
+    uiState.renderTick++;
+    progressVersion.value++;
+  };
+
+  if (hasLoader && !isLoaded) {
+    stageLoadingRef.value = true;
+    Promise.resolve(courseApi.ensureStageLoaded(s))
+      .then(() => {
+        if (reqSeq !== stageSwitchSeq) return;
+        stageLoadingRef.value = false;
+        commitStage();
+      })
+      .catch(() => {
+        if (reqSeq !== stageSwitchSeq) return;
+        stageLoadingRef.value = false;
+        toast("阶段课程加载失败，请重试");
+      });
+    return;
   }
-  progressVersion.value++;
+
+  stageLoadingRef.value = false;
+  commitStage();
 }
 
 export function save(): void {
+  if (db?.daily) pruneDailyHistory(db.daily);
   progressVersion.value++;
   if (!progress) return;
   if (progress.save()) {
@@ -342,8 +420,8 @@ export function topicOf(q: QuestionLike): string | null {
 }
 
 export function trackWord(i: number | string, ok: boolean): void { if (db && typeof i === "number") Insights.track(db.weak, "w" + i, ok); }
-export function schedule(queue: Record<string | number, any>, i: number | string, ok: boolean): void { queue[i] = Review.grade(queue[i], ok); }
-export function scheduleWord(i: number | string, ok: boolean): void {
+export function schedule(queue: Record<string | number, any>, i: number | string, ok: boolean | number): void { queue[i] = Review.grade(queue[i], ok); }
+export function scheduleWord(i: number | string, ok: boolean | number): void {
   if (!db) return;
   if (typeof i === "string") schedule(extraQueue(db), i.slice(1), ok);
   else schedule(db.review, i, ok);
@@ -423,13 +501,13 @@ export const dueGrammar = (s: number = stageRef.value): number[] => {
   return db ? Review.due(db.grammarReview).filter((id) => owners.g[id] === s) : [];
 };
 export const passed = (i: number): number[] => db?.groups[i]?.passed || [];
-export const studied = (i: number): boolean => passed(i).length === sections[i].length;
+export const studied = (i: number): boolean => Boolean(sections[i]?.length) && passed(i).length === sections[i].length;
 export const finished = (i: number): boolean => Boolean(db) && studied(i) && db!.done.includes(i);
 
 export function nextGroup(i: number): number {
   return uiState.browsingSection?.i === i
     ? uiState.browsingSection.n
-    : HiyoriCore.resumeSection(sections[i].length, db?.groups[i]);
+    : HiyoriCore.resumeSection(sections[i]?.length || 0, db?.groups[i]);
 }
 
 export function groupSession(i: number): GroupSessionState | null {
@@ -587,7 +665,8 @@ export function bindTimeTracking(): void {
 export const useAppStore = defineStore("app", () => {
   const hasProgress = computed(() => progressRef.value !== null);
   return {
-    uiState, toastState, readerSettings, stage: stageRef, filter: filterRef,
+    uiState, toastState, readerSettings, stage: stageRef, stageLoading: stageLoadingRef,
+    filter: filterRef,
     progressVersion, clockMinute: clockMinuteRef, breakdownTarget: breakdownTargetRef,
     sectionQuizTarget: sectionQuizTargetRef, platformMobile: platformMobileRef,
     progress: progressRef, db: dbRef, studyTimes: studyTimesRef,
@@ -595,6 +674,7 @@ export const useAppStore = defineStore("app", () => {
     hasProgress, progressKey, timeKey, vocabBatchKey, vocabBatch: vocabBatchRef,
     reviewGoalKey, reviewDoneKey, dailyReviewGoal: dailyReviewGoalRef, setDailyReviewGoal,
     dailyReviewedCount, recordDailyReview, decrementDailyReview, dailyReviewSummary, snoozeBacklog,
+    pruneDailyHistory,
     setVocabBatch, platform: markRaw(platform), rubyModes: markRaw(rubyModes), rubyCycle,
     stored, readJSON, refreshPlatform, rememberReading, toast, setLastLocation,
     setResumeClip, initProgress, rememberLevel, selectStage, save, activity,

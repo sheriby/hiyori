@@ -193,11 +193,24 @@ watch(
     const reduced =
       typeof matchMedia === "function" &&
       matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const opts = { block: "nearest", behavior: reduced ? "auto" : "smooth" };
-    if (props.isMobile) {
-      (nextMobileRef.value || feedbackRef.value)?.scrollIntoView?.(opts);
-    } else {
-      nextDesktopRef.value?.scrollIntoView?.(opts);
+    const behavior = reduced ? "auto" : "smooth";
+    const target = props.isMobile
+      ? nextMobileRef.value || feedbackRef.value
+      : nextDesktopRef.value;
+    target?.scrollIntoView?.({ block: "nearest", behavior });
+    // Ensure the mobile "next" button clears any floating bottom #nav bar.
+    if (props.isMobile && nextMobileRef.value && typeof document !== "undefined") {
+      const nav = document.querySelector("#nav");
+      const navTop = nav?.getBoundingClientRect?.().top ?? 0;
+      if (navTop > 0) {
+        const btnBottom = nextMobileRef.value.getBoundingClientRect().bottom;
+        const delta = btnBottom - (navTop - 12);
+        if (delta > 0) {
+          const scroller =
+            nextMobileRef.value.closest("#app") || document.scrollingElement;
+          scroller?.scrollBy?.({ top: delta, behavior });
+        }
+      }
     }
   },
   { flush: "post" },
@@ -427,3 +440,9 @@ watch(
     </button>
   </template>
 </template>
+
+<style scoped lang="scss">
+[data-do="next"] {
+  scroll-margin-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+}
+</style>
