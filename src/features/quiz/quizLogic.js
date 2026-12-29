@@ -5,11 +5,8 @@ import {
   getGrammarGuideMap,
 } from "../../domain/grammarGuide/index.ts";
 import {
-  aud,
   esc,
   indexDay,
-  mixedText,
-  passageText,
   pickOne,
   plain,
   range,
@@ -29,7 +26,6 @@ import {
   kindOf,
   LESSONS,
   lessonWords,
-  levelOf,
   LISTEN,
   localId,
   offsets,
@@ -38,8 +34,6 @@ import {
   passageId,
   PLAN,
   sections,
-  storyClipId,
-  storyRef,
   WORDS,
 } from "../../stores/courseStore.js";
 import {
@@ -48,8 +42,6 @@ import {
   dueGrammar,
   dueWords,
   finished,
-  nextGroup,
-  nextStep,
   nextUnit,
   passed,
   rememberSection,
@@ -68,31 +60,32 @@ import {
   applicationQuestions,
   packQuestions,
   passageQuestions,
-  stepUrl,
 } from "../../services/studyFlow.js";
 import {
   storyFeedback,
   storyFeedbackData,
   storyNames,
 } from "../../services/storyExamples.ts";
-export { storyFeedback, storyFeedbackData };
-
-export const quizNames = {
-  story: "情景练习",
-  revisit: "语法复习",
-  dictation: "听音补词",
-  meaning: "课文理解",
-  unit: "单元复习",
-  daily: "每日巩固",
-  focus: "原句填空",
-  line: "听懂原句",
-  kana: "假名认读",
-  word: "词义选择",
-  grammar: "语法填空",
-  read: "阅读理解",
-  listen: "听力问答",
-  point: "句意理解",
-  wrong: "错题重练",
+import {
+  buildQuizResultActions,
+  formatOptionHtml,
+  formatQuizReading,
+  pruneOldDailyPlans,
+  quizNames,
+  quizNextLabel,
+  quizProgressLabel,
+  stageMistakes,
+} from "./quizPool.js";
+export {
+  buildQuizResultActions,
+  formatOptionHtml,
+  formatQuizReading,
+  quizNames,
+  quizNextLabel,
+  quizProgressLabel,
+  stageMistakes,
+  storyFeedback,
+  storyFeedbackData,
 };
 
 export function scoped(k, i) {
@@ -116,13 +109,30 @@ export function mkQ(type, i, r = Math.random, katakana = false, lesson = null) {
   if (["read", "focus", "listen"].includes(type) && episodes(i).length) {
     const kindMatch = {
       read: (k) => k === "阅读理解" || k === "阅读",
-      focus: (k) => k === "语法",
+      focus: (k) =>
+        k === "语法" || k === "词汇与语法" || k === "句序排序",
       listen: (k) => k === "听力",
     }[type];
     const all = packQuestions(i, 4);
-    const pool = kindMatch ? all.filter((q) => kindMatch(q.kind)) : all;
+    let pool = kindMatch ? all.filter((q) => kindMatch(q.kind)) : all;
+    if (!pool.length && type === "read") {
+      // TRY! N4/N3/N2 reading comprehension passages live in unit review papers (n = 5).
+      pool = packQuestions(i, 5).filter((q) => kindMatch(q.kind));
+      if (!pool.length) {
+        const stageLessons = inStage("l", owners.l[i] ?? stageRef.value);
+        const seen = new Set();
+        for (const li of stageLessons) {
+          for (const q of packQuestions(li, 5)) {
+            if (kindMatch(q.kind) && !seen.has(q.id)) {
+              seen.add(q.id);
+              pool.push(q);
+            }
+          }
+        }
+      }
+    }
     const src = pool.length ? pool : all;
-    return src[Math.floor(r() * src.length)];
+    return src.length ? src[Math.floor(r() * src.length)] : null;
   }
   let stem,
     ans,
@@ -202,6 +212,7 @@ export function mkQ(type, i, r = Math.random, katakana = false, lesson = null) {
   }
   if (type === "point") {
     const g = GRAMMAR[i];
+    if (!g) return null;
     const entry = getGrammarEntry(localId("g", i), owners.g[i] ?? 0);
     if (entry?.checks?.length) {
       const check = entry.checks[Math.floor(r() * entry.checks.length)];
@@ -267,14 +278,6 @@ export function unitQuiz(i) {
   return shuffled(qs);
 }
 
-export function stageMistakes(stage = stageRef.value) {
-  return Object.values(db.mistakes).filter((m) =>
-    m.type === "kana"
-      ? stage === 0
-      : !kindOf[m.type] || owners[kindOf[m.type]]?.[m.i] === stage,
-  );
-}
-
 export function dailyKey(s = stageRef.value) {
   return s ? today() + "-s" + s : today();
 }
@@ -311,6 +314,7 @@ export function startQuiz(type, specific) {
     qs = packQuestions(+specific, 4);
   } else if (type === "revisit") {
     qs = dueGrammar()
+      .filter((g) => owners.g[g] === stageRef.value)
       .slice(0, 10)
       .map((g) => {
         if (getGrammarEntry(localId("g", g), owners.g[g] ?? 0)?.checks?.length) {
@@ -320,7 +324,8 @@ export function startQuiz(type, specific) {
         return c >= 0 && db.grammarReview[g].level % 2 === 0
           ? mkQ("grammar", c)
           : mkQ("point", g);
-      });
+      })
+      .filter(Boolean);
   } else if (
     type === "grammar" &&
     (specific === "" || specific === undefined) &&
@@ -345,35 +350,70 @@ export function startQuiz(type, specific) {
     const r = () =>
       (n = (Math.imul(1664525, n) + 1013904223) >>> 0) / 4294967296;
     const dKey = dailyKey(stageRef.value);
+    pruneOldDailyPlans(db.daily);
     let plan = db.daily[dKey];
     if (!plan?.questions || (plan.stage !== stageRef.value && !plan.completed)) {
-      const pick = (items) => items[Math.floor(r() * items.length)],
-        cur = nextUnit(stageRef.value);
+      const pick = (items) =>
+        items?.length ? items[Math.floor(r() * items.length)] : undefined;
+      const cur = nextUnit(stageRef.value);
       const stageDone = db.done.filter((i) => owners.l[i] === stageRef.value);
       const pool = [...new Set([...stageDone, cur])];
       const older = pool.filter((i) => i !== cur);
       const past = older.length ? pick(older) : cur;
-      const due = dueWords();
-      const familiar = passed(past).flatMap((idx) => sections[past][idx].words);
-      const patterns = passed(past).flatMap(
-        (idx) => sections[past][idx].grammar,
+      const stageDue = dueWords().filter((w) => owners.w[w] === stageRef.value);
+      const familiar = passed(past).flatMap(
+        (idx) => sections[past]?.[idx]?.words || [],
       );
-      const words = due.length
-        ? due
+      const patterns = passed(past).flatMap(
+        (idx) => sections[past]?.[idx]?.grammar || [],
+      );
+      const words = stageDue.length
+        ? stageDue
         : familiar.length
           ? familiar
-          : PLAN[past][0][0];
-      const questions = [
-        mkQ("word", pick(words), r),
+          : PLAN[past]?.[0]?.[0]?.length
+            ? PLAN[past][0][0]
+            : courseWords(past).length
+              ? courseWords(past)
+              : inStage("w", stageRef.value);
+      const grammarPool = patterns.length
+        ? patterns
+        : PLAN[past]?.[0]?.[1]?.length
+          ? PLAN[past][0][1]
+          : courseGrammar(past).length
+            ? courseGrammar(past)
+            : courseGrammar(cur).length
+              ? courseGrammar(cur)
+              : inStage("g", stageRef.value);
+      const rawQuestions = [
+        words.length ? mkQ("word", pick(words), r) : null,
         mkQ("focus", cur, r),
-        mkQ("point", pick(patterns.length ? patterns : PLAN[past][0][1]), r),
+        grammarPool.length ? mkQ("point", pick(grammarPool), r) : null,
         mkQ("read", cur, r),
         mkQ("listen", past, r),
-      ];
+      ].filter(Boolean);
+      const seenIds = new Set();
+      const questions = [];
+      for (const q of rawQuestions) {
+        if (!seenIds.has(q.id)) {
+          seenIds.add(q.id);
+          questions.push(q);
+        }
+      }
+      // Top up back to 5 unique questions if deduplication removed any collision.
+      const fallbackWordPool = shuffled(words, r);
+      for (const w of fallbackWordPool) {
+        if (questions.length >= 5) break;
+        const candidate = mkQ("word", w, r);
+        if (candidate && !seenIds.has(candidate.id)) {
+          seenIds.add(candidate.id);
+          questions.push(candidate);
+        }
+      }
       const misses = stageMistakes(stageRef.value).filter(
         (m) => !questions.some((q) => q.id === m.id),
       );
-      if (misses.length) questions[2] = pick(misses);
+      if (misses.length && questions.length > 2) questions[2] = pick(misses);
       plan = { stage: stageRef.value, questions, completed: !!plan?.completed };
       db.daily[dKey] = plan;
       save();
@@ -451,206 +491,9 @@ export function ensureQuizSession(arg = uiState.arg, part = uiState.part) {
   return uiState.quiz;
 }
 
-function decodeHtmlEntities(s) {
-  return String(s)
-    .replace(/&#39;/g, "'")
-    .replace(/&quot;/g, '"')
-    .replace(/&gt;/g, ">")
-    .replace(/&lt;/g, "<")
-    .replace(/&amp;/g, "&");
-}
-
-export function formatQuizReading(rawReading) {
-  if (!rawReading) return "";
-  return String(rawReading)
-    .split(/<br\s*\/?>/gi)
-    .map((segment) => {
-      const line = decodeHtmlEntities(
-        segment.replace(
-          /<ruby>([^<]*)<rt>([^<]*)<\/rt><\/ruby>/gi,
-          "{$1|$2}",
-        ),
-      );
-      const dialog = /^([^：「]+：「)([\s\S]*)(」)$/.exec(line);
-      if (dialog) {
-        const [, prefix, inner, suffix] = dialog;
-        const body =
-          inner.includes("{") || /[ぁ-ヿ]/.test(inner)
-            ? passageText(inner)
-            : esc(inner);
-        return mixedText(prefix) + body + esc(suffix);
-      }
-      if (line.includes("{") || /[ぁ-ヿ]/.test(line)) {
-        return passageText(line);
-      }
-      return esc(line);
-    })
-    .join("<br>");
-}
-
-export function formatOptionHtml(q, opt) {
-  if (/\{[^|{}]+\|[^{}]+\}/.test(String(opt || ""))) {
-    return passageText(opt);
-  }
-  return ["dictation", "focus", "grammar"].includes(q.type) ||
-    ["词汇", "语法", "填空", "应答", "口语"].includes(q.kind)
-    ? passageText(opt)
-    : mixedText(opt);
-}
-
-export function quizProgressLabel(quiz, part = "", headingTitle = "") {
-  const q = quiz?.qs?.[quiz.idx];
-  if (!q) return "";
-  const label =
-    (kindOf[q.type] ? levelOf(kindOf[q.type], q.i) + " · " : "") +
-    (quiz.type === "group" ? "第 " + (nextGroup(+part) + 1) + " 节 · " : "") +
-    (q.kind || quizNames[q.type] || "");
-  return headingTitle && label === headingTitle ? "" : label;
-}
-
-export function quizNextLabel(quiz, isCorrect) {
-  if (!quiz) return "下一题";
-  if (quiz.idx + 1 === quiz.qs.length) {
-    if (quiz.type === "group") {
-      return isCorrect ? "完成本节" : "再试一次";
-    }
-    return "查看结果";
-  }
-  return "下一题";
-}
-
-export function buildQuizResultActions(arg, part = "") {
-  const actions = [];
-  if (arg === "revisit") {
-    if (dueGrammar().length) {
-      actions.push({
-        type: "button",
-        label: "下一组",
-        do: "more-review",
-        primary: true,
-      });
-    } else {
-      actions.push({
-        type: "link",
-        label: "继续学习",
-        href: stepUrl(nextUnit(), nextStep(nextUnit())),
-        primary: true,
-      });
-    }
-  }
-  if (stageMistakes(stageRef.value).length) {
-    actions.push({
-      type: "button",
-      label: "重练错题",
-      do: "wrong",
-      primary: true,
-    });
-  }
-  if ((arg === "listen" || arg === "read") && part !== "" && LESSONS[+part]) {
-    actions.push({
-      type: "link",
-      label: "回看课文",
-      href: "lesson/" + part,
-    });
-  }
-  if (arg === "read" && part !== "" && owners.l[part] === 0) {
-    actions.push({
-      type: "link",
-      label: "本课巩固",
-      href: "train/lesson/" + part,
-    });
-  }
-  if (arg === "read" && part !== "" && LESSONS[part] && !studied(+part)) {
-    actions.push({
-      type: "link",
-      label:
-        "继续本课词句 · " +
-        passed(+part).length +
-        "/" +
-        sections[part].length +
-        " 节",
-      href: stepUrl(+part),
-      primary: true,
-    });
-  }
-  if (arg === "read" && part !== "" && studied(+part) && LESSONS[+part + 1]) {
-    actions.push({
-      type: "link",
-      label:
-        owners.l[+part + 1] === owners.l[part]
-          ? "下一课"
-          : "进入 " + levelOf("l", +part + 1),
-      href: stepUrl(+part + 1, nextStep(+part + 1)),
-      primary: true,
-    });
-  }
-  if (arg === "read" && part !== "") {
-    const lessonIdx = +part;
-    const localIdx = localId("l", lessonIdx);
-    const stagePack = packForStage(owners.l[lessonIdx]);
-    const unitIdx = Math.floor(localIdx / 3);
-    const hasUnitReview = stagePack
-      ? Boolean(stagePack.reviews?.[unitIdx]?.questions?.length)
-      : true;
-    if (localIdx % 3 === 2 && hasUnitReview) {
-      actions.push({
-        type: "link",
-        label: "单元复习",
-        href: "quiz/unit/" + part,
-      });
-    }
-  }
-  if (arg === "unit") {
-    actions.push({
-      type: "link",
-      label: "继续学习",
-      href: stepUrl(nextUnit(), nextStep(nextUnit())),
-      primary: true,
-    });
-  }
-  if (arg === "read" && part !== "") {
-    actions.push({
-      type: "link",
-      label: "回到课程",
-      href: "lessons",
-    });
-  }
-  if (arg === "focus" && part !== "") {
-    actions.push({
-      type: "link",
-      label: "继续盲听",
-      href: stepUrl(+part, 3),
-      primary: true,
-    });
-  }
-  if (arg === "kana") {
-    actions.push({
-      type: "link",
-      label: "去学第一课",
-      href: stepUrl(offsets[stageRef.value]?.l || 0),
-      primary: true,
-    });
-  }
-  if (arg === "point" && part !== "") {
-    actions.push({
-      type: "link",
-      label: "返回语法详情",
-      href: "point/" + part,
-      primary: true,
-    });
-  }
-  if (!(arg === "read" && part !== "") && !(arg === "point" && part !== "")) {
-    actions.push({
-      type: "link",
-      label: "返回练习",
-      href: "practice",
-    });
-  }
-  return actions;
-}
-
 export function recordAnswer(j) {
   const z = uiState.quiz;
+  if (!z || !Array.isArray(z.qs)) return;
   const q = z.qs[z.idx];
   if (!q || z.answers[z.idx] !== undefined || q.opts[j] === undefined) return;
   const a = q.opts[j];
@@ -670,11 +513,17 @@ export function recordAnswer(j) {
     )
       schedule(db.grammarReview, gi, a === q.ans);
   }
+  const wordTarget =
+    q.type === "word" ? q.i : typeof q.word === "number" ? q.word : null;
   if (
-    q.type === "word" &&
-    (a !== q.ans || !db.review[q.i] || db.review[q.i].due <= Date.now())
-  )
-    scheduleWord(q.i, a === q.ans);
+    wordTarget != null &&
+    (a !== q.ans ||
+      !db.review[wordTarget] ||
+      db.review[wordTarget].due <= Date.now())
+  ) {
+    if (q.type !== "word") Insights.track(db.weak, "w" + wordTarget, a === q.ans);
+    scheduleWord(wordTarget, a === q.ans);
+  }
   if (a === q.ans) delete db.mistakes[q.id];
   else db.mistakes[q.id] = q;
   activity();

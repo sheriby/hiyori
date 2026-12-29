@@ -113,6 +113,7 @@ export function checkpoint() {
 }
 
 let renderSeq = 0;
+let lastFullHashPath = "";
 
 export function render(reset = true) {
   const seq = ++renderSeq;
@@ -128,7 +129,11 @@ export function render(reset = true) {
   _history?.syncFromLocation();
   if (uiState.studyDialog) uiState.studyDialog = null;
 
-  let [route, arg = "", part = ""] = (location.hash.slice(1) || "home").split("/");
+  const rawHashPath = (location.hash.slice(1) || "home")
+    .split("?")[0]
+    .replace(/^\/+/, "");
+  const hashSegments = (rawHashPath || "home").split("/");
+  let [route, arg = "", part = ""] = hashSegments;
   if (route === "roadmap") route = "lessons";
   const restore = lastLocation?.hash === location.hash ? lastLocation : null;
   setLastLocation(null);
@@ -158,8 +163,8 @@ export function render(reset = true) {
   ];
   if (
     !validRoutes.includes(route) ||
-    (["lesson", "listen"].includes(route) && !LESSONS[+arg]) ||
-    (route === "point" && !GRAMMAR[+arg])
+    (["lesson", "listen"].includes(route) && (!/^\d+$/.test(arg) || !LESSONS[+arg])) ||
+    (route === "point" && (!/^\d+$/.test(arg) || !GRAMMAR[+arg]))
   ) {
     route = "home";
     arg = "";
@@ -170,16 +175,26 @@ export function render(reset = true) {
   uiState.arg = arg;
   uiState.part = part;
 
-  if (old !== route + "/" + arg + "/" + part) {
+  const normalizedHashPath = [route, arg, part, ...hashSegments.slice(3)]
+    .filter((seg, idx) => idx === 0 || seg !== "")
+    .join("/");
+  const baseChanged = old !== route + "/" + arg + "/" + part;
+  const fullPathChanged =
+    lastFullHashPath !== "" && lastFullHashPath !== normalizedHashPath;
+  let effectiveFullPath = normalizedHashPath;
+
+  if (baseChanged) {
     stopSound();
     setResumeClip(null);
     uiState.browsingSection = null;
     if (route === "flash" && arg === "lesson") {
-      const section = Number(location.hash.split("/")[3]);
+      const section = Number(hashSegments[3]);
       if (Number.isInteger(section) && section >= 0 && sections[+part]?.[section]) {
         uiState.browsingSection = { i: +part, n: section };
-        history.replaceState(history.state, "", "#" + stepUrl(+part));
+        const cleanStep = stepUrl(+part);
+        history.replaceState(history.state, "", "#" + cleanStep);
         _history?.syncFromLocation();
+        effectiveFullPath = cleanStep;
       }
     }
     uiState.previewReading = false;
@@ -195,7 +210,26 @@ export function render(reset = true) {
     uiState.showTrans = false;
     uiState.breakdown = null;
     uiState.chosenLine = null;
+  } else if (fullPathChanged) {
+    stopSound();
+    setResumeClip(null);
+    if (route === "flash" && arg === "lesson" && hashSegments.length > 3) {
+      const section = Number(hashSegments[3]);
+      if (Number.isInteger(section) && section >= 0 && sections[+part]?.[section]) {
+        uiState.browsingSection = { i: +part, n: section };
+        uiState.previewReading = false;
+        uiState.listening = null;
+        uiState.showScript = false;
+        uiState.breakdown = null;
+        uiState.chosenLine = null;
+        const cleanStep = stepUrl(+part);
+        history.replaceState(history.state, "", "#" + cleanStep);
+        _history?.syncFromLocation();
+        effectiveFullPath = cleanStep;
+      }
+    }
   }
+  lastFullHashPath = effectiveFullPath;
 
   if (route === "lesson" || route === "flash") {
     uiState.showTrans = readerSettings.translation;

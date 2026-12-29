@@ -29,12 +29,39 @@ export function useDictation({
   const dictateDiff = ref([]);
   let advanceTimer = null;
   let resetRomaji = null;
+  let composingJustEnded = false;
+  let composingEndTimer = null;
+  let boundCompositionEl = null;
+
+  function onNativeCompositionEnd() {
+    composingJustEnded = true;
+    if (composingEndTimer != null) clearTimeout(composingEndTimer);
+    composingEndTimer = setTimeout(() => {
+      composingJustEnded = false;
+      composingEndTimer = null;
+    }, 0);
+  }
 
   function clearAdvance() {
     if (advanceTimer != null) {
       clearTimeout(advanceTimer);
       advanceTimer = null;
     }
+  }
+
+  function clearStaleDiff() {
+    if (dictateResult.value || dictateOk.value !== null || dictateDiff.value.length) {
+      dictateResult.value = "";
+      dictateOk.value = null;
+      dictateDiff.value = [];
+    }
+  }
+
+  function scrollActiveSlotIntoView() {
+    nextTick(() => {
+      const el = rootRef.value?.querySelector?.(".d-slot.active");
+      el?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    });
   }
 
   function cleanupDictatePad() {
@@ -62,23 +89,9 @@ export function useDictation({
   }
 
   function resizeDictate() {
-    const el = dictateInputRef.value;
-    if (!el) return;
-    if (!el.value) {
-      el.style.height = "";
-      el.style.overflowY = "hidden";
-      return;
-    }
-    el.style.overflowY = "hidden";
-    el.style.height = "auto";
-    const cs = getComputedStyle(el);
-    const borderY =
-      (parseFloat(cs.borderTopWidth) || 0) +
-      (parseFloat(cs.borderBottomWidth) || 0);
-    const needed = Math.ceil(el.scrollHeight + borderY);
-    const maxH = platformMobileRef.value ? 156 : 240;
-    el.style.height = Math.min(needed, maxH) + "px";
-    el.style.overflowY = needed > maxH ? "auto" : "hidden";
+    // Dictation uses a visually hidden absolute-inset proxy textarea behind
+    // `.dictate-guide`; mutating inline height on every keystroke triggers
+    // forced synchronous layout reflow without changing visual geometry.
   }
 
   function currentRawSlots() {
@@ -115,7 +128,9 @@ export function useDictation({
 
   function finalizeSlot(si) {
     const cur = dictateSlotValues.value[si];
-    if (!cur || !/[a-zA-Z]/.test(cur)) return;
+    if (!cur || !/[a-zA-ZＡ-Ｚａ-ｚ]/.test(cur)) return;
+    const rawSlots = currentRawSlots();
+    if (rawSlots[si]?.kana && /[a-z]/i.test(rawSlots[si].kana)) return;
     const finalized = convertRomaji(cur, false);
     if (finalized === cur) return;
     dictateSlotValues.value[si] = finalized;
@@ -144,6 +159,7 @@ export function useDictation({
     activeSlotIndex.value = clamped;
     const val = dictateSlotValues.value[clamped] || "";
     focusSlotInput(val, typeof charPos === "number" ? charPos : val.length);
+    scrollActiveSlotIntoView();
   }
 
   function slotPosFromClientX(slotEl, clientX) {
@@ -177,6 +193,7 @@ export function useDictation({
   }
 
   function applySlotInput(rawVal, meta = { pending: false }) {
+    clearStaleDiff();
     const rawSlots = currentRawSlots();
     if (!rawSlots.length) {
       dictateText.value = rawVal;
@@ -192,10 +209,14 @@ export function useDictation({
       rawVal.trim().length > 0 &&
       si < rawSlots.length - 1
     ) {
-      dictateSlotValues.value[si] = convertRomaji(rawVal.trim(), false);
+      const slotKana = rawSlots[si]?.kana || "";
+      dictateSlotValues.value[si] = /[a-z]/i.test(slotKana)
+        ? rawVal.trim()
+        : convertRomaji(rawVal.trim(), false);
       activeSlotIndex.value = si + 1;
       syncJoinedDictateText();
       focusSlotInput(dictateSlotValues.value[si + 1] || "");
+      scrollActiveSlotIntoView();
       return;
     }
     const trimmed = rawVal.replace(/\s+/g, "");
@@ -208,7 +229,9 @@ export function useDictation({
     const chars = [...trimmed];
     const slotLen = rawSlots[si].kanaLen;
     const cursorPos = Math.max(0, Math.min(trimmed.length, mappedCursor));
-    const pending = Boolean(meta?.pending) || /[a-zA-Z]/.test(trimmed);
+    const slotHasLatin = /[a-z]/i.test(rawSlots[si]?.kana || "");
+    const pending =
+      !slotHasLatin && (Boolean(meta?.pending) || /[a-zA-ZＡ-Ｚａ-ｚ]/.test(trimmed));
     if (
       !pending &&
       cursorPos >= trimmed.length &&
@@ -233,6 +256,7 @@ export function useDictation({
       activeSlotIndex.value = si;
       syncJoinedDictateText();
       focusSlotInput(dictateSlotValues.value[si] || "");
+      scrollActiveSlotIntoView();
       return;
     }
     dictateSlotValues.value[si] = trimmed;
@@ -247,16 +271,17 @@ export function useDictation({
     ) {
       activeSlotIndex.value = si + 1;
       focusSlotInput("", 0);
+      scrollActiveSlotIntoView();
     }
   }
 
   function onDictateInput(event) {
     if (!event.isComposing) return;
+    clearStaleDiff();
     const rawSlots = currentRawSlots();
     const val = event.target.value;
     if (!rawSlots.length) {
       dictateText.value = val;
-      resizeDictate();
       return;
     }
     ensureSlotValues(rawSlots.length);
@@ -266,18 +291,34 @@ export function useDictation({
       0,
       Math.min(val.length, event.target.selectionStart ?? val.length),
     );
-    resizeDictate();
   }
 
   function onDictateKeydown(event) {
-    if (event.isComposing) return;
+    if (event.isComposing || event.keyCode === 229 || composingJustEnded) return;
     const el = dictateInputRef.value;
     const cur = dictateSlotValues.value[activeSlotIndex.value] || "";
     const selStart = el?.selectionStart ?? cur.length;
     const selEnd = el?.selectionEnd ?? selStart;
+    if (event.key === "Tab") {
+      const rawSlots = currentRawSlots();
+      if (rawSlots.length > 1) {
+        event.preventDefault();
+        const delta = event.shiftKey ? -1 : 1;
+        const nextIdx =
+          (activeSlotIndex.value + delta + rawSlots.length) % rawSlots.length;
+        selectDictateSlot(nextIdx);
+      }
+      return;
+    }
+    if ((event.ctrlKey || event.metaKey) && event.code === "Space") {
+      event.preventDefault();
+      onPlay?.("hear");
+      return;
+    }
     if (event.key === "Backspace") {
       if (selStart === 0 && selEnd === 0 && activeSlotIndex.value > 0) {
         event.preventDefault();
+        clearStaleDiff();
         const prevIdx = activeSlotIndex.value - 1;
         const prevChars = [...(dictateSlotValues.value[prevIdx] || "")];
         if (prevChars.length) prevChars.pop();
@@ -286,6 +327,7 @@ export function useDictation({
         activeSlotIndex.value = prevIdx;
         syncJoinedDictateText();
         focusSlotInput(nextVal, nextVal.length);
+        scrollActiveSlotIntoView();
       }
       return;
     }
@@ -302,6 +344,7 @@ export function useDictation({
         const prevVal = dictateSlotValues.value[prevIdx] || "";
         activeSlotIndex.value = prevIdx;
         focusSlotInput(prevVal, prevVal.length);
+        scrollActiveSlotIntoView();
         return;
       }
       requestAnimationFrame(syncSlotCursor);
@@ -320,6 +363,7 @@ export function useDictation({
         const nextVal = dictateSlotValues.value[nextIdx] || "";
         activeSlotIndex.value = nextIdx;
         focusSlotInput(nextVal, 0);
+        scrollActiveSlotIntoView();
         return;
       }
       requestAnimationFrame(syncSlotCursor);
@@ -353,10 +397,14 @@ export function useDictation({
     dictateOk.value = null;
     dictateDiff.value = [];
     syncJoinedDictateText();
-    const nextEmpty = dictateSlotValues.value.findIndex((v, i) => i > si && !v);
+    let nextEmpty = dictateSlotValues.value.findIndex((v, i) => i > si && !v);
+    if (nextEmpty < 0) {
+      nextEmpty = dictateSlotValues.value.findIndex((v, i) => i < si && !v);
+    }
     if (nextEmpty >= 0) {
       activeSlotIndex.value = nextEmpty;
       focusSlotInput("");
+      scrollActiveSlotIntoView();
     } else {
       focusSlotInput(dictateSlotValues.value[si]);
     }
@@ -372,7 +420,6 @@ export function useDictation({
     dictateDiff.value = [];
     resetRomaji?.();
     if (dictateInputRef.value) dictateInputRef.value.value = "";
-    nextTick(resizeDictate);
   }
 
   function clearDictationFeedback() {
@@ -389,14 +436,32 @@ export function useDictation({
     for (let i = 0; i < dictateSlotValues.value.length; i++) {
       finalizeSlot(i);
     }
-    const joined = dictateSlotValues.value.length
+    const rawJoined = dictateSlotValues.value.length
       ? dictateSlotValues.value.join("")
       : (dictateInputRef.value?.value ?? dictateText.value);
-    const converted = convertRomaji(joined, false);
-    dictateText.value = converted;
-    resizeDictate();
     const src = cur.lines[cur.index][0];
-    const diff = Drills.diffDictation(src, converted, chunkTexts?.value);
+    const converted = convertRomaji(rawJoined, false);
+    if (!clean(rawJoined) && !clean(converted)) {
+      dictateOk.value = null;
+      dictateDiff.value = [];
+      dictateResult.value = "请先输入听写内容";
+      if (!platformMobileRef.value) {
+        nextTick(() => {
+          dictateInputRef.value?.focus({ preventScroll: true });
+        });
+      }
+      return;
+    }
+    const rawDiff = Drills.diffDictation(src, rawJoined, chunkTexts?.value);
+    const convDiff =
+      converted === rawJoined
+        ? rawDiff
+        : Drills.diffDictation(src, converted, chunkTexts?.value);
+    const useRaw =
+      rawDiff.ok ||
+      (!convDiff.ok && rawDiff.percent > convDiff.percent);
+    const diff = useRaw ? rawDiff : convDiff;
+    dictateText.value = useRaw ? rawJoined : converted;
     const ok = diff.ok;
     dictateOk.value = ok;
     dictateDiff.value = ok ? [] : diff.chunks;
@@ -481,16 +546,38 @@ export function useDictation({
   function bindDictationInput() {
     const input = dictateInputRef.value;
     if (input) {
+      resetRomaji?.dispose?.();
       resetRomaji = bindRomajiInput(input, false, (val, meta) => {
         applySlotInput(val, meta);
-        resizeDictate();
       });
+      if (boundCompositionEl && boundCompositionEl !== input) {
+        boundCompositionEl.removeEventListener(
+          "compositionend",
+          onNativeCompositionEnd,
+        );
+      }
+      input.addEventListener("compositionend", onNativeCompositionEnd);
+      boundCompositionEl = input;
     }
     syncDictatePad();
   }
 
   function disposeDictation() {
     clearAdvance();
+    if (composingEndTimer != null) {
+      clearTimeout(composingEndTimer);
+      composingEndTimer = null;
+    }
+    composingJustEnded = false;
+    resetRomaji?.dispose?.();
+    resetRomaji = null;
+    if (boundCompositionEl) {
+      boundCompositionEl.removeEventListener(
+        "compositionend",
+        onNativeCompositionEnd,
+      );
+      boundCompositionEl = null;
+    }
     cleanupDictatePad();
   }
 

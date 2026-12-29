@@ -1,5 +1,5 @@
 <script setup>
-import { computed, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, watch } from "vue";
 import { useRouter } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import WordCard from "./WordCard.vue";
@@ -15,7 +15,7 @@ import {
   uiState,
 } from "../../stores/useAppStore.ts";
 import { audioState, playCurrent } from "../../stores/useAudioStore.ts";
-import { startFlash } from "../../services/flashcards.js";
+import { startFlash, undoFlash } from "../../services/flashcards.js";
 import { wordScene } from "../../services/readerViews.js";
 
 const router = useRouter();
@@ -39,6 +39,39 @@ watch(
   },
   { flush: "post" },
 );
+
+function onUndo() {
+  undoFlash();
+}
+
+function onUndoKeydown(e) {
+  if (
+    uiState.route !== "flash" ||
+    uiState.arg === "lesson" ||
+    !(e.metaKey || e.ctrlKey) ||
+    e.altKey ||
+    e.shiftKey ||
+    e.key.toLowerCase() !== "z" ||
+    e.repeat ||
+    e.isComposing ||
+    document.querySelector("dialog[open]") ||
+    e.target?.closest?.("input,textarea,select,[contenteditable=true]")
+  ) {
+    return;
+  }
+  if (uiState.flash?.undo) {
+    e.preventDefault();
+    undoFlash();
+  }
+}
+
+onMounted(() => {
+  document.addEventListener("keydown", onUndoKeydown);
+});
+
+onBeforeUnmount(() => {
+  document.removeEventListener("keydown", onUndoKeydown);
+});
 
 const isMobile = computed(() => {
   void uiState.renderTick;
@@ -95,28 +128,45 @@ const headingTitle = computed(() =>
 
 const hasCards = computed(() => Boolean(flash.value?.ids?.length));
 const hasAgain = computed(() => Boolean(flash.value?.again?.length));
+const canUndo = computed(() => Boolean(flash.value?.undo));
 const reviewSummary = computed(() => {
   void progressVersion.value;
   return dailyReviewSummary();
 });
 const isDueGoalMet = computed(
-  () => flash.value?.mode === "due" && reviewSummary.value.goalMet,
+  () =>
+    flash.value?.mode === "due" &&
+    !hasAgain.value &&
+    reviewSummary.value.goalMet,
+);
+const hasMoreDueToContinue = computed(
+  () =>
+    flash.value?.mode === "due" &&
+    !isDueGoalMet.value &&
+    !hasAgain.value &&
+    reviewSummary.value.totalDue > 0,
 );
 const doneTitle = computed(() =>
-  isDueGoalMet.value
-    ? "今日复习已完成"
-    : hasCards.value
-      ? "本组复习完成"
-      : "当前没有待学词卡",
+  flash.value?.mode === "due" && hasAgain.value
+    ? `本组有 ${flash.value.again.length} 个词还不熟`
+    : isDueGoalMet.value
+      ? "今日复习已完成"
+      : hasCards.value
+        ? "本组复习完成"
+        : "当前没有待学词卡",
 );
 const doneHint = computed(() =>
-  isDueGoalMet.value
-    ? reviewSummary.value.totalDue > 0
-      ? `已完成今日目标，还有 ${reviewSummary.value.totalDue} 个积压词卡可随时加练或顺延。`
-      : "今天的到期词卡已全部清空，去学新课文吧。"
-    : hasCards.value
-      ? "已根据回忆结果安排下次复习。"
-      : "可以去词库浏览词条，或练习收藏的单词。",
+  flash.value?.mode === "due" && hasAgain.value
+    ? "趁热再练一遍这些词，巩固印象后再结束本组复习。"
+    : isDueGoalMet.value
+      ? reviewSummary.value.totalDue > 0
+        ? `已完成今日目标，还有 ${reviewSummary.value.totalDue} 个积压词卡可随时加练或顺延。`
+        : "今天的到期词卡已全部清空，去学新课文吧。"
+      : hasMoreDueToContinue.value
+        ? `今日目标还剩 ${reviewSummary.value.remainingToday || reviewSummary.value.totalDue} 个到期词卡可继续复习。`
+        : hasCards.value
+          ? "已根据回忆结果安排下次复习。"
+          : "可以去词库浏览词条，或练习收藏的单词。",
 );
 
 const currentClip = computed(() =>
@@ -189,6 +239,12 @@ const currentExtension = computed(() => {
           data-do="retry-flash"
         >再练不熟的词</button>
         <button
+          v-if="hasMoreDueToContinue"
+          type="button"
+          class="btn primary"
+          data-do="new-flash"
+        >继续复习下一组</button>
+        <button
           v-if="isDueGoalMet && reviewSummary.totalDue > 0"
           type="button"
           class="btn"
@@ -206,6 +262,12 @@ const currentExtension = computed(() => {
           class="btn"
           data-do="new-flash"
         >下一组</button>
+        <button
+          v-if="canUndo"
+          type="button"
+          class="btn"
+          @click="onUndo"
+        >撤销上一张</button>
         <a
           v-if="isCourse"
           class="btn primary"
@@ -222,6 +284,13 @@ const currentExtension = computed(() => {
     <template v-else>
       <div class="section-tools" :data-speak="currentClip">
         <span>词卡</span>
+        <button
+          v-if="canUndo"
+          type="button"
+          class="btn flash-undo"
+          title="撤销上一步 · ⌘Z"
+          @click="onUndo"
+        >撤销</button>
         <button
           type="button"
           class="btn autoread"

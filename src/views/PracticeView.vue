@@ -13,7 +13,7 @@ import {
   uiState,
 } from "../stores/useAppStore.ts";
 import { skillsDue } from "../services/drills.js";
-import { STAGES } from "../stores/courseStore.js";
+import { isPreviewStage, owners, STAGES } from "../stores/courseStore.js";
 import { dailyKey, quizNames, stageMistakes } from "../features/quiz/quizLogic.js";
 
 const isMobile = computed(() => {
@@ -41,7 +41,9 @@ const dailyData = computed(() => {
     : review.backlog > 0
       ? `${review.doneToday}/${review.goal}`
       : String(review.remainingToday);
-  const grammar = dueGrammar().length;
+  const grammar = dueGrammar().filter(
+    (g) => owners.g[g] === stageRef.value,
+  ).length;
   const wrong = stageMistakes(stageRef.value).length;
   const completed = !!db.daily[dailyKey(stageRef.value)]?.completed;
   const reviewLinks = [
@@ -89,6 +91,7 @@ const drillData = computed(() => {
 const practiceGroups = computed(() => {
   void progressVersion.value;
   void uiState.renderTick;
+  const previewNoAudio = isPreviewStage(stageRef.value);
   return [
     ["grammar", "grammar"],
     ["point", "book"],
@@ -100,6 +103,7 @@ const practiceGroups = computed(() => {
     id,
     name: quizNames[id],
     icon: ic,
+    previewNote: id === "listen" && previewNoAudio ? "暂未配音" : "",
   }));
 });
 </script>
@@ -208,9 +212,24 @@ const practiceGroups = computed(() => {
         :key="g.id"
         class="tile"
         :href="'#quiz/' + g.id"
+        :title="g.previewNote ? '该预览等级暂未内置听力配音' : undefined"
       >
-        <AppIcon :name="g.icon" />{{ g.name }}<AppIcon name="chev" />
+        <AppIcon :name="g.icon" />{{ g.name }}<small v-if="g.previewNote" class="tile-note">{{ g.previewNote }}</small><AppIcon name="chev" />
       </a>
     </div>
   </section>
 </template>
+
+<style scoped lang="scss">
+.tile-note {
+  margin-left: 6px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--surface-raised);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+</style>

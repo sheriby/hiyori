@@ -9,18 +9,18 @@ import {
   passageText,
   plain,
   range,
-  today,
   wordLabel,
 } from "../utils/text.js";
 import { dailyKey, stageMistakes } from "../features/quiz/quizLogic.js";
 import {
+  ACTIVE_STAGES,
+  allStageWords,
   chapters,
   GRAMMAR,
   inStage,
   isPreviewStage,
   LESSONS,
   localId,
-  offsets,
   owners,
   sections,
   STAGES,
@@ -28,6 +28,7 @@ import {
   WORDS,
 } from "../stores/courseStore.js";
 import {
+  clockMinuteRef,
   dailyReviewSummary,
   db,
   dueGrammar,
@@ -38,6 +39,7 @@ import {
   passed,
   platform,
   progressVersion,
+  selectStage,
   stageRef,
   studyTimes,
   uiState,
@@ -47,6 +49,7 @@ import { skillsDue } from "../services/drills.js";
 
 function sectionLabel(i) {
   const n = nextGroup(i);
+  if (n < 0 || !sections[i]?.[n]) return "继续学习";
   const session = db.groups[i]?.sessions[n];
   const { words, scene } = sections[i][n];
   const phase =
@@ -54,17 +57,19 @@ function sectionLabel(i) {
       ? "阅读理解"
       : session?.quiz
         ? "测验"
-        : session?.phase === "reply"
-          ? "接话"
+        : session?.phase === "reply" || scene?.speaking
+          ? "口语接话"
           : scene && session?.phase === "grammar"
             ? applicationTitle(scene)
             : session?.phase === "listen"
               ? "盲听"
               : session?.phase === "grammar"
                 ? "文法"
-                : scene || session?.pos >= words.length
-                  ? "课文"
-                  : "单词";
+                : scene?.reading
+                  ? "深度阅读"
+                  : scene || session?.pos >= words.length
+                    ? "课文"
+                    : "单词";
   return "继续第 " + (n + 1) + " 节 · " + phase;
 }
 
@@ -73,43 +78,74 @@ const isMobile = computed(() => {
   return platform.mobile;
 });
 
+function hasLessonWork(i) {
+  return (
+    passed(i).length > 0 ||
+    Object.values(db?.groups[i]?.sessions || {}).some(HiyoriCore.hasSectionWork)
+  );
+}
+
 const heroData = computed(() => {
   void progressVersion.value;
   void uiState.renderTick;
+  void clockMinuteRef.value;
   const s = stageRef.value;
+  const stageUnits = inStage("l", s);
+  const allStageDone = stageUnits.length > 0 && stageUnits.every(finished);
+  const nextStageIdx =
+    allStageDone &&
+    s + 1 < STAGES.length &&
+    ACTIVE_STAGES.includes(STAGES[s + 1])
+      ? s + 1
+      : -1;
   const i = nextUnit(s);
   const step = nextStep(i);
   const unit = LESSONS[i];
   const done = finished(i);
   const n = passed(i).length;
   const total = sections[i].length;
-  const label = done
-    ? "重新学习"
-    : step === 0
-      ? db.history[s]?.i === i || n || db.groups[i]?.active != null
-        ? sectionLabel(i)
-        : "开始学习"
-      : "继续" + flowLabels[step];
+  const label =
+    nextStageIdx >= 0
+      ? `进入 ${STAGES[nextStageIdx]} 课程`
+      : done
+        ? "重新学习"
+        : step === 0
+          ? hasLessonWork(i)
+            ? sectionLabel(i)
+            : "开始学习"
+          : "继续" + flowLabels[step];
+  const titlePlain = plain(unit[1]).trim();
+  const subPlain = plain(unit[0]).trim();
   return {
     i,
     step,
+    nextStageIdx,
     tag: `${unitName(i)} · ${chapters[s][Math.floor(localId("l", i) / 3)]}`,
     titleHtml: passageText(unit[1]),
-    isLong: plain(unit[1]).length > 8,
+    isLong: titlePlain.length > 8,
+    showSub: Boolean(subPlain) && subPlain !== titlePlain,
     sub: unit[0],
     subHtml: passageText(unit[0]),
     passedCount: n,
     totalCount: total,
     pct: total ? (n / total) * 100 : 0,
     label,
-    href: "#" + stepUrl(i, step),
+    href: nextStageIdx >= 0 ? "#home" : "#" + stepUrl(i, step),
     preview: isPreviewStage(s),
   };
 });
 
+function onHeroPrimaryClick(e) {
+  if (heroData.value.nextStageIdx >= 0) {
+    e.preventDefault();
+    selectStage(heroData.value.nextStageIdx);
+  }
+}
+
 const reviewTasks = computed(() => {
   void progressVersion.value;
   void uiState.renderTick;
+  void clockMinuteRef.value;
   const s = stageRef.value;
   const review = dailyReviewSummary(s);
   const wordCountLabel = !review.totalDue
@@ -123,9 +159,9 @@ const reviewTasks = computed(() => {
         : review.doneToday > 0
           ? `今日 ${review.doneToday} / ${review.doneToday + review.remainingToday}`
           : `${review.remainingToday} 个到期`;
-  const grammar = dueGrammar().length;
-  const skills = skillsDue().length;
-  const wrong = stageMistakes(stageRef.value).length;
+  const grammar = dueGrammar(s).length;
+  const skills = s === 0 ? skillsDue().length : 0;
+  const wrong = stageMistakes(s).length;
   return [
     {
       ic: "cards",
@@ -139,7 +175,7 @@ const reviewTasks = computed(() => {
       count: grammar ? grammar + " 项到期" : "语法练习",
       url: grammar ? "quiz/revisit" : "quiz/grammar",
     },
-    ...(skills || s === 0
+    ...(s === 0
       ? [
           {
             ic: "headphones",
@@ -169,7 +205,7 @@ const reviewTasks = computed(() => {
     {
       ic: "pen",
       name: "每日巩固",
-      count: db.daily[dailyKey(stageRef.value)]?.completed ? "已完成" : "5 道题",
+      count: db.daily[dailyKey(s)]?.completed ? "已完成" : "5 道题",
       url: "quiz/daily",
     },
   ];
@@ -178,6 +214,7 @@ const reviewTasks = computed(() => {
 const dailyPhrase = computed(() => {
   void progressVersion.value;
   void uiState.renderTick;
+  void clockMinuteRef.value;
   const s = stageRef.value;
   const stageGrammar = inStage("g", s);
   const di = stageGrammar.length
@@ -194,13 +231,15 @@ const dailyPhrase = computed(() => {
 const activityData = computed(() => {
   void progressVersion.value;
   void uiState.renderTick;
+  void clockMinuteRef.value;
   const now = new Date();
   const key = day(now);
-  const { cells, streak } = Insights.calendar(db.days, studyTimes, +now, day);
+  const { cells, streak, todayActive } = Insights.calendar(db.days, studyTimes, +now, day);
   const minutes = (ms) =>
     ms < 60000 ? "不足 1 分钟" : Math.floor(ms / 60000) + " 分钟";
   return {
     streak,
+    todayActive,
     todayText: studyTimes[key] ? minutes(studyTimes[key]) : "—",
     cells: cells.map((c) => ({
       ...c,
@@ -216,12 +255,23 @@ const activityData = computed(() => {
 const progressRows = computed(() => {
   void progressVersion.value;
   void uiState.renderTick;
+  void clockMinuteRef.value;
   const s = stageRef.value;
   const units = inStage("l", s);
+  let unitMastered = 0;
+  let unitLearning = 0;
+  let unitTouched = 0;
+  for (const id of units) {
+    if (finished(id)) unitMastered++;
+    else if (hasLessonWork(id)) unitLearning++;
+    else if (db.groups[id] && Object.keys(db.groups[id].sessions || {}).length > 0) unitTouched++;
+  }
   const makeRow = (name, url, counts, isUnit = false) => {
     const { total, mastered, learning, touched } = counts;
     const detail = isUnit
-      ? "已完成 " + mastered + " 课"
+      ? learning
+        ? `已完成 ${mastered} 课 · 进行中 ${learning} 课`
+        : "已完成 " + mastered + " 课"
       : `已掌握 ${mastered} · 学习中 ${learning} · 已接触 ${touched}`;
     return {
       name,
@@ -237,7 +287,7 @@ const progressRows = computed(() => {
   return {
     stageName: STAGES[s],
     rows: [
-      makeRow("单词", "words", Insights.progress(inStage("w", s), db.review)),
+      makeRow("单词", "words", Insights.progress(allStageWords(s), db.review)),
       makeRow(
         "语法",
         "grammar",
@@ -251,10 +301,10 @@ const progressRows = computed(() => {
         "课程",
         "lessons",
         {
-          mastered: units.filter(finished).length,
+          mastered: unitMastered,
           total: units.length,
-          learning: 0,
-          touched: 0,
+          learning: unitLearning,
+          touched: unitTouched,
         },
         true,
       ),
@@ -304,7 +354,7 @@ const weakItems = computed(() => {
             :class="{ long: heroData.isLong }"
             v-html="heroData.titleHtml"
           ></h1>
-          <p class="hero-sub" v-html="heroData.subHtml"></p>
+          <p v-if="heroData.showSub" class="hero-sub" v-html="heroData.subHtml"></p>
           <div class="lesson-completion">
             <span v-if="isMobile">
               {{ heroData.label }}　·　{{ heroData.passedCount }} / {{ heroData.totalCount }} 节
@@ -321,6 +371,7 @@ const weakItems = computed(() => {
               class="btn primary"
               :href="heroData.href"
               :aria-label="isMobile ? heroData.label : undefined"
+              @click="onHeroPrimaryClick"
             >
               <AppIcon name="play" /><template v-if="!isMobile">{{ heroData.label }}</template>
             </a>

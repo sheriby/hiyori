@@ -1,5 +1,6 @@
 // One guided production pattern per lesson. The marked particle is the blank.
 import { clean } from "./study.ts";
+import { convertRomaji } from "./romaji.ts";
 
 export type DrillFrameRow = readonly [string, number, string, string];
 
@@ -27,35 +28,37 @@ export interface DrillQuestion {
   also?: readonly string[];
 }
 
+// Aligned 1-to-1 with N5 v4 (Hoshikawa High School Library Committee + Cafe "ほしぞら"),
+// respecting strict lesson prerequisite gating and unambiguous word order.
 export const frames: DrillFrameRow[] = [
-  ["ここ|は|教室|です", 1, "这里是教室。请用话题助词。", "は提示话题，读作わ。"],
-  ["放送室|は|あそこ|です", 1, "广播室在那边。请用话题助词。", "は标明要说明位置的对象。"],
-  ["先生は|絵|が|上手です", 2, "老师擅长画画。", "が标明擅长的对象。"],
-  ["午前|八時|に|来ます", 2, "上午八点来。", "具体时刻后用に。"],
-  ["朝ご飯|は|何時ごろ|ですか", 1, "早饭大约几点？请用话题助词。", "は提示话题，ごろ表示大致时刻。"],
-  ["二日|か|三日|に|練習します", 1, "二号或三号练习。", "か连接可选的日期。"],
-  ["この人は|わたし|の|姉です", 2, "这位是我姐姐。", "の连接称呼与亲属。"],
-  ["先生|が|います", 1, "有老师在。请用主格助词。", "首次说明谁在场用が。"],
-  ["わたしは|写真|が|好きです", 2, "我喜欢摄影。", "が标明喜欢的对象。"],
-  ["今日は|魚|に|します", 2, "今天我选鱼。", "名词＋にします表示选定。"],
-  ["母|から|手紙が|届きました", 1, "收到了母亲寄来的信。", "から标明来信的来源。"],
-  ["明日は|風|が|強いでしょう", 2, "明天大概风很大。", "が标明具有该特征的事物。"],
-  ["録音機|を|貸して|ください", 1, "请把录音机借给我。", "を标明借出的物品。"],
+  ["わたし|は|学生|です", 1, "我是学生。请用话题助词。", "は提示话题，读作わ。"],
+  ["これ|は|わたし|の|ノートです", 3, "这是我的笔记本。请填表示所属的助词。", "の连接所有者和物品。"],
+  ["喫茶店|は|あそこ|です", 1, "咖啡店在那边。请用话题助词。", "は标明要说明位置的对象。"],
+  ["朝|七時|に|起きます", 2, "早上七点起床。", "具体时刻后用に。"],
+  ["わたしは|駅|へ|行きます", 2, "我去车站。请填方向助词。", "へ标明移动方向，读作え。"],
+  ["喫茶店で|お菓子|を|食べます", 2, "在咖啡店吃点心。请用宾格助词。", "を标明动作的直接对象。"],
+  ["花は|友達|に|あげました", 2, "花送给了朋友。请填对象助词。", "に标明给予的对象。"],
+  ["この|ケーキ|は|おいしいです", 2, "这个蛋糕很好吃。请用话题助词。", "は提示要评价的对象。"],
+  ["わたしは|猫|が|好きです", 2, "我喜欢猫。", "が标明喜欢的对象。"],
+  ["木の下に|猫|が|います", 2, "树下有猫。请用主格助词。", "说明存在的事物用が。"],
+  ["本が|三冊|だけ|あります", 2, "只有三本书。", "だけ表示限定范围“只、仅仅”。"],
+  ["今日は|昨日|より|暖かいです", 2, "今天比昨天暖和。", "より标明比较的基准。"],
+  ["新しい|カメラ|が|ほしいです", 2, "我想要新相机。请用主格助词。", "が标明想要的事物。"],
+  ["お皿|を|取って|ください", 1, "请把盘子拿给我。请用宾格助词。", "を标明拿取的对象。"],
   ["ここ|で|写真を|撮ってもいいですか", 1, "可以在这里拍照吗？", "で标明动作发生的地点。"],
-  ["録音|の|前に|番号を|確認します", 1, "录音前确认编号。", "名词接前に时加の。"],
-  ["今日は|パン|を|買わない", 2, "今天不买面包。请用宾格助词。", "を标明购买对象。"],
-  ["音楽を|聞く|の|が|好きです", 2, "喜欢听音乐。请用一个假名将动作名词化。", "动词辞书形加の作名词。"],
-  ["バス|で|銀行まで|行きます", 1, "乘公交车去银行。", "で标明交通工具。"],
-  ["昨日|の|昼は|暑くなかったです", 1, "昨天中午不热。", "の连接两个时间名词。"],
+  ["お茶を|飲み|ながら|話します", 2, "一边喝茶一边聊天。", "动词ます形词干加ながら表示同时进行。"],
+  ["図書館の|本|を|忘れないでください", 2, "请别忘了图书馆的书。请用宾格助词。", "を标明动词的对象，ないでください表示请勿做某事。"],
+  ["テスト|の|前に|勉強します", 1, "考试前学习。", "名词接前に时中间加の。"],
+  ["ケーキを|作った|こと|が|あります", 3, "我曾经做过蛋糕。请用主格助词。", "たことがある表示曾有过的经历。"],
   ["今|は|静か|だ", 1, "现在很安静。请用话题助词。", "は提示时间，だ是普通体判断。"],
-  ["図書室は|教室|より|広いです", 2, "图书室比教室宽敞。", "より标明比较基准。"],
-  ["紙|が|欲しいです", 1, "我想要纸。请用主格助词。", "が标明想要的物品。"],
-  ["青い|コート|を|着ています", 2, "穿着蓝色大衣。", "を标明穿戴的物品。"],
-  ["正門に|山崎さんを|迎え|に|行きます", 3, "去正门接山崎。", "动词ます形去掉ます后加に，表示移动目的。"],
+  ["明日は|きっと|晴れる|と|思います", 3, "我觉得明天一定会放晴。", "と引出思考或引用的内容。"],
+  ["今日は|紅茶|に|します", 2, "今天我选红茶。", "名词＋にします表示点单或选定。"],
+  ["ボタンを|押す|と|つきます", 2, "一按按钮就会亮。", "动词辞书形加と表示必然结果。"],
+  ["写真は|友達|に|撮ってもらいました", 2, "照片是请朋友帮我拍的。请填施惠对象助词。", "に标明帮自己做某事的人。"],
 ];
 
 export const starters: DrillFrameRow[] = [
-  ["学校|の|マイク|です", 1, "是学校的麦克风。", "の表示所属。"],
+  ["高校|の|先生|です", 1, "是高中的老师。", "の表示所属。"],
   ["これ|は|何です|か", 3, "这是什么？请补疑问助词。", "句末用か表示疑问。"],
 ];
 
@@ -147,14 +150,74 @@ export const reading = (s: string): string =>
 const plainOf = (s: string): string =>
   s.replace(/\{([^|]+)\|[^}]+\}/g, "$1");
 
-const ATTACH_PARTICLE_RE = /^(?:は|が|を|に|で|の|と|も|へ|か|よ|ね|な|や|ぞ|わ|さ|さん|くん|ちゃん|たち|から|まで|より|ごろ|ぐらい|くらい|ほど|だけ|しか|など|です|ます|でした|ました|ですか|ますか|ましたか|でしたか|ですよ|ますよ|ですね|ますね|じゃない|じゃありません|ではありません|ません|ませんでした|ない|なかった|て|って|ている|ています|ていた|ていました|てる|てた|たい|たかった|した|して|します|しました|しません|したか|しよう|ましょう|ください)$/;
-const PUNCT_ONLY_RE = /^[\s、。！？…・「」『』（）(),.!?~〜]+$/;
-const PUNCT_SPLIT_RE = /([、。！？…・「」『』（）(),.!?~〜\s]+)/u;
+const ATTACH_PARTICLE_RE = /^(?:は|が|を|に|で|の|と|も|へ|か|よ|ね|な|や|ぞ|わ|さ|さん|くん|ちゃん|たち|から|まで|より|ごろ|ぐらい|くらい|ほど|だけ|しか|など|です|ます|でした|ました|ですか|ますか|ましたか|でしたか|ですよ|ますよ|ですね|ますね|じゃない|じゃありません|ではありません|ません|ませんでした|ない|なかった|て|って|ている|ています|ていた|ていました|てる|てた|たい|たかった|した|して|します|しました|しません|したか|しよう|ましょう|ください|くだ|さい)$/;
+const PUNCT_ONLY_RE = /^[\s、。！？…・「」『』（）(),.!?~〜～：:]+$/;
+const PUNCT_SPLIT_RE = /([、。！？…・「」『』（）(),.!?~〜～：:\s]+)/u;
 const OPEN_PUNCT_RE = /[「『（(]/;
 const KANJI_RE = /[\u4e00-\u9fff々]/;
 const HIRA_ONLY_RE = /^[\u3040-\u309fー]+$/;
 const NUM_TIME_RE = /^[０-９0-9一二三四五六七八九十百千万〇]+$/;
 const TIME_UNIT_RE = /^(?:時|分|半|秒|日|月|年|歳|才|階|番|円|枚|冊|杯|本|人|匹|個|回|週間|か月|ヶ月|ヶ|時ごろ|時半|分ごろ)/;
+const OPTIONAL_DICTATION_SYM_RE = /([｜|＆&①-⑳])/u;
+const LATIN_TOKEN_RE = /([A-Za-zＡ-Ｚａ-ｚ]+(?:[-－][A-Za-zＡ-Ｚａ-ｚ]+)*)/gu;
+const LATIN_READINGS: Record<string, readonly string[]> = {
+  a: ["えー", "えい"],
+  b: ["びー"],
+  c: ["しー"],
+  d: ["でぃー"],
+  "wi-fi": ["わいふぁい", "わいふあい"],
+  wifi: ["わいふぁい", "わいふあい"],
+  atm: ["えーてぃーえむ"],
+  led: ["えるいーでぃー"],
+  mb: ["えむびー", "めがばいと"],
+};
+
+function normalizeDictationInput(s: string): string {
+  return s
+    .normalize("NFC")
+    .replace(/[\uff66-\uff9f][\uff9e\uff9f]?/g, (m) => m.normalize("NFKC"));
+}
+
+function latinOptions(token: string): string[] {
+  const opts = new Set<string>();
+  const base = clean(token);
+  if (base) opts.add(base);
+  const noHyphen = clean(token.replace(/[-－]/g, ""));
+  if (noHyphen) opts.add(noHyphen);
+  const longHyphen = clean(token.replace(/[-－]/g, "ー"));
+  if (longHyphen) opts.add(longHyphen);
+  const romaji = clean(convertRomaji(token, false));
+  if (romaji) opts.add(romaji);
+  for (const extra of LATIN_READINGS[base] || []) {
+    const k = clean(extra);
+    if (k) opts.add(k);
+  }
+  return [...opts];
+}
+
+function pushPlainDictationSegments(text: string, segs: string[][]): void {
+  for (const symPart of text.split(OPTIONAL_DICTATION_SYM_RE)) {
+    if (!symPart) continue;
+    if (OPTIONAL_DICTATION_SYM_RE.test(symPart)) {
+      const symClean = clean(symPart);
+      const opts = [""];
+      if (symClean) opts.push(symClean);
+      if (symPart === "＆" || symPart === "&") opts.push("あんど");
+      segs.push(opts);
+      continue;
+    }
+    for (const part of symPart.split(LATIN_TOKEN_RE)) {
+      if (!part) continue;
+      if (/^[A-Za-zＡ-Ｚａ-ｚ]+(?:[-－][A-Za-zＡ-Ｚａ-ｚ]+)*$/.test(part)) {
+        const opts = latinOptions(part);
+        if (opts.length) segs.push(opts);
+      } else {
+        const c = clean(part);
+        if (c) segs.push([c]);
+      }
+    }
+  }
+}
 
 let jaWordSegmenter: Intl.Segmenter | null | undefined;
 function getJaSegmenter(): Intl.Segmenter | null {
@@ -344,16 +407,34 @@ export function dictationWordSlots(
     }
     const len = [...tok.kana].length;
     const prev = slots[slots.length - 1];
+    const isAuxJoin =
+      prev &&
+      !prev.punctAfter &&
+      !pendingPunctBefore &&
+      ((prev.kana.endsWith("くだ") && tok.surface === "さい") ||
+        (/(?:て|で)$/.test(prev.kana) &&
+          (tok.surface === "くだ" || tok.surface === "はい")) ||
+        (/(?:て|で)はい$/.test(prev.kana) &&
+          /^け(?:ま|ません|ませんでした|ない|なかった)?$/.test(tok.surface)) ||
+        (/(?:て|で)はいけ$/.test(prev.kana) &&
+          /^(?:ま|ません|ませんでした|ない|なかった)$/.test(tok.surface)) ||
+        (/(?:て|で)はいけま$/.test(prev.kana) &&
+          /^せん(?:でした)?$/.test(tok.surface)));
     const shouldMerge =
       prev &&
       !prev.punctAfter &&
       !pendingPunctBefore &&
-      prev.kanaLen + len <= 9 &&
-      (ATTACH_PARTICLE_RE.test(tok.surface) ||
-        (KANJI_RE.test(prevLastSurface) && HIRA_ONLY_RE.test(tok.surface)) ||
-        (HIRA_ONLY_RE.test(prevLastSurface) && prevLastSurface.length === 1 && HIRA_ONLY_RE.test(tok.surface)) ||
-        (NUM_TIME_RE.test(prevLastSurface) && TIME_UNIT_RE.test(tok.surface)) ||
-        (prevLastSurface === "お" || prevLastSurface === "ご"));
+      (isAuxJoin
+        ? prev.kanaLen + len <= 12
+        : prev.kanaLen + len <= 9 &&
+          (ATTACH_PARTICLE_RE.test(tok.surface) ||
+            (KANJI_RE.test(prevLastSurface) && HIRA_ONLY_RE.test(tok.surface)) ||
+            (HIRA_ONLY_RE.test(prevLastSurface) &&
+              prevLastSurface.length === 1 &&
+              HIRA_ONLY_RE.test(tok.surface)) ||
+            (NUM_TIME_RE.test(prevLastSurface) && TIME_UNIT_RE.test(tok.surface)) ||
+            prevLastSurface === "お" ||
+            prevLastSurface === "ご"));
     if (shouldMerge) {
       prev.kana += tok.kana;
       prev.kanaLen += len;
@@ -378,20 +459,24 @@ function dictationSegments(src: string): string[][] {
   const segs: string[][] = [];
   for (const m of src.matchAll(/\{([^|{}]+)\|([^{}]+)\}|([^{}]+)/gu)) {
     if (m[3] !== undefined) {
-      const c = clean(m[3]);
-      if (c) segs.push([c]);
+      pushPlainDictationSegments(m[3], segs);
     } else {
       const a = clean(m[1]);
       const b = clean(m[2]);
-      const opts = a && b && a !== b ? [a, b] : a ? [a] : b ? [b] : [];
-      if (opts.length) segs.push(opts);
+      const opts = new Set<string>();
+      if (a) opts.add(a);
+      if (b) opts.add(b);
+      if (/^[A-Za-zＡ-Ｚａ-ｚ]+(?:[-－][A-Za-zＡ-Ｚａ-ｚ]+)*$/.test(m[1])) {
+        for (const extra of latinOptions(m[1])) opts.add(extra);
+      }
+      if (opts.size) segs.push([...opts]);
     }
   }
   return segs;
 }
 
 export function matchDictation(src: string, input: string): boolean {
-  const got = clean(input);
+  const got = clean(normalizeDictationInput(input));
   if (!got) return false;
   const segs = dictationSegments(src);
   if (!segs.length) return false;
@@ -466,25 +551,31 @@ export function diffDictation(
   input: string,
   chunkTexts?: readonly string[] | null,
 ): DictationDiffResult {
-  if (matchDictation(src, input)) {
+  const normInput = normalizeDictationInput(input);
+  if (matchDictation(src, normInput)) {
     return { ok: true, percent: 100, chunks: [] };
   }
-  const got = clean(input);
+  const got = clean(normInput);
   if (!got) return { ok: false, percent: 0, chunks: [] };
   const u = [...got];
-  const candidates = new Set<string>([clean(reading(src))]);
+  const readingRaw = reading(src);
+  const candidates = new Set<string>([clean(readingRaw)]);
+  const readingNoOptSyms = clean(readingRaw.replace(/[｜|＆&①-⑳]/gu, ""));
+  if (readingNoOptSyms) candidates.add(readingNoOptSyms);
+  const segs = dictationSegments(src);
+  candidates.add(
+    segs
+      .map((opts) => {
+        if (opts.length === 1) return opts[0];
+        const hit = opts.find((o) => o && got.includes(o));
+        return hit ?? (opts[0] === "" ? "" : opts[opts.length - 1]);
+      })
+      .join(""),
+  );
   if (/[\u4e00-\u9fff]/.test(got)) {
     candidates.add(clean(plainOf(src)));
-    const segs = dictationSegments(src);
-    candidates.add(
-      segs
-        .map((opts) =>
-          opts.length > 1 && got.includes(opts[0]) ? opts[0] : opts[opts.length - 1],
-        )
-        .join(""),
-    );
   }
-  let bestTarget: string[] = [...clean(reading(src))];
+  let bestTarget: string[] = [...clean(readingRaw)];
   let best = lcsAlign(u, bestTarget);
   for (const cand of candidates) {
     if (!cand) continue;
@@ -497,7 +588,7 @@ export function diffDictation(
   }
   // Map word/bunsetsu end indices in the kana target so diff output has clear word spacing
   const wordEndTargets = new Set<number>();
-  if (bestTarget.length === [...clean(reading(src))].length) {
+  if (bestTarget.length === [...clean(readingRaw)].length) {
     let acc = 0;
     const slots = dictationWordSlots(src, chunkTexts);
     for (let si = 0; si < slots.length - 1; si++) {
@@ -518,11 +609,11 @@ export function diffDictation(
   };
   let ui = 0;
   let leadingMissDone = false;
-  const inputChars = [...input];
+  const inputChars = [...normInput];
   for (let idx = 0; idx < inputChars.length; idx++) {
     const ch = inputChars[idx];
-    const c = clean(ch);
-    if (!c) {
+    const cChars = [...clean(ch)];
+    if (!cChars.length) {
       push(ch, "punct");
       continue;
     }
@@ -531,12 +622,12 @@ export function diffDictation(
       leadingMissDone = true;
     }
     let allOk = true;
-    for (let k = 0; k < c.length; k++) {
+    for (let k = 0; k < cChars.length; k++) {
       if (!best.matched[ui + k]) allOk = false;
     }
     push(ch, allOk ? "ok" : "wrong");
-    const lastU = ui + c.length - 1;
-    ui += c.length;
+    const lastU = ui + cChars.length - 1;
+    ui += cChars.length;
     if (best.missAfter.has(ui - 1)) {
       push("＿", "miss");
     }

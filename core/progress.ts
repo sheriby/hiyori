@@ -1,7 +1,114 @@
 type Fields = Record<string, unknown>;
 
+const UNSAFE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+const MAX_LEXICON_HISTORY = 100;
+const MAX_LEXICON_COUNT = 999999;
+
+function isSafeKey(key: string): boolean {
+  return !UNSAFE_KEYS.has(key);
+}
+
 function record(value: unknown): value is Fields {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function safeEntries(table: Fields): Array<[string, unknown]> {
+  return Object.entries(table).filter(([k]) => isSafeKey(k));
+}
+
+function safeCopy(table: Fields): Fields {
+  const out: Fields = {};
+  for (const [k, v] of safeEntries(table)) out[k] = v;
+  return out;
+}
+
+function isNumericKey(key: string): boolean {
+  return /^\d+$/.test(key);
+}
+
+function isQuotaError(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const e = error as { name?: unknown; code?: unknown; message?: unknown };
+  const name = String(e.name ?? "");
+  const msg = String(e.message ?? "");
+  return (
+    name === "QuotaExceededError" ||
+    name === "NS_ERROR_DOM_QUOTA_REACHED" ||
+    e.code === 22 ||
+    e.code === 1014 ||
+    /quota|storage|space/i.test(msg)
+  );
+}
+
+interface LexiconHistoryItem {
+  id: number;
+  word: string;
+  kana: string;
+  count: number;
+}
+
+function sanitizeLexiconHistoryEntry(item: unknown): string | LexiconHistoryItem | null {
+  if (typeof item === "string") {
+    const trimmed = item.slice(0, 120);
+    return trimmed ? trimmed : null;
+  }
+  if (!record(item)) return null;
+  if (typeof item.id !== "number" || !Number.isInteger(item.id) || item.id < 0) return null;
+  if (typeof item.word !== "string" || !item.word.trim()) return null;
+  if ("kana" in item && item.kana !== undefined && typeof item.kana !== "string") return null;
+  let count = 1;
+  if ("count" in item && item.count !== undefined) {
+    if (typeof item.count !== "number" || !Number.isFinite(item.count) || item.count < 0) {
+      return null;
+    }
+    count = Math.min(Math.max(0, Math.floor(item.count)), MAX_LEXICON_COUNT);
+  }
+  return {
+    id: item.id,
+    word: item.word.slice(0, 120),
+    kana: typeof item.kana === "string" ? item.kana.slice(0, 160) : "",
+    count,
+  };
+}
+
+function sanitizeLexiconCardTuple(value: unknown): [string, string, string] | null {
+  if (!Array.isArray(value) || value.length < 3) return null;
+  const [word, kana, meaning] = value;
+  if (typeof word !== "string" || typeof kana !== "string" || typeof meaning !== "string") {
+    return null;
+  }
+  return [word.slice(0, 120), kana.slice(0, 160), meaning.slice(0, 400)];
+}
+
+function sanitizeLexicon(value: unknown): Fields | null {
+  if (!record(value) || !Array.isArray(value.history)) return null;
+  const history: Array<string | LexiconHistoryItem> = [];
+  for (const item of value.history) {
+    const clean = sanitizeLexiconHistoryEntry(item);
+    if (!clean) return null;
+    history.push(clean);
+  }
+  const out: Fields = { history: history.slice(0, MAX_LEXICON_HISTORY) };
+  if ("cards" in value && value.cards !== undefined) {
+    if (!record(value.cards)) return null;
+    const cards: Fields = {};
+    for (const [k, v] of safeEntries(value.cards)) {
+      const tuple = sanitizeLexiconCardTuple(v);
+      if (!tuple) return null;
+      cards[k] = tuple;
+    }
+    out.cards = cards;
+  }
+  if ("review" in value && value.review !== undefined) {
+    if (!record(value.review)) return null;
+    const review: Fields = {};
+    for (const [k, v] of safeEntries(value.review)) {
+      if (!record(v)) return null;
+      review[k] = v;
+    }
+    out.review = review;
+  }
+  return out;
 }
 
 function emptyProgress() {
@@ -30,6 +137,7 @@ const fields = ["stability", "difficulty", "elapsed_days", "scheduled_days",
 function pack(table: Fields) {
   const rows: Fields = {};
   for (const key of Object.keys(table)) {
+    if (!isSafeKey(key)) continue;
     const row = table[key];
     rows[key] = row;
     if (!record(row) || Object.keys(row).length !== 3 || !record(row.card)) continue;
@@ -47,6 +155,10 @@ function pack(table: Fields) {
 function unpack(table: unknown) {
   if (!record(table)) return;
   for (const key of Object.keys(table)) {
+    if (!isSafeKey(key)) {
+      delete table[key];
+      continue;
+    }
     const row = table[key];
     if (!Array.isArray(row)) continue;
     if (row.length !== fields.length + 3 || !row.every(Number.isFinite)) throw Error("Invalid card");
@@ -57,12 +169,24 @@ function unpack(table: unknown) {
   }
 }
 
-function encode(state: ReturnType<typeof emptyProgress>) {
+function encode(state: ReturnType<typeof emptyProgress> & Fields) {
+  const lexicon = record(state.lexicon)
+    ? {
+        ...safeCopy(state.lexicon),
+        ...(record(state.lexicon.review) ? { review: pack(state.lexicon.review) } : {}),
+      }
+    : undefined;
   const payload = JSON.stringify({
-    ...state,
+    ...safeCopy(state),
+    version: 2,
     review: pack(state.review),
     grammarReview: pack(state.grammarReview),
-    skills: {...state.skills, hear: pack(state.skills.hear), recall: pack(state.skills.recall)},
+    skills: {
+      ...safeCopy(state.skills),
+      hear: pack(state.skills.hear),
+      recall: pack(state.skills.recall),
+    },
+    ...(lexicon ? { lexicon } : {}),
   });
   return JSON.stringify({ version: 2, catalogue: 2, checksum: checksum(payload), payload });
 }
@@ -100,49 +224,80 @@ function decode(raw: string, limits?: Catalogue) {
       unpack(parsed.skills.hear);
       unpack(parsed.skills.recall);
     }
+    if (record(parsed.lexicon) && record(parsed.lexicon.review)) {
+      unpack(parsed.lexicon.review);
+    }
     input = parsed;
   } else if ("version" in envelope && envelope.version !== 1) return null;
+  const safeInput = safeCopy(input);
   const defaults = emptyProgress();
   for (const [key, initial] of Object.entries(defaults)) {
-    if (!(key in input) || key === "version") continue;
-    const value = input[key];
+    if (!(key in safeInput) || key === "version") continue;
+    const value = safeInput[key];
     if (Array.isArray(initial)) {
       if (!Array.isArray(value)) return null;
       const numeric = key === "done" || key === "points";
       if (!value.every(item => numeric ? Number.isInteger(item) : typeof item === "string")) return null;
     } else if (!record(value)) return null;
   }
-  const state = { ...defaults, ...input, version: defaults.version };
-  if (!record(state.skills.hear) || !record(state.skills.recall)) return null;
-  for (const group of Object.values(state.groups)) {
+  const state: ReturnType<typeof emptyProgress> & Fields = {
+    ...defaults,
+    ...safeInput,
+    version: defaults.version,
+  };
+  state.review = safeCopy(state.review);
+  state.grammarReview = safeCopy(state.grammarReview);
+  state.mistakes = safeCopy(state.mistakes);
+  state.days = safeCopy(state.days);
+  state.groups = safeCopy(state.groups);
+  state.daily = safeCopy(state.daily);
+  state.sessions = safeCopy(state.sessions);
+  state.history = safeCopy(state.history);
+  if (!record(state.skills) || !record(state.skills.hear) || !record(state.skills.recall)) return null;
+  state.skills = {
+    ...safeCopy(state.skills),
+    hear: safeCopy(state.skills.hear),
+    recall: safeCopy(state.skills.recall),
+  };
+  const cleanGroups: Fields = {};
+  for (const [gid, group] of Object.entries(state.groups)) {
     if (!record(group) || !Array.isArray(group.passed) ||
-        !group.passed.every(Number.isInteger) || !record(group.sessions) ||
-        !Object.values(group.sessions).every(record)) return null;
+        !group.passed.every(Number.isInteger) || !record(group.sessions)) return null;
+    const cleanSessions = safeCopy(group.sessions);
+    if (!Object.values(cleanSessions).every(record)) return null;
+    cleanGroups[gid] = { ...safeCopy(group), sessions: cleanSessions };
   }
+  state.groups = cleanGroups;
   for (const table of [state.review, state.grammarReview, state.skills.hear,
     state.skills.recall, state.mistakes, state.history, state.sessions, state.daily]) {
     if (!Object.values(table).every(record)) return null;
   }
-  if ("weak" in input && !record(input.weak)) return null;
-  if ("lexicon" in input && (!record(input.lexicon) ||
-      !Array.isArray(input.lexicon.history) || ("review" in input.lexicon && !record(input.lexicon.review)))) return null;
+  if ("weak" in safeInput) {
+    if (!record(safeInput.weak)) return null;
+    state.weak = safeCopy(safeInput.weak);
+  }
+  if ("lexicon" in safeInput) {
+    const cleanLex = sanitizeLexicon(safeInput.lexicon);
+    if (!cleanLex) return null;
+    state.lexicon = cleanLex;
+  }
   if (limits) {
     if (!state.stars.every(id => validStar(id, limits)) ||
         !state.done.every(i => index(i, limits.l)) ||
         !state.points.every(i => index(i, limits.g))) return null;
     for (const table of [state.review, state.skills.hear, state.skills.recall, state.grammarReview]) {
       const size = table === state.grammarReview ? limits.g : limits.w;
-      if (!Object.keys(table).every(k => index(+k, size))) return null;
+      if (!Object.keys(table).every(k => isNumericKey(k) && index(+k, size))) return null;
     }
     for (const row of Object.values(state.history))
       if (!record(row) || !index(row.i, limits.l)) return null;
     for (const [id, group] of Object.entries(state.groups)) {
-      const count = limits.sections[+id];
+      const count = isNumericKey(id) ? limits.sections[+id] : 0;
       if (!count || !record(group) || !Array.isArray(group.passed) || !record(group.sessions) ||
           !group.passed.every(n => index(n, count)) || new Set(group.passed).size !== group.passed.length ||
           (group.active != null && !index(group.active, count))) return null;
       for (const [n, session] of Object.entries(group.sessions))
-        if (!index(+n, count) || !record(session) || (session.quiz && !validQuiz(session.quiz))) return null;
+        if (!isNumericKey(n) || !index(+n, count) || !record(session) || (session.quiz && !validQuiz(session.quiz))) return null;
     }
   }
   return state;
@@ -190,6 +345,17 @@ function cardRank(entry: unknown): [number, number, number] {
 function pickCard(a: unknown, b: unknown): unknown {
   if (a == null) return b;
   if (b == null) return a;
+  const knownA = record(a) && a.known === true;
+  const knownB = record(b) && b.known === true;
+  if (knownA !== knownB) {
+    const knownSide = knownA ? a : b;
+    const otherSide = knownA ? b : a;
+    const explicitReset =
+      record(otherSide) &&
+      otherSide.known === false &&
+      cardRank(otherSide)[0] > cardRank(knownSide)[0];
+    return explicitReset ? otherSide : knownSide;
+  }
   const ra = cardRank(a);
   const rb = cardRank(b);
   for (let i = 0; i < 3; i++) {
@@ -199,8 +365,8 @@ function pickCard(a: unknown, b: unknown): unknown {
 }
 
 function mergeCardTable(a: Fields, b: Fields): Fields {
-  const out: Fields = { ...a };
-  for (const [k, v] of Object.entries(b)) {
+  const out: Fields = safeCopy(a);
+  for (const [k, v] of safeEntries(b)) {
     out[k] = pickCard(out[k], v);
   }
   return out;
@@ -209,7 +375,7 @@ function mergeCardTable(a: Fields, b: Fields): Fields {
 function mergeNumberMap(a: Fields, b: Fields): Record<string, number> {
   const out: Record<string, number> = {};
   for (const src of [a, b]) {
-    for (const [k, v] of Object.entries(src)) {
+    for (const [k, v] of safeEntries(src)) {
       const n = Number(v);
       if (Number.isFinite(n) && n >= 0) {
         out[k] = Math.max(out[k] ?? 0, n);
@@ -219,15 +385,36 @@ function mergeNumberMap(a: Fields, b: Fields): Record<string, number> {
   return out;
 }
 
-function sessionRank(s: unknown): [number, number, number, number] {
-  if (!record(s)) return [0, 0, 0, 0];
+function workProgress(w: unknown): number {
+  if (!record(w)) return 0;
+  let score = 0;
+  const step = Number(w.step);
+  if (Number.isFinite(step) && step > 0) score += step;
+  if (Array.isArray(w.answers)) score += w.answers.filter((v) => v != null).length;
+  if (Array.isArray(w.picks)) score += w.picks.filter((v) => v != null).length;
+  if (record(w.clozeAnswers)) score += safeEntries(w.clozeAnswers).length;
+  if (record(w.tabs)) {
+    for (const [, tv] of safeEntries(w.tabs)) {
+      if (!record(tv)) continue;
+      const tStep = Number(tv.step);
+      if (Number.isFinite(tStep) && tStep > 0) score += tStep;
+      if (Array.isArray(tv.answers)) score += tv.answers.filter((v) => v != null).length;
+    }
+  }
+  return score;
+}
+
+function sessionRank(s: unknown): [number, number, number, number, number] {
+  if (!record(s)) return [0, 0, 0, 0, 0];
+  const workScore = workProgress(s.work);
   let phaseRank = 0;
-  if (record(s.quiz) || s.phase === "quiz") phaseRank = 6;
+  if (record(s.quiz) || s.phase === "quiz") phaseRank = 7;
+  else if (record(s.work) && s.phase === "grammar" && workScore > 0) phaseRank = 6;
   else if (s.phase === "reply" || s.phase === "comprehension") phaseRank = 5;
   else if (s.phase === "listen") phaseRank = 4;
   else if (s.phase === "grammar") phaseRank = 3;
-  else if (s.phase === "read") phaseRank = 2;
-  else if (s.phase === "words" || Number(s.pos) > 0 || s.flip === true) phaseRank = 1;
+  else if (s.phase === "reading" || s.phase === "read") phaseRank = 2;
+  else if (s.phase === "words" || Number(s.pos) > 0 || s.flip === true || workScore > 0) phaseRank = 1;
   const quizIdx = record(s.quiz) && Number.isFinite(Number(s.quiz.idx)) ? Number(s.quiz.idx) : 0;
   const quizAns = record(s.quiz) && Array.isArray(s.quiz.answers) ? s.quiz.answers.length : 0;
   const pos = Number.isFinite(Number(s.pos))
@@ -237,7 +424,7 @@ function sessionRank(s: unknown): [number, number, number, number] {
       : Number.isFinite(Number(s.at))
         ? Number(s.at)
         : 0;
-  return [phaseRank, quizIdx, quizAns, pos];
+  return [phaseRank, workScore, quizIdx, quizAns, pos];
 }
 
 function pickSession(a: unknown, b: unknown): unknown {
@@ -245,7 +432,7 @@ function pickSession(a: unknown, b: unknown): unknown {
   if (b == null) return a;
   const ra = sessionRank(a);
   const rb = sessionRank(b);
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 5; i++) {
     if (rb[i] !== ra[i]) return rb[i] > ra[i] ? b : a;
   }
   return a;
@@ -253,7 +440,7 @@ function pickSession(a: unknown, b: unknown): unknown {
 
 function mergeGroups(a: Fields, b: Fields): Fields {
   const out: Fields = {};
-  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)].filter(isSafeKey));
   for (const k of keys) {
     const ga = record(a[k]) ? a[k] : null;
     const gb = record(b[k]) ? b[k] : null;
@@ -263,10 +450,10 @@ function mergeGroups(a: Fields, b: Fields): Fields {
     const passedB = Array.isArray(gb.passed) ? (gb.passed as number[]) : [];
     const passed = unionNumbers(passedA, passedB);
     const passedSet = new Set(passed);
-    const sessionsA = record(ga.sessions) ? ga.sessions : {};
-    const sessionsB = record(gb.sessions) ? gb.sessions : {};
+    const sessionsA = record(ga.sessions) ? safeCopy(ga.sessions) : {};
+    const sessionsB = record(gb.sessions) ? safeCopy(gb.sessions) : {};
     const sessions: Fields = { ...sessionsA };
-    for (const [sk, sv] of Object.entries(sessionsB)) {
+    for (const [sk, sv] of safeEntries(sessionsB)) {
       sessions[sk] = pickSession(sessions[sk], sv);
     }
     const actA = typeof ga.active === "number" ? ga.active : null;
@@ -295,7 +482,7 @@ function mergeGroups(a: Fields, b: Fields): Fields {
 function mergeDays(a: Fields, b: Fields): Fields {
   const out: Fields = {};
   for (const src of [a, b]) {
-    for (const [k, v] of Object.entries(src)) {
+    for (const [k, v] of safeEntries(src)) {
       if (v === true) {
         if (typeof out[k] !== "number") out[k] = true;
       } else if (typeof v === "number" && Number.isFinite(v) && v > 0) {
@@ -307,8 +494,8 @@ function mergeDays(a: Fields, b: Fields): Fields {
 }
 
 function mergeDaily(a: Fields, b: Fields): Fields {
-  const out: Fields = { ...a };
-  for (const [k, v] of Object.entries(b)) {
+  const out: Fields = safeCopy(a);
+  for (const [k, v] of safeEntries(b)) {
     const prev = out[k];
     if (!record(prev) || !record(v)) {
       out[k] = v;
@@ -334,7 +521,7 @@ function mergeDaily(a: Fields, b: Fields): Fields {
 
 function mergeTopSessions(a: Fields, b: Fields, doneSet: Set<number>): Fields {
   const out: Fields = {};
-  for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
+  for (const k of new Set([...Object.keys(a), ...Object.keys(b)].filter(isSafeKey))) {
     const m = /^[qf](\d+)$/.exec(k);
     if (m && doneSet.has(Number(m[1]))) continue;
     const va = record(a[k]) ? a[k] : null;
@@ -368,7 +555,7 @@ function mergeTopSessions(a: Fields, b: Fields, doneSet: Set<number>): Fields {
 
 function mergeHistory(a: Fields, b: Fields, doneSet: Set<number>, mergedGroups: Fields): Fields {
   const out: Fields = {};
-  for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
+  for (const k of new Set([...Object.keys(a), ...Object.keys(b)].filter(isSafeKey))) {
     const va = record(a[k]) ? a[k] : null;
     const vb = record(b[k]) ? b[k] : null;
     if (!va) { if (vb) out[k] = vb; continue; }
@@ -408,30 +595,83 @@ function mergeHistory(a: Fields, b: Fields, doneSet: Set<number>, mergedGroups: 
   return out;
 }
 
+function normalizeWeakEntry(v: Fields): { misses: number; correct: number } {
+  const rawMisses = Number(v.misses ?? v.miss ?? 0);
+  const rawCorrect = Number(v.correct ?? v.hit ?? 0);
+  return {
+    misses: Number.isFinite(rawMisses) && rawMisses >= 0 ? Math.floor(rawMisses) : 0,
+    correct: Number.isFinite(rawCorrect) && rawCorrect >= 0 ? Math.floor(rawCorrect) : 0,
+  };
+}
+
 function mergeWeak(a: Fields | undefined, b: Fields | undefined): Fields | undefined {
   if (!record(a) && !record(b)) return undefined;
   const out: Fields = {};
-  const keys = new Set([...Object.keys(a || {}), ...Object.keys(b || {})]);
+  const keys = new Set([...Object.keys(a || {}), ...Object.keys(b || {})].filter(isSafeKey));
   for (const k of keys) {
-    const va = a && record(a[k]) ? a[k] : null;
-    const vb = b && record(b[k]) ? b[k] : null;
+    const va = a && record(a[k]) ? normalizeWeakEntry(a[k] as Fields) : null;
+    const vb = b && record(b[k]) ? normalizeWeakEntry(b[k] as Fields) : null;
     if (!va) { if (vb) out[k] = vb; continue; }
     if (!vb) { out[k] = va; continue; }
-    const totalA = Number(va.miss ?? 0) + Number(va.hit ?? 0);
-    const totalB = Number(vb.miss ?? 0) + Number(vb.hit ?? 0);
-    out[k] = totalB >= totalA ? vb : va;
+    const totalA = va.misses + va.correct;
+    const totalB = vb.misses + vb.correct;
+    if (totalB !== totalA) out[k] = totalB > totalA ? vb : va;
+    else out[k] = vb.misses > va.misses ? vb : va;
   }
   return out;
+}
+
+function mergeLexiconHistory(
+  primary: readonly unknown[],
+  secondary: readonly unknown[],
+): Array<string | LexiconHistoryItem> {
+  const byKey = new Map<string, number>();
+  const out: Array<string | LexiconHistoryItem> = [];
+  for (const raw of [...primary, ...secondary]) {
+    const clean = sanitizeLexiconHistoryEntry(raw);
+    if (!clean) continue;
+    if (typeof clean === "string") {
+      const key = "s:" + clean;
+      if (byKey.has(key)) continue;
+      byKey.set(key, out.length);
+      out.push(clean);
+    } else {
+      const key = "o:" + clean.id;
+      const prevIdx = byKey.get(key);
+      if (prevIdx !== undefined) {
+        const prev = out[prevIdx] as LexiconHistoryItem;
+        out[prevIdx] = {
+          id: prev.id,
+          word: prev.word || clean.word,
+          kana: prev.kana || clean.kana,
+          count: Math.min(Math.max(prev.count, clean.count), MAX_LEXICON_COUNT),
+        };
+      } else {
+        byKey.set(key, out.length);
+        out.push(clean);
+      }
+    }
+  }
+  return out.slice(0, MAX_LEXICON_HISTORY);
 }
 
 function mergeLexicon(a: unknown, b: unknown): Fields | undefined {
   const la = record(a) ? a : null;
   const lb = record(b) ? b : null;
   if (!la && !lb) return undefined;
-  const ha = la && Array.isArray(la.history) ? (la.history as string[]) : [];
-  const hb = lb && Array.isArray(lb.history) ? (lb.history as string[]) : [];
-  const history = unionStrings(hb, ha).slice(0, 50);
-  const out: Fields = { history };
+  const ha = la && Array.isArray(la.history) ? la.history : [];
+  const hb = lb && Array.isArray(lb.history) ? lb.history : [];
+  const out: Fields = { history: mergeLexiconHistory(hb, ha) };
+  if ((la && record(la.cards)) || (lb && record(lb.cards))) {
+    const cards: Fields = {};
+    for (const src of [la && record(la.cards) ? la.cards : {}, lb && record(lb.cards) ? lb.cards : {}]) {
+      for (const [k, v] of safeEntries(src)) {
+        const tuple = sanitizeLexiconCardTuple(v);
+        if (tuple) cards[k] = tuple;
+      }
+    }
+    if (Object.keys(cards).length) out.cards = cards;
+  }
   if ((la && record(la.review)) || (lb && record(lb.review))) {
     out.review = mergeCardTable(
       la && record(la.review) ? la.review : {},
@@ -448,6 +688,12 @@ export function mergeProgress(
   const done = unionNumbers(a.done || [], b.done || []);
   const doneSet = new Set(done);
   const groups = mergeGroups(a.groups || {}, b.groups || {});
+  const mistakes: Fields = {};
+  for (const src of [a.mistakes || {}, b.mistakes || {}]) {
+    for (const [k, v] of safeEntries(src)) {
+      if (record(v)) mistakes[k] = v;
+    }
+  }
   const merged: ReturnType<typeof emptyProgress> & Fields = {
     ...emptyProgress(),
     version: 2,
@@ -462,7 +708,7 @@ export function mergeProgress(
     },
     review: mergeCardTable(a.review || {}, b.review || {}),
     grammarReview: mergeCardTable(a.grammarReview || {}, b.grammarReview || {}),
-    mistakes: { ...(a.mistakes || {}), ...(b.mistakes || {}) },
+    mistakes,
     days: mergeDays(a.days || {}, b.days || {}),
     groups,
     daily: mergeDaily(a.daily || {}, b.daily || {}),
@@ -489,6 +735,7 @@ export function openProgress(storage: () => Store, key: string, limits?: Catalog
   let raw: string | null = null;
   let protectedVersion = false;
   let conflict = false;
+  let quotaExceeded = false;
   function load() {
     try {
       raw = storage().getItem(key);
@@ -525,11 +772,28 @@ export function openProgress(storage: () => Store, key: string, limits?: Catalog
   function commit(next: string) {
     if (!unchanged()) return false;
     if (raw === next) return true;
+    quotaExceeded = false;
     if (raw !== null) {
-      if (loaded) write("previous", raw);
-      else storage().setItem(key + "-damaged", raw);
+      if (loaded) {
+        try {
+          write("previous", raw);
+        } catch (err) {
+          // Prioritize preserving the main record when storage is nearly full.
+          if (!isQuotaError(err)) throw err;
+        }
+      } else {
+        storage().setItem(key + "-damaged", raw);
+      }
     }
-    storage().setItem(key, next);
+    try {
+      storage().setItem(key, next);
+    } catch (err) {
+      if (isQuotaError(err)) {
+        quotaExceeded = true;
+        return false;
+      }
+      throw err;
+    }
     raw = next;
     return true;
   }
@@ -538,16 +802,24 @@ export function openProgress(storage: () => Store, key: string, limits?: Catalog
     readOnly: !loaded,
     flush: () => storage().flush?.() ?? Promise.resolve(),
     get conflict() { return conflict; },
+    get quotaExceeded() { return quotaExceeded; },
     save() {
       try { return !!loaded && commit(encode(state)); }
-      catch { return false; }
+      catch (err) {
+        if (isQuotaError(err)) quotaExceeded = true;
+        return false;
+      }
     },
     backup() {
       try {
         if (!loaded || !unchanged()) return false;
+        quotaExceeded = false;
         write("manual", encode(state));
         return true;
-      } catch { return false; }
+      } catch (err) {
+        if (isQuotaError(err)) quotaExceeded = true;
+        return false;
+      }
     },
     backupTime(slot: Slot) { return protectedVersion ? null : snapshot(slot)?.time; },
     exportRaw() {
@@ -581,6 +853,16 @@ export function openProgress(storage: () => Store, key: string, limits?: Catalog
   };
 }
 
+function filterIndexTable(table: Fields, limit?: number): Fields {
+  const out: Fields = {};
+  for (const [k, v] of safeEntries(table)) {
+    if (!record(v) || !isNumericKey(k)) continue;
+    if (limit != null && !index(+k, limit)) continue;
+    out[k] = v;
+  }
+  return out;
+}
+
 // Carry over stable word/grammar/kana/activity records when moving from N5 v2 to N5 v3,
 // while isolating v2 broadcast-club lesson/section/sentence bookmarks.
 export function migrateV2ToV3(storage: () => Store, oldKey: string, newKey: string, limits?: Catalogue) {
@@ -591,7 +873,62 @@ export function migrateV2ToV3(storage: () => Store, oldKey: string, newKey: stri
     if (!raw) return false;
     const old = decode(raw);
     if (!old) return false;
-    const next = {
+
+    const cleanGroups: Fields = {};
+    for (const [id, group] of safeEntries(old.groups)) {
+      if (!isNumericKey(id) || +id < 24 || !record(group)) continue;
+      if (limits && !index(+id, limits.l)) continue;
+      const count = limits ? limits.sections[+id] : undefined;
+      if (limits && !count) continue;
+      const passedRaw = Array.isArray(group.passed) ? group.passed : [];
+      const passed = [...new Set(
+        passedRaw.filter((n): n is number => Number.isInteger(n) && (count == null || index(n, count))),
+      )];
+      const sessions: Fields = {};
+      if (record(group.sessions)) {
+        for (const [n, session] of safeEntries(group.sessions)) {
+          if (!isNumericKey(n) || !record(session)) continue;
+          if (count != null && !index(+n, count)) continue;
+          if (session.quiz && !validQuiz(session.quiz)) continue;
+          sessions[n] = session;
+        }
+      }
+      const nextGroup: Fields = { passed, sessions };
+      if (group.active != null && (count == null || index(group.active, count))) {
+        nextGroup.active = group.active;
+      }
+      cleanGroups[id] = nextGroup;
+    }
+
+    const cleanHistory: Fields = {};
+    for (const [s, h] of safeEntries(old.history)) {
+      if (!isNumericKey(s) || +s <= 0 || !record(h)) continue;
+      if (limits && !index(h.i, limits.l)) continue;
+      cleanHistory[s] = h;
+    }
+
+    const lessonMistakeTypes = new Set(["story", "read", "listen", "focus", "dictation", "meaning"]);
+    const cleanMistakes: Fields = {};
+    for (const [k, m] of safeEntries(old.mistakes)) {
+      if (!record(m)) continue;
+      const t = typeof m.type === "string" ? m.type : "";
+      if (lessonMistakeTypes.has(t) && typeof m.i === "number" && m.i < 24) continue;
+      if (limits) {
+        if (t === "word" && !index(m.i, limits.w)) continue;
+        if (t === "point" && !index(m.i, limits.g)) continue;
+        if (lessonMistakeTypes.has(t) && !index(m.i, limits.l)) continue;
+      }
+      cleanMistakes[k] = m;
+    }
+
+    const cleanDaily: Fields = {};
+    for (const [k, d] of safeEntries(old.daily)) {
+      if (!record(d)) continue;
+      if (d.stage === 0 || (!("-s" in d) && !/-s[1-3]$/.test(k))) continue;
+      cleanDaily[k] = d;
+    }
+
+    const next: ReturnType<typeof emptyProgress> & Fields = {
       ...old,
       stars: old.stars.filter((id) => {
         if (/^[wgx]/.test(id)) return !limits || validStar(id, limits);
@@ -601,15 +938,23 @@ export function migrateV2ToV3(storage: () => Store, oldKey: string, newKey: stri
         return ok && (!limits || validStar(id, limits));
       }),
       done: old.done.filter((i) => i >= 24 && (!limits || index(i, limits.l))),
-      groups: Object.fromEntries(
-        Object.entries(old.groups).filter(([id]) => +id >= 24 && (!limits || index(+id, limits.l))),
-      ),
-      history: Object.fromEntries(
-        Object.entries(old.history).filter(([s, h]) => +s > 0 && (!limits || index((h as { i?: number })?.i, limits.l))),
-      ),
+      points: old.points.filter((i) => !limits || index(i, limits.g)),
+      review: filterIndexTable(old.review, limits?.w),
+      grammarReview: filterIndexTable(old.grammarReview, limits?.g),
+      skills: {
+        hear: filterIndexTable(old.skills.hear, limits?.w),
+        recall: filterIndexTable(old.skills.recall, limits?.w),
+      },
+      groups: cleanGroups,
+      history: cleanHistory,
+      mistakes: cleanMistakes,
+      daily: cleanDaily,
       sessions: {},
     };
-    store.setItem(newKey, encode(next));
+    const encoded = encode(next);
+    if (limits && !decode(encoded, limits)) return false;
+    store.setItem(newKey, encoded);
+    store.flush?.().catch(() => {});
     return true;
   } catch {
     return false;

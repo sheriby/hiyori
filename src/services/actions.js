@@ -1,11 +1,6 @@
 // Global Event Dispatcher, Keyboard Shortcuts, Lifecycle Handlers, and Japanese Auto-Annotator.
-import { icon } from "../utils/icons.js";
-import { $, annotateJapanese, plain } from "../utils/text.js";
-import { Drills } from "../domain/drills.ts";
+import { $, annotateJapanese } from "../utils/text.js";
 import {
-  episodes,
-  LESSONS,
-  owners,
   passageClips,
   releaseLevels,
   resetCourseCaches,
@@ -16,12 +11,9 @@ import {
   activity,
   db,
   filterRef,
-  finished,
   groupSession,
   nextGroup,
-  nextUnit,
   platform,
-  progress,
   readerSettings,
   rememberLevel,
   rememberReading,
@@ -31,7 +23,6 @@ import {
   selectStage,
   snoozeBacklog,
   stageRef,
-  studied,
   toast,
   uiState,
 } from "../stores/useAppStore.ts";
@@ -57,7 +48,6 @@ import { followLine } from "../utils/dom.ts";
 import { turnPage } from "./pagination.js";
 import { clearLine, inspectLine, selectBreakdownChunk } from "./breakdown.js";
 import {
-  advanceCourse,
   afterGroupAnswer,
   learnNext,
   wordExamples,
@@ -70,13 +60,48 @@ import {
 } from "./readerViews.js";
 import { checkDrill, moveDrillTile } from "./drills.js";
 import { grade, startFlash } from "./flashcards.js";
-import { groupTest, recordAnswer, startQuiz } from "../features/quiz/quizLogic.js";
+import {
+  advanceQuiz,
+  groupTest,
+  recordAnswer,
+  startQuiz,
+} from "../features/quiz/quizLogic.js";
 import { checkpoint, go, render } from "./renderer.js";
 
+const OBSERVER_SKIP_SELECTOR = "#toast, .toast, .dictate, .pitch-accent";
+let eventsBound = false;
+
+function isVisibleEl(el) {
+  if (!el || el.hidden) return false;
+  if (el.style?.display === "none") return false;
+  return el.offsetParent !== null || getComputedStyle(el).display !== "none";
+}
+
+function findVisible(root, selector) {
+  for (const el of root.querySelectorAll(selector)) {
+    if (isVisibleEl(el)) return el;
+  }
+  return null;
+}
 
 function readerKeys(e) {
   const appEl = $("#app");
   if (!appEl) return;
+
+  // Global Backspace browser-back guard outside editable fields.
+  if (
+    e.key === "Backspace" &&
+    !e.isComposing &&
+    !e.altKey &&
+    !e.ctrlKey &&
+    !e.metaKey &&
+    !e.target?.closest?.("input,textarea,select,[contenteditable]")
+  ) {
+    e.preventDefault();
+    return;
+  }
+
+  // Drill route Enter shortcut (works even when focus rests on order tiles or disabled buttons).
   if (
     uiState.route === "train" &&
     e.code === "Enter" &&
@@ -84,7 +109,8 @@ function readerKeys(e) {
     !e.isComposing &&
     !e.repeat &&
     !document.querySelector("dialog[open]") &&
-    !e.target.closest("button,a")
+    (!e.target?.closest?.("button,a") ||
+      e.target?.closest?.('[data-do^="tile-"], [aria-disabled="true"]'))
   ) {
     e.preventDefault();
     appEl
@@ -92,23 +118,40 @@ function readerKeys(e) {
       ?.click();
     return;
   }
+
   if (
     e.altKey ||
     e.ctrlKey ||
     e.metaKey ||
     e.isComposing ||
+    e.keyCode === 229 ||
     e.repeat ||
-    e.target.closest("input,textarea,select,[contenteditable=true]") ||
-    document.querySelector("dialog[open]") ||
-    !appEl.classList.contains("study")
+    e.target?.closest?.("input,textarea,select,[contenteditable]") ||
+    document.querySelector("dialog[open]")
   )
     return;
-  if (e.key === "?") {
-    uiState.studyDialog = { tool: "keys" };
+
+  // Paged example-deck / glossary horizontal navigation (also works outside study surfaces).
+  if (
+    !appEl.classList.contains("study") &&
+    ["ArrowLeft", "ArrowRight"].includes(e.code) &&
+    (appEl.querySelector(".example-deck") || e.target?.closest?.(".glossary"))
+  ) {
+    e.preventDefault();
+    turnPage(e.code === "ArrowLeft" ? -1 : 1, e.target);
     return;
   }
-  const code = e.code,
-    list = appEl.querySelector(".scene-lines[data-scene]");
+
+  if (!appEl.classList.contains("study")) return;
+
+  if (e.key === "?") {
+    uiState.studyDialog = { tool: "keys" };
+    e.preventDefault();
+    return;
+  }
+
+  const code = e.code;
+  const list = appEl.querySelector(".scene-lines[data-scene]");
   const index =
     uiState.chosenLine?.j ??
     (list
@@ -118,13 +161,15 @@ function readerKeys(e) {
             list.getBoundingClientRect().top + 8,
         )
       : 0);
-  const find = (sel) => appEl.querySelector(sel),
-    act = (id) => find('[data-do="' + id + '"]');
+  const find = (sel) => appEl.querySelector(sel);
+  const act = (id) => find('[data-do="' + id + '"]');
   let target;
+
   if (code === "Escape") {
     if (uiState.chosenLine) clearLine();
     else if (act("close-reading")) act("close-reading").click();
     else if (find(".flowhead .back")) find(".flowhead .back").click();
+    else if (find(".narrow > .back")) find(".narrow > .back").click();
     else return;
   } else if (code === "KeyS") {
     target =
@@ -132,13 +177,25 @@ function readerKeys(e) {
         ".sentence-save button,.detail-pane:not([hidden]) .detail-actions [data-do^='star:']",
       ) ||
       (find(".word-card")
-        ? find('.round[data-do^="star:w"]')
+        ? find(
+            '.word-card .round[data-do^="star:"], .panel-head .round[data-do^="star:"]',
+          )
         : find('.flowhead [data-do^="star:"]'));
-  } else if (code === "KeyF")
+  } else if (code === "KeyF") {
     target = act("flip") || act("reveal") || act("script");
-  else if (code === "KeyR") target = act("ruby");
-  else if (code === "KeyT") target = act("trans");
-  else if (code === "Space") {
+  } else if (code === "KeyR") {
+    target = act("ruby");
+  } else if (code === "KeyT") {
+    target = act("trans");
+  } else if (code === "Space") {
+    if (uiState.route === "flash" && !e.target?.closest?.("button,a")) {
+      const flipBtn = act("reveal") || act("flip");
+      if (flipBtn) {
+        flipBtn.click();
+        e.preventDefault();
+        return;
+      }
+    }
     if (audioState.activeAudio) stopSound();
     else if (list)
       target = list.children[Math.max(0, index)]?.querySelector(
@@ -150,12 +207,16 @@ function readerKeys(e) {
         find('.word-card [data-do^="audio:"],.panel [data-do^="audio:"]');
   } else if (code === "Enter") {
     if (
-      e.target.closest("a,button,summary") &&
-      e.target.matches(":focus-visible")
+      e.target?.closest?.("a,button,summary") &&
+      e.target?.matches?.(":focus-visible")
     )
       return;
+    // Priority 1: in-page Check / Cloze / Quiz next buttons (never eject from embedded check).
     target =
-      act("next") ||
+      findVisible(
+        appEl,
+        '.gp-next-q, .cloze-next-row .primary, [data-do="next"]',
+      ) ||
       act("learn:1") ||
       act("grade:1") ||
       act("start-section") ||
@@ -165,10 +226,33 @@ function readerKeys(e) {
       act("hear") ||
       find(".story-next .primary");
   } else if (/^Digit[1-4]$/.test(code)) {
-    target = act("answer:" + (+code.slice(-1) - 1));
+    const choiceIdx = +code.slice(-1) - 1;
+    let opt = act("answer:" + choiceIdx);
+    if (!opt) {
+      const embedded = appEl.querySelectorAll(
+        ".gp-q-opts .gp-opt:not(:disabled), .sheet-choices .choice:not(:disabled)",
+      );
+      opt = embedded[choiceIdx] || null;
+    }
+    if (opt) {
+      const closedOral = opt.closest("details.oral-options:not([open])");
+      if (closedOral) {
+        closedOral.open = true;
+        e.preventDefault();
+        return;
+      }
+      if (!opt.disabled && opt.getAttribute("aria-disabled") !== "true") {
+        target = opt;
+      }
+    }
   } else if (["ArrowLeft", "ArrowRight"].includes(code)) {
     const right = code === "ArrowRight";
-    if (list && !e.target.closest(".glossary")) {
+    if (uiState.route === "flash" && find(".word-card")) {
+      target = right
+        ? act("learn:1") || act("grade:1")
+        : act("learn:0") || act("grade:0") || act("reveal") || act("flip");
+      if (!target) return;
+    } else if (list && !e.target?.closest?.(".glossary")) {
       stopSound();
       inspectLine(
         Math.max(
@@ -176,14 +260,26 @@ function readerKeys(e) {
           Math.min(list.children.length - 1, index + (right ? 1 : -1)),
         ),
       );
-    } else if (act("hear")) target = act(right ? "seek-next" : "seek-prev");
-    else return;
+    } else if (act("hear")) {
+      target = act(right ? "seek-next" : "seek-prev");
+    } else if (
+      appEl.querySelector(".example-deck") ||
+      e.target?.closest?.(".glossary")
+    ) {
+      e.preventDefault();
+      turnPage(right ? 1 : -1, e.target);
+      return;
+    } else return;
   } else return;
+
   if (target) target.click();
   e.preventDefault();
 }
 
 export function bindGlobalEvents() {
+  if (eventsBound) return;
+  eventsBound = true;
+
   const appEl = $("#app");
 
   bindVoiceStorageSync();
@@ -205,23 +301,6 @@ export function bindGlobalEvents() {
     );
   });
 
-  // Dictation form submit
-  appEl?.addEventListener("submit", (e) => {
-    if (!e.target.closest(".dictate")) return;
-    e.preventDefault();
-    const l = uiState.listening,
-      src = l.lines[l.index][0],
-      input = e.target.querySelector("input").value;
-    const ok = Drills.accepts(
-      { answer: plain(src), also: [Drills.reading(src)] },
-      input,
-    );
-    e.target.nextElementSibling.textContent = ok
-      ? "正确，试着跟读一遍。"
-      : "和原句有差异，可以重听或查看原文。";
-    if (ok) activity();
-  });
-
   // Unified data-do click dispatcher
   document.addEventListener("click", (e) => {
     const el = e.target?.closest?.("[data-do]");
@@ -232,26 +311,32 @@ export function bindGlobalEvents() {
     switch (action) {
       case "tile-in":
       case "tile-out":
-        moveDrillTile(el, n, action === "tile-in");
+        if (uiState.drill) moveDrillTile(el, n, action === "tile-in");
         break;
       case "drill-skip":
       case "drill-check":
-        checkDrill(action === "drill-skip");
+        if (uiState.drill) checkDrill(action === "drill-skip");
         break;
-      case "drill-hint":
-        toast(uiState.drill.qs[uiState.drill.idx].hint);
+      case "drill-hint": {
+        const hint = uiState.drill?.qs?.[uiState.drill.idx]?.hint;
+        if (hint) toast(hint);
         break;
+      }
       case "drill-next":
+        if (!uiState.drill) break;
         uiState.drill.idx++;
         uiState.drill.used = [];
         stopSound();
         render(false);
         break;
       case "drill-again":
+        stopSound();
         uiState.drill = null;
         render(false);
         break;
       case "drill-retry":
+        if (!uiState.drill) break;
+        stopSound();
         uiState.drill = HiyoriCore.retryDrill(uiState.drill);
         render(false);
         break;
@@ -349,16 +434,20 @@ export function bindGlobalEvents() {
         break;
       }
       case "loop-tools":
+        if (!uiState.listening) break;
         uiState.listening.tools = !uiState.listening.tools;
         syncListening();
         break;
       case "write-line":
+        if (!uiState.listening) break;
         uiState.listening.write = !uiState.listening.write;
         syncListening();
-        if (uiState.listening.write) appEl?.querySelector(".dictate input")?.focus();
+        if (uiState.listening.write)
+          appEl?.querySelector(".dictate textarea")?.focus();
         break;
       case "repeat":
       case "pause-gap": {
+        if (!uiState.listening) break;
         stopSound();
         const key = action === "repeat" ? "repeat" : "gap";
         readerSettings[key] = uiState.listening[key] = n;
@@ -369,15 +458,16 @@ export function bindGlobalEvents() {
       case "loop-a":
       case "loop-b":
       case "loop-clear": {
-        stopSound();
         const l = uiState.listening;
+        if (!l) break;
+        stopSound();
         if (action === "loop-a") {
           l.from = l.index;
-          if (l.to < l.index) l.to = null;
+          if (l.to != null && l.to < l.index) l.to = null;
         }
         if (action === "loop-b") {
           l.to = l.index;
-          if (l.from > l.index) l.from = null;
+          if (l.from != null && l.from > l.index) l.from = null;
         }
         if (action === "loop-clear") l.from = l.to = null;
         syncListening();
@@ -386,6 +476,7 @@ export function bindGlobalEvents() {
       case "seek":
       case "seek-prev":
       case "seek-next":
+        if (!uiState.listening) break;
         stopSound();
         selectSentence(
           action === "seek"
@@ -395,12 +486,14 @@ export function bindGlobalEvents() {
         syncListening();
         break;
       case "pace":
+        if (!uiState.listening) break;
         stopSound();
         uiState.listening.slow = !uiState.listening.slow;
         syncListening();
         break;
       case "hear":
       case "chain": {
+        if (!uiState.listening) break;
         const { ids, index, slow, repeat, gap, from, to } = uiState.listening;
         if (ids.includes(audioState.activeClip)) stopSound();
         else {
@@ -548,11 +641,14 @@ export function bindGlobalEvents() {
         render(false);
         if (appEl) appEl.scrollTop = 0;
         break;
-      case "reveal":
-        groupSession(+uiState.part).flip = true;
+      case "reveal": {
+        const session = groupSession(+uiState.part);
+        if (!session) break;
+        session.flip = true;
         save();
         render(false);
         break;
+      }
       case "learn":
         learnNext(+uiState.part, n);
         break;
@@ -561,10 +657,12 @@ export function bindGlobalEvents() {
         render(false);
         break;
       case "flip":
+        if (!uiState.flash) break;
         uiState.flash.flip = true;
         render(false);
         break;
       case "grade":
+        if (!uiState.flash) break;
         grade(n);
         break;
       case "new-flash":
@@ -572,6 +670,7 @@ export function bindGlobalEvents() {
         render(false);
         break;
       case "retry-flash":
+        if (!uiState.flash) break;
         uiState.flash = {
           ...uiState.flash,
           ids: [...uiState.flash.again],
@@ -582,44 +681,13 @@ export function bindGlobalEvents() {
         render(false);
         break;
       case "answer":
+        if (!uiState.quiz || el.closest(".gp-q-opts, .sheet-choices")) break;
         recordAnswer(n);
-        appEl
-          ?.querySelector('[data-do="next"]')
-          ?.scrollIntoView({ block: "nearest" });
         break;
-      case "next": {
-        const z = uiState.quiz;
-        if (z && z.answers[z.idx] !== undefined) {
-          if (z.type === "group") {
-            afterGroupAnswer(+uiState.part);
-            break;
-          }
-          z.idx++;
-          if (uiState.arg === "read" && uiState.part !== "" && LESSONS[uiState.part]) {
-            const i = +uiState.part;
-            if (z.idx === z.qs.length) {
-              const completesMain =
-                studied(i) &&
-                !finished(i) &&
-                stageRef.value === owners.l[i] &&
-                nextUnit() === i;
-              if ((!episodes(i).length || studied(i)) && !db.done.includes(i))
-                db.done.push(i);
-              delete db.sessions["q" + uiState.part];
-              delete db.sessions["f" + uiState.part];
-              if (completesMain) advanceCourse(i);
-            } else db.sessions["q" + uiState.part] = z;
-            save();
-          }
-          stopSound();
-          if (z.idx === z.qs.length && uiState.arg === "daily") {
-            db.daily[z.date].completed = true;
-            save();
-          }
-          render(false);
-        }
+      case "next":
+        if (el.closest(".gp-q-stage, .cloze-next-row")) break;
+        advanceQuiz(afterGroupAnswer);
         break;
-      }
       case "more-review":
         startQuiz("revisit");
         render();
@@ -633,56 +701,8 @@ export function bindGlobalEvents() {
     }
   });
 
-  // Keyboard shortcuts
+  // Unified keyboard shortcut handler
   document.addEventListener("keydown", readerKeys);
-  document.addEventListener("keydown", (e) => {
-    if (
-      e.defaultPrevented ||
-      e.isComposing ||
-      e.target?.closest?.("input,textarea,[contenteditable]")
-    )
-      return;
-    if (e.key === "Backspace" && !e.altKey && !e.ctrlKey && !e.metaKey) {
-      e.preventDefault();
-      return;
-    }
-    if (
-      ["ArrowLeft", "ArrowRight"].includes(e.code) &&
-      !e.altKey &&
-      !e.ctrlKey &&
-      !e.metaKey &&
-      !document.querySelector("dialog[open]") &&
-      (appEl?.querySelector(".example-deck") || e.target.closest(".glossary"))
-    ) {
-      e.preventDefault();
-      turnPage(e.code === "ArrowLeft" ? -1 : 1, e.target);
-      return;
-    }
-    if (
-      uiState.route !== "flash" ||
-      e.repeat ||
-      e.altKey ||
-      e.metaKey ||
-      e.ctrlKey ||
-      document.querySelector("dialog[open]") ||
-      e.target.closest("input,textarea,summary")
-    )
-      return;
-    const key = e.code;
-    if (!["Space", "ArrowLeft", "ArrowRight"].includes(key)) return;
-    if (key === "Space" && e.target.closest("button,a")) return;
-    const target =
-      key === "Space"
-        ? appEl?.querySelector('[data-do="reveal"],[data-do="flip"]')
-        : appEl?.querySelector(
-            key === "ArrowRight"
-              ? '[data-do="learn:1"],[data-do="grade:1"]'
-              : '[data-do="learn:0"],[data-do="grade:0"]',
-          );
-    if (!target) return;
-    e.preventDefault();
-    target.click();
-  });
 
   window.addEventListener("pagehide", checkpoint);
   document.addEventListener("visibilitychange", () => {
@@ -705,11 +725,20 @@ export function bindGlobalEvents() {
     }
   });
 
-  // Japanese lookup auto-annotator
+  // Japanese lookup auto-annotator (skips toast, dictation, and pitch accent containers)
+  const shouldSkipAnnotation = (node) => {
+    const el = node?.nodeType === 1 ? node : node?.parentElement || null;
+    return Boolean(el?.closest?.(OBSERVER_SKIP_SELECTOR));
+  };
   const japaneseObserver = new MutationObserver((records) => {
     for (const record of records) {
-      if (record.type === "characterData") annotateJapanese(record.target);
-      else for (const node of record.addedNodes) annotateJapanese(node);
+      if (record.type === "characterData") {
+        if (!shouldSkipAnnotation(record.target)) annotateJapanese(record.target);
+      } else {
+        for (const node of record.addedNodes) {
+          if (!shouldSkipAnnotation(node)) annotateJapanese(node);
+        }
+      }
     }
   });
   japaneseObserver.observe(document.body, {

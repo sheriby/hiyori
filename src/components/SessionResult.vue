@@ -1,14 +1,40 @@
 <script setup>
 import { computed } from "vue";
 import AppIcon from "./AppIcon.vue";
-import { esc, mixedText, pad, passageText } from "../utils/text.js";
+import { mixedText, pad, passageText } from "../utils/text.js";
+import { LESSONS } from "../stores/courseStore.js";
+import { audioState, sceneIds, toggleAudio } from "../stores/useAudioStore.ts";
+import { answerExplanation } from "../services/studyFlow.js";
 
 function renderQuizText(text) {
   const s = String(text || "");
   return /\{[^|{}]+\|[^{}]+\}/.test(s) ? passageText(s) : mixedText(s);
 }
-import { audioState, toggleAudio } from "../stores/useAudioStore.ts";
-import { answerExplanation } from "../services/studyFlow.js";
+
+function decodeHtmlEntities(s) {
+  return String(s || "")
+    .replace(/&#39;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&gt;/g, ">")
+    .replace(/&lt;/g, "<")
+    .replace(/&amp;/g, "&");
+}
+
+function renderReadingHtml(rawReading) {
+  if (!rawReading) return "";
+  return String(rawReading)
+    .split(/<br\s*\/?>/gi)
+    .map((segment) => {
+      const normalized = decodeHtmlEntities(
+        segment.replace(
+          /<ruby>([^<]*)<rt>([^<]*)<\/rt><\/ruby>/gi,
+          "{$1|$2}",
+        ),
+      );
+      return renderQuizText(normalized);
+    })
+    .join("<br>");
+}
 
 const props = defineProps({
   session: {
@@ -41,11 +67,19 @@ const errors = computed(() => {
     const ok = props.training ? Boolean(q.ok) : answer === input;
     if (ok) return;
     const prompt = q.mode === "order" ? q.hint : q.stem;
-    const clip = q.clip || (q.w != null ? "w" + q.w : "");
+    const reading = !props.training && q.reading ? renderReadingHtml(q.reading) : "";
+    const clip =
+      q.clip ||
+      (q.w != null
+        ? "w" + q.w
+        : q.media != null && LESSONS[q.media]
+          ? sceneIds(q.media).join(",")
+          : "");
     list.push({
       index: i,
       num: pad(i + 1),
       prompt,
+      reading,
       clip,
       input,
       answer,
@@ -166,6 +200,7 @@ function hrefFor(href) {
                 @click.stop="toggleAudio(err.clip.split(','))"
               ><AppIcon name="speaker" /></button>
             </div>
+            <p v-if="err.reading" class="result-reading" lang="ja" v-html="err.reading"></p>
             <p>
               <template v-if="err.input">
                 <del v-html="renderQuizText(err.input)"></del>{{ " → " }}
@@ -200,3 +235,12 @@ function hrefFor(href) {
     </template>
   </div>
 </template>
+
+<style scoped lang="scss">
+.result-reading {
+  margin: 4px 0 6px;
+  color: var(--subtle-text);
+  font-size: var(--font-size-body);
+  line-height: 1.65;
+}
+</style>

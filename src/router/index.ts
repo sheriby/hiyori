@@ -94,17 +94,18 @@ export function createAppRouter(options?: AppRouterOptions): AppRouterBundle {
 
   router.beforeEach((to) => {
     const route = typeof to.meta.route === "string" ? to.meta.route : "";
+    const rawArg = firstString(to.params.arg);
     if (
       (route === "lesson" || route === "listen") &&
       options?.hasLesson &&
-      !options.hasLesson(Number(firstString(to.params.arg)))
+      (!/^\d+$/.test(rawArg) || !options.hasLesson(Number(rawArg)))
     ) {
       return { name: "home", replace: true };
     }
     if (
       route === "point" &&
       options?.hasGrammar &&
-      !options.hasGrammar(Number(firstString(to.params.arg)))
+      (!/^\d+$/.test(rawArg) || !options.hasGrammar(Number(rawArg)))
     ) {
       return { name: "home", replace: true };
     }

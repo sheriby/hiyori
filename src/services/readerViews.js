@@ -14,6 +14,7 @@ import {
   CUES,
   GRAMMAR,
   LESSONS,
+  owners,
   storyClipId,
   storyRef,
   WORDS,
@@ -89,13 +90,14 @@ export function syncListening() {
 }
 
 export function sources() {
+  const wordCount = owners.w.reduce((n, s) => n + (s != null ? 1 : 0), 0);
   return (
     '<div class="narrow resources">' +
     back("首页", "home") +
     head("学习资料来源", "SOURCES") +
     '<div class="panel"><h2>词汇与语法</h2><p>' +
     "N5 至 N2 的 " +
-    WORDS.length +
+    wordCount +
     " 个词条（含随课补充词）和 " +
     GRAMMAR.length +
     " 个语法点以 " +
@@ -106,8 +108,8 @@ export function sources() {
     ext("CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/") +
     ' 共享。分级采用社区整理的参考范围。</p><p>词表参考 Jonathan Waller 的 JLPT Resources 与 EDRDG 的 JMdict。日中词典的中文释义、用词辨析来自 Tomoshi © Y1Z，含模型辅助翻译，汉字资料来自 EDRDG 的 KANJIDIC2。完整上游署名见 <a href="data/NOTICE.md">数据来源说明</a>。</p><hr class="divider"><h2>课文与听力</h2><p>' +
     LESSONS.length +
-    " 课涵盖原创校园动漫社故事（星川アニメ部）、日本国际交流基金《彩》初级主题与原创动画制作故事" +
-    '。N4 附教材与原声链接。五十音采用 <a href="https://webjapanese.com/archives/6539">WEB JAPANESE BOOKS《Minimum Japanese》</a> 教材录音（CC BY-SA，已裁剪、调平并转码）。其他站内配音由开源引擎 <a href="https://github.com/litagin02/Style-Bert-VITS2" target="_blank" rel="noopener noreferrer">Style-Bert-VITS2 ↗</a> 合成（含按 <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a> 共享的 <a href="https://huggingface.co/litagin/style_bert_vits2_jvnv" target="_blank" rel="noopener noreferrer">JVNV ↗</a> 语音模型）。</p><div class="source-links">' +
+    " 课涵盖以星川高校图书室委员会与喫茶店「ほしぞら」为舞台的 N5 至 N2 原创连贯校园故事，并参考日本国际交流基金《彩》初级主题" +
+    '。五十音采用 <a href="https://webjapanese.com/archives/6539" target="_blank" rel="noopener noreferrer">WEB JAPANESE BOOKS《Minimum Japanese》↗</a> 教材录音（CC BY-SA，已裁剪、调平并转码）。其他站内配音由开源引擎 <a href="https://github.com/litagin02/Style-Bert-VITS2" target="_blank" rel="noopener noreferrer">Style-Bert-VITS2 ↗</a> 合成（含按 <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a> 共享的 <a href="https://huggingface.co/litagin/style_bert_vits2_jvnv" target="_blank" rel="noopener noreferrer">JVNV ↗</a> 语音模型）。</p><div class="source-links">' +
     ext("《彩》入门篇", sourceUrl + "/starter/pdf.html") +
     ext("《彩》初级 1", sourceUrl + "/elementary01/pdf.html") +
     ext("《彩》初级 2", sourceUrl + "/elementary02/pdf.html") +

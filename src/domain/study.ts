@@ -80,12 +80,12 @@ const hints: Record<string, string> = {
   ため: "目的或受益者",
   あと: "之后；剩余",
   すぎる: "过度、太……（接动词ます形或形容词词干后）",
-  心羽: "心羽（社员名）",
-  柚葉: "柚叶（社员名）",
-  七瀬: "七濑（社长名）",
-  美織: "美织（社员名）",
-  ミル: "米露（角色名）",
-  ぽてねこ: "土豆猫（角色名）",
+  心羽: "心羽（高一，图书委员）",
+  柚葉: "柚叶（高一，图书委员）",
+  七瀬: "七濑（高二，图书委员长）",
+  美織: "美织（高一，图书委员）",
+  星川: "星川高校（学校名）",
+  ほしぞら: "星空喫茶店（店名）",
   よう: "样子、方式",
   う: "意向，提议一起做",
   ます: "礼貌叙述",
@@ -134,14 +134,11 @@ const hints: Record<string, string> = {
   コハネ: "心羽，人名",
   ユズハ: "柚叶，人名",
   ナナセ: "七濑，人名",
-  星野: "星野，人名",
-  木下: "木下，人名",
-  アニメ部: "动漫社",
-  部室: "社团活动室",
-  上映会: "放映会、上映会",
-  リン: "凛，人名",
-  ミオ: "美绪，人名",
-  ソラ: "小空，猫的名字",
+  星野: "星野老师（班主任兼图书室负责老师）",
+  木下: "木下老板（喫茶店「ほしぞら」店主）",
+  図書室: "图书室",
+  図書委員: "图书委员",
+  喫茶店: "喫茶店、咖啡甜品店",
   さん: "称呼他人的敬称",
   ちゃん: "亲近的称呼",
   君: "你；称呼后缀",
@@ -165,7 +162,6 @@ const hints: Record<string, string> = {
   ランプ: "指示灯",
   マーク: "标志",
   ステーション: "车站",
-  放送室: "广播室",
   駅前: "车站前",
   一番: "最、第一",
   側: "一侧",
@@ -283,9 +279,15 @@ export function explain(
         ? "把前面的内容当作名词"
         : "连接修饰语与名词，常表示所属";
   if (t === "に") {
-    if (/^(いま|いな|いる|ある|あり|いまし)/.test(after))
+    if (
+      ["いる", "ある"].includes(next?.[1] || "") ||
+      /^(います|いません|いました|いない|いる|ある|あります|ありません|ありました)/.test(after)
+    )
       return "存在地点，回答在哪里";
-    if (/^(行|来|帰|着|乗)/.test(after))
+    if (
+      ["行く", "来る", "帰る", "着く", "乗る"].includes(next?.[1] || "") ||
+      /^(行[きくけっ]|来[まきくこ]|帰[りるれっ]|着[きくけい]|乗[りるれっ])/.test(after)
+    )
       return prev?.[2] === "动词"
         ? "移动的目的，去做……"
         : "移动的目的地或乘坐对象";
@@ -334,6 +336,7 @@ export function readingWords(
   jp: string,
   tokens: readonly StudyToken[],
 ): ReadingWord[] {
+  if (!jp || !tokens.length) return [];
   const words: ReadingWord[] = [];
   let end = 0;
   let first = 0;
@@ -344,7 +347,9 @@ export function readingWords(
     const text = base ?? src;
     pieces.push({ src, text, offset: end });
     end += text.length;
-    while (end > boundary) boundary += tokens[++k].t.length;
+    while (end > boundary && k + 1 < tokens.length) {
+      boundary += tokens[++k].t.length;
+    }
     if (end !== boundary) continue;
     const token = tokens[first];
     words.push({
@@ -359,6 +364,15 @@ export function readingWords(
     });
     pieces = [];
     first = k + 1;
+  }
+  if (pieces.length) {
+    const idx = Math.min(first, tokens.length - 1);
+    const token = tokens[idx];
+    words.push({
+      index: idx,
+      query: token?.p === "标点" ? "" : pieces.map((p) => p.text).join(""),
+      pieces,
+    });
   }
   return words;
 }
@@ -435,7 +449,7 @@ const AUX_VERBS = new Set(
   ),
 );
 const NOUN_SUFFIX_RE =
-  /^(年|月|日|時|分|秒|人|枚|冊|生|歳|回|番|円|本|杯|階|週間|か月|日間|時間|分間|秒間|前|後|中|内|外|用|的|化|性|感|側|方|場|所|室|館|店|部|会|祭|展|員|長|さん|ちゃん|くん|先輩|先生|たち|達|ら|目|頃|ごろ|ごと|たち)$/;
+  /^(年|月|日|時|分|秒|人|枚|冊|生|歳|回|番|円|本|杯|階|週間|か月|日間|時間|分間|秒間|前|後|中|内|外|用|的|化|性|感|側|方|場|所|室|館|店|部|会|祭|展|員|長|さん|ちゃん|くん|先輩|先生|たち|達|ら|目|頃|ごろ|ごと)$/;
 const NUM_RE = /^[一二三四五六七八九十百千万０-９0-9]+$/;
 const OPEN_BRACKET_RE = /^[「『（(【\[]$/;
 const CLAUSE_END_RE = /^[、。！？!?…]+$/;

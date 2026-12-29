@@ -911,8 +911,51 @@ function extractThemeAudioItems(blocks) {
   return items;
 }
 
-function parseThemes(themesText, expectedCount = null) {
+function parseThemePlacement(headLine, restText, fallbackNum) {
+  let unit = fallbackNum - 1;
+  let afterLesson = null;
+  let title = headLine;
+
+  const beforeUnit = headLine.match(/（第\s*(\d+)\s*单元前）/);
+  const afterUnit = headLine.match(/（第\s*(\d+)\s*单元后）/);
+  const afterLessonRange = headLine.match(/（第\s*(?:(\d+)\s*[～~-]\s*)?(\d+)\s*课后）/);
+  const beforeLesson = headLine.match(/（第\s*(\d+)\s*课前）/);
+  const genericUnit = headLine.match(/（第\s*(\d+)\s*单元[^）]*）/);
+
+  if (beforeUnit) {
+    unit = Math.max(0, Number(beforeUnit[1]) - 1);
+    title = headLine.replace(beforeUnit[0], "").trim();
+  } else if (afterUnit) {
+    const uNum = Math.max(1, Number(afterUnit[1]));
+    unit = uNum - 1;
+    afterLesson = uNum * 3;
+    title = headLine.replace(afterUnit[0], "").trim();
+  } else if (afterLessonRange) {
+    afterLesson = Math.max(1, Number(afterLessonRange[2]));
+    unit = Math.max(0, Math.floor((afterLesson - 1) / 3));
+    title = headLine.replace(afterLessonRange[0], "").trim();
+  } else if (beforeLesson) {
+    const lessonNum = Math.max(1, Number(beforeLesson[1]));
+    afterLesson = Math.max(0, lessonNum - 1);
+    unit = Math.max(0, Math.floor((lessonNum - 1) / 3));
+    title = headLine.replace(beforeLesson[0], "").trim();
+  } else if (genericUnit) {
+    unit = Math.max(0, Number(genericUnit[1]) - 1);
+    title = headLine.replace(genericUnit[0], "").trim();
+  }
+
+  const metaAfter = restText.match(/(?:<!--\s*afterLesson\s*:\s*(\d+)\s*-->|^\s*>\s*挂载[：:]\s*第\s*(\d+)\s*课后)/m);
+  if (metaAfter && afterLesson == null) {
+    afterLesson = Math.max(1, Number(metaAfter[1] || metaAfter[2]));
+    unit = Math.max(0, Math.floor((afterLesson - 1) / 3));
+  }
+
+  return { unit, afterLesson, title: title.trim() };
+}
+
+function parseThemes(themesText, expectedCount = null, opts = {}) {
   if (!themesText || !themesText.trim()) return [];
+  const themeQuizMin = opts.themeQuizMin ?? 1;
   const parts = themesText.split(/^## 专题 0?(\d+) 明细：/m).slice(1);
   if (expectedCount != null) {
     assert.equal(parts.length, expectedCount * 2, `themes.md 应包含 ${expectedCount} 个专题`);
@@ -922,12 +965,12 @@ function parseThemes(themesText, expectedCount = null) {
     const num = Number(parts[i]);
     const body = parts[i + 1];
     const [headLine, ...rest] = body.split("\n");
-    const unitMatch = headLine.match(/（第\s*(\d+)\s*单元前）/);
-    const unit = unitMatch ? Number(unitMatch[1]) - 1 : num - 1;
-    const title = headLine.replace(/（第\s*\d+\s*单元前）/, "").trim();
     const restText = rest.join("\n");
+    const { unit, afterLesson, title } = parseThemePlacement(headLine, restText, num);
     const [contentRaw, quizRaw] = restText.split(/^### (?:\d\. )?专题 0?\d+ 即时速练[^\n]*\n/m);
-    assert(quizRaw, `专题 0${num} 缺少即时速练`);
+    if (!quizRaw && themeQuizMin > 0) {
+      assert(quizRaw, `专题 0${num} 缺少即时速练`);
+    }
 
     const introLines = [];
     const contentBody = contentRaw
@@ -951,27 +994,38 @@ function parseThemes(themesText, expectedCount = null) {
       return { title: clean(pTitle), blocks, clips, audioItems };
     });
 
-    const [qTableRaw, ansRaw] = quizRaw.split(/^#### 速练答案[^\n]*\n/m);
-    const qRows = parseTableRows(qTableRaw).filter(([no]) => /^0\d$/.test(no));
-    const ansMatches = [...ansRaw.matchAll(/^(\d)\.\s+\*\*([ABCD])（([^）]+)）\*\*[：:](.+)$/gm)];
-    assert.equal(qRows.length, 6, `专题 0${num} 速练应为 6 题`);
-    assert.equal(ansMatches.length, 6, `专题 0${num} 速练答案应为 6 题`);
+    let quiz = [];
+    if (quizRaw) {
+      const [qTableRaw, ansRaw = ""] = quizRaw.split(/^#### 速练答案[^\n]*\n/m);
+      const qRows = parseTableRows(qTableRaw).filter(([no]) => /^0?\d+$/.test(no));
+      const ansMatches = [...ansRaw.matchAll(/^0?(\d+)\.\s+\*\*([ABCD])（([^）]+)）\*\*[：:](.+)$/gm)];
+      assert(
+        qRows.length >= themeQuizMin,
+        `专题 0${num} 速练至少应有 ${themeQuizMin} 题，实际 ${qRows.length}`,
+      );
+      assert.equal(
+        ansMatches.length,
+        qRows.length,
+        `专题 0${num} 速练答案应为 ${qRows.length} 题，实际 ${ansMatches.length}`,
+      );
+      quiz = qRows.map(([, ask, ...optsRow], idx) => {
+        const options = optsRow.map(stripTicks);
+        const answer = "ABCD".indexOf(ansMatches[idx][2]);
+        assert(answer >= 0 && answer < options.length, `专题 0${num} 速练 ${idx + 1} 正解越界`);
+        return { ask: clean(ask), options, answer, why: clean(ansMatches[idx][4]) };
+      });
+    }
 
-    const quiz = qRows.map(([, ask, ...opts], idx) => {
-      const options = opts.map(stripTicks);
-      const answer = "ABCD".indexOf(ansMatches[idx][2]);
-      assert(answer >= 0 && answer < options.length, `专题 0${num} 速练 ${idx + 1} 正解越界`);
-      return { ask: clean(ask), options, answer, why: clean(ansMatches[idx][4]) };
-    });
-
-    themes.push({
+    const themeObj = {
       id: "T" + String(num).padStart(2, "0"),
       unit,
       title,
       summary: introLines.join(" "),
       pages,
       quiz,
-    });
+    };
+    if (afterLesson != null) themeObj.afterLesson = afterLesson;
+    themes.push(themeObj);
   }
   return themes;
 }
@@ -1054,7 +1108,10 @@ function compileLevel({ dir, manifest: manifestArg, extraV2Path, lessonsPlanPath
 
   const read = (file) => readLf(path.join(dir, file));
   const themesFile = path.join(dir, "themes.md");
-  const themes = fs.existsSync(themesFile) ? parseThemes(read("themes.md"), expectedThemes) : [];
+  const themeQuizMin = manifest.themeQuizMin ?? 1;
+  const themes = fs.existsSync(themesFile)
+    ? parseThemes(read("themes.md"), expectedThemes, { themeQuizMin })
+    : [];
   const { extra, sections: wordMatrix } = parseWordsMatrix(
     read("words.md"),
     extraSeedPath && fs.existsSync(extraSeedPath) ? readLf(extraSeedPath) : null,

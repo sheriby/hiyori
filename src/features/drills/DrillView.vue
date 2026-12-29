@@ -169,7 +169,7 @@ function syncQuestionUI() {
   }
 
   const input = inputRef.value;
-  if (input && HiyoriCore.isWordInput(q)) {
+  if (input && q.mode !== "order") {
     if (!boundInputs.has(input)) {
       boundInputs.add(input);
       bindRomajiInput(input, HiyoriCore.usesKatakana(q));

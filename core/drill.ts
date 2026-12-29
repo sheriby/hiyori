@@ -35,7 +35,7 @@ export function isWordInput(q: Question): q is Extract<Question, {mode: WordMode
 }
 
 export function usesKatakana(q: Question) {
-  return isWordInput(q) && /^[ァ-ヶー]+$/.test(q.also[0]);
+  return isWordInput(q) && /^[ァ-ヶー・]+$/.test(q.also[0]);
 }
 
 export function moveTile(session: Drill, index: number, place: boolean) {
@@ -57,7 +57,7 @@ export function gradeDrill(
   const q = session.qs[session.idx];
   if (!q || q.ok != null) return "ignored";
   const input = q.mode === "order" ? session.used.map(k => q.tiles[k]).join("")
-    : isWordInput(q) ? convert(value, usesKatakana(q)) : value;
+    : convert(value, usesKatakana(q));
   if (!skip && !input.trim()) return "empty";
   q.input = input;
   q.ok = !skip && accepts(q, input);

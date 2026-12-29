@@ -48,7 +48,22 @@ export function parseLine(s, j) {
         ? +id
         : ["助词", "助动", "标点", "前缀", "语气"].includes(p) ||
             Hiyori.speech[t] ||
-            ["ミオ", "リン", "ソラ", "ちゃん", "さん"].includes(t)
+            [
+              "心羽",
+              "柚葉",
+              "美織",
+              "七瀬",
+              "星野",
+              "木下",
+              "ほしぞら",
+              "コハネ",
+              "ユズハ",
+              "ナナセ",
+              "ちゃん",
+              "さん",
+              "先生",
+              "先輩",
+            ].includes(t)
           ? undefined
           : vocabMap.get(b);
     const [lesson, group] = wordSection(w) || [];
@@ -205,8 +220,8 @@ export function computeBreakdown(s, j, k = -1) {
         const meta =
           w != null && lesson != null && lesson >= 0 && owners.l[lesson] != null
             ? `${timing} · ${levelOf("w", w)} 第 ${localId("l", lesson) + 1} 课`
-            : w != null && timing
-              ? `${timing} · ${levelOf("w", w)} 专题/拓展词`
+            : w != null && owners.w[w] != null
+              ? `${timing ? timing + " · " : ""}${levelOf("w", w)} 专题/拓展词`
               : "";
         return {
           idx,

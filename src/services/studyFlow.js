@@ -40,6 +40,7 @@ import {
   passed,
   rememberSection,
   requestRender,
+  schedule,
   scheduleWord,
   selectStage,
   studied,
@@ -378,8 +379,10 @@ export function packQuestions(i, n) {
   const prefix = pack?.prefix || "";
   const idPrefix = (pack?.level || "n5").toLowerCase();
   const isCompactV4 = pack?.level === "N5" && pack?.version === "v4";
-  const isLegacyOralLayout =
-    !pack || (pack.level === "N5" && !isCompactV4) || pack.level === "N4";
+  const isLegacyOralLayout = !pack || (pack.level === "N5" && !isCompactV4);
+  const secGrammar = n < 4 ? sections[i]?.[n]?.grammar || [] : [];
+  const lessonPrimaryGrammar = LESSONS[i]?.[2] ?? null;
+  let grammarCounter = 0;
   return tasks.map((q, k) => {
     const code = (id * 6 + n) * 20 + k;
     const reading = Boolean(
@@ -434,11 +437,24 @@ export function packQuestions(i, n) {
                 : isVocabQ || (!paper && k < vocabCut) || (unit && k < 2) || (exam && k < vocabCut)
                   ? "词汇"
                   : "语法");
+    const isGrammarKind = ["语法", "词汇与语法", "句序排序"].includes(kind);
+    const grammarId =
+      q.grammar != null
+        ? q.grammar
+        : isGrammarKind
+          ? secGrammar.length
+            ? secGrammar[grammarCounter++ % secGrammar.length]
+            : exam
+              ? lessonPrimaryGrammar
+              : null
+          : null;
     return {
       id: idPrefix + "-" + code,
       type: "story",
       i,
       kind,
+      grammar: grammarId,
+      word: q.word ?? null,
       media: null,
       clip:
         q.turns?.map((_, j) => prefix + "t" + code + "-" + j).join(",") || null,
@@ -458,10 +474,13 @@ export function packQuestions(i, n) {
 export function answerExplanation(q) {
   const why = q.why || "";
   return q.original
-    ? why.replace(/[A-D]/g, (c) => {
-        const j = q.opts.indexOf(q.original[c.charCodeAt(0) - 65]);
-        return j === -1 ? c : "ABCD"[j];
-      })
+    ? why.replace(
+        /(?<![A-Za-z0-9])[A-D](?![A-Za-z0-9案型級级班組组館棟号社店線階])/g,
+        (c) => {
+          const j = q.opts.indexOf(q.original[c.charCodeAt(0) - 65]);
+          return j === -1 ? c : "ABCD"[j];
+        },
+      )
     : why;
 }
 
@@ -500,6 +519,10 @@ export function finishSection(i, n) {
   const b = db.groups[i];
   const review = b.passed.includes(n);
   if (!review) b.passed.push(n);
+  for (const g of sections[i]?.[n]?.grammar || []) {
+    if (!db.points.includes(g)) db.points.push(g);
+    if (!db.grammarReview[g]) schedule(db.grammarReview, g, true);
+  }
   delete b.sessions[n];
   uiState.browsingSection = null;
   if (b.active === n) delete b.active;

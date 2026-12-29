@@ -238,21 +238,19 @@ const FSRS = (() => {
   function clamp(value, min, max) {
     return Math.min(Math.max(value, min), max);
   }
-  function dateDiffInDays(last, cur) {
-    const utc1 = Date.UTC(
-      last.getUTCFullYear(),
-      last.getUTCMonth(),
-      last.getUTCDate()
-    );
-    const utc2 = Date.UTC(
-      cur.getUTCFullYear(),
-      cur.getUTCMonth(),
-      cur.getUTCDate()
-    );
+  const STUDY_DAY_ROLLOVER_HOUR = 4;
+  function studyDayIndex(input) {
+    const d = new Date(input.getTime());
+    if (d.getHours() < STUDY_DAY_ROLLOVER_HOUR) {
+      d.setDate(d.getDate() - 1);
+    }
     return Math.floor(
-      (utc2 - utc1) / 864e5
+      Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5
       /** 1000 * 60 * 60 * 24*/
     );
+  }
+  function dateDiffInDays(last, cur) {
+    return Math.max(0, studyDayIndex(cur) - studyDayIndex(last));
   }
 
   const ConvertStepUnitToMinutes = (step) => {

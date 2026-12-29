@@ -136,20 +136,71 @@ export function setDailyReviewGoal(goal: number): void {
   try { localStorage.setItem(reviewGoalKey, String(goal)); } catch {}
 }
 
-export function dailyReviewedCount(): number {
-  void progressVersion.value;
-  const saved = readJSON<{ date?: string; count?: number }>(reviewDoneKey);
-  if (saved?.date !== today()) return 0;
-  const n = Number(saved.count);
-  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
+interface DailyReviewDoneRecord {
+  date?: string;
+  count?: number;
+  stages?: Record<string, number>;
 }
 
-export function recordDailyReview(): void {
+export const clockMinuteRef: Ref<number> = ref<number>(Math.floor(Date.now() / 60000));
+
+function readDailyDoneMap(): { date: string; stages: Record<string, number>; count: number } {
   const date = today();
-  const saved = readJSON<{ date?: string; count?: number }>(reviewDoneKey);
-  const count = (saved?.date === date ? Math.max(0, Math.floor(Number(saved.count) || 0)) : 0) + 1;
+  const saved = readJSON<DailyReviewDoneRecord>(reviewDoneKey);
+  if (saved?.date !== date) return { date, stages: {}, count: 0 };
+  const stages: Record<string, number> = {};
+  if (saved.stages && typeof saved.stages === "object") {
+    for (const [k, v] of Object.entries(saved.stages)) {
+      const n = Number(v);
+      if (Number.isFinite(n) && n >= 0) stages[k] = Math.floor(n);
+    }
+  }
+  const count =
+    Number.isFinite(Number(saved.count)) && Number(saved.count) >= 0
+      ? Math.floor(Number(saved.count))
+      : Object.values(stages).reduce((acc, n) => acc + n, 0);
+  return { date, stages, count };
+}
+
+export function dailyReviewedCount(s: number = stageRef.value): number {
+  void progressVersion.value;
+  void clockMinuteRef.value;
+  const saved = readDailyDoneMap();
+  const key = String(s);
+  if (key in saved.stages) return saved.stages[key];
+  return Object.keys(saved.stages).length === 0 && s === 0 ? saved.count : 0;
+}
+
+export function recordDailyReview(s: number = stageRef.value): void {
+  const saved = readDailyDoneMap();
+  const key = String(s);
+  const prev =
+    key in saved.stages
+      ? saved.stages[key]
+      : Object.keys(saved.stages).length === 0 && s === 0
+        ? saved.count
+        : 0;
+  saved.stages[key] = prev + 1;
+  saved.count = Object.values(saved.stages).reduce((acc, n) => acc + n, 0);
   if (typeof localStorage !== "undefined") {
-    try { localStorage.setItem(reviewDoneKey, JSON.stringify({ date, count })); } catch {}
+    try { localStorage.setItem(reviewDoneKey, JSON.stringify(saved)); } catch {}
+  }
+  progressVersion.value++;
+}
+
+export function decrementDailyReview(s: number = stageRef.value): void {
+  const saved = readDailyDoneMap();
+  const key = String(s);
+  const prev =
+    key in saved.stages
+      ? saved.stages[key]
+      : Object.keys(saved.stages).length === 0 && s === 0
+        ? saved.count
+        : 0;
+  saved.stages[key] = Math.max(0, prev - 1);
+  saved.count = Object.values(saved.stages).reduce((acc, n) => acc + n, 0);
+  if (typeof localStorage !== "undefined") {
+    try { localStorage.setItem(reviewDoneKey, JSON.stringify(saved)); } catch {}
   }
   progressVersion.value++;
 }
@@ -177,7 +228,9 @@ export function toast(s: unknown): void {
 // Live module bindings synced with Pinia store refs
 export let progress: ProgressHandle | null = null;
 export let db: ProgressDb | null = null;
-export let studyTimes: Record<string, number> = readJSON<Record<string, number>>(timeKey) || {};
+export const studyTimes: Record<string, number> = reactive<Record<string, number>>(
+  readJSON<Record<string, number>>(timeKey) || {},
+);
 export let lastLocation: Record<string, any> | null = readJSON<Record<string, any>>("hiyori-desk");
 export let resumeClip: ResumeClipState | null = null;
 
@@ -315,7 +368,11 @@ export const dueCards = (): Array<number | string> => {
     typeof id === "string" ? extraQueue(curDb)[id.slice(1)].due : curDb.review[id].due;
   return [...dueWords(), ...dueLexiconCards(curDb)].sort((a, b) => when(a) - when(b));
 };
-export const dueCardsForStage = (s: number = stageRef.value): Array<number | string> => {
+export const dueCardsForStage = (
+  s: number = stageRef.value,
+  includeOtherStages = false,
+): Array<number | string> => {
+  void clockMinuteRef.value;
   const all = dueCards();
   const current: Array<number | string> = [];
   const external: Array<number | string> = [];
@@ -323,14 +380,15 @@ export const dueCardsForStage = (s: number = stageRef.value): Array<number | str
   for (const id of all) {
     if (typeof id === "string") external.push(id);
     else if (owners.w[id] === s) current.push(id);
-    else other.push(id);
+    else if (includeOtherStages) other.push(id);
   }
-  return [...current, ...external, ...other];
+  return includeOtherStages ? [...current, ...external, ...other] : [...current, ...external];
 };
 export function dailyReviewSummary(s: number = stageRef.value) {
+  void clockMinuteRef.value;
   const totalDue = dueCardsForStage(s).length;
   const goal = dailyReviewGoalRef.value;
-  const doneToday = dailyReviewedCount();
+  const doneToday = dailyReviewedCount(s);
   const remainingToday = Math.min(totalDue, Math.max(0, goal - doneToday));
   const backlog = Math.max(0, totalDue - remainingToday);
   const goalMet = totalDue === 0 || doneToday >= goal;
@@ -341,27 +399,29 @@ export function snoozeBacklog(s: number = stageRef.value): number {
   const summary = dailyReviewSummary(s);
   if (summary.backlog <= 0) return 0;
   const now = Date.now();
-  const ordered = dueCardsForStage(s);
-  const excess = ordered.slice(summary.remainingToday);
-  const exQ = extraQueue(db);
-  excess.forEach((id, idx) => {
-    const dayOffset = Math.floor(idx / summary.goal) + 1;
-    const nextDue = now + dayOffset * 86400000;
-    const entry = typeof id === "string" ? exQ[id.slice(1)] : db!.review[id];
-    if (!entry || entry.known) return;
-    entry.due = nextDue;
-    if (entry.card) {
-      entry.card = { ...entry.card, due: new Date(nextDue).toISOString() };
-    }
-  });
-  if (excess.length) {
-    save();
-    toast(`已将 ${excess.length} 个积压词卡顺延到未来几天`);
+  const scopedQueue: Record<string, any> = {};
+  for (const [k, entry] of Object.entries(db.review)) {
+    if (owners.w[Number(k)] === s) scopedQueue[k] = entry;
   }
-  return excess.length;
+  const exQ = extraQueue(db);
+  for (const [k, entry] of Object.entries(exQ)) {
+    scopedQueue["x" + k] = entry;
+  }
+  const moved = Review.snoozeDue(scopedQueue, now, {
+    keep: summary.remainingToday,
+    dailyGoal: summary.goal,
+  });
+  if (moved) {
+    save();
+    toast(`已将 ${moved} 个积压词卡顺延到未来几天`);
+  }
+  return moved;
 }
 export const cardClip = (id: number | string): string => (typeof id === "string" ? id : "w" + id);
-export const dueGrammar = (): number[] => (db ? Review.due(db.grammarReview) : []);
+export const dueGrammar = (s: number = stageRef.value): number[] => {
+  void clockMinuteRef.value;
+  return db ? Review.due(db.grammarReview).filter((id) => owners.g[id] === s) : [];
+};
 export const passed = (i: number): number[] => db?.groups[i]?.passed || [];
 export const studied = (i: number): boolean => passed(i).length === sections[i].length;
 export const finished = (i: number): boolean => Boolean(db) && studied(i) && db!.done.includes(i);
@@ -383,8 +443,10 @@ export function rememberSection(i: number): void {
   if (!db) return;
   const n = nextGroup(i);
   if (n < 0 || passed(i).includes(n)) return;
-  db.groups[i].active = n;
+  const group = (db.groups[i] ??= { passed: [], sessions: {} });
+  group.active = n;
   const s: number = owners.l[i];
+  if (s == null) return;
   db.history[s] = { i, step: 0 };
   if (stageRef.value !== s) selectStage(s);
 }
@@ -431,13 +493,32 @@ export function selectListeningSentence(index: number, onPrepareChapter?: () => 
   uiState.showTrans = false;
 }
 
+function syncStudyTimesInPlace(next: Record<string, number>, replace = false): void {
+  if (replace) {
+    for (const k of Object.keys(studyTimes)) {
+      if (!(k in next)) delete studyTimes[k];
+    }
+  }
+  for (const [k, v] of Object.entries(next)) {
+    const n = Number(v);
+    if (!Number.isFinite(n) || n < 0) continue;
+    const clamped = Math.min(86400000, Math.floor(n));
+    studyTimes[k] = replace ? clamped : Math.max(studyTimes[k] || 0, clamped);
+  }
+}
+
 // Study time clock
 const studyTimeClock: TrackTimeFn = Insights.clock((start: number, end: number) => {
+  const persisted = readJSON<Record<string, number>>(timeKey);
+  if (persisted && typeof persisted === "object") {
+    syncStudyTimesInPlace(persisted, false);
+  }
   while (start < end) {
     const date = new Date(start);
     const key = day(date);
     const next = Math.min(end, date.setHours(24, 0, 0, 0));
-    studyTimes[key] = (studyTimes[key] || 0) + next - start;
+    const delta = Math.max(0, next - start);
+    studyTimes[key] = Math.min(86400000, (studyTimes[key] || 0) + delta);
     start = next;
   }
   if (typeof localStorage !== "undefined") {
@@ -456,7 +537,21 @@ export function studyVisible(): boolean {
   );
 }
 
-export function syncTime(): void { studyTimeClock(Date.now(), studyVisible()); }
+function tickClockMinute(now: number): void {
+  const minute = Math.floor(now / 60000);
+  if (minute !== clockMinuteRef.value) clockMinuteRef.value = minute;
+}
+
+export function syncTime(): void {
+  const now = Date.now();
+  tickClockMinute(now);
+  const visible = studyVisible();
+  const audioPlaying =
+    visible &&
+    typeof document !== "undefined" &&
+    Boolean(document.querySelector("#app .playing"));
+  studyTimeClock(now, visible, audioPlaying);
+}
 
 let lastInteraction = 0;
 export function studyInteraction(): void {
@@ -466,8 +561,10 @@ export function studyInteraction(): void {
   studyTimeClock(now, true, true);
 }
 
+let timeTrackingBound = false;
 export function bindTimeTracking(): void {
-  if (typeof document === "undefined" || typeof window === "undefined") return;
+  if (timeTrackingBound || typeof document === "undefined" || typeof window === "undefined") return;
+  timeTrackingBound = true;
   for (const event of ["pointerdown", "keydown", "wheel", "input"] as const) {
     document.addEventListener(event, studyInteraction, { capture: true, passive: true });
   }
@@ -478,9 +575,10 @@ export function bindTimeTracking(): void {
   window.addEventListener("storage", (e: StorageEvent) => {
     if (e.key === timeKey) {
       const next = readJSON<Record<string, number>>(timeKey) || {};
-      studyTimes = next;
-      studyTimesRef.value = next;
+      syncStudyTimesInPlace(next, true);
       progressVersion.value++;
+    } else if (e.key === progressKey && e.newValue && e.newValue !== e.oldValue) {
+      toast("进度在其他页面已变更，请刷新后继续");
     }
   });
   setInterval(syncTime, 15000);
@@ -490,12 +588,13 @@ export const useAppStore = defineStore("app", () => {
   const hasProgress = computed(() => progressRef.value !== null);
   return {
     uiState, toastState, readerSettings, stage: stageRef, filter: filterRef,
-    progressVersion, breakdownTarget: breakdownTargetRef, sectionQuizTarget: sectionQuizTargetRef,
-    platformMobile: platformMobileRef, progress: progressRef, db: dbRef,
-    studyTimes: studyTimesRef, lastLocation: lastLocationRef, resumeClip: resumeClipRef,
+    progressVersion, clockMinute: clockMinuteRef, breakdownTarget: breakdownTargetRef,
+    sectionQuizTarget: sectionQuizTargetRef, platformMobile: platformMobileRef,
+    progress: progressRef, db: dbRef, studyTimes: studyTimesRef,
+    lastLocation: lastLocationRef, resumeClip: resumeClipRef,
     hasProgress, progressKey, timeKey, vocabBatchKey, vocabBatch: vocabBatchRef,
     reviewGoalKey, reviewDoneKey, dailyReviewGoal: dailyReviewGoalRef, setDailyReviewGoal,
-    dailyReviewedCount, recordDailyReview, dailyReviewSummary, snoozeBacklog,
+    dailyReviewedCount, recordDailyReview, decrementDailyReview, dailyReviewSummary, snoozeBacklog,
     setVocabBatch, platform: markRaw(platform), rubyModes: markRaw(rubyModes), rubyCycle,
     stored, readJSON, refreshPlatform, rememberReading, toast, setLastLocation,
     setResumeClip, initProgress, rememberLevel, selectStage, save, activity,

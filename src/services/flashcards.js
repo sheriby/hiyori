@@ -14,14 +14,17 @@ import {
   activity,
   dailyReviewSummary,
   db,
+  decrementDailyReview,
   dueCards,
   dueCardsForStage,
   filterRef,
   masterWord,
   recordDailyReview,
   requestRender,
+  save,
   scheduleWord,
   stageRef,
+  toast,
   trackWord,
   uiState,
   vocabBatchRef,
@@ -29,6 +32,20 @@ import {
 import { stopSound } from "../stores/useAudioStore.ts";
 import { getVocabPack, selectVocabBatch } from "../domain/vocabBook.ts";
 import { N4_DIALOGUE_WORD_IDS } from "../domain/levels/n4/wordGuide.ts";
+import { extraQueue } from "../features/dictionary/dictionaryData.js";
+
+function cloneEntry(entry) {
+  if (!entry) return undefined;
+  return {
+    ...entry,
+    ...(entry.card ? { card: { ...entry.card } } : {}),
+  };
+}
+
+function stageForWord(id) {
+  if (typeof id === "number" && owners.w[id] != null) return owners.w[id];
+  return stageRef.value;
+}
 
 export function startFlash(mode) {
   if (mode === "course" && /^\d+$/.test(uiState.part) && PLAN[+uiState.part]) {
@@ -38,6 +55,7 @@ export function startFlash(mode) {
       idx: 0,
       flip: false,
       again: [],
+      undo: null,
       mode,
       lesson: +uiState.part,
     };
@@ -61,6 +79,7 @@ export function startFlash(mode) {
       idx: 0,
       flip: false,
       again: [],
+      undo: null,
       mode: "pack",
       lesson: null,
       packId: pack?.id || "",
@@ -80,6 +99,7 @@ export function startFlash(mode) {
         idx: 0,
         flip: false,
         again: [],
+        undo: null,
         mode,
         lesson: null,
         packTitle: `${STAGES[s]} 全部词库`,
@@ -100,6 +120,7 @@ export function startFlash(mode) {
         idx: 0,
         flip: false,
         again: [],
+        undo: null,
         mode,
         lesson: null,
         packTitle: `${STAGES[s]} 到期词复习`,
@@ -137,6 +158,7 @@ export function startFlash(mode) {
     idx: 0,
     flip: false,
     again: [],
+    undo: null,
     mode,
     lesson: null,
   };
@@ -144,21 +166,90 @@ export function startFlash(mode) {
 
 export function grade(outcome) {
   const f = uiState.flash;
+  if (!f || !db || f.idx >= f.ids.length) return;
   const i = f.ids[f.idx];
+  const now = Date.now();
+  const prevReview =
+    typeof i === "string"
+      ? cloneEntry(extraQueue(db)[i.slice(1)])
+      : cloneEntry(db.review[i]);
+  const prevWeak =
+    typeof i === "number" && db.weak?.["w" + i]
+      ? { ...db.weak["w" + i] }
+      : null;
+  const wasDue = Boolean(prevReview && !prevReview.known && prevReview.due <= now);
+  const isDueSession = f.mode === "due" || /^due-n[2345]$/.test(f.mode || "");
+  const cardStage = stageForWord(i);
+  const prevIdx = f.idx;
+  const prevAgainLen = f.again.length;
+  let countedDaily = false;
+
   if (outcome === 2) {
     masterWord(i);
     trackWord(i, true);
-    recordDailyReview();
+    if (wasDue || isDueSession) {
+      recordDailyReview(cardStage);
+      countedDaily = true;
+    }
   } else {
     const ok = Boolean(outcome);
     trackWord(i, ok);
     scheduleWord(i, ok);
-    if (ok) recordDailyReview();
-    else f.again.push(i);
+    if (ok) {
+      if (wasDue || isDueSession) {
+        recordDailyReview(cardStage);
+        countedDaily = true;
+      }
+    } else {
+      f.again.push(i);
+    }
   }
+
+  f.undo = {
+    id: i,
+    outcome,
+    prevIdx,
+    prevAgainLen,
+    prevReview,
+    prevWeak,
+    countedDaily,
+    stage: cardStage,
+  };
   f.idx++;
   f.flip = false;
   activity();
   stopSound();
   requestRender(false);
+}
+
+export function undoFlash() {
+  const f = uiState.flash;
+  const snap = f?.undo;
+  if (!f || !snap || !db) return false;
+  const { id, prevIdx, prevAgainLen, prevReview, prevWeak, countedDaily, stage } = snap;
+  if (typeof id === "string") {
+    const q = extraQueue(db);
+    const key = id.slice(1);
+    if (prevReview === undefined) delete q[key];
+    else q[key] = cloneEntry(prevReview);
+  } else {
+    if (prevReview === undefined) delete db.review[id];
+    else db.review[id] = cloneEntry(prevReview);
+    if (db.weak) {
+      if (prevWeak) db.weak["w" + id] = { ...prevWeak };
+      else delete db.weak["w" + id];
+    }
+  }
+  if (countedDaily) {
+    decrementDailyReview(stage);
+  }
+  f.again.length = prevAgainLen;
+  f.idx = prevIdx;
+  f.flip = true;
+  f.undo = null;
+  stopSound();
+  save();
+  toast(snap.outcome === 2 ? "已撤销“不再复习”标记" : "已撤销上一步评分");
+  requestRender(false);
+  return true;
 }

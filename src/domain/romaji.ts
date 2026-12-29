@@ -77,12 +77,64 @@ Object.assign(map, {
   tsi: "つぃ",
   tse: "つぇ",
   tso: "つぉ",
+  tha: "てゃ",
   thi: "てぃ",
-  dhi: "でぃ",
   thu: "てゅ",
+  the: "てぇ",
+  tho: "てょ",
+  dha: "でゃ",
+  dhi: "でぃ",
   dhu: "でゅ",
+  dhe: "でぇ",
+  dho: "でょ",
+  "t'i": "てぃ",
+  "d'i": "でぃ",
+  "t'yu": "てゅ",
+  "d'yu": "でゅ",
+  "t'u": "とぅ",
+  "d'u": "どぅ",
+  twi: "とぃ",
   twu: "とぅ",
+  dwi: "どぃ",
   dwu: "どぅ",
+  swi: "すぃ",
+  zwi: "ずぃ",
+  wha: "うぁ",
+  whi: "うぃ",
+  whu: "う",
+  whe: "うぇ",
+  who: "うぉ",
+  kwa: "くぁ",
+  kwi: "くぃ",
+  kwu: "くぅ",
+  kwe: "くぇ",
+  kwo: "くぉ",
+  gwa: "ぐぁ",
+  gwi: "ぐぃ",
+  gwu: "ぐぅ",
+  gwe: "ぐぇ",
+  gwo: "ぐぉ",
+  qa: "くぁ",
+  qi: "くぃ",
+  qu: "くぅ",
+  qe: "くぇ",
+  qo: "くぉ",
+  qwa: "くぁ",
+  qwi: "くぃ",
+  qwu: "くぅ",
+  qwe: "くぇ",
+  qwo: "くぉ",
+  ca: "か",
+  ci: "し",
+  cu: "く",
+  ce: "せ",
+  co: "こ",
+  xwa: "ゎ",
+  lwa: "ゎ",
+  xka: "ヵ",
+  lka: "ヵ",
+  xke: "ヶ",
+  lke: "ヶ",
   xtsu: "っ",
   ltsu: "っ",
   xtu: "っ",
@@ -101,7 +153,12 @@ function syllables(run: string, live = false): string {
   for (let i = 0; i < run.length; ) {
     const c = run[i];
     const next = run[i + 1] || "";
-    if (c === "n" && !/[aiueoy']/.test(next)) {
+    const afterNext = run[i + 2] || "";
+    if (
+      c === "n" &&
+      (!/[aiueoy']/.test(next) ||
+        (next === "y" && Boolean(afterNext) && !/[aiueo]/.test(afterNext)))
+    ) {
       if (live && !next) {
         result += c;
         i++;
@@ -110,7 +167,7 @@ function syllables(run: string, live = false): string {
         i += next === "n" ? 2 : 1;
       }
     } else if (
-      (c === next && /[bcdfghjkmprstz]/.test(c)) ||
+      (c === next && /[bcdfghjkmprstvz]/.test(c)) ||
       run.startsWith("tch", i)
     ) {
       result += "っ";
@@ -131,11 +188,15 @@ export function convertRomaji(
   live = false,
 ): string {
   return text.replace(
-    /[a-zＡ-Ｚａ-ｚ'’＇－,．.，?!？！-]+/gi,
+    /[a-zＡ-Ｚａ-ｚ'’‘＇－,．.，?!？！-]+/gi,
     (run, offset: number) => {
       const holdTrailingN = live && offset + run.length === text.length;
       const kana = syllables(
-        run.normalize("NFKC").toLowerCase().replaceAll("’", "'"),
+        run
+          .normalize("NFKC")
+          .toLowerCase()
+          .replaceAll("’", "'")
+          .replaceAll("‘", "'"),
         holdTrailingN,
       );
       return katakana

@@ -23,7 +23,7 @@ import {
   uiState,
 } from "../../stores/useAppStore.ts";
 import { audioState } from "../../stores/useAudioStore.ts";
-import { lexiconCard } from "../dictionary/dictionaryData.js";
+import { extraQueue, lexiconCard } from "../dictionary/dictionaryData.js";
 
 const props = defineProps({
   wordId: {
@@ -113,9 +113,15 @@ const isAudioPlaying = computed(
       audioState.activeAudio === clip.value),
 );
 
-const showSkillTimes = computed(
-  () => typeof props.wordId === "number" && owners.w[props.wordId] === 0,
-);
+const currentReview = computed(() => {
+  void progressVersion.value;
+  if (!db) return null;
+  return isExternal.value ? extraQueue(db)?.[entryId.value] : db.review?.[props.wordId];
+});
+
+const isCardKnown = computed(() => Review.isKnown(currentReview.value));
+
+const showSkillTimes = computed(() => Boolean(db && props.wordId !== undefined));
 
 const conjItems = computed(() => {
   if (!props.revealed || isExternal.value || typeof props.wordId !== "number") return [];
@@ -150,12 +156,21 @@ const conjItems = computed(() => {
 const skillTimeParts = computed(() => {
   void progressVersion.value;
   if (!showSkillTimes.value || !db) return [];
+  if (isExternal.value) {
+    return [`复习 ${Review.clock(currentReview.value)}`];
+  }
   const id = props.wordId;
-  return [
-    `认词 ${Review.clock(db.review?.[id])}`,
-    `听写 ${Review.clock(db.skills?.hear?.[id])}`,
-    `回忆 ${Review.clock(db.skills?.recall?.[id])}`,
-  ];
+  if (typeof id === "number" && owners.w[id] === 0) {
+    return [
+      `认词 ${Review.clock(db.review?.[id])}`,
+      `听写 ${Review.clock(db.skills?.hear?.[id])}`,
+      `回忆 ${Review.clock(db.skills?.recall?.[id])}`,
+    ];
+  }
+  const parts = [`复习 ${Review.clock(db.review?.[id])}`];
+  if (db.skills?.hear?.[id]) parts.push(`听写 ${Review.clock(db.skills.hear[id])}`);
+  if (db.skills?.recall?.[id]) parts.push(`回忆 ${Review.clock(db.skills.recall[id])}`);
+  return parts;
 });
 
 const leftAction = computed(() =>
@@ -282,10 +297,12 @@ const leftLabel = computed(() => (props.revealed ? "还不熟" : "查看释义")
       ><AppIcon name="check" />记住了</button>
     </div>
     <button
+      v-if="!isCardKnown"
       type="button"
       class="card-known-btn"
       :data-do="action + ':2'"
     >很熟悉，不再复习</button>
+    <span v-else class="card-known-status">已设为熟记 · 点「还不熟」可恢复复习</span>
   </div>
 </template>
 
@@ -315,5 +332,17 @@ const leftLabel = computed(() => (props.revealed ? "还不熟" : "查看释义")
 .card-known-btn:hover {
   color: var(--accent-text);
   background: var(--surface-subtle);
+}
+.card-known-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  margin: 6px auto 0;
+  min-height: 36px;
+  padding: 6px 14px;
+  color: var(--muted-dark);
+  font-size: var(--font-size-caption);
+  font-weight: 500;
 }
 </style>

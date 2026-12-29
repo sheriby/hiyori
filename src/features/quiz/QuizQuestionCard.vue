@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
 import AppIcon from "../../components/AppIcon.vue";
 import { mixedText, pad, passageText } from "../../utils/text.js";
 import { renderMaterials } from "../../utils/studyPackFormat.ts";
@@ -46,6 +46,7 @@ const props = defineProps({
 
 const feedbackRef = ref(null);
 const nextDesktopRef = ref(null);
+const nextMobileRef = ref(null);
 
 const currentQ = computed(() => {
   void uiState.renderTick;
@@ -186,12 +187,17 @@ watch(
 
 watch(
   answered,
-  (isNowAnswered) => {
+  async (isNowAnswered) => {
     if (!isNowAnswered) return;
+    await nextTick();
+    const reduced =
+      typeof matchMedia === "function" &&
+      matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const opts = { block: "nearest", behavior: reduced ? "auto" : "smooth" };
     if (props.isMobile) {
-      feedbackRef.value?.scrollIntoView({ block: "nearest" });
+      (nextMobileRef.value || feedbackRef.value)?.scrollIntoView?.(opts);
     } else {
-      nextDesktopRef.value?.scrollIntoView({ block: "nearest" });
+      nextDesktopRef.value?.scrollIntoView?.(opts);
     }
   },
   { flush: "post" },
@@ -400,8 +406,7 @@ watch(
       </div>
 
       <button
-        v-if="!isMobile"
-        v-show="answered"
+        v-if="!isMobile && answered"
         ref="nextDesktopRef"
         type="button"
         class="btn primary"
@@ -412,8 +417,8 @@ watch(
     </div>
 
     <button
-      v-if="isMobile"
-      v-show="answered"
+      v-if="isMobile && answered"
+      ref="nextMobileRef"
       type="button"
       class="btn primary practice-actions"
       data-do="next"

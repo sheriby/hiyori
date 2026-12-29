@@ -8,22 +8,48 @@ interface TouchGesture {
   selected: Element | null;
   x: number;
   y: number;
+  axis: "x" | "y" | null;
 }
 
+const EDGE_GUARD_PX = 24;
+const BLOCKED_ANCESTORS =
+  "input,textarea,select,dialog,.glossary,.detail-pane,.loop-settings,.topic-matrix-wrap,.romaji-pad";
+
 let bound = false;
+
+function isTouchEligible(): boolean {
+  return (
+    platformAdapter.mobile ||
+    matchMedia("(pointer: coarse), (max-width: 760px)").matches
+  );
+}
+
+function canDragCard(): boolean {
+  return (
+    platformAdapter.mobile ||
+    platformAdapter.hasMobileAudio ||
+    matchMedia("(pointer: coarse)").matches
+  );
+}
+
+function insideHorizontalScroller(target: Element): boolean {
+  const scroller = target.closest<HTMLElement>(
+    ".story-tabs, .groupbar, .topic-matrix-wrap",
+  );
+  return Boolean(scroller && scroller.scrollWidth > scroller.clientWidth + 2);
+}
 
 export function initTouch(): void {
   if (bound) return;
   const main = document.querySelector("main");
   if (!main) return;
   bound = true;
-  if (!matchMedia("(pointer: coarse), (max-width: 760px)").matches) return;
 
   let gesture: TouchGesture | null = null;
   const canAnimate = matchMedia("(prefers-reduced-motion: no-preference)");
 
   function reset(): void {
-    if (gesture?.card && platformAdapter.hasMobileAudio) {
+    if (gesture?.card) {
       gesture.card.classList.remove("dragging");
       gesture.card.style.removeProperty("translate");
       gesture.card.style.removeProperty("rotate");
@@ -59,7 +85,12 @@ export function initTouch(): void {
 
   main.addEventListener("touchstart", (e: TouchEvent) => {
     reset();
-    if (e.touches.length !== 1) return;
+    if (!isTouchEligible() || e.touches.length !== 1) return;
+    const startX = e.touches[0].clientX;
+    // Leave Android/iOS system edge-back gesture zones untouched.
+    if (startX < EDGE_GUARD_PX || startX > window.innerWidth - EDGE_GUARD_PX) {
+      return;
+    }
     const target =
       e.target instanceof Element
         ? e.target
@@ -67,12 +98,9 @@ export function initTouch(): void {
           ? e.target.parentElement
           : null;
     if (!target) return;
-    if (
-      target.closest(
-        "input,textarea,select,.glossary,.detail-pane,.loop-settings",
-      )
-    )
+    if (target.closest(BLOCKED_ANCESTORS) || insideHorizontalScroller(target)) {
       return;
+    }
     const selected = swipeSelection(target);
     if (!selected && target.closest("button,a")) return;
     const card = selected
@@ -83,8 +111,9 @@ export function initTouch(): void {
       gesture = {
         card,
         selected,
-        x: e.touches[0].clientX,
+        x: startX,
         y: e.touches[0].clientY,
+        axis: null,
       };
     }
   });
@@ -97,12 +126,18 @@ export function initTouch(): void {
       if (!gesture || e.touches.length !== 1) return;
       const { card, x, y } = gesture;
       const dx = e.touches[0].clientX - x;
-      if (Math.abs(dx) < 2 * Math.abs(e.touches[0].clientY - y)) return;
+      const dy = e.touches[0].clientY - y;
+      const absX = Math.abs(dx);
+      const absY = Math.abs(dy);
+      if (!gesture.axis) {
+        if (absX < 8 && absY < 8) return;
+        gesture.axis = absX >= 2 * absY ? "x" : "y";
+      }
+      if (gesture.axis !== "x") return;
       // Claim horizontal drags before Chromium starts a fling that can
       // consume the next tap. Leave vertical scrolling and pinching alone.
-      if (Math.abs(dx) > 8 && e.cancelable) e.preventDefault();
-      if (!card || !platformAdapter.hasMobileAudio || !canAnimate.matches)
-        return;
+      if (absX > 8 && e.cancelable) e.preventDefault();
+      if (!card || !canDragCard() || !canAnimate.matches) return;
       const shift = Math.max(-70, Math.min(70, dx * 0.45));
       card.classList.add("dragging");
       card.style.translate = shift + "px";
@@ -113,8 +148,9 @@ export function initTouch(): void {
 
   main.addEventListener("touchend", (e: TouchEvent) => {
     if (!gesture) return;
-    const { card, selected, x, y } = gesture;
+    const { card, selected, x, y, axis } = gesture;
     reset();
+    if (axis === "y") return;
     const touch = e.changedTouches[0];
     const dx = touch.clientX - x;
     if (Math.abs(dx) < 65 || Math.abs(dx) < 2 * Math.abs(touch.clientY - y))
@@ -161,7 +197,22 @@ export function initTouch(): void {
     }
   }
 
+  let syncScheduled = false;
+  function scheduleSyncReader(): void {
+    if (syncScheduled) return;
+    syncScheduled = true;
+    requestAnimationFrame(() => {
+      syncScheduled = false;
+      syncReader();
+    });
+  }
+
   // Direct lesson links can render before this script loads.
   syncReader();
-  new MutationObserver(syncReader).observe(main, { childList: true });
+  new MutationObserver(scheduleSyncReader).observe(main, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["class"],
+  });
 }

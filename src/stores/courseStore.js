@@ -140,7 +140,9 @@ export function releaseLevels(current) {
 function courseTable(key, owner = key) {
   return new Proxy(tables[key], {
     get(rows, id) {
-      if (rows[id] === null) loadLevel(owners[owner][id]);
+      if (rows[id] === null && owners[owner][id] != null) {
+        loadLevel(owners[owner][id]);
+      }
       return rows[id];
     },
   });
@@ -164,17 +166,25 @@ export const extraIds = (typeof ADDITIONS !== "undefined" ? ADDITIONS : []).map(
   return id;
 });
 
+// Reserve disjoint per-stage extra word ID ranges (N4: 11000+, N3: 12000+, N2: 13000+)
+// so adding extra words to a lower stage never shifts persisted word IDs of higher stages.
+export const PACK_EXTRA_STRIDE = 1000;
+export function packExtraBase(stage) {
+  return 10000 + stage * PACK_EXTRA_STRIDE;
+}
+
 for (const s of packMounted) {
   const pack = packForStage(s);
   const off = offsets[s];
   const oldLen = levelData[s - 1].lines.length;
   const baseW = pack.baseWordCount ?? levelData[s - 1].spellings.length;
-  const packExtraIds = (pack.extraWords || []).map(({ slot, row }) => {
-    const id = WORDS.length;
-    spellings.push(row[0]);
-    WORDS.push(row);
-    owners.w.push(s);
-    extraVoices.set(id, slot);
+  const baseSlot = packExtraBase(s);
+  const packExtraIds = (pack.extraWords || []).map(({ slot, row }, idx) => {
+    const id = Number.isInteger(slot) && slot >= baseSlot ? slot : baseSlot + idx;
+    spellings[id] = row[0];
+    tables.w[id] = row;
+    owners.w[id] = s;
+    extraVoices.set(id, Number.isInteger(slot) ? slot : id);
     return id;
   });
   const toGlobalW = (w) => (w < baseW ? off.w + w : packExtraIds[w - baseW]);
@@ -233,7 +243,12 @@ export const ACTIVE_STAGES =
 export const stages =
   typeof HIYORI_META !== "undefined"
     ? HIYORI_META.stageTitles
-    : ["星川动漫社", "放学后三分钟", "校园短片", "动画工作室"];
+    : [
+        "星川图书室与喫茶店",
+        "夏日日常与星川学园祭",
+        "晚秋读书周与冬日喫茶店",
+        "春日书市与学年收官",
+      ];
 
 export function isPreviewStage(s) {
   const name = typeof s === "number" ? STAGES[s] : s;
@@ -257,28 +272,23 @@ export function packLocalLesson(i) {
 export const chapters = [
   packForStage(0)?.units || N5_UNITS,
   packForStage(1)?.units || [
-    "身边的变化",
-    "与朋友相约",
-    "日常的心意",
-    "新生活",
-    "活动与消费",
-    "听懂与表达",
+    "暑假计划与喫茶店帮忙",
+    "海风、夏日祭与午后阵雨",
+    "暑假尾声与新学期企划",
+    "秋日点心与星川学园祭",
   ],
   packForStage(2)?.units || [
-    "夏日企划",
-    "寻找镜头",
-    "拍摄现场",
-    "声音与剪辑",
-    "完成作品",
-    "放映之夜",
+    "晚秋落叶与期中冲刺",
+    "初冬企划与圣诞喫茶店",
+    "跨年祈愿与寒假见闻",
+    "二月雪夜与暖心点心",
   ],
   packForStage(3)?.units || [
-    "走进工作室",
-    "从原作到动画",
-    "制作难题",
-    "团队协作",
-    "听见观众",
-    "再出发",
+    "期末总评与图书室年报",
+    "社区合作与书香市集",
+    "星川春季专栏与观点思辨",
+    "春假海滨研学与突发应对",
+    "樱花季周年与崭新起点",
   ],
 ];
 
@@ -295,6 +305,9 @@ export const kindOf = {
   listen: "l",
   line: "l",
   focus: "l",
+  story: "l",
+  dictation: "l",
+  meaning: "l",
 };
 
 export function episodes(i) {
@@ -402,7 +415,7 @@ export function extensionFor(id, lesson) {
 
 export const vocabMap = new Map();
 spellings.forEach((word, w) => {
-  if (!vocabMap.has(word)) vocabMap.set(word, w);
+  if (word && !vocabMap.has(word)) vocabMap.set(word, w);
 });
 bindVocabLookup((text) => vocabMap.has(text));
 
