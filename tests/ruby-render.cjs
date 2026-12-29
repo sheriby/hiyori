@@ -6,7 +6,8 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 const root = path.resolve(__dirname, "..");
-const RUBY_RE = /\{[^|{}]+\|[^{}]+\}/;
+// Forbid ANY stray `{` or `}` in rendered HTML (catches both unrendered `{a|b}` and broken `{a}` without `|`).
+const RUBY_RE = /[{}]/;
 
 function loadRuntimeGlobals() {
   const files = [
@@ -247,6 +248,22 @@ function loadRuntimeGlobals() {
     topicSrc,
     /\{\{\s*opt\s*\}\}/,
     "TopicView must render quiz options via ruby(opt) instead of raw {{ opt }}",
+  );
+
+  // GrammarGuideBody wrong-answer feedback must parse ruby annotations via mixedText()/ruby() instead of raw {{ ... }}
+  const guideBodySrc = fs.readFileSync(
+    path.join(root, "src/components/study/GrammarGuideBody.vue"),
+    "utf8",
+  );
+  assert.doesNotMatch(
+    guideBodySrc,
+    /\{\{[^}]*activeCheck\.opts\[activeCheck\.ans\][^}]*\}\}/,
+    "GrammarGuideBody must not interpolate raw activeCheck.opts[activeCheck.ans] inside {{ ... }} (leaks {漢字|かな} on 203 Check questions)",
+  );
+  assert.match(
+    guideBodySrc,
+    /v-html="[^"]*(?:mixedText|ruby|passageText)\([^"]*activeCheck\.opts\[activeCheck\.ans\]/,
+    "GrammarGuideBody wrong-answer feedback must render activeCheck.opts[activeCheck.ans] via v-html=mixedText/ruby/passageText(...)",
   );
 
   console.log(

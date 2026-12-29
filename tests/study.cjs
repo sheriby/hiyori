@@ -387,4 +387,78 @@ for (let s = 0; s < 24 * 6; s++) {
   n5DialogueCount++;
 }
 assert.equal(n5DialogueCount, 96, "Expected 96 N5 dialogue scenes with compiled chunks");
-console.log("Bunsetsu phrase chunking and authored breakdowns OK");
+
+// Full N4 (432) + N3 (432) + N2 (540) dialogue dictation slot parity gate.
+const { buildN4CoursePack } = require("../src/domain/levels/n4/pack.ts");
+const { buildN3CoursePack } = require("../src/domain/levels/n3/pack.ts");
+const { buildN2CoursePack } = require("../src/domain/levels/n2/pack.ts");
+let tryDictationLines = 0;
+for (const [lvl, pack] of [
+  ["N4", buildN4CoursePack()],
+  ["N3", buildN3CoursePack()],
+  ["N2", buildN2CoursePack()],
+]) {
+  for (const [si, st] of pack.stories.entries()) {
+    if (!st || st.reading || st.speaking) continue;
+    for (const [j, [jp]] of (st.lines || []).entries()) {
+      tryDictationLines++;
+      const chunkTexts = Array.isArray(st.chunks?.[j]) && st.chunks[j].length
+        ? st.chunks[j].map((c) => c[0])
+        : undefined;
+      const slots = Drills.dictationWordSlots(jp, chunkTexts);
+      assert.ok(
+        slots.every((sl) => sl.kanaLen > 0),
+        `Empty dictation slot in ${lvl} story ${si} line ${j}: ${jp}`,
+      );
+      assert.equal(
+        slots.map((sl) => sl.kana).join(""),
+        Hiyori.clean(Drills.reading(jp)),
+        `Dictation reading mismatch in ${lvl} story ${si} line ${j}: ${jp}`,
+      );
+    }
+  }
+}
+assert.equal(tryDictationLines, 1404, `Expected 1404 N4-N2 dialogue lines checked, got ${tryDictationLines}`);
+
+// N2 Latin/alphanumeric & special punctuation dictation regressions (M-P0-47).
+assert.ok(Drills.matchDictation("ATMで{下|お}ろします。", "ATMでおろします"), "Latin ATM dictation");
+assert.ok(Drills.matchDictation("{容量|ようりょう}は4MBです。", "ようりょうは4MBです"), "Digit+Latin 4MB dictation");
+assert.ok(Drills.matchDictation("LEDとB{案|あん}を{選|えら}ぶ。", "LEDとBあんをえらぶ"), "LED + B案 dictation");
+assert.ok(Drills.matchDictation("①{時間|じかん}：9:00～17:00｜A＆B", "じかん9001700AB"), "Special punctuation ignored in dictation");
+
+// Extended Romaji edge cases (n before b/p/m, katakana foreign combos, small tsu).
+for (const [roman, expected] of [
+  ["shinbun", "しんぶん"],
+  ["enpitsu", "えんぴつ"],
+  ["tsukue", "つくえ"],
+  ["chichi", "ちち"],
+  ["fuyu", "ふゆ"],
+  ["xtsu", "っ"],
+  ["ltsu", "っ"],
+]) {
+  assert.equal(Romaji.convert(roman), expected, "ext-romaji:" + roman);
+}
+assert.equal(Romaji.convert("pa-thi-", true), "パーティー");
+
+// SavedView robustness regression (M-P0-48): must null-guard table lookups so stale/OOB stars never white-screen.
+const savedViewSrc = fs.readFileSync(path.join(__dirname, "../src/views/SavedView.vue"), "utf8");
+assert.doesNotMatch(
+  savedViewSrc,
+  /PASSAGES\[i\]\[j\]|LESSONS\[i\]\[3\]\[j\]/,
+  "SavedView.vue must null-guard PASSAGES[i] and LESSONS[i] against stale/OOB bookmarks",
+);
+assert.doesNotMatch(
+  savedViewSrc,
+  /\bWORDS\[i\]\[0\]|\bLESSONS\[i\]\[0\]|\bGRAMMAR\[i\]\[0\]/,
+  "SavedView.vue must null-guard WORDS[i]/LESSONS[i]/GRAMMAR[i] against OOB indices",
+);
+
+// Legacy broadcast/anime terms must be completely purged from drills.ts & study.ts (M-P0-34).
+const LEGACY_STUDY_RE = /放送室|録音機|マイク|アニメ部|ぽてねこ|山崎|社长名|社员名/;
+for (const rel of ["src/domain/drills.ts", "src/domain/study.ts"]) {
+  const src = fs.readFileSync(path.join(__dirname, "..", rel), "utf8");
+  const hit = src.match(LEGACY_STUDY_RE);
+  assert.equal(hit, null, `${rel} must not contain legacy broadcast/anime term: ${hit?.[0]}`);
+}
+
+console.log("Bunsetsu phrase chunking, N4-N2 dictation parity, SavedView safety & clean drills OK");

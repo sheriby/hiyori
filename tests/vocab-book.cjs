@@ -35,16 +35,16 @@ const vm = require("node:vm");
   for (let i = 0; i < store.owners.w.length; i++) {
     if (store.owners.w[i] === 0) allN5Ids.push(i);
   }
-  assert.equal(allN5Ids.length, 936, `Expected 936 N5 words, got ${allN5Ids.length}`);
+  assert.equal(allN5Ids.length, 939, `Expected 939 N5 words, got ${allN5Ids.length}`);
 
   const coreIdSet = new Set(store.inStage("w", 0));
   const packs = buildVocabPacks(allN5Ids, store.WORDS, coreIdSet, 0);
 
-  // 1. Overview packs partition all 936 N5 words cleanly.
+  // 1. Overview packs partition all 939 N5 words cleanly.
   const core = packs.find((p) => p.id === "core");
   const extra = packs.find((p) => p.id === "extra");
   assert.ok(core && extra);
-  assert.equal(core.ids.length + extra.ids.length, 936);
+  assert.equal(core.ids.length + extra.ids.length, 939);
   const overlap = core.ids.filter((id) => extra.ids.includes(id));
   assert.equal(overlap.length, 0);
 

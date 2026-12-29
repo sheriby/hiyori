@@ -14,6 +14,7 @@ const { lookup } = require("../scripts/voice-data.cjs");
     page.on("pageerror", (error) => errors.push(error.message));
     page.setDefaultTimeout(5000);
     await page.goto(process.env.HIYORI_URL || "http://127.0.0.1:5299/");
+    await page.waitForFunction(() => typeof window.offlineLookup === "function");
     await page.route("**/*", (route) => {
       const url = new URL(route.request().url());
       if (
@@ -284,8 +285,17 @@ const { lookup } = require("../scripts/voice-data.cjs");
         for (const [index, avatar] of [rin, mio].entries()) {
           await avatar.tap();
           await page.locator(`.turn-${index === 0 ? 1 : 0}.current .chat-avatar.playing`).first().waitFor();
-          const highlighted = await bubbles.evaluateAll((list) =>
-            list.map((el) => getComputedStyle(el).boxShadow.includes("rgb(0, 122, 255)")),
+          const accentRgb = await page.evaluate(() => {
+            const probe = document.createElement("span");
+            probe.style.color = "var(--accent)";
+            document.body.append(probe);
+            const c = getComputedStyle(probe).color;
+            probe.remove();
+            return c;
+          });
+          const highlighted = await bubbles.evaluateAll((list, color) =>
+            list.map((el) => getComputedStyle(el).boxShadow.includes(color)),
+            accentRgb,
           );
           assert.deepEqual(highlighted, highlighted.map((_, i) => i === index));
           assert.deepEqual(await bounds(), before);
@@ -324,7 +334,7 @@ const { lookup } = require("../scripts/voice-data.cjs");
     await page.evaluate(() => {
       db.review[0] = { due: 1 };
       db.grammarReview[0] = { due: 1 };
-      db.mistakes.test = true;
+      db.mistakes.test = { type: "word", i: 0 };
       location.hash = "practice";
     });
     await page.locator(".practice-review").waitFor();

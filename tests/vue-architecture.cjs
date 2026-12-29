@@ -541,9 +541,88 @@ assert.match(
   "ClozeSheet.vue must render cloze.author via ruby()",
 );
 
+// 11. Zero orphan test files: every top-level tests/*.cjs must be wired in package.json or explicitly classified.
+const pkgJson = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
+const allPkgScripts = Object.values(pkgJson.scripts || {}).join("\n");
+const SHARED_TEST_SUBSUITES = new Set(["section-flow.cjs"]);
+const MANUAL_DEVICE_TESTS = new Set(["soak.cjs", "android-lookup.cjs", "android-soak.cjs"]);
+const topLevelTests = fs
+  .readdirSync(path.join(root, "tests"))
+  .filter((name) => name.endsWith(".cjs"))
+  .sort();
+const orphanTests = topLevelTests.filter(
+  (name) =>
+    !allPkgScripts.includes("tests/" + name) &&
+    !SHARED_TEST_SUBSUITES.has(name) &&
+    !MANUAL_DEVICE_TESTS.has(name),
+);
+assert.deepEqual(
+  orphanTests,
+  [],
+  `Orphan test files not wired into package.json scripts: ${orphanTests.join(", ")}`,
+);
+
+// 12. Zero undefined CSS custom properties (every var(--token) without fallback in src/ must resolve to a defined token).
+const allStyleAndCodeFiles = collectFiles(
+  path.join(root, "src"),
+  (name) => /\.(?:scss|css|vue|ts|js)$/.test(name),
+);
+const definedCssVars = new Set();
+const undefinedCssRefs = [];
+for (const full of allStyleAndCodeFiles) {
+  const src = fs.readFileSync(full, "utf8");
+  for (const m of src.matchAll(/(--[a-zA-Z0-9_-]+)\s*:/g)) definedCssVars.add(m[1]);
+  for (const m of src.matchAll(/setProperty\(\s*["'](--[a-zA-Z0-9_-]+)["']/g)) definedCssVars.add(m[1]);
+  for (const m of src.matchAll(/["'](--[a-zA-Z0-9_-]+)["']\s*:/g)) definedCssVars.add(m[1]);
+}
+for (const full of allStyleAndCodeFiles) {
+  if (!/\.(?:scss|css|vue)$/.test(full)) continue;
+  const rel = path.relative(root, full).replace(/\\/g, "/");
+  const clean = stripComments(fs.readFileSync(full, "utf8"));
+  for (const m of clean.matchAll(/var\(\s*(--[a-zA-Z0-9_-]+)\s*\)/g)) {
+    if (!definedCssVars.has(m[1])) {
+      undefinedCssRefs.push(`${rel}: var(${m[1]})`);
+    }
+  }
+}
+assert.deepEqual(
+  [...new Set(undefinedCssRefs)],
+  [],
+  `Undefined CSS custom properties without fallback: ${[...new Set(undefinedCssRefs)].join(", ")}`,
+);
+
+// 13. Zero legacy worldview / VOICEVOX user-facing copy in UI, services, stores, index.html & NOTICE.md.
+const LEGACY_UI_RE =
+  /动漫社|アニメ部|漫画专门店|广播部|放送部|放送室|高木先生|高木老师|三分钟动画|VOICEVOX|ぽてねこ/;
+const uiCopyTargets = [
+  path.join(root, "index.html"),
+  path.join(root, "data/NOTICE.md"),
+  path.join(root, "src/App.vue"),
+  ...collectFiles(path.join(root, "src/views"), (n) => /\.(?:vue|ts|js)$/.test(n)),
+  ...collectFiles(path.join(root, "src/components"), (n) => /\.(?:vue|ts|js)$/.test(n)),
+  ...collectFiles(path.join(root, "src/services"), (n) => /\.(?:vue|ts|js)$/.test(n)),
+  ...collectFiles(path.join(root, "src/features"), (n) => /\.(?:vue|ts|js)$/.test(n)),
+  ...collectFiles(path.join(root, "src/stores"), (n) => /\.(?:vue|ts|js)$/.test(n)),
+];
+const legacyHits = [];
+for (const full of uiCopyTargets) {
+  if (!fs.existsSync(full)) continue;
+  const rel = path.relative(root, full).replace(/\\/g, "/");
+  const body = rel.endsWith(".md") || rel.endsWith(".html")
+    ? fs.readFileSync(full, "utf8")
+    : stripComments(fs.readFileSync(full, "utf8"));
+  const m = body.match(LEGACY_UI_RE);
+  if (m) legacyHits.push(`${rel}: "${m[0]}"`);
+}
+assert.deepEqual(
+  legacyHits,
+  [],
+  `Legacy worldview or VOICEVOX copy leaked in UI/services/stores: ${legacyHits.join(", ")}`,
+);
+
 console.log(
   `Vue 3 + Vite + SCSS architecture, UI Token Unity & Data/Domain/Platform/View separation OK: ` +
     `${requiredFiles.length} core modules, ${staticDataFiles.length} pure data files, ` +
     `${domainFiles.length} pure domain modules, ${allVueFiles.length} Vue SFCs, ` +
-    `bridge ${bridgeLines} lines (<= 160), ${allScss.length} modular SCSS files (0 raw colors outside theme/)`,
+    `bridge ${bridgeLines} lines (<= 160), ${allScss.length} modular SCSS files (0 raw colors outside theme/, 0 undefined CSS vars, 0 orphan tests)`,
 );

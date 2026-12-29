@@ -68,10 +68,13 @@ async function checkPlan() {
       open().prepare(statements[key]).all(...args.map(String)),
     ));
   for (const params of [
-    "q=看", "q=勉強しました", "q=は", "q=tenki", "id=1358280", "q=放送部", "id=9000021", "id=0", "q=",
+    "q=看", "q=勉強しました", "q=は", "q=tenki", "id=1358280", "q=貸出カード", "id=9000064", "id=0", "q=",
   ]) {
     const url = new URL("https://localhost/?" + params);
     assert.deepEqual(json(await runAsync(plan(url), read)), json(query(url)));
   }
+  // Legacy broadcast-club / anime-club synthetic course entries must be removed.
+  assert.equal(detail(9000021), null, "Deprecated 放送部 (9000021) course entry must be removed");
+  assert.equal(detail(9000146), null, "Deprecated アニメ部 (9000146) course entry must be removed");
 }
 checkPlan();

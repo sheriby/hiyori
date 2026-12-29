@@ -6,6 +6,7 @@ const { buildN3CoursePack } = require("../src/domain/levels/n3/pack.ts");
 const { N3_LEVEL_GUIDE } = require("../src/domain/levels/n3/grammar/index.ts");
 const { getGrammarEntry, hasGrammarGuide } = require("../src/domain/grammarGuide/index.ts");
 const { extractGrammarHighlights } = require("../src/domain/grammarHighlight.ts");
+const { validateTryPack } = require("./helpers/try-pack-validator.cjs");
 const { N3_U01 } = require("../src/domain/levels/n3/units/u01.ts");
 const { N3_U02 } = require("../src/domain/levels/n3/units/u02.ts");
 const { N3_U03 } = require("../src/domain/levels/n3/units/u03.ts");
@@ -318,6 +319,16 @@ for (const [gId, sent] of NEG_CASES) {
   if (sp.length) negFails.push('FP G' + gId + ' on "' + sent + '" => ' + sp.map(x => sent.slice(x.at, x.at + x.len)).join(','));
 }
 
+// N3 G24 cross-comma regression (u03.ts:582): must not capture across comma (`も、見出し`)
+{
+  const g24Sent = "先輩、ありがとうございます。……心羽も、見出しの字もきれいなら、並べ方もすごく見やすいよ。";
+  const g24Texts = extractGrammarHighlights(24, g24Sent, 2).map((x) => g24Sent.slice(x.at, x.at + x.len));
+  assert.ok(
+    g24Texts.length > 0 && g24Texts.every((t) => !t.includes("も、見出し")),
+    "G24 cross-comma regression: must not capture `も、見出し`, got " + JSON.stringify(g24Texts),
+  );
+}
+
 // 6. Full Ruby scan for pack story titles & meta
 for (const st of pack.stories) {
   if (st && st.title) checkRuby('storyTitle', st.title);
@@ -332,7 +343,7 @@ assert.equal(overlaps.length, 0, 'overlaps');
 assert.equal(negFails.length, 0, 'negFails');
 assert.equal(issues.length, 0, 'post-title issues');
 
-// 7. Every dialogue/listening/review speaker must resolve to a non-null avatar in HIYORI_META.
+// 7. Every dialogue/listening/speaking/review speaker must resolve to a non-null avatar in HIYORI_META.
 const metaCtx = {};
 vm.runInNewContext(fs.readFileSync("data/course-meta.js", "utf8") + "\nthis.M = HIYORI_META;", metaCtx);
 const missingAvatars = new Set();
@@ -350,15 +361,31 @@ for (const unit of LESSONS) {
       if (sp && !metaCtx.M.avatarFor(sp)) missingAvatars.add(t.speaker);
     }
   }
+  for (const q of unit.summaryQuiz.speak) {
+    for (const raw of [q.partner, q.responder]) {
+      const sp = ALIAS[raw] || raw;
+      if (sp && !metaCtx.M.avatarFor(sp)) missingAvatars.add(raw);
+    }
+  }
 }
 for (const rv of pack.reviews) {
   for (const q of rv.questions) {
     for (const t of q.turns || []) {
-      const sp = ALIAS[t.role] || t.role;
-      if (sp && !metaCtx.M.avatarFor(sp)) missingAvatars.add(t.role);
+      const raw = t.speaker || t.role;
+      const sp = ALIAS[raw] || raw;
+      if (sp && !metaCtx.M.avatarFor(sp)) missingAvatars.add(raw);
     }
   }
 }
 assert.equal(missingAvatars.size, 0, "N3 missing avatars: " + [...missingAvatars].join(", "));
+
+// 8. Unified 9-gate zero-defect validator
+validateTryPack({
+  level: "N3",
+  lessons: LESSONS,
+  pack,
+  levelGuide: N3_LEVEL_GUIDE,
+  storyDocRel: "docs/n3/story.md",
+});
 
 console.log("N3 COURSE_PACKS[2] OK!");

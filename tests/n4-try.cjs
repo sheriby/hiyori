@@ -18,6 +18,7 @@ const { N4_U12 } = require("../src/domain/levels/n4/units/u12.ts");
 const { N4_LEVEL_GUIDE } = require("../src/domain/levels/n4/grammar/index.ts");
 const { getGrammarEntry, hasGrammarGuide } = require("../src/domain/grammarGuide/index.ts");
 const { extractGrammarHighlights } = require("../src/domain/grammarHighlight.ts");
+const { validateTryPack } = require("./helpers/try-pack-validator.cjs");
 
 const LESSONS = [N4_U01, N4_U02, N4_U03, N4_U04, N4_U05, N4_U06, N4_U07, N4_U08, N4_U09, N4_U10, N4_U11, N4_U12];
 const stripRuby = (s) => String(s || "").replace(/\{([^|{}]+)\|([^{}]+)\}/g, "$1");
@@ -305,7 +306,8 @@ assert.deepEqual(gTexts(59, "行くかどうか教えてください。"), []);
 assert.deepEqual(gTexts(52, "坂を上がった。"), []);
 assert.deepEqual(gTexts(52, "角を曲がる。"), []);
 assert.deepEqual(gTexts(79, "こちらをご覧になりますか。"), []);
-assert.deepEqual(gTexts(79, "お忙しい中、おいでになりました。"), ["おいでになりました"]);
+assert.deepEqual(gTexts(77, "お忙しい中、おいでになりました。"), ["おいでになりました"]);
+assert.deepEqual(gTexts(79, "お忙しい中、おいでになりました。"), []);
 assert.deepEqual(gTexts(4, "出席してくださって嬉しいです。"), ["てくださって"]);
 assert.deepEqual(gTexts(4, "お忙しい中、来てくださり、ありがとうございます。"), ["てくださり"]);
 assert.deepEqual(gTexts(78, "ご案内いたします。"), []);
@@ -325,7 +327,7 @@ assert.deepEqual(gTexts(20, "学校中が笑顔のまま片付け中ですね。
 assert.deepEqual(gTexts(69, "なるほど、三十分ほどですね。"), []);
 assert.deepEqual(gTexts(87, "ちょっとかばんからテープを出しますね。"), []);
 assert.deepEqual(gTexts(42, "丁寧に育てられたものです。"), []);
-assert.deepEqual(gTexts(19, "並べ方や片付けの仕方も、教えてください。"), ["方", "方も"]);
+assert.deepEqual(gTexts(19, "並べ方や片付けの仕方も、教えてください。"), ["方", "方"]);
 assert.deepEqual(gTexts(77, "ごめんなさい、片付けなさい。"), []);
 assert.deepEqual(gTexts(4, "使ってください。"), []);
 assert.deepEqual(gTexts(97, "少ないです。"), []);
@@ -374,6 +376,15 @@ for (let li = 0; li < LESSONS.length; li++) {
 if (overlaps.length) {
   throw new Error(`Highlight overlaps (${overlaps.length}):\n${overlaps.join("\n")}`);
 }
+
+// Unified 9-gate zero-defect check (options, why, pairHighlights, ruby/polyphones, order, chunk roles, avatars, banned legacy)
+validateTryPack({
+  level: "N4",
+  lessons: LESSONS,
+  pack,
+  levelGuide: N4_LEVEL_GUIDE,
+  storyDocRel: "docs/n4/story.md",
+});
 
 console.log(
   `N4 COURSE_PACKS[1] OK: ${LESSONS.length} lessons, ${seenWords.size} words, ${totalLines} dialogue/chunks, ${totalRules} grammar rules, ${checkCount} checks, ${LESSONS.length}x12 exam + ${pack.reviews.length}x12 review items`,

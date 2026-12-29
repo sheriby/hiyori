@@ -6,6 +6,7 @@ const { buildN2CoursePack } = require("../src/domain/levels/n2/pack.ts");
 const { N2_LEVEL_GUIDE } = require("../src/domain/levels/n2/grammar/index.ts");
 const { getGrammarEntry, hasGrammarGuide } = require("../src/domain/grammarGuide/index.ts");
 const { extractGrammarHighlights } = require("../src/domain/grammarHighlight.ts");
+const { validateTryPack } = require("./helpers/try-pack-validator.cjs");
 const { N2_U01 } = require("../src/domain/levels/n2/units/u01.ts");
 const { N2_U02 } = require("../src/domain/levels/n2/units/u02.ts");
 const { N2_U03 } = require("../src/domain/levels/n2/units/u03.ts");
@@ -329,7 +330,7 @@ const g99sp = extractGrammarHighlights(99, 'かばんを置くか置かないか
 assert.equal(g99sp.length, 1);
 assert.equal('かばんを置くか置かないかのうちに電話が鳴った。'.slice(g99sp[0].at, g99sp[0].at + g99sp[0].len), 'か置かないかのうちに');
 
-// 7. Every dialogue/listening/review speaker must resolve to a non-null avatar in HIYORI_META.
+// 7. Every dialogue/listening/speaking/review speaker must resolve to a non-null avatar in HIYORI_META.
 const metaCtx = {};
 vm.runInNewContext(fs.readFileSync("data/course-meta.js", "utf8") + "\nthis.M = HIYORI_META;", metaCtx);
 const missingAvatars = new Set();
@@ -347,16 +348,32 @@ for (const unit of LESSONS) {
       if (sp && !metaCtx.M.avatarFor(sp)) missingAvatars.add(t.speaker);
     }
   }
+  for (const q of unit.summaryQuiz.speak) {
+    for (const raw of [q.partner, q.responder]) {
+      const sp = ALIAS[raw] || raw;
+      if (sp && !metaCtx.M.avatarFor(sp)) missingAvatars.add(raw);
+    }
+  }
 }
 for (const rv of pack.reviews) {
   for (const q of rv.questions) {
     for (const t of q.turns || []) {
-      const sp = ALIAS[t.role] || t.role;
-      if (sp && !metaCtx.M.avatarFor(sp)) missingAvatars.add(t.role);
+      const raw = t.speaker || t.role;
+      const sp = ALIAS[raw] || raw;
+      if (sp && !metaCtx.M.avatarFor(sp)) missingAvatars.add(raw);
     }
   }
 }
 assert.equal(missingAvatars.size, 0, "N2 missing avatars: " + [...missingAvatars].join(", "));
+
+// 8. Unified 9-gate zero-defect validator
+validateTryPack({
+  level: "N2",
+  lessons: LESSONS,
+  pack,
+  levelGuide: N2_LEVEL_GUIDE,
+  storyDocRel: "docs/n2/story.md",
+});
 
 console.log("N2 NEG_CASES OK:", NEG_CASES.length);
 console.log("N2 COURSE_PACKS[3] OK!");

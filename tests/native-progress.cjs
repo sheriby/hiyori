@@ -64,6 +64,39 @@ function createJavaSharedPrefsBridge(prefs, keys) {
   await assert.rejects(failed.flush(), /disk full/);
   assert.throws(() => failed.setItem(key, "another"), /disk full/);
 
+  // Regression: consecutive write failures on the same key must keep the latest value on recovery (never roll back to stale v1).
+  let transientFails = 2;
+  const recoveredPatches = [];
+  const flaky = await nativeProgress(
+    {
+      load: async () => ({}),
+      write: async (patch) => {
+        if (transientFails > 0) {
+          transientFails--;
+          throw Error("transient disk error");
+        }
+        recoveredPatches.push(patch);
+      },
+    },
+    legacy,
+  );
+  flaky.setItem(key, "v1");
+  await assert.rejects(flaky.flush(), /transient disk error/);
+  assert.throws(() => flaky.setItem(key, "v2"), /transient disk error/);
+  flaky.setItem(key, "v2");
+  await assert.rejects(flaky.flush(), /transient disk error/);
+  assert.throws(() => flaky.setItem(key + "-previous", "v1"), /transient disk error/);
+  flaky.setItem(key + "-previous", "v1");
+  await flaky.flush();
+  assert.equal(recoveredPatches.length, 1);
+  assert.equal(
+    recoveredPatches[0][key],
+    "v2",
+    "recovery write must flush latest value (v2), not roll back to older failed value (v1)",
+  );
+  assert.equal(recoveredPatches[0][key + "-previous"], "v1");
+  assert.equal(flaky.getItem(key), "v2");
+
   // Guard: Android StudyProgress.java must cover all 4 slots of active progressKey
   // and retain v2 keys so v0.2.0 users migrate cleanly on upgrade.
   const javaKeys = parseJavaKeys();

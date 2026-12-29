@@ -24,11 +24,14 @@ async function expand() {
 }
 
 async function main() {
+  const onlyDesktop = process.argv.includes("--desktop");
+  const onlyMobile = process.argv.includes("--mobile");
+  const modes = onlyDesktop ? [false] : onlyMobile ? [true] : [false, true];
   const browser = await chromium.launch({channel:"chrome"});
   try {
-    for (const mobile of [false, true]) {
+    for (const mobile of modes) {
       const page = await browser.newPage({viewport: mobile ? {width:390,height:844} : {width:1440,height:900}});
-      const url = (mobile ? process.env.MOBILE_URL : process.env.HIYORI_URL) || "http://127.0.0.1:" + (mobile ? 5299 : 5286) + "/";
+      const url = (mobile ? (process.env.MOBILE_URL || (onlyMobile ? process.env.HIYORI_URL : "")) : process.env.HIYORI_URL) || "http://127.0.0.1:" + (mobile ? 5299 : 5286) + "/";
       const errors = [];
       page.on("pageerror", e => errors.push(e.message));
       await page.goto(url + "#words");

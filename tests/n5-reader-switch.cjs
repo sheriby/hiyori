@@ -73,7 +73,20 @@ const assert=require("node:assert/strict");
           break;
         }
         if(width===412 && n===4) await checkLookup(".source-note [lang=ja]",true);
-        if(width===412 && n===5) await checkLookup(".turn-prompt",false);
+        if(width===412 && n===5) {
+          await checkLookup(".turn-prompt .turn-text",true);
+          const audioBtn=page.locator('.turn-prompt button[data-do^="audio:"]').first();
+          if(await audioBtn.count()){
+            await audioBtn.tap();
+            const openedByAudio=await page.evaluate(()=>{
+              const dialog=document.querySelector("#lex-dialog");
+              if(!dialog?.open) return false;
+              dialog.close();
+              return true;
+            });
+            if(openedByAudio) failures.push({width,selector:".turn-prompt button[data-do^='audio:']",opened:true});
+          }
+        }
       }
       if(width===412){
         await page.goto(base+"#point/0/0/0/0");

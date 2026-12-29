@@ -1,4 +1,6 @@
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 const {
   openProgress,
   encodeProgress,
@@ -183,7 +185,88 @@ assert.deepEqual(reloaded.state.done, [0, 1, 2]);
 assert.ok(reloaded.state.stars.includes("w1") && reloaded.state.stars.includes("w9"));
 assert.ok(reloaded.backupTime("previous") > 0);
 
-console.log("Progress bidirectional merge engine OK");
+// Regression M-P0-49: mergeLexicon must merge object-array history ({id, word, kana, count}) AND preserve lexicon.cards.
+const lexPc = decodeProgress(
+  JSON.stringify({
+    version: 1,
+    lexicon: {
+      history: [
+        { id: 1358280, word: "食べる", kana: "たべる", count: 3 },
+        { id: 1441230, word: "天気", kana: "てんき", count: 1 },
+      ],
+      cards: {
+        1358280: ["食べる", "たべる", "吃"],
+      },
+      review: { 1358280: cardOld },
+    },
+    weak: {
+      g1: { misses: 1, correct: 0 },
+    },
+  }),
+);
+const lexPhone = decodeProgress(
+  JSON.stringify({
+    version: 1,
+    lexicon: {
+      history: [
+        { id: 1358280, word: "食べる", kana: "たべる", count: 5 },
+        { id: 1207600, word: "学校", kana: "がっこう", count: 2 },
+      ],
+      cards: {
+        1207600: ["学校", "がっこう", "学校"],
+      },
+      review: { 1358280: cardNew },
+    },
+    weak: {
+      g1: { misses: 3, correct: 2 },
+    },
+  }),
+);
+assert.ok(lexPc && lexPhone);
+const lexMerged = mergeProgress(lexPc, lexPhone);
+assert.ok(Array.isArray(lexMerged.lexicon?.history), "merged lexicon.history must be an array");
+const byId = new Map(lexMerged.lexicon.history.map((h) => [h.id, h]));
+assert.equal(byId.get(1358280)?.count, 5, "merged lexicon history must take max count for duplicate id");
+assert.equal(byId.get(1441230)?.word, "天気", "PC lexicon history entry must not be dropped");
+assert.equal(byId.get(1207600)?.word, "学校", "Phone lexicon history entry must not be dropped");
+assert.deepEqual(lexMerged.lexicon.cards?.["1358280"], ["食べる", "たべる", "吃"], "PC lexicon.cards must survive merge");
+assert.deepEqual(lexMerged.lexicon.cards?.["1207600"], ["学校", "がっこう", "学校"], "Phone lexicon.cards must survive merge");
+assert.equal(lexMerged.weak?.g1?.misses, 3, "mergeWeak must compare misses/correct fields");
+assert.equal(lexMerged.weak?.g1?.correct, 2, "mergeWeak must preserve higher misses/correct record");
+
+// Roundtrip encode/decode preserves object lexicon.history and lexicon.cards.
+const lexRt = decodeProgress(encodeProgress(lexMerged));
+assert.ok(lexRt && lexRt.lexicon?.cards?.["1358280"] && lexRt.lexicon?.cards?.["1207600"]);
+
+// Stored-XSS guard on decodeProgress: malicious count/type in lexicon.history must be rejected or sanitized to a finite integer.
+const xssRaw = JSON.stringify({
+  version: 1,
+  lexicon: {
+    history: [
+      { id: 1358280, word: "食べる", kana: "たべる", count: "<img src=x onerror=alert(1)>" },
+    ],
+  },
+});
+const xssDecoded = decodeProgress(xssRaw);
+if (xssDecoded !== null) {
+  for (const item of xssDecoded.lexicon?.history || []) {
+    assert.ok(
+      typeof item.count === "number" && Number.isFinite(item.count) && item.count >= 0,
+      `lexicon.history.count must be sanitized to finite non-negative number, got ${JSON.stringify(item.count)}`,
+    );
+  }
+}
+
+// Regression SEC-P0-03: server.cjs must guard /api/sync/lan against cross-origin CSRF / DNS rebinding.
+const serverSrc = fs.readFileSync(path.join(__dirname, "../server.cjs"), "utf8");
+const syncBlock = serverSrc.slice(serverSrc.indexOf('"/api/sync/lan"'), serverSrc.indexOf('"/api/lexicon"'));
+assert.match(
+  syncBlock,
+  /origin|host/i,
+  "server.cjs /api/sync/lan must validate Origin/Host against CSRF and DNS rebinding",
+);
+
+console.log("Progress bidirectional merge engine & lexicon/XSS guards OK");
 
 // 2. End-to-end LAN HTTP bidirectional sync (PIN protection + merge + desktop polling).
 (async () => {
@@ -249,9 +332,92 @@ console.log("Progress bidirectional merge engine OK");
 
     // Polling with latest revision omits snapshot payload.
     assert.equal(lan.status(polled.revision).snapshot, undefined);
+
+    // CORS preflight (OPTIONS -> 204) and wrong HTTP method (GET -> 405).
+    const optRes = await fetch(`http://127.0.0.1:${started.port}/${started.pin}/api/sync`, {
+      method: "OPTIONS",
+    });
+    assert.equal(optRes.status, 204);
+    const getRes = await fetch(`http://127.0.0.1:${started.port}/${started.pin}/api/sync`, {
+      method: "GET",
+    });
+    assert.equal(getRes.status, 405);
+
+    // Malformed JSON and invalid progressRaw must return 400.
+    const badJsonRes = await fetch(`http://127.0.0.1:${started.port}/${started.pin}/api/sync`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{not-json",
+    });
+    assert.equal(badJsonRes.status, 400);
+    const badProgRes = await fetch(`http://127.0.0.1:${started.port}/${started.pin}/api/sync`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ progressRaw: "{" }),
+    });
+    assert.equal(badProgRes.status, 400);
+
+    // Oversized body (> 4 MB) must be rejected with 413 (or closed connection).
+    let bigStatus = null;
+    try {
+      const bigRes = await fetch(`http://127.0.0.1:${started.port}/${started.pin}/api/sync`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ progressRaw: "x".repeat(4 * 1024 * 1024 + 4096) }),
+      });
+      bigStatus = bigRes.status;
+    } catch {
+      bigStatus = 413;
+    }
+    assert.equal(bigStatus, 413);
+
+    // Re-calling start() while active merges updated local progress and increments revision.
+    const pc2 = decodeProgress(pcRaw);
+    pc2.stars.push("w77");
+    const restarted = await lan.start({
+      progressRaw: encodeProgress(pc2),
+      studyTimes: { "2026-04-04": 90 },
+      port: 0,
+      host: "127.0.0.1",
+    });
+    assert.equal(restarted.pin, started.pin, "Active session restart keeps same PIN");
+    assert.ok(restarted.revision > polled.revision, "Active session restart with new progress must increment revision");
+
     console.log("LAN bidirectional HTTP sync OK");
   } finally {
     await lan.stop();
+  }
+
+  // 3. LAN PIN brute-force rate limit / lockout test in an isolated session.
+  const lanLock = createLanSync();
+  try {
+    const started = await lanLock.start({
+      progressRaw: encodeProgress(pc),
+      studyTimes: {},
+      port: 0,
+      host: "127.0.0.1",
+    });
+    let sawThrottleOrLock = false;
+    for (let attempt = 0; attempt < 25; attempt++) {
+      const r = await fetch(`http://127.0.0.1:${started.port}/00000000/api/sync`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+      });
+      if (r.status === 429 || r.status === 403) sawThrottleOrLock = true;
+    }
+    const afterLock = await fetch(`http://127.0.0.1:${started.port}/${started.pin}/api/sync`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ progressRaw: encodeProgress(phone), studyTimes: {} }),
+    });
+    assert.ok(
+      sawThrottleOrLock || afterLock.status !== 200,
+      `Expected PIN brute-force lockout after 25 wrong attempts, got status ${afterLock.status}`,
+    );
+    console.log("LAN PIN brute-force lockout OK");
+  } finally {
+    await lanLock.stop();
   }
 })().catch((err) => {
   console.error(err);

@@ -49,17 +49,23 @@ const { chromium } = require("playwright");
     assert.equal(await scheme(), "light");
     assert.equal(await illustration(), darkArt, "Use the same artwork in both themes");
     assert.match(darkArt, /checklist\.svg/);
-    await page.evaluate(async () => {
+    await page.evaluate(async (bgImage) => {
+      const match = bgImage.match(/url\(["']?([^"')]+)["']?\)/);
+      if (!match) throw Error("Missing checklist illustration URL: " + bgImage);
       const image = new Image();
-      image.src = "assets/checklist.svg";
+      image.src = match[1];
       await image.decode();
-    });
+    }, darkArt);
     await choose("深色");
     await page.emulateMedia({ colorScheme: "light" });
     assert.equal(await scheme(), "dark");
     await choose("跟随系统");
     assert.equal(await scheme(), "light");
     const navItem = await page.locator("#nav a").first().elementHandle();
+    const expectedPrimaryBg = {
+      dark: "rgb(49, 107, 219)", // #316bdb
+      light: mobile ? "rgb(0, 102, 214)" : "rgb(37, 92, 199)", // #0066d6 (mobile HIG) / #255cc7 (desktop WCAG AA)
+    };
     for (const colorScheme of ["light", "dark"]) {
       await page.emulateMedia({ colorScheme });
       await page.waitForFunction(mode => document.documentElement.dataset.theme === mode, colorScheme);
@@ -70,13 +76,15 @@ const { chromium } = require("playwright");
         await page.evaluate(route => location.hash = route, route);
         const control = page.locator(selector).first();
         await control.waitFor();
-        const appearance = await control.evaluate(el => {
+        const appearance = await control.evaluate(async el => {
+          await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+          await Promise.allSettled(el.getAnimations().map(a => a.finished));
           const css = getComputedStyle(el);
           return [css.backgroundImage, css.boxShadow, css.backgroundColor, css.color];
         });
-        assert.deepEqual(appearance.slice(0, 2), ["none", "none"], route);
+        assert.deepEqual(appearance.slice(0, 2), ["none", "none"], `${colorScheme} ${route}`);
         if (route === "lessons") assert.equal(appearance[2], "rgba(0, 0, 0, 0)");
-        else assert.deepEqual(appearance.slice(2), ["rgb(49, 107, 219)", "rgb(255, 255, 255)"], route);
+        else assert.deepEqual(appearance.slice(2), [expectedPrimaryBg[colorScheme], "rgb(255, 255, 255)"], `${colorScheme} ${route}`);
       }
     }
     await page.evaluate(() => location.hash = "saved");

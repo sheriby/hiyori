@@ -340,16 +340,18 @@ function main() {
     const wordsMd = fs.readFileSync(wordsPath, "utf8");
     const seenW = new Map();
     const seenX = new Map();
+    const contextualW = new Set();
     let checkedCards = 0;
     let reviewReuseCount = 0;
 
     for (const line of wordsMd.split("\n")) {
-      const m = /^\|\s*\*\*(\d{2})\.(\d)\*\*\s*\|\s*([^|]+)\|\s*([^|]+)\|/.exec(line);
+      const m = /^\|\s*\*\*(\d{2})\.(\d)\*\*\s*\|\s*([^|]+)\|\s*([^|]+)\|(?:\s*([^|]*)\|)?/.exec(line);
       if (!m) continue;
       const lessonNum = Number(m[1]);
       const sec = `${m[1]}.${m[2]}`;
       const cardListText = m[3];
       const idCol = m[4];
+      const ctxCol = m[5] || "";
       const localSeen = new Set();
 
       for (const id of idCol.match(/[WX]\d{3,4}/g) || []) {
@@ -365,6 +367,11 @@ function main() {
         } else {
           map.set(id, sec);
         }
+      }
+
+      // v4 words.md column 5 lists contextual/extra W IDs mapped per lesson.
+      for (const id of ctxCol.match(/W\d{3,4}/g) || []) {
+        contextualW.add(id);
       }
 
       // Verify formal words appear in the lesson file (catches B37)
@@ -388,7 +395,7 @@ function main() {
       }
     }
 
-    matrixSummary = { coreW: seenW.size, coreX: seenX.size, checkedCards, reviewReuseCount };
+    matrixSummary = { coreW: seenW.size, coreX: seenX.size, contextualW: contextualW.size, checkedCards, reviewReuseCount };
 
     // Optional raw word bank closure check
     if (args.words) {
@@ -400,8 +407,8 @@ function main() {
         varName = vmMatch ? vmMatch[1] : "N5_WORDS";
       }
       const rawWords = vm.runInNewContext(src + `; ${varName};`);
-      // Also gather theme + extension W IDs from words.md if closure section exists
-      const allMentionedW = new Set([...seenW.keys()]);
+      // Gather formal W IDs + v4 column-5 contextual W IDs + v3 closure matrix W IDs
+      const allMentionedW = new Set([...seenW.keys(), ...contextualW]);
       const closurePart = wordsMd.split("完整覆盖与去向矩阵")[1] || "";
       const cleanedClosure = closurePart.split("## 接入 App")[0].replace(/\*\([^)]*\)\*/g, "");
       for (const id of cleanedClosure.match(/W\d{3,4}/g) || []) allMentionedW.add(id);

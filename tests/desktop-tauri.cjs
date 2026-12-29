@@ -32,8 +32,11 @@ const desktopTargets = [
   "x86_64-unknown-linux-gnu",
 ];
 const ciYml = fs.readFileSync(path.join(root, ".github", "workflows", "ci.yml"), "utf8");
+assert.match(ciYml, /branches:\s*\[main,\s*dev\]/, "ci.yml must run on pushes to both main and dev");
 assert.match(ciYml, /^  desktop:/m, "ci.yml must include desktop job");
+assert.match(ciYml, /desktop-tauri\.cjs --require-bundle/, "ci.yml desktop job must verify staged desktop bundle with --require-bundle");
 assert.match(ciYml, /cargo test --lib/, "ci.yml desktop job must run Rust unit tests");
+assert.match(ciYml, /cargo clippy .*-- -D warnings/, "ci.yml desktop job must enforce clippy -D warnings");
 assert.match(ciYml, /tauri build --no-bundle/, "ci.yml desktop job must verify release compilation");
 
 const desktopAppYml = fs.readFileSync(
@@ -90,9 +93,14 @@ for (const [key, sql] of Object.entries(statements)) {
   );
 }
 
-// 3. Validate staged desktop bundle when present
+// 3. Validate staged desktop bundle (hard-fail when --require-bundle is passed in CI / release builds)
+const requireBundle = process.argv.includes("--require-bundle");
 const desktopOut = path.join(root, "dist-desktop");
 const resourcesOut = path.join(root, "src-tauri", "resources");
+if (requireBundle) {
+  assert.ok(fs.existsSync(desktopOut), "dist-desktop/ missing (--require-bundle)");
+  assert.ok(fs.existsSync(resourcesOut), "src-tauri/resources/ missing (--require-bundle)");
+}
 if (fs.existsSync(desktopOut)) {
   assert.ok(fs.existsSync(path.join(desktopOut, "index.html")), "dist-desktop/index.html missing");
   assert.ok(fs.existsSync(path.join(desktopOut, "app")), "dist-desktop/app missing");

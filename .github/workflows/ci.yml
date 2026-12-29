@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   pull_request:
   workflow_call:
 
@@ -49,7 +49,6 @@ jobs:
           done
           npm run test:desktop
           npm run test:mobile
-          node tests/catalog-ui.cjs
 
   android:
     runs-on: ubuntu-latest
@@ -96,5 +95,7 @@ jobs:
             ${{ runner.os }}-cargo-ci-
       - run: npm ci
       - run: npm run build:desktop
-      - run: cd src-tauri && cargo test --lib
+      - run: node tests/desktop-tauri.cjs --require-bundle
+      - run: cd src-tauri && cargo test --lib --locked
+      - run: cd src-tauri && cargo clippy --locked --all-targets -- -D warnings
       - run: npx tauri build --no-bundle

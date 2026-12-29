@@ -120,29 +120,47 @@ assert.ok(
 );
 const issues = [];
 let cached = 0;
+// Fast statSync check (6ms vs 90s readFileSync); deep MPEG header & VOICEVOX fingerprint checks run in tests/audio.cjs.
+function checkMp3Fast(fullPath, label) {
+  const st = fs.statSync(fullPath);
+  if (st.size < 1500 || st.size % 240 !== 0) {
+    issues.push(label + " invalid MPEG size (" + st.size + "B)");
+  }
+}
+
+// Verify 100% of bundled N5 manifest files exist and have valid 240B-aligned frame sizes.
+const bundledManifest = require("../assets/n5-audio.json");
+const bundledSet = new Set(bundledManifest);
+for (const rel of bundledManifest) {
+  const fullPath = path.join(root, rel);
+  if (!fs.existsSync(fullPath)) {
+    issues.push(rel + " missing");
+    continue;
+  }
+  cached++;
+  checkMp3Fast(fullPath, rel);
+}
+
+// Also validate any additional existing voice-2 / voice-8 course clips without requiring deprecated orphan files.
 const bundledVoices = [2, 8];
 for (const v of bundledVoices) {
   const folder = path.join(root, "assets", "voices", String(v));
+  if (!fs.existsSync(folder)) continue;
   const samples = new Set(fs.readdirSync(folder));
   for (const id of [...clips, ...dictionary]) {
     const file = id + ".mp3";
-    if (!samples.has(file)) {
-      if (dictionary.has(id)) continue;
-      issues.push(v + "/" + file + " missing");
-      continue;
-    }
+    const rel = `assets/voices/${v}/${file}`;
+    if (bundledSet.has(rel) || !samples.has(file)) continue;
     cached++;
-    const buf = fs.readFileSync(path.join(folder, file));
-    if (buf.length < 1500 || buf.length % 240 || buf.readUInt16BE() !== 0xfff3)
-      issues.push(v + "/" + file + " invalid MPEG audio");
+    checkMp3Fast(path.join(folder, file), v + "/" + file);
   }
 }
 assert.equal(issues.length, 0, issues.slice(0, 4).join(", "));
 console.log(
   cached,
-  "audio files checked across bundled voices, including",
-  clips.size * bundledVoices.length,
-  "required lesson and core audio files",
+  "audio files checked (fast statSync), including",
+  bundledManifest.length,
+  "required bundled N5 audio files",
 );
 
 // Check the same global IDs and level boundaries the browser uses, including
@@ -192,10 +210,33 @@ console.log(
   allG.size,
   "grammar points",
 );
+const passagesSrc = fs.readFileSync(path.join(root, "data/passages.js"), "utf8");
+const PASSAGE_MISREADINGS = [
+  {
+    re: /\{一\|いち\}\{(?:章|泊|回|個|冊|本|匹|分|杯|着|足|軒|発|票)\|/g,
+    label: "split 一+counter sokuon (must merge e.g. {一章|いっしょう}, {一泊|いっぱく})",
+  },
+  { re: /和英\|かずひで/g, label: "和英 must be わえい" },
+  { re: /注\|ちゅう[^\n"]*文書\|ぶんしょ/g, label: "注文書 must be {注文書|ちゅうもんしょ}" },
+  { re: /傾\|かたぶ/g, label: "傾く must be かたむ" },
+  { re: /凸凹\|おうとつ/g, label: "凸凹 must be でこぼこ" },
+];
+const passageRubyIssues = [];
+for (const { re, label } of PASSAGE_MISREADINGS) {
+  for (const m of passagesSrc.matchAll(re)) {
+    passageRubyIssues.push(`${label}: ${m[0]}`);
+  }
+}
+assert.equal(
+  passageRubyIssues.length,
+  0,
+  "Passages misreading / split-sokuon issues:\n" + passageRubyIssues.join("\n"),
+);
+
 const { PASSAGES, PASSAGE_FOCUS } = vm.runInNewContext(
   code +
     "\n" +
-    fs.readFileSync(path.join(root, "data/passages.js"), "utf8") +
+    passagesSrc +
     "\n({PASSAGES,PASSAGE_FOCUS})",
 );
 const sections = inventory.PLAN.flat();

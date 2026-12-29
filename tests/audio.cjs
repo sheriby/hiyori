@@ -36,12 +36,86 @@ assert.ok(naniPair && naniPair[0].includes("なんですか？"), `Expected な�
 assert.ok(!/[一-龯々]/.test(naniPair[1]), `Expected pure-kana verification reading, got: ${naniPair?.[1]}`);
 
 const { speechBytes } = require("../scripts/audio-bytes.cjs");
-for (const file of clips) {
-  const match = /^assets\/voices\/(\d+)\/(demo|[wdg]\d+|[lkpsg]\d+-\d+)\.mp3$/.exec(file);
-  assert.ok(match && styles.has(match[1]) && lookup(match[2]), file);
-  assert.ok(fs.existsSync(file), "Missing " + file);
-  const audio = speechBytes(fs.readFileSync(file));
-  assert.ok(audio.length > 1500 && audio.length % 240 === 0, file);
-  assert.equal(speechBytes(audio), audio, file);
+const clipSet = new Set(clips);
+
+// Verify Android CourseAudio.java regex matches 100% of bundled N5 clips (including g<id>-<j> grammar audio).
+const courseAudioJava = fs.readFileSync(
+  path.join(__dirname, "../android/app/src/main/java/app/hiyori/study/CourseAudio.java"),
+  "utf8",
+);
+const javaReMatch = courseAudioJava.match(/path\.matches\(\s*"([^"]+)"\s*\)/);
+assert.ok(javaReMatch, "CourseAudio.java must define path.matches(...) allowlist");
+const javaAllowRe = new RegExp("^" + javaReMatch[1].replaceAll("\\\\", "\\") + "$");
+assert.ok(
+  javaAllowRe.test("assets/voices/2/g0-0.mp3"),
+  `CourseAudio.java regex must allow grammar audio g<id>-<j>.mp3 (got: ${javaReMatch[1]})`,
+);
+
+// Verify VoiceDialog castSamples avatars and audition clips all resolve to existing bundled MP3s.
+const voiceDialogSrc = fs.readFileSync(
+  path.join(__dirname, "../src/components/VoiceDialog.vue"),
+  "utf8",
+);
+const castBlock = voiceDialogSrc.match(/const castSamples\s*=\s*\[([\s\S]*?)\];/);
+assert.ok(castBlock, "VoiceDialog.vue must define castSamples");
+const castEntries = [...castBlock[1].matchAll(/\{\s*[\s\S]*?key:\s*"([^"]+)"[\s\S]*?avatar:\s*"([^"]+)"[\s\S]*?clip:\s*"([^"]+)"[\s\S]*?\}/g)];
+assert.ok(castEntries.length >= 4, `Expected >=4 castSamples in VoiceDialog.vue, got ${castEntries.length}`);
+const meta = require("../data/course-meta.js");
+const n5AudioCtx = {};
+vm.runInNewContext(
+  ["words", "grammar", "plan", "context", "n5"]
+    .map((f) => fs.readFileSync(path.join(__dirname, "../data", f + ".js"), "utf8"))
+    .join("\n") + "\nthis.N5_AUDIO = N5_AUDIO;",
+  n5AudioCtx,
+);
+for (const [, key, avatar, clipId] of castEntries) {
+  assert.ok(
+    fs.existsSync(path.join(__dirname, "..", avatar)),
+    `VoiceDialog castSample "${key}" missing avatar file: ${avatar}`,
+  );
+  const rec = n5AudioCtx.N5_AUDIO[clipId];
+  assert.ok(rec, `VoiceDialog castSample "${key}" clip "${clipId}" missing from N5_AUDIO`);
+  const [fileId, roleOrVoice] = rec;
+  const actor =
+    roleOrVoice === "a" || roleOrVoice === "b" || roleOrVoice === "reader"
+      ? meta.voiceDefaults[roleOrVoice]
+      : Number(roleOrVoice);
+  const rel = `assets/voices/${actor}/${fileId}.mp3`;
+  assert.ok(
+    clipSet.has(rel) && fs.existsSync(path.join(__dirname, "..", rel)),
+    `VoiceDialog castSample "${key}" clip "${clipId}" resolved to missing bundled file: ${rel}`,
+  );
 }
-console.log(clips.length, "bundled N5 clips checked");
+
+// Bounded-concurrency 240B alignment + MPEG sync + VOICEVOX 44-frame silent padding fingerprint check.
+const SILENT_PADDING = 44 * 240;
+(async () => {
+  const queue = clips.slice();
+  async function worker() {
+    const headBuf = Buffer.allocUnsafe(SILENT_PADDING + 240);
+    while (queue.length) {
+      const file = queue.pop();
+      const match = /^assets\/voices\/(\d+)\/(demo|sample|[wdg]\d+|[lkpsg]\d+-\d+)\.mp3$/.exec(file);
+      assert.ok(match && styles.has(match[1]) && lookup(match[2]), file);
+      assert.ok(javaAllowRe.test(file), `CourseAudio.java allowlist rejected bundled clip: ${file}`);
+      assert.ok(fs.existsSync(file), "Missing " + file);
+      const fh = await fs.promises.open(file, "r");
+      let size, bytesRead;
+      try {
+        size = (await fh.stat()).size;
+        ({ bytesRead } = await fh.read(headBuf, 0, Math.min(size, headBuf.length), 0));
+      } finally {
+        await fh.close();
+      }
+      assert.ok(size > 1500 && size % 240 === 0, `${file} bad size (${size}B)`);
+      assert.equal(headBuf.readUInt16BE(0), 0xfff3, `${file} invalid MPEG header`);
+      const sampleSlice = headBuf.subarray(0, bytesRead);
+      assert.equal(speechBytes(sampleSlice), sampleSlice, `${file} contains legacy VOICEVOX silent padding`);
+    }
+  }
+  await Promise.all(Array.from({ length: 24 }, worker));
+  console.log(clips.length, "bundled N5 clips, CourseAudio.java allowlist & VoiceDialog castSamples checked");
+})().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

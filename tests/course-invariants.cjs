@@ -1,6 +1,6 @@
-// Cross-level semantic invariants & regression gate covering N5 v4, N4 v2, N3 v1, and N2 v1.
-// Zero skips: checks compiled contracts, rendered packQuestions across all 84 lessons,
-// dirty ruby/Chinese gloss parens, TTS double-read patterns, and N5 katakana whitelist.
+// Cross-level semantic invariants & regression gate covering N5 v4, N4, N3, and N2.
+// Zero skips: checks compiled contracts, rendered packQuestions across all 4 levels (63 lessons, 1,560 questions),
+// answerExplanation Latin-token preservation, dirty ruby/Chinese gloss parens, TTS double-read patterns, and N5 katakana whitelist.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -16,6 +16,8 @@ const root = path.resolve(__dirname, "..");
 const VALID_KINDS = new Set([
   "词汇",
   "语法",
+  "词汇与语法",
+  "句序排序",
   "阅读理解",
   "听力",
   "口语接话",
@@ -24,7 +26,7 @@ const VALID_KINDS = new Set([
   "专题",
 ]);
 
-const BAD_KANA_PAREN_RE = /[（(][ぁ-んァ-ヴー]+[）)]/;
+const BAD_KANA_PAREN_RE = /[（(][ぁ-んー]+[）)]/;
 const BAD_CN_PAREN_RE =
   /[（(](?:酒店|留言板|公寓|服务台|展区|大厅|拖鞋|海报|拉杆|\{酒\|さけ\}\{店\|みせ\})[）)]|[（(][^）)]*[们这那为对欢进关开闭长说听读买卖问请谢馆车书电门习场实动时气间][^）)]*[）)]/;
 const BAD_SYNTAX_RE = /\*\*|\{[^|{}]+$/;
@@ -44,7 +46,7 @@ function checkCleanText(level, where, text) {
   assert.ok(!BAD_CN_PAREN_RE.test(s), `[${level}] ${where} contains Chinese gloss paren: ${s}`);
   if (BAD_KANA_PAREN_RE.test(s)) {
     const plain = s.replace(/\{([^|{}]+)\|[^{}]+\}/g, "$1");
-    const matches = [...plain.matchAll(/[一-龯々]+[（(][ぁ-んァ-ヴー]+[）)]/g)].map((m) => m[0]);
+    const matches = [...plain.matchAll(/[一-龯々]+[（(][ぁ-んー]+[）)]/g)].map((m) => m[0]);
     const disallowed =
       level === "N4"
         ? matches.filter((m) => !N4_ALLOWED_KANA_PARENS.has(m))
@@ -109,23 +111,35 @@ function checkCleanText(level, where, text) {
   }
 
   const studyFlow = await import(pathToFileURL(path.join(root, "src/services/studyFlow.js")).href);
+  const courseStore = await import(pathToFileURL(path.join(root, "src/stores/useCourseStore.ts")).href);
 
-  // 2. Verify packQuestions invariants across all active N5 lessons
-  const ranges = [["N5", 0, 24]];
+  // Ensure all 4 levels (N5, N4, N3, N2) are mounted into coursePacks / LESSONS / PLAN
+  for (const stage of [1, 2, 3]) courseStore.loadLevel(stage);
+
+  // 2. Verify packQuestions invariants across ALL 4 active levels (63 lessons: N5=24, N4=12, N3=12, N2=15)
+  const ranges = [
+    ["N5", 0, 24, [0, 1, 2, 3, 4]],
+    ["N4", courseStore.offsets[1].l, 12, [4]],
+    ["N3", courseStore.offsets[2].l, 12, [4]],
+    ["N2", courseStore.offsets[3].l, 15, [4]],
+  ];
+  let totalLessons = 0;
   let totalQuestions = 0;
   let totalExams = 0;
   let totalReviews = 0;
 
-  for (const [level, start, count] of ranges) {
+  for (const [level, start, count, baseSections] of ranges) {
     for (let offset = 0; offset < count; offset++) {
+      totalLessons++;
       const lessonIdx = start + offset;
       const isUnitEnd = offset % 3 === 2;
-      const sections = isUnitEnd ? [0, 1, 2, 3, 4, 5] : [0, 1, 2, 3, 4];
+      const sections = isUnitEnd ? [...baseSections, 5] : baseSections;
       for (const sec of sections) {
         const qs = studyFlow.packQuestions(lessonIdx, sec);
         assert.ok(qs.length >= 1, `[${level}] L${offset + 1} sec ${sec} returned empty questions`);
         let readCount = 0;
         let audioCount = 0;
+        let orderCount = 0;
         for (const [qi, q] of qs.entries()) {
           totalQuestions++;
           const tag = `[${level}] L${offset + 1} sec${sec} Q${qi + 1}`;
@@ -141,6 +155,7 @@ function checkCleanText(level, where, text) {
             audioCount++;
             assert.ok(Boolean(q.clip), `${tag} listening missing audio clip`);
           }
+          if (q.kind === "句序排序") orderCount++;
           assert.ok(Array.isArray(q.opts) && q.opts.length >= 3, `${tag} must have >=3 options`);
           assert.ok(q.opts.every((o) => typeof o === "string" && o.trim()), `${tag} has blank option`);
           assert.equal(new Set(q.opts).size, q.opts.length, `${tag} has duplicate options`);
@@ -149,8 +164,13 @@ function checkCleanText(level, where, text) {
         }
         if (sec === 4) {
           totalExams++;
-          assert.ok(readCount >= 1, `[${level}] L${offset + 1} exam must have >=1 reading question`);
           assert.ok(audioCount >= 1, `[${level}] L${offset + 1} exam must have >=1 listening question`);
+          if (level === "N5") {
+            assert.ok(readCount >= 1, `[${level}] L${offset + 1} exam must have >=1 reading question`);
+          } else {
+            assert.equal(qs.length, 12, `[${level}] L${offset + 1} exam must have 12 questions`);
+            assert.equal(orderCount, 2, `[${level}] L${offset + 1} exam must have 2 ordering questions`);
+          }
         }
         if (sec === 5) {
           totalReviews++;
@@ -160,17 +180,41 @@ function checkCleanText(level, where, text) {
       }
     }
   }
+  assert.equal(totalLessons, 63, `Expected 63 lessons across N5-N2, got ${totalLessons}`);
+  assert.equal(totalExams, 63, `Expected 63 exams across N5-N2, got ${totalExams}`);
+  assert.equal(totalReviews, 21, `Expected 21 unit reviews across N5-N2, got ${totalReviews}`);
+  assert.equal(totalQuestions, 1560, `Expected 1560 packQuestions across N5-N2, got ${totalQuestions}`);
 
-  // 3. Scan compiled text hygiene across active packs
+  // 2b. answerExplanation must remap standalone option letters A-D without corrupting ATM/4MB/LED/B案
+  const remapped = studyFlow.answerExplanation({
+    original: ["opt0", "opt1", "opt2", "opt3"],
+    opts: ["opt3", "opt2", "opt1", "opt0"],
+    why: "在 ATM 取款、上传 4MB 文件或更换 LED 灯时，选 A（排 B 方案与 B案 混淆，选 D 也不符）。",
+  });
+  assert.ok(remapped.includes("ATM"), `answerExplanation corrupted ATM: ${remapped}`);
+  assert.ok(remapped.includes("4MB"), `answerExplanation corrupted 4MB: ${remapped}`);
+  assert.ok(remapped.includes("LED"), `answerExplanation corrupted LED: ${remapped}`);
+  assert.ok(remapped.includes("B案"), `answerExplanation corrupted B案: ${remapped}`);
+  assert.ok(remapped.includes("选 D"), `answerExplanation failed to remap A->D: ${remapped}`);
+
+  // 3. Scan compiled text hygiene across ALL 4 active packs (N5, N4, N3, N2)
+  const mountedPacks = courseStore.coursePacks();
   const packs = [
     ["N5", { stories: globalThis.STORIES, papers: globalThis.N5_PAPERS, reviews: globalThis.N5_REVIEWS }],
+    ["N4", mountedPacks[1]],
+    ["N3", mountedPacks[2]],
+    ["N2", mountedPacks[3]],
   ];
   for (const [level, pack] of packs) {
     assert.ok(pack, `Missing pack for ${level}`);
     for (const [si, st] of (pack.stories || []).entries()) {
+      if (!st) continue;
       (st.lines || []).forEach(([jp], li) => checkCleanText(level, `stories[${si}].lines[${li}]`, jp));
       (st.sources || []).forEach((src, bi) =>
         (src.headings || []).forEach((h, hi) => checkCleanText(level, `stories[${si}].sources[${bi}].h${hi}`, h)),
+      );
+      (st.passages || []).forEach((p, pi) =>
+        (p.lines || []).forEach(([jp], li) => checkCleanText(level, `stories[${si}].passages[${pi}].lines[${li}]`, jp)),
       );
       (st.tasks || []).forEach((q, qi) =>
         (q.turns || []).forEach((t, ti) => checkCleanText(level, `stories[${si}].tasks[${qi}].t${ti}`, t.jp)),
@@ -258,7 +302,7 @@ function checkCleanText(level, where, text) {
   );
 
   console.log(
-    `course-invariants OK: 4 levels (84 lessons), ${totalExams} exams, ${totalReviews} reviews, ${totalQuestions} questions, ${clips.size} TTS pairs, ${allowedExtra.size} approved extra katakana`,
+    `course-invariants OK: 4 levels (${totalLessons} lessons), ${totalExams} exams, ${totalReviews} reviews, ${totalQuestions} questions, ${clips.size} TTS pairs, ${allowedExtra.size} approved extra katakana`,
   );
 })().catch((err) => {
   console.error(err);

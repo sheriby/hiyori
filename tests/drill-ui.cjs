@@ -44,7 +44,14 @@ const assert = require("node:assert/strict");
     assert.equal(await page.evaluate(()=>drill.qs.at(-1).i),23);
     await page.goto(url+"#train/verb");
     await page.waitForSelector('[href="#flash/lesson/3"]');
-    for(const [i,expected] of [[3,["ます形"]],[12,["ます形","て形"]],[14,["ます形","て形","た形"]],[15,["ます形","て形","た形","ない形"]]]){
+    // N5 v4 grammar milestones: ます形(L04/i=3), て形(L14/i=13), ない形(L17/i=16), た形(L19/i=18)
+    for (const [i, expected] of [
+      [3, ["ます形"]],
+      [12, ["ます形"]],
+      [13, ["ます形", "て形"]],
+      [16, ["ます形", "て形", "ない形"]],
+      [18, ["ます形", "て形", "ない形", "た形"]],
+    ]) {
       const forms=await page.evaluate(i=>{
         db.history[0]={i,step:0};
         return [...new Set(newDrill("verb").qs.map(q=>q.stem.split(" → ")[1]))];

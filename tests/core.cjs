@@ -108,3 +108,101 @@ olderState.review[1] = oldReviewed;
 const mergedKnown = mergeProgress(olderState, decoded);
 assert.equal(mergedKnown.review[1].known, true);
 assert.equal(mergedKnown.review[1].level, 5);
+// Symmetric check: known:true also wins when present on the left-hand side of mergeProgress.
+const mergedKnownRev = mergeProgress(decoded, olderState);
+assert.equal(mergedKnownRev.review[1].known, true);
+
+// Prototype pollution defense in decodeProgress and mergeProgress.
+const evilJson =
+  '{"version":1,"review":{"__proto__":{"polluted":true},"1":{"level":1,"due":1}},"groups":{"constructor":{"passed":[],"sessions":{}}},"days":{"__proto__":5}}';
+const evilDecoded = decodeProgress(evilJson);
+if (evilDecoded) {
+  mergeProgress(evilDecoded, olderState);
+}
+assert.equal(({}).polluted, undefined, "decodeProgress/mergeProgress must never pollute Object.prototype");
+
+// Out-of-bounds legacy v2 records must be sanitized during migrateV2ToV3 so upgraded users are never locked read-only.
+const oobDisk = new Map();
+const oobStore = () => ({ getItem: (k) => oobDisk.get(k) ?? null, setItem: (k, v) => oobDisk.set(k, v) });
+const oobLimits = { w: 100, g: 50, l: 40, sections: Array(40).fill(6), lines: { s: [], p: [], l: [] } };
+oobDisk.set(
+  "p2-oob",
+  JSON.stringify({
+    version: 1,
+    stars: ["w5", "w9999", "l24"],
+    done: [0, 24, 999],
+    points: [1, 999],
+    review: { 5: oldReviewed, 9999: oldReviewed },
+    grammarReview: { 2: oldReviewed, 999: oldReviewed },
+    skills: { hear: { 5: oldReviewed, 9999: oldReviewed }, recall: {} },
+    groups: { 0: { passed: [0], sessions: {} }, 24: { passed: [0, 99], sessions: {} }, 999: { passed: [0], sessions: {} } },
+    history: { 0: { i: 5 }, 1: { i: 24 }, 2: { i: 999 } },
+  }),
+);
+assert.equal(migrateV2ToV3(oobStore, "p2-oob", "p3-oob", oobLimits), true);
+const migratedOob = openProgress(oobStore, "p3-oob", oobLimits);
+assert.equal(migratedOob.readOnly, false, "Migrated v3 state must open writable after sanitizing OOB v2 entries");
+assert.deepEqual(migratedOob.state.stars, ["w5", "l24"]);
+assert.deepEqual(migratedOob.state.done, [24]);
+assert.deepEqual(migratedOob.state.points, [1]);
+assert.equal(migratedOob.state.review[9999], undefined);
+assert.equal(migratedOob.state.grammarReview[999], undefined);
+
+// FSRS clock rollback, missing last_review/learning_steps, known retention, and 04:00 local day boundary regressions (M-P0-44).
+const fs = require("node:fs");
+const path = require("node:path");
+const { Review } = require("../src/domain/review.ts");
+
+const t0 = new Date(2026, 4, 10, 10, 0, 0).getTime();
+const graded = Review.grade(null, true, t0);
+assert.ok(Number.isFinite(graded.due) && graded.due > t0);
+// Clock rollback (now < last_review) must never poison stability/difficulty/due with NaN.
+const rolledBack = Review.grade(graded, true, t0 - 3600_000);
+assert.ok(Number.isFinite(rolledBack.due), "Clock rollback must produce finite due");
+assert.ok(Number.isFinite(rolledBack.card.stability), "Clock rollback must produce finite stability");
+assert.ok(Number.isFinite(rolledBack.card.difficulty), "Clock rollback must produce finite difficulty");
+assert.ok(rolledBack.card.elapsed_days >= 0, "Clock rollback must clamp elapsed_days >= 0");
+
+// Missing last_review & missing learning_steps in legacy card must degrade safely without NaN.
+const incompleteCard = {
+  level: 2,
+  due: t0,
+  card: {
+    due: new Date(t0).toISOString(),
+    stability: 2,
+    difficulty: 5,
+    elapsed_days: 0,
+    scheduled_days: 1,
+    reps: 1,
+    lapses: 0,
+    state: 2,
+  },
+};
+const repaired = Review.grade(incompleteCard, true, t0 + 1000);
+assert.ok(Number.isFinite(repaired.due) && Number.isFinite(repaired.card.stability));
+
+// master(null) creates valid Review state with positive stability, and grading known card OK keeps known:true.
+const mastered = Review.master(null, t0);
+assert.equal(mastered.known, true);
+assert.equal(mastered.card.state, 2, "master(null) must set FSRS State.Review (2)");
+assert.ok(Number.isFinite(mastered.card.stability) && mastered.card.stability > 0);
+const stillKnown = Review.grade(mastered, true, t0 + 86400000);
+assert.equal(stillKnown.known, true, "Grading an already-known card as Good must keep known:true");
+
+// Local 04:00 study day boundary (not UTC midnight) in review.ts.
+const reviewSrc = fs.readFileSync(path.join(__dirname, "../src/domain/review.ts"), "utf8");
+assert.match(reviewSrc, /\b4\b/, "src/domain/review.ts must implement local 04:00 study day boundary");
+const snoozeQueue = {
+  1: { level: 1, due: t0 - 2000 },
+  2: { level: 1, due: t0 - 1000 },
+  3: Review.master(null, t0),
+};
+const snoozedCount = Review.snoozeDue(snoozeQueue, t0, { keep: 1, dailyGoal: 1 });
+assert.equal(snoozedCount, 1);
+assert.equal(snoozeQueue[3].known, true);
+const tomorrow04 = new Date(2026, 4, 11, 4, 0, 0, 0).getTime();
+assert.ok(
+  snoozeQueue[2].due >= tomorrow04,
+  `Snoozed card due (${new Date(snoozeQueue[2].due).toISOString()}) must land on/after tomorrow 04:00 local (${new Date(tomorrow04).toISOString()})`,
+);
+console.log("Core progress, security, migration & FSRS invariants OK");

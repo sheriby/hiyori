@@ -69,14 +69,20 @@ module.exports = async function sectionFlow(browser, mobile) {
   await page.reload();
   await page.waitForSelector(".options");
   assert.equal(await page.evaluate(() => quiz.type), "group");
-  await page.evaluate(() => {
-    const count = quiz.qs.length;
-    for (let j = 0; j < count; j++) {
+  const count = await page.evaluate(() => quiz.qs.length);
+  for (let j = 0; j < count; j++) {
+    const answerIndex = await page.evaluate(() => {
       const q = quiz.qs[quiz.idx];
-      document.querySelector(`[data-do="answer:${q.opts.indexOf(q.ans)}"]`).click();
-      document.querySelector('[data-do="next"]').click();
+      return q.opts.indexOf(q.ans);
+    });
+    await page.locator(`[data-do="answer:${answerIndex}"]:not([aria-disabled="true"])`).click();
+    const nextBtn = page.locator('[data-do="next"]');
+    await nextBtn.waitFor();
+    await nextBtn.click();
+    if (j + 1 < count) {
+      await nextBtn.waitFor({ state: "detached" });
     }
-  });
+  }
   await page.waitForSelector(".word-card");
   assert.deepEqual(await page.evaluate(() => passed(0)), [0]);
   for (const i of [1, 10, 18]) {

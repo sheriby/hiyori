@@ -39,7 +39,7 @@ const { chromium } = require("playwright");
     const reset = page.getByRole("button", { name: "恢复默认" });
     assert.equal(await reset.count(), 1);
     assert.equal(await page.locator('[name="lead"]').count(), 0);
-    assert.equal(await page.locator("#voice-dialog .cast-chip").count(), 4);
+    assert.equal(await page.locator("#voice-dialog .cast-chip").count(), 6);
     await page.locator("#voice-dialog .cast-chip").first().click();
     assert.ok(await page.evaluate(() => starts >= 1), "cast audition starts playback");
     const autoSwitch = page.locator('#voice-dialog [role="switch"][aria-label="词卡自动朗读"]');
@@ -127,8 +127,10 @@ const { chromium } = require("playwright");
     check(await page.locator(".feedback[data-correct]").count(), "choice feedback");
     await visit("train/hear", ".drill-input");
     if (mobile) {
-      check(await page.locator(".drill-input").evaluate(el =>
-        getComputedStyle(el).fontFamily.startsWith("sans-serif")), "Android sans");
+      check(await page.locator(".drill-input").evaluate(el => {
+        const family = getComputedStyle(el).fontFamily.toLowerCase();
+        return family.includes("sans-serif") && !family.includes("times");
+      }), "Android sans");
       check(await page.locator(".drill").evaluate(el =>
         getComputedStyle(el).backgroundColor === getComputedStyle(document.body).backgroundColor), "continuous study surface");
     }
