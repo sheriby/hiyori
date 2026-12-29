@@ -17,7 +17,8 @@ const SPEAKER_ALIAS_MAP: Record<string, string> = {
   nanase: "七瀬",
   miori: "美織",
   teacher_f: "星野老师",
-  shopkeeper: "木下先生",
+  shopkeeper: "木下さん",
+  木下先生: "木下さん",
 };
 
 function normalizeSpeakerName(raw: string): string {
@@ -221,9 +222,12 @@ export function buildTryCoursePack(
         [t.partnerLine, "", {}],
         [t.opts[t.ans], t.why, {}],
       ]),
-      roles: speakTurns.flatMap((t) => [t.partner, t.responder || "心羽"]),
+      roles: speakTurns.flatMap((t) => [
+        normalizeSpeakerName(t.partner),
+        normalizeSpeakerName(t.responder || "心羽"),
+      ]),
       tasks: speakTurns.map((t) => ({
-        role: t.partner,
+        role: normalizeSpeakerName(t.partner),
         task: t.task,
         cue: t.registerTag,
         options: t.opts.map(stripRuby),
@@ -255,6 +259,7 @@ export function buildTryCoursePack(
       return {
         ask: `将下列词语排序，选出填入 ★ 位置的选项：\n${q.prefix} ${slots.join(" ")} ${q.suffix}\n${chipList}`,
         options: q.chips.map(stripRuby),
+        optionsAnnotated: q.chips,
         answer: starChipIdx,
         why: q.why,
         kind: "句序排序",
@@ -268,7 +273,7 @@ export function buildTryCoursePack(
       why: q.why,
       kind: "听力",
       turns: q.script.map((s) => ({
-        speaker: s.speaker,
+        speaker: normalizeSpeakerName(s.speaker),
         voice: s.voiceId,
         jp: s.text,
       })),

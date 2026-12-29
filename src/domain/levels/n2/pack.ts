@@ -187,7 +187,7 @@ const SCENE_ANNOTATED_TITLES: Record<string, string> = {
   "u13.2": "{満員|まんいん}の{予約|よやく}",
   "u13.3": "{小|ちい}さなおもてなし",
   "u14.1": "{朗読会|ろうどくかい}のリハーサル",
-  "u14.2": "{春夜|はるよ}の{朗読|ろうどく}",
+  "u14.2": "{春夜|しゅんや}の{朗読|ろうどく}",
   "u14.3": "{感謝|かんしゃ}の{言葉|ことば}",
   "u15.1": "{桜|さくら}の{木|き}の{下|した}で",
   "u15.2": "{一年|いちねん}の{歩|あゆ}み",
@@ -195,139 +195,139 @@ const SCENE_ANNOTATED_TITLES: Record<string, string> = {
 };
 const LESSON_META = {
   "u01": {
-    "readingTitle": "N2 {第|だい}01{課|か} {読解|どっかい}と{案内|あんない}",
+    "readingTitle": "N2 {第|だい}01{課|か} {年報|ねんぽう}と{蔵書|ぞうしょ}{点検|てんけん}",
     "readingLabel": "資料読解と文章",
     "speakingTitle": "{実践|じっせん}やり{取|と}り",
     "speakingLabel": "実践やり取り",
     "catalogJa": "{年報|ねんぽう}の{準備|じゅんび}",
     "cueToken": "〜に際して",
-    "cueNote": "N2 核心书面与逻辑表达。"
+    "cueNote": "书面基准、伴随变化与跨期范围表达。"
   },
   "u02": {
-    "readingTitle": "N2 {第|だい}02{課|か} {読解|どっかい}と{案内|あんない}",
+    "readingTitle": "N2 {第|だい}02{課|か} {調査|ちょうさ}と{振り返|ふりかえ}り",
     "readingLabel": "資料読解と文章",
     "speakingTitle": "{実践|じっせん}やり{取|と}り",
     "speakingLabel": "実践やり取り",
     "catalogJa": "アンケートの{集計|しゅうけい}",
     "cueToken": "〜をめぐって",
-    "cueNote": "N2 核心书面与逻辑表达。"
+    "cueNote": "围绕议题、媒介比喻与委婉谢绝/担忧。"
   },
   "u03": {
-    "readingTitle": "N2 {第|だい}03{課|か} {読解|どっかい}と{案内|あんない}",
+    "readingTitle": "N2 {第|だい}03{課|か} {全校|ぜんこう}{掲示|けいじ}と{申請|しんせい}",
     "readingLabel": "資料読解と文章",
     "speakingTitle": "{実践|じっせん}やり{取|と}り",
     "speakingLabel": "実践やり取り",
     "catalogJa": "{全校|ぜんこう}への{呼|よ}びかけ",
     "cueToken": "〜ざるを得ない",
-    "cueNote": "N2 核心书面与逻辑表达。"
+    "cueNote": "必然义务、反问让步与由衷感叹。"
   },
   "u04": {
-    "readingTitle": "N2 {第|だい}04{課|か} {読解|どっかい}と{案内|あんない}",
+    "readingTitle": "N2 {第|だい}04{課|か} {商店街|しょうてんがい}{合同|ごうどう}{企画|きかく}",
     "readingLabel": "資料読解と文章",
     "speakingTitle": "{実践|じっせん}やり{取|と}り",
     "speakingLabel": "実践やり取り",
     "catalogJa": "{商店街|しょうてんがい}との{連携|れんけい}",
     "cueToken": "〜ことに(は)",
-    "cueNote": "N2 核心书面与逻辑表达。"
+    "cueNote": "情感评价、必要前提与极端结果。"
   },
   "u05": {
-    "readingTitle": "N2 {第|だい}05{課|か} {読解|どっかい}と{案内|あんない}",
+    "readingTitle": "N2 {第|だい}05{課|か} {正式|せいしき}メールと{搬入|はんにゅう}",
     "readingLabel": "資料読解と文章",
     "speakingTitle": "{実践|じっせん}やり{取|と}り",
     "speakingLabel": "実践やり取り",
     "catalogJa": "{正式|せいしき}メールの{作成|さくせい}",
     "cueToken": "〜上に",
-    "cueNote": "N2 核心书面与逻辑表达。"
+    "cueNote": "累加步骤、郑重立场与多视角判断。"
   },
   "u06": {
-    "readingTitle": "N2 {第|だい}06{課|か} {読解|どっかい}と{案内|あんない}",
+    "readingTitle": "N2 {第|だい}06{課|か} {予算|よさん}{比較|ひかく}と{雨天|うてん}{備|そな}え",
     "readingLabel": "資料読解と文章",
     "speakingTitle": "{実践|じっせん}やり{取|と}り",
     "speakingLabel": "実践やり取り",
     "catalogJa": "{案|あん}の{比較検討|ひかくけんとう}",
     "cueToken": "〜際(に)",
-    "cueNote": "N2 核心书面与逻辑表达。"
+    "cueNote": "节点时机、徒劳假设与遗憾归咎。"
   },
   "u07": {
-    "readingTitle": "N2 {第|だい}07{課|か} {読解|どっかい}と{案内|あんない}",
+    "readingTitle": "N2 {第|だい}07{課|か} {紙|かみ}とデジタルの{比較|ひかく}",
     "readingLabel": "資料読解と文章",
     "speakingTitle": "{実践|じっせん}やり{取|と}り",
     "speakingLabel": "実践やり取り",
     "catalogJa": "{編集会議|へんしゅうかいぎ}と{下書|したが}き",
     "cueToken": "〜はもちろん",
-    "cueNote": "N2 核心书面与逻辑表达。"
+    "cueNote": "当然递进、两面对比与趋势演进。"
   },
   "u08": {
-    "readingTitle": "N2 {第|だい}08{課|か} {読解|どっかい}と{案内|あんない}",
+    "readingTitle": "N2 {第|だい}08{課|か} {取材|しゅざい}{記事|きじ}と{校了|こうりょう}",
     "readingLabel": "資料読解と文章",
     "speakingTitle": "{実践|じっせん}やり{取|と}り",
     "speakingLabel": "実践やり取り",
     "catalogJa": "{取材|しゅざい}メモの{整理|せいり}",
     "cueToken": "〜抜く",
-    "cueNote": "N2 核心书面与逻辑表达。"
+    "cueNote": "坚持到底、可能边界与程序门槛。"
   },
   "u09": {
-    "readingTitle": "N2 {第|だい}09{課|か} {読解|どっかい}と{案内|あんない}",
+    "readingTitle": "N2 {第|だい}09{課|か} {書評|しょひょう}{特集号|とくしゅうごう}{案内|あんない}",
     "readingLabel": "資料読解と文章",
     "speakingTitle": "{実践|じっせん}やり{取|と}り",
     "speakingLabel": "実践やり取り",
     "catalogJa": "{書評|しょひょう}{特集号|とくしゅうごう}",
     "cueToken": "〜に過ぎない",
-    "cueNote": "N2 核心书面与逻辑表达。"
+    "cueNote": "「限る」家族辨析、限定范围与专长评价。"
   },
   "u10": {
-    "readingTitle": "N2 {第|だい}10{課|か} {読解|どっかい}と{案内|あんない}",
+    "readingTitle": "N2 {第|だい}10{課|か} {近郊|きんこう}{研修|けんしゅう}の{準備|じゅんび}",
     "readingLabel": "資料読解と文章",
     "speakingTitle": "{実践|じっせん}やり{取|と}り",
     "speakingLabel": "実践やり取り",
     "catalogJa": "{出発前|しゅっぱつまえ}の{企画|きかく}",
     "cueToken": "〜にこたえて",
-    "cueNote": "N2 核心书面与逻辑表达。"
+    "cueNote": "回应期待、预先筹备与确信逆接。"
   },
   "u11": {
-    "readingTitle": "N2 {第|だい}11{課|か} {読解|どっかい}と{案内|あんない}",
+    "readingTitle": "N2 {第|だい}11{課|か} {旧図書館|きゅうとしょかん}の{見学|けんがく}",
     "readingLabel": "資料読解と文章",
     "speakingTitle": "{実践|じっせん}やり{取|と}り",
     "speakingLabel": "実践やり取り",
     "catalogJa": "{急|きゅう}な{雨|あめ}と{変更|へんこう}",
     "cueToken": "〜にあたって",
-    "cueNote": "N2 核心书面与逻辑表达。"
+    "cueNote": "正式场所、不受条件限制与目标筹备。"
   },
   "u12": {
-    "readingTitle": "N2 {第|だい}12{課|か} {読解|どっかい}と{案内|あんない}",
+    "readingTitle": "N2 {第|だい}12{課|か} {観察|かんさつ}{記録|きろく}と{特集|とくしゅう}",
     "readingLabel": "資料読解と文章",
     "speakingTitle": "{実践|じっせん}やり{取|と}り",
     "speakingLabel": "実践やり取り",
     "catalogJa": "{観察|かんさつ}ノートの{整理|せいり}",
     "cueToken": "〜をこめて",
-    "cueNote": "N2 核心书面与逻辑表达。"
+    "cueNote": "倾注心意、创作素材与审视反转。"
   },
   "u13": {
-    "readingTitle": "N2 {第|だい}13{課|か} {読解|どっかい}と{案内|あんない}",
+    "readingTitle": "N2 {第|だい}13{課|か} {一周年|いっしゅうねん}{茶会|ちゃかい}{運営|うんえい}",
     "readingLabel": "資料読解と文章",
     "speakingTitle": "{実践|じっせん}やり{取|と}り",
     "speakingLabel": "実践やり取り",
     "catalogJa": "{桜|さくら}の{飾|かざ}り{付|つ}け",
     "cueToken": "〜か〜ないかのうちに",
-    "cueNote": "N2 核心书面与逻辑表达。"
+    "cueNote": "瞬间衔接、强烈否定与部分否定。"
   },
   "u14": {
-    "readingTitle": "N2 {第|だい}14{課|か} {読解|どっかい}と{案内|あんない}",
+    "readingTitle": "N2 {第|だい}14{課|か} {春夜|しゅんや}{朗読会|ろうどくかい}の{案内|あんない}",
     "readingLabel": "資料読解と文章",
     "speakingTitle": "{実践|じっせん}やり{取|と}り",
     "speakingLabel": "実践やり取り",
     "catalogJa": "{朗読会|ろうどくかい}のリハーサル",
     "cueToken": "〜というものではない",
-    "cueNote": "N2 核心书面与逻辑表达。"
+    "cueNote": "部分否定、绝不决断与郑重号召。"
   },
   "u15": {
-    "readingTitle": "N2 {第|だい}15{課|か} {読解|どっかい}と{案内|あんない}",
+    "readingTitle": "N2 {第|だい}15{課|か} {新学期|しんがっき}への{展望|てんぼう}",
     "readingLabel": "資料読解と文章",
     "speakingTitle": "{実践|じっせん}やり{取|と}り",
     "speakingLabel": "実践やり取り",
     "catalogJa": "{桜|さくら}の{木|き}の{下|した}で",
     "cueToken": "〜おそれがある",
-    "cueNote": "N2 核心书面与逻辑表达。"
+    "cueNote": "风险预警、名副其实与化解展望。"
   }
 };
 
