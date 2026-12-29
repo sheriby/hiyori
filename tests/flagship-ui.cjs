@@ -1,0 +1,450 @@
+// Cross-platform Playwright E2E suite for Wave 4 Flagship Engines (M1-M8):
+//   M1: FSRS-6 4-grade rating pills (data-do="rate:1..4"), live interval preview, daily goal, 7d forecast bars, #flash/leech
+//   M2: N4/N3/N2 cross-stage drills (#train/recall)
+//   M3: Conjugation Dojo (WordGuideView -> #dojo, live romaji -> kana, wrong-answer rule breakdown)
+//   M4: Shadowing Studio 2.0 (ShadowingBar shadow-toggle / loop-toggle / live speed / G & L keys)
+//   M5: Kana Mastery Lab (#kana-lab 3 tabs + interactive quiz)
+//   M6: Sentence Mining (lookup with context -> .mining-quote on WordCard + #saved search/filter -> #flash/custom)
+//   M7 & M8: Non-blocking WelcomeSheet (empty context 1s skip -> hiyori-welcomed; 0 display for existing users) + SessionResult character closure
+// Supports desktop (default) and --mobile.
+const assert = require("node:assert/strict");
+const { chromium } = require("playwright");
+
+(async () => {
+  const mobile = process.argv.includes("--mobile");
+  const browser = await chromium.launch({ channel: "chrome" });
+  const baseUrl =
+    process.env.HIYORI_URL ||
+    (mobile ? "http://127.0.0.1:5299/" : "http://127.0.0.1:5286/");
+
+  const viewport = mobile ? { width: 390, height: 844 } : { width: 1280, height: 800 };
+
+  async function openCleanPage(initFn) {
+    const context = await browser.newContext({
+      viewport,
+      isMobile: mobile,
+      hasTouch: mobile,
+      colorScheme: "dark",
+    });
+    const page = await context.newPage();
+    page.setDefaultTimeout(6000);
+    const pageErrors = [];
+    const consoleErrors = [];
+    const failedResponses = [];
+    page.on("pageerror", (err) => pageErrors.push(err.message));
+    page.on("console", (msg) => {
+      if (msg.type() === "error") consoleErrors.push(msg.text());
+    });
+    page.on("response", (res) => {
+      if (res.status() >= 400 && !/\.mp3(\?|$)/.test(res.url())) {
+        failedResponses.push(`${res.status()} ${res.url()}`);
+      }
+    });
+    await page.addInitScript(() => {
+      localStorage.setItem("hiyori-auto", "off");
+      HTMLMediaElement.prototype.play = () => Promise.resolve();
+    });
+    if (initFn) await page.addInitScript(initFn);
+    await page.route("**/*.mp3*", (route) => route.abort());
+    return { context, page, pageErrors, consoleErrors, failedResponses };
+  }
+
+  try {
+    // ── M8 Part A: Fresh empty context shows non-blocking WelcomeSheet; 1-click skip sets hiyori-welcomed ──
+    {
+      const { context, page, pageErrors, consoleErrors, failedResponses } = await openCleanPage();
+      try {
+        await page.goto(baseUrl + "#home");
+        const welcome = page.locator(".welcome-card").first();
+        await welcome.waitFor({ state: "visible" });
+        // Must be non-modal (hero CTA behind/below remains present in DOM & clickable without backdrop dialog)
+        assert.equal(await page.locator("dialog[open] .welcome-card").count(), 0, "WelcomeSheet must be non-modal inline card");
+
+        const skipBtn = welcome
+          .locator('button:has-text("跳过"), button[aria-label*="跳过"], button[aria-label*="关闭"]')
+          .first();
+        await skipBtn.click();
+        await welcome.waitFor({ state: "detached" });
+        assert.equal(
+          await page.evaluate(() => localStorage.getItem("hiyori-welcomed")),
+          "1",
+          "Skipping WelcomeSheet must persist hiyori-welcomed=1",
+        );
+
+        await page.reload();
+        await page.waitForSelector(".hero");
+        assert.equal(await page.locator(".welcome-card").count(), 0, "WelcomeSheet must not reappear after skip");
+
+        assert.deepEqual(pageErrors, [], `M8-A pageErrors: ${pageErrors.join("; ")}`);
+        assert.deepEqual(consoleErrors, [], `M8-A consoleErrors: ${consoleErrors.join("; ")}`);
+        assert.deepEqual(failedResponses, [], `M8-A failedResponses: ${failedResponses.join("; ")}`);
+      } finally {
+        await context.close();
+      }
+    }
+
+    // ── M8 Part B: Existing user with progress NEVER sees WelcomeSheet (even without hiyori-welcomed) ──
+    {
+      const { context, page, pageErrors, consoleErrors, failedResponses } = await openCleanPage(() => {
+        localStorage.removeItem("hiyori-welcomed");
+      });
+      try {
+        await page.goto(baseUrl + "#home");
+        await page.waitForSelector(".hero");
+        await page.evaluate(() => {
+          db.done = [0];
+          save();
+          localStorage.removeItem("hiyori-welcomed");
+        });
+        await page.reload();
+        await page.waitForSelector(".hero");
+        assert.equal(
+          await page.locator(".welcome-card").count(),
+          0,
+          "Existing user with progress must NEVER see WelcomeSheet",
+        );
+        assert.deepEqual(pageErrors, [], `M8-B pageErrors: ${pageErrors.join("; ")}`);
+        assert.deepEqual(consoleErrors, [], `M8-B consoleErrors: ${consoleErrors.join("; ")}`);
+        assert.deepEqual(failedResponses, [], `M8-B failedResponses: ${failedResponses.join("; ")}`);
+      } finally {
+        await context.close();
+      }
+    }
+
+    // ── Main Flagship Session: M1 + M2 + M3 + M4 + M5 + M6 + M7 ──
+    const { context, page, pageErrors, consoleErrors, failedResponses } = await openCleanPage(() => {
+      localStorage.setItem("hiyori-welcomed", "1");
+    });
+
+    try {
+      await page.goto(baseUrl + "#home");
+      await page.waitForSelector("#course");
+
+      async function switchStage(stageIdx, label) {
+        await page.evaluate(() => {
+          if (location.hash !== "#home") location.hash = "home";
+        });
+        await page.waitForSelector("#course", { state: "visible" });
+        await page.locator("#course").click();
+        await page.waitForSelector("#stage-dialog[open]");
+        await page.locator(`#stage-dialog [data-do="stage:${stageIdx}"]`).click();
+        await page.waitForFunction(
+          (want) => document.querySelector("#course")?.textContent?.includes(want),
+          label,
+        );
+        await page.waitForFunction((s) => {
+          if (typeof inStage !== "function") return false;
+          const lessons = inStage("l", s);
+          return lessons.length > 0 && (typeof episodes !== "function" || episodes(lessons[0]).length > 0);
+        }, stageIdx);
+      }
+
+      // ── M1: FSRS-6 4-grade rating buttons + interval previews + keyboard P0-1 guard + daily goal + 7d forecast bars + #flash/leech ──
+      await page.evaluate(() => {
+        location.hash = "flash/course/0";
+      });
+      await page.waitForSelector(".word-card");
+
+      if (!mobile) {
+        // Security P0-1 regression #1: pressing ArrowLeft on an unflipped card must ONLY flip (never advance idx or prematurely grade)
+        const beforeFlip = await page.evaluate(() => ({
+          idx: flash.idx,
+          flip: Boolean(flash.flip),
+          reviewed: Object.keys(db.review || {}).length,
+        }));
+        assert.equal(beforeFlip.idx, 0);
+        assert.equal(beforeFlip.flip, false);
+        await page.keyboard.press("ArrowLeft");
+        await page.locator('[data-do="rate:1"]').first().waitFor({ state: "visible" });
+        const afterArrowLeft = await page.evaluate(() => ({
+          idx: flash.idx,
+          flip: Boolean(flash.flip),
+          reviewed: Object.keys(db.review || {}).length,
+        }));
+        assert.equal(afterArrowLeft.idx, beforeFlip.idx, "ArrowLeft on unflipped card must not advance card index");
+        assert.equal(afterArrowLeft.flip, true, "ArrowLeft on unflipped card must flip to reveal meaning");
+        assert.equal(afterArrowLeft.reviewed, beforeFlip.reviewed, "ArrowLeft on unflipped card must not prematurely grade");
+      } else {
+        const flipBtn = page.locator('[data-do="reveal"], [data-do="flip"]').first();
+        await flipBtn.click();
+      }
+
+      for (const r of [1, 2, 3, 4]) {
+        const btn = page.locator(`[data-do="rate:${r}"]`).first();
+        await btn.waitFor({ state: "visible" });
+        const txt = (await btn.innerText()).trim();
+        assert.match(txt, /(分|时|天|月|年)/, `rate:${r} button must display interval preview, got "${txt}"`);
+      }
+
+      // Exercise rating submission & Security P0-1 regression #2: ArrowRight on flipped card must grade ONCE (idx + 1, next card unflipped)
+      if (!mobile) {
+        const beforeArrowRight = await page.evaluate(() => ({
+          idx: flash.idx,
+          reviewed: Object.keys(db.review || {}).length,
+        }));
+        await page.keyboard.press("ArrowRight");
+        await page.locator('[data-do="rate:1"]').first().waitFor({ state: "detached" });
+        const afterArrowRight = await page.evaluate(() => ({
+          idx: flash.idx,
+          flip: Boolean(flash.flip),
+          reviewed: Object.keys(db.review || {}).length,
+        }));
+        assert.equal(afterArrowRight.idx, beforeArrowRight.idx + 1, "ArrowRight on flipped card must advance index by exactly +1 (no double-grade skip)");
+        assert.equal(afterArrowRight.flip, false, "Next card after ArrowRight rating must start unflipped");
+        assert.equal(afterArrowRight.reviewed, beforeArrowRight.reviewed + 1, "ArrowRight must grade exactly 1 card");
+
+        // Also verify Digit3 shortcut on flipped card
+        await page.locator('[data-do="reveal"], [data-do="flip"]').first().click();
+        await page.locator('[data-do="rate:3"]').first().waitFor({ state: "visible" });
+        await page.keyboard.press("Digit3");
+        await page.waitForFunction((want) => flash.idx === want, afterArrowRight.idx + 1);
+      } else {
+        await page.locator('[data-do="rate:3"]').first().click();
+        await page.waitForFunction(() => Object.keys(db.review || {}).length >= 1);
+      }
+
+      // Daily goal selector on flashcard view (if rendered inline or in flash/due)
+      await page.evaluate(() => {
+        const now = Date.now();
+        const DAY = 86400000;
+        // Seed upcoming reviews across next 7 days + 1 high-lapse leech card
+        db.review[0] = {
+          level: 1,
+          due: now - 60000,
+          card: {
+            due: new Date(now - 60000).toISOString(),
+            last_review: new Date(now - DAY).toISOString(),
+            stability: 1.2,
+            difficulty: 7.8,
+            elapsed_days: 1,
+            scheduled_days: 1,
+            reps: 9,
+            lapses: 8,
+            state: 2,
+          },
+        };
+        db.review[1] = { level: 2, due: now + DAY };
+        db.review[2] = { level: 2, due: now + 2 * DAY };
+        db.review[3] = { level: 3, due: now + 4 * DAY };
+        save();
+        location.hash = "flash/due";
+      });
+      await page.waitForSelector(".word-card");
+      const goalBtn30 = page.locator('[data-do="daily-goal:30"], button:has-text("30")').first();
+      if ((await goalBtn30.count()) > 0 && (await goalBtn30.isVisible())) {
+        await goalBtn30.click();
+        await page.waitForFunction(() => localStorage.getItem("hiyori-daily-goal") === "30");
+      }
+
+      // HomeView 7-day forecast micro-bars + #flash/leech reachability
+      await page.evaluate(() => {
+        location.hash = "home";
+      });
+      const forecastBars = page.locator(".forecast-bars");
+      await forecastBars.waitFor({ state: "visible" });
+      assert.ok(
+        (await forecastBars.locator("> *, .forecast-bar, .bar").count()) >= 7,
+        "HomeView .forecast-bars must render 7 daily forecast bars",
+      );
+
+      await page.evaluate(() => {
+        location.hash = "flash/leech";
+      });
+      await page.waitForSelector(".word-card");
+
+      // ── M2: N4 / N3 / N2 cross-stage #train/recall drills ──
+      for (const [stageIdx, label] of [
+        [1, "N4"],
+        [2, "N3"],
+        [3, "N2"],
+      ]) {
+        await switchStage(stageIdx, label);
+        await page.evaluate(() => {
+          location.hash = "train/recall";
+        });
+        await page.waitForSelector(".drill .drill-input");
+        const headerText = await page.evaluate(() => document.querySelector("#app")?.innerText || "");
+        assert.ok(
+          !headerText.includes("仅支持 N5") && (headerText.includes(label) || await page.locator(".drill-input").isVisible()),
+          `${label} #train/recall must run natively for ${label}`,
+        );
+        if (stageIdx === 1) {
+          // Verify actual answer submission & grading on N4 recall drill
+          const expectedAns = await page.evaluate(() => drill?.qs?.[drill.idx]?.answer || "");
+          assert.ok(expectedAns.length > 0, "N4 recall drill must generate a non-empty question");
+          await page.locator(".drill-input").fill(expectedAns);
+          await page.locator('[data-do="drill-check"]').click();
+          await page.waitForSelector('.drill-result[data-correct="true"]');
+        }
+      }
+
+      // ── M3: Conjugation Dojo (WordGuideView -> #dojo, romaji -> kana, wrong-answer explanation) ──
+      await switchStage(0, "N5");
+      await page.evaluate(() => {
+        location.hash = "guide";
+      });
+      const dojoLink = page.locator('a[href^="#dojo"]').first();
+      await dojoLink.waitFor({ state: "visible" });
+      await dojoLink.click();
+      await page.waitForSelector(".dojo-stage");
+
+      // Enter active session if config panel is shown
+      const startDojoBtn = page.locator('.dojo-stage button.primary:has-text("开始"), .dojo-stage [data-do="dojo-start"]').first();
+      if ((await startDojoBtn.count()) > 0 && (await startDojoBtn.isVisible())) {
+        await startDojoBtn.click();
+      }
+      const dojoInput = page.locator(".dojo-stage input").first();
+      await dojoInput.waitFor({ state: "visible" });
+      await dojoInput.click();
+      await dojoInput.type("kaette", { delay: 15 });
+      const typedVal = await dojoInput.inputValue();
+      assert.match(typedVal, /[ぁ-ん]/, `Dojo input must live-convert romaji to hiragana, got "${typedVal}"`);
+
+      // Submit guaranteed wrong answer to verify rule explanation renders cleanly
+      await dojoInput.fill("ぜったいまちがい");
+      const dojoSubmit = page.locator('.dojo-stage button[type="submit"], .dojo-stage button.primary').first();
+      await dojoSubmit.click();
+      await page.waitForFunction(() => {
+        const el = document.querySelector(".dojo-stage");
+        return el && (el.querySelector(".feedback, .drill-result, [data-correct='false']") !== null || /参考答案|规律|变形|正确/.test(el.innerText));
+      });
+      assert.equal(
+        await page.evaluate(() => document.scrollingElement.scrollWidth > document.scrollingElement.clientWidth + 1),
+        false,
+        "DojoView must not overflow horizontally",
+      );
+
+      // ── M4: ShadowingBar (shadow-toggle / loop-toggle / speed pill / G & L keys) ──
+      await page.evaluate(() => {
+        location.hash = "listen/0/0";
+      });
+      const shadowBar = page.locator(".shadow-bar").first();
+      await shadowBar.waitFor({ state: "visible" });
+      const shadowToggle = shadowBar.locator('[data-shortcut="shadow-toggle"]').first();
+      const loopToggle = shadowBar.locator('[data-shortcut="loop-toggle"]').first();
+      await shadowToggle.waitFor({ state: "visible" });
+      await loopToggle.waitFor({ state: "visible" });
+
+      await shadowToggle.click();
+      assert.equal(await shadowToggle.getAttribute("aria-pressed"), "true", "shadow-toggle must activate");
+      await loopToggle.click();
+      assert.equal(await loopToggle.getAttribute("aria-pressed"), "true", "loop-toggle must activate");
+
+      if (!mobile) {
+        await page.keyboard.press("KeyG");
+        assert.equal(await shadowToggle.getAttribute("aria-pressed"), "false", "KeyG must toggle shadow off");
+        await page.keyboard.press("KeyL");
+        assert.equal(await loopToggle.getAttribute("aria-pressed"), "false", "KeyL must toggle loop off");
+      }
+
+      // Also verify ShadowingBar mounts on StoryReader (#lesson/0/0) with zero horizontal overflow
+      await page.evaluate(() => {
+        location.hash = "lesson/0/0";
+      });
+      await page.locator(".shadow-bar").first().waitFor({ state: "visible" });
+      assert.equal(
+        await page.evaluate(() => document.scrollingElement.scrollWidth > document.scrollingElement.clientWidth + 1),
+        false,
+        "StoryReader with ShadowingBar must not overflow horizontally",
+      );
+
+      // ── M5: Kana Mastery Lab (#kana -> #kana-lab 3 tabs + quiz interaction) ──
+      await page.evaluate(() => {
+        location.hash = "kana";
+      });
+      const kanaLabLink = page.locator('a[href="#kana-lab"]').first();
+      await kanaLabLink.waitFor({ state: "visible" });
+      await kanaLabLink.click();
+      const kanaLabEl = page.locator(".kana-lab").first();
+      await kanaLabEl.waitFor({ state: "visible" });
+
+      const labTabs = kanaLabEl.locator('[role="tab"]');
+      assert.ok((await labTabs.count()) >= 3, "KanaLabView must have 3 segmented tabs");
+      for (let ti = 0; ti < 3; ti++) {
+        await labTabs.nth(ti).click();
+        assert.equal(await labTabs.nth(ti).getAttribute("aria-selected"), "true");
+      }
+      // Exercise a quiz option in the 3rd tab (平↔片互认测)
+      const labOpt = kanaLabEl.locator(".option, .choice, [data-kana-opt]").first();
+      if ((await labOpt.count()) > 0 && (await labOpt.isVisible())) {
+        await labOpt.click();
+      }
+      assert.equal(
+        await page.evaluate(() => document.scrollingElement.scrollWidth > document.scrollingElement.clientWidth + 1),
+        false,
+        "KanaLabView must not overflow horizontally",
+      );
+
+      // ── M6: Sentence Mining -> .mining-quote on WordCard + #saved search/filter -> #flash/custom ──
+      await page.evaluate(() => {
+        db.stars = [...new Set([...(db.stars || []), "w0", "w1"])];
+        db.lexicon = db.lexicon || { history: [] };
+        db.lexicon.contexts = db.lexicon.contexts || {};
+        db.lexicon.contexts["w0"] = {
+          jp: "{図書館|としょかん}の前で{友達|ともだち}に{会|あ}います。",
+          zh: "在图书馆门前见朋友。",
+          clip: "s0-2",
+          source: "N5 第 1 课",
+        };
+        save();
+        location.hash = "saved";
+      });
+      await page.waitForSelector(".saved-tools, .mining-quote");
+      const savedQuote = page.locator(".mining-quote").first();
+      await savedQuote.waitFor({ state: "visible" });
+      assert.match(await savedQuote.innerText(), /図書館/, "SavedView must render mined sentence quote");
+
+      // Search & filter in SavedView
+      const savedSearch = page.locator('.saved-tools input[type="search"], .saved-tools input, .catalog-search input').first();
+      if ((await savedSearch.count()) > 0 && (await savedSearch.isVisible())) {
+        await savedSearch.fill("図書館");
+        await page.waitForFunction(() => document.querySelector("#app")?.innerText?.includes("図書館"));
+        await savedSearch.fill("");
+      }
+
+      // One-click review of filtered words -> #flash/custom -> WordCard displays .mining-quote on flip
+      const customReviewBtn = page.locator('a[href="#flash/custom"], button:has-text("复习")').first();
+      await customReviewBtn.waitFor({ state: "visible" });
+      await customReviewBtn.click();
+      await page.waitForSelector(".word-card");
+      const customFlip = page.locator('[data-do="reveal"], [data-do="flip"]').first();
+      if ((await customFlip.count()) > 0 && (await customFlip.isVisible())) {
+        await customFlip.click();
+      }
+      await page.locator(".word-card .mining-quote").first().waitFor({ state: "visible" });
+
+      // ── M7: SessionResult Hoshikawa character gentle closure note ──
+      await page.evaluate(() => {
+        location.hash = "quiz/word";
+      });
+      await page.waitForSelector(".options");
+      await page.evaluate(() => {
+        // Shorten active quiz to 1 question so answering + next immediately reaches SessionResult
+        quiz.qs = quiz.qs.slice(0, 1);
+        quiz.idx = 0;
+        quiz.answers = [];
+        render(false);
+      });
+      const ansIdx = await page.evaluate(() => quiz.qs[0].opts.indexOf(quiz.qs[0].ans));
+      await page.locator(`[data-do="answer:${ansIdx}"]`).click();
+      const nextBtn = page.locator('[data-do="next"]');
+      await nextBtn.waitFor({ state: "visible" });
+      await nextBtn.click();
+      await page.waitForSelector(".session-summary, .session-result");
+      const closureAvatar = page.locator('.session-summary img[src*="avatar-"], .session-result img[src*="avatar-"]').first();
+      await closureAvatar.waitFor({ state: "visible" });
+
+      assert.deepEqual(pageErrors, [], `Main session pageErrors: ${pageErrors.join("; ")}`);
+      assert.deepEqual(consoleErrors, [], `Main session consoleErrors: ${consoleErrors.join("; ")}`);
+      assert.deepEqual(failedResponses, [], `Main session failedResponses: ${failedResponses.join("; ")}`);
+
+      console.log(
+        `Flagship Wave 4 E2E OK (${mobile ? "mobile" : "desktop"}): M1 FSRS 4-grade/7d-forecast/leech, M2 N4-N2 drills, M3 Dojo, M4 ShadowingBar, M5 KanaLab, M6 Mining/Saved->Custom, M7 Closure, M8 WelcomeSheet`,
+      );
+    } finally {
+      await context.close();
+    }
+  } finally {
+    await browser.close();
+  }
+})();
