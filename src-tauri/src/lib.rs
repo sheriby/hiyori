@@ -8,9 +8,12 @@ use lexicon::LexiconState;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::fs;
+use std::net::Ipv6Addr;
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::thread;
 use tauri::{
     AppHandle, Manager, PhysicalPosition, PhysicalSize, RunEvent, State, WebviewWindow,
     WindowEvent,
@@ -23,6 +26,7 @@ use tauri::{
 };
 
 const MAX_EXPORT_BYTES: usize = 4 * 1024 * 1024;
+const MAX_EXTERNAL_URL_BYTES: usize = 2048;
 const MIN_WINDOW_WIDTH: u32 = 980;
 const MIN_WINDOW_HEIGHT: u32 = 640;
 
@@ -168,6 +172,153 @@ fn unique_export_path(dir: &Path, filename: &str) -> PathBuf {
         }
     }
     dir.join(format!("{}-{}.json", stem, std::process::id()))
+}
+
+fn is_forbidden_url_char(c: char) -> bool {
+    c.is_control()
+        || c.is_whitespace()
+        || matches!(
+            c,
+            '"' | '\''
+                | '`'
+                | '<'
+                | '>'
+                | '\\'
+                | '|'
+                | ';'
+                | '^'
+                | '{'
+                | '}'
+                | '\u{061C}'
+                | '\u{200B}'..='\u{200F}'
+                | '\u{202A}'..='\u{202E}'
+                | '\u{2060}'..='\u{206F}'
+                | '\u{FEFF}'
+        )
+}
+
+fn validate_external_url(raw: &str) -> Result<String, String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed.len() > MAX_EXTERNAL_URL_BYTES {
+        return Err("外部链接长度无效".to_string());
+    }
+    if trimmed.chars().any(is_forbidden_url_char) {
+        return Err("外部链接包含非法字符".to_string());
+    }
+
+    let (scheme, rest) = if let Some(r) = trimmed.strip_prefix("https://") {
+        ("https://", r)
+    } else if let Some(r) = trimmed.strip_prefix("http://") {
+        ("http://", r)
+    } else if trimmed.len() >= 8 && trimmed[..8].eq_ignore_ascii_case("https://") {
+        ("https://", &trimmed[8..])
+    } else if trimmed.len() >= 7 && trimmed[..7].eq_ignore_ascii_case("http://") {
+        ("http://", &trimmed[7..])
+    } else {
+        return Err("仅允许打开 http:// 或 https:// 外部链接".to_string());
+    };
+
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+    if authority.is_empty() || authority.contains('@') {
+        return Err("外部链接主机无效".to_string());
+    }
+
+    let (host, port_opt, is_ipv6_literal) = if let Some(after_open) = authority.strip_prefix('[') {
+        let Some((ipv6, tail)) = after_open.split_once(']') else {
+            return Err("外部链接 IPv6 主机格式无效".to_string());
+        };
+        let port = if tail.is_empty() {
+            None
+        } else if let Some(p) = tail.strip_prefix(':') {
+            Some(p)
+        } else {
+            return Err("外部链接端口格式无效".to_string());
+        };
+        (ipv6, port, true)
+    } else if let Some((h, p)) = authority.rsplit_once(':') {
+        (h, Some(p), false)
+    } else {
+        (authority, None, false)
+    };
+
+    if is_ipv6_literal {
+        let Ok(v6) = host.parse::<Ipv6Addr>() else {
+            return Err("外部链接 IPv6 主机不合法".to_string());
+        };
+        if v6.is_unspecified() {
+            return Err("外部链接 IPv6 主机不合法".to_string());
+        }
+    } else if host.is_empty()
+        || host == "0.0.0.0"
+        || host.starts_with('.')
+        || host.ends_with('.')
+        || host.starts_with('-')
+        || host.ends_with('-')
+        || host.contains("..")
+        || !host
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-'))
+    {
+        return Err("外部链接主机名不合法".to_string());
+    }
+
+    if let Some(port_s) = port_opt {
+        let port: u16 = port_s
+            .parse()
+            .map_err(|_| "外部链接端口不合法".to_string())?;
+        if port == 0 {
+            return Err("外部链接端口不合法".to_string());
+        }
+    }
+
+    Ok(format!("{}{}", scheme, rest))
+}
+
+fn launch_system_browser(url: &str) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    let mut cmd = {
+        let mut c = Command::new("open");
+        c.arg(url);
+        c
+    };
+
+    #[cfg(target_os = "windows")]
+    let mut cmd = {
+        let mut c = Command::new("rundll32");
+        c.args(["url.dll,FileProtocolHandler", url]);
+        c
+    };
+
+    #[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
+    let mut cmd = {
+        let mut c = Command::new("xdg-open");
+        c.arg(url);
+        c
+    };
+
+    let mut child = cmd
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|e| format!("无法调用系统浏览器打开链接: {}", e))?;
+
+    // Reap child process in a lightweight background thread to prevent zombies without blocking IPC.
+    let _ = thread::Builder::new()
+        .name("hiyori-browser-reaper".to_string())
+        .spawn(move || {
+            let _ = child.wait();
+        });
+
+    Ok(())
+}
+
+#[tauri::command]
+async fn open_external_url(url: String) -> Result<(), String> {
+    let safe_url = validate_external_url(&url)?;
+    tauri::async_runtime::spawn_blocking(move || launch_system_browser(&safe_url))
+        .await
+        .map_err(|e| format!("打开外部链接线程异常: {}", e))?
 }
 
 #[tauri::command]
@@ -423,6 +574,7 @@ pub fn run() {
             lan_sync_stop,
             lan_sync_merge_response,
             export_progress_file,
+            open_external_url,
         ]);
 
     let app = builder
@@ -530,5 +682,79 @@ mod tests {
             maximized: false,
         };
         assert!(!too_small.fits_in_bounds(&monitors));
+    }
+
+    #[test]
+    fn validate_external_url_enforces_http_https_allowlist() {
+        assert_eq!(
+            validate_external_url("https://www.irodori.jpf.go.jp/assets/data/starter/pdf/X_L01.pdf")
+                .unwrap(),
+            "https://www.irodori.jpf.go.jp/assets/data/starter/pdf/X_L01.pdf"
+        );
+        assert_eq!(
+            validate_external_url("HTTPS://github.com/litagin02/Style-Bert-VITS2?tab=readme#top")
+                .unwrap(),
+            "https://github.com/litagin02/Style-Bert-VITS2?tab=readme#top"
+        );
+        assert_eq!(
+            validate_external_url("http://example.com:8080/a?x=1&y=2").unwrap(),
+            "http://example.com:8080/a?x=1&y=2"
+        );
+        assert_eq!(
+            validate_external_url("https://[2001:db8::1]:8443/path").unwrap(),
+            "https://[2001:db8::1]:8443/path"
+        );
+
+        // Dangerous schemes, spoofing colons, and command-injection attempts must be rejected
+        for bad in [
+            "",
+            "file:///etc/passwd",
+            "javascript:alert(1)",
+            "data:text/html,<script>alert(1)</script>",
+            "vbscript:msgbox(1)",
+            "tauri://localhost",
+            "ftp://example.com/file",
+            "https://",
+            "https://0.0.0.0/",
+            "https://[::]/",
+            "https://evil.com:80:443/",
+            "https://foo:bar.example.com/",
+            "https://trusted.com@evil.com/",
+            "https://example.com/a;rm -rf /",
+            "https://example.com/a|calc",
+            "https://example.com/a^calc",
+            "https://example.com/a\"b",
+            "https://example.com/a\nb",
+            "https://example.com:0/test",
+            "https://example.com:99999/test",
+        ] {
+            assert!(
+                validate_external_url(bad).is_err(),
+                "must reject unsafe URL: {}",
+                bad
+            );
+        }
+
+        let oversized = format!("https://example.com/{}", "a".repeat(MAX_EXTERNAL_URL_BYTES));
+        assert!(validate_external_url(&oversized).is_err());
+    }
+
+    #[test]
+    fn validate_external_url_rejects_unicode_control_invisible_and_bidi() {
+        for bad in [
+            "https://example.com/\u{202E}fdp.exe",
+            "https://example.com/\u{2066}spoof\u{2069}",
+            "https://example.com/\u{200B}hidden",
+            "https://example.com/\u{FEFF}bom",
+            "https://example.com/\u{0085}nel",
+            "https://example.com/\u{061C}alm",
+            "https://example.com/a\u{00A0}b",
+        ] {
+            assert!(
+                validate_external_url(bad).is_err(),
+                "must reject Unicode control/invisible/Bidi URL: {:?}",
+                bad
+            );
+        }
     }
 }

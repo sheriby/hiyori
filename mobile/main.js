@@ -117,8 +117,11 @@ function setupOfflineLookup() {
     new Promise((resolve, reject) => {
       if (!worker) {
         worker = new Worker("lookup-worker.js");
-        worker.onmessage = ({ data: { id, result, error } }) => {
+        worker.onmessage = ({ data }) => {
+          if (!data) return;
+          const { id, result, error } = data;
           const request = requests.get(id);
+          if (!request) return;
           requests.delete(id);
           if (error) request.reject(Error(error));
           else request.resolve(result);

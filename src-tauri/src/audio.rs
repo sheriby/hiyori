@@ -1,18 +1,129 @@
 use rand::RngCore;
 use sha2::{Digest, Sha256};
+use std::collections::{HashMap, VecDeque};
 use std::fs::{self, File};
 use std::io::{self, Cursor, Read};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
+use std::time::SystemTime;
 use tiny_http::{Header, Method, Response, Server, StatusCode};
 
 // Legacy recordings share this exact block of 44 silent MPEG-2 frames.
 const SILENT_PADDING: usize = 44 * 240;
 const SILENT_FINGERPRINT: &str =
     "5432ba26f0320f16386b3e9367b61f6cf8da55ee20ffd5154c71e632f1627ba6";
-const WORKER_COUNT: usize = 4;
+const WORKER_COUNT: usize = 6;
+const MAX_CACHE_ENTRIES: usize = 64;
+const MAX_CACHE_BYTES: usize = 4 * 1024 * 1024;
+
+struct CachedClip {
+    file_len: u64,
+    modified: Option<SystemTime>,
+    data: Arc<Vec<u8>>,
+}
+
+#[derive(Default)]
+struct AudioCache {
+    entries: HashMap<PathBuf, CachedClip>,
+    order: VecDeque<PathBuf>,
+    total_bytes: usize,
+}
+
+impl AudioCache {
+    fn get_if_fresh(&self, path: &Path, file_len: u64, modified: Option<SystemTime>) -> Option<Arc<Vec<u8>>> {
+        let entry = self.entries.get(path)?;
+        if entry.file_len == file_len && entry.modified == modified {
+            Some(Arc::clone(&entry.data))
+        } else {
+            None
+        }
+    }
+
+    fn insert(&mut self, path: PathBuf, file_len: u64, modified: Option<SystemTime>, data: Arc<Vec<u8>>) {
+        let clip_len = data.len();
+        if clip_len > MAX_CACHE_BYTES / 2 {
+            return;
+        }
+        if let Some(old) = self.entries.remove(&path) {
+            self.total_bytes = self.total_bytes.saturating_sub(old.data.len());
+            self.order.retain(|p| p != &path);
+        }
+        while self.entries.len() >= MAX_CACHE_ENTRIES
+            || self.total_bytes.saturating_add(clip_len) > MAX_CACHE_BYTES
+        {
+            let Some(evict) = self.order.pop_front() else {
+                break;
+            };
+            if let Some(removed) = self.entries.remove(&evict) {
+                self.total_bytes = self.total_bytes.saturating_sub(removed.data.len());
+            }
+        }
+        self.total_bytes = self.total_bytes.saturating_add(clip_len);
+        self.order.push_back(path.clone());
+        self.entries.insert(
+            path,
+            CachedClip {
+                file_len,
+                modified,
+                data,
+            },
+        );
+    }
+}
+
+struct ArcSliceReader {
+    buf: Arc<Vec<u8>>,
+    pos: usize,
+    end: usize,
+}
+
+impl Read for ArcSliceReader {
+    fn read(&mut self, out: &mut [u8]) -> io::Result<usize> {
+        if self.pos >= self.end {
+            return Ok(0);
+        }
+        let n = out.len().min(self.end - self.pos);
+        out[..n].copy_from_slice(&self.buf[self.pos..self.pos + n]);
+        self.pos += n;
+        Ok(n)
+    }
+}
+
+fn load_cached_audio(cache: &Mutex<AudioCache>, path: &Path) -> io::Result<Arc<Vec<u8>>> {
+    let meta = fs::metadata(path)?;
+    let file_len = meta.len();
+    let modified = meta.modified().ok();
+    if let Ok(guard) = cache.lock() {
+        if let Some(hit) = guard.get_if_fresh(path, file_len, modified) {
+            return Ok(hit);
+        }
+    }
+    let raw = fs::read(path)?;
+    let trimmed = speech_bytes(&raw);
+    let data = if trimmed.len() == raw.len() {
+        Arc::new(raw)
+    } else {
+        Arc::new(trimmed.to_vec())
+    };
+    if let Ok(mut guard) = cache.lock() {
+        guard.insert(path.to_path_buf(), file_len, modified, Arc::clone(&data));
+    }
+    Ok(data)
+}
+
+fn cached_or_disk_audio_len(cache: &Mutex<AudioCache>, path: &Path) -> io::Result<usize> {
+    let meta = fs::metadata(path)?;
+    let file_len = meta.len();
+    let modified = meta.modified().ok();
+    if let Ok(guard) = cache.lock() {
+        if let Some(hit) = guard.get_if_fresh(path, file_len, modified) {
+            return Ok(hit.len());
+        }
+    }
+    speech_file_len(path)
+}
 
 fn has_silent_fingerprint(prefix: &[u8]) -> bool {
     let mut hasher = Sha256::new();
@@ -247,12 +358,14 @@ impl AudioServer {
         let base_url = format!("http://127.0.0.1:{}/{}", addr.port(), token);
 
         let roots = Arc::new(roots);
+        let cache = Arc::new(Mutex::new(AudioCache::default()));
         let stop_flag = Arc::new(AtomicBool::new(false));
         let mut handles = Vec::with_capacity(WORKER_COUNT);
 
         for _ in 0..WORKER_COUNT {
             let server_bg = Arc::clone(&server);
             let roots_bg = Arc::clone(&roots);
+            let cache_bg = Arc::clone(&cache);
             let stop_bg = Arc::clone(&stop_flag);
             let token_bg = token.clone();
             handles.push(thread::spawn(move || {
@@ -264,7 +377,7 @@ impl AudioServer {
                         let _ = request.respond(Response::empty(StatusCode(503)));
                         break;
                     }
-                    handle_audio_request(request, &roots_bg, &token_bg);
+                    handle_audio_request(request, &roots_bg, &cache_bg, &token_bg);
                 }
             }));
         }
@@ -309,7 +422,12 @@ fn attach_cors<R: Read>(mut resp: Response<R>, origin: Option<&str>) -> Response
     resp
 }
 
-fn handle_audio_request(request: tiny_http::Request, roots: &VoiceRoots, token: &str) {
+fn handle_audio_request(
+    request: tiny_http::Request,
+    roots: &VoiceRoots,
+    cache: &Mutex<AudioCache>,
+    token: &str,
+) {
     let origin = request
         .headers()
         .iter()
@@ -360,7 +478,7 @@ fn handle_audio_request(request: tiny_http::Request, roots: &VoiceRoots, token: 
         .map(|h| h.value.as_str().to_string());
 
     if method == Method::Head {
-        let Ok(total) = speech_file_len(&file_path) else {
+        let Ok(total) = cached_or_disk_audio_len(cache, &file_path) else {
             let _ = request.respond(attach_cors(
                 Response::empty(StatusCode(404)),
                 origin.as_deref(),
@@ -397,14 +515,13 @@ fn handle_audio_request(request: tiny_http::Request, roots: &VoiceRoots, token: 
         return;
     }
 
-    let Ok(raw_bytes) = fs::read(&file_path) else {
+    let Ok(audio) = load_cached_audio(cache, &file_path) else {
         let _ = request.respond(attach_cors(
             Response::empty(StatusCode(404)),
             origin.as_deref(),
         ));
         return;
     };
-    let audio = speech_bytes(&raw_bytes);
     let total = audio.len();
 
     let (status, start, end, content_range) = match resolve_range(range_header.as_deref(), total) {
@@ -417,20 +534,19 @@ fn handle_audio_request(request: tiny_http::Request, roots: &VoiceRoots, token: 
         }
     };
 
-    let slice = if total == 0 {
-        &audio[0..0]
+    let (slice_start, slice_end) = if total == 0 {
+        (0, 0)
     } else {
-        &audio[start..=end]
+        (start, end + 1)
     };
-    let length = slice.len();
+    let length = slice_end - slice_start;
 
-    let mut resp = Response::new(
-        StatusCode(status),
-        Vec::new(),
-        Cursor::new(slice.to_vec()),
-        Some(length),
-        None,
-    );
+    let reader = ArcSliceReader {
+        buf: audio,
+        pos: slice_start,
+        end: slice_end,
+    };
+    let mut resp = Response::new(StatusCode(status), Vec::new(), reader, Some(length), None);
     resp = attach_cors(resp, origin.as_deref())
         .with_header(header("Content-Type", "audio/mpeg"))
         .with_header(header("Accept-Ranges", "bytes"))
@@ -735,6 +851,87 @@ mod tests {
             ),
         );
         assert!(String::from_utf8_lossy(&raw).starts_with("HTTP/1.1 403"));
+
+        drop(server);
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn audio_server_handles_concurrent_requests_and_cache_invalidation() {
+        let base =
+            std::env::temp_dir().join(format!("hiyori-audio-conc-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        fs::create_dir_all(base.join("2")).unwrap();
+        let file_path = base.join("2").join("w2.mp3");
+        fs::write(&file_path, b"hello-concurrent-audio").unwrap();
+
+        let server = AudioServer::start_with_roots(VoiceRoots {
+            app_data_voices: Some(base.clone()),
+            resource_voices: None,
+            dev_assets_voices: None,
+            sbv2_cache_voices: None,
+            sbv2_override: false,
+        })
+        .unwrap();
+
+        let url = server.base_url().strip_prefix("http://127.0.0.1:").unwrap();
+        let (port_s, token) = url.split_once('/').unwrap();
+        let port: u16 = port_s.parse().unwrap();
+
+        let mut threads = Vec::new();
+        for idx in 0..12 {
+            let tok = token.to_string();
+            threads.push(thread::spawn(move || {
+                let req = if idx % 3 == 0 {
+                    format!(
+                        "HEAD /{}/assets/voices/2/w2.mp3 HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nConnection: close\r\n\r\n",
+                        tok, port
+                    )
+                } else if idx % 3 == 1 {
+                    format!(
+                        "GET /{}/assets/voices/2/w2.mp3 HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nRange: bytes=0-4\r\nConnection: close\r\n\r\n",
+                        tok, port
+                    )
+                } else {
+                    format!(
+                        "GET /{}/assets/voices/2/w2.mp3 HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nConnection: close\r\n\r\n",
+                        tok, port
+                    )
+                };
+                let raw = http_raw(port, &req);
+                let text = String::from_utf8_lossy(&raw).into_owned();
+                (idx % 3, text)
+            }));
+        }
+
+        for t in threads {
+            let (kind, text) = t.join().unwrap();
+            match kind {
+                0 => {
+                    assert!(text.starts_with("HTTP/1.1 200"));
+                    assert!(text.contains("Content-Length: 22"));
+                }
+                1 => {
+                    assert!(text.starts_with("HTTP/1.1 206"));
+                    assert!(text.ends_with("hello"));
+                }
+                _ => {
+                    assert!(text.starts_with("HTTP/1.1 200"));
+                    assert!(text.ends_with("hello-concurrent-audio"));
+                }
+            }
+        }
+
+        // Updating file size on disk must immediately invalidate cached clip
+        fs::write(&file_path, b"updated-payload-bytes-12345").unwrap();
+        let raw = http_raw(
+            port,
+            &format!(
+                "GET /{}/assets/voices/2/w2.mp3 HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nConnection: close\r\n\r\n",
+                token, port
+            ),
+        );
+        assert!(String::from_utf8_lossy(&raw).ends_with("updated-payload-bytes-12345"));
 
         drop(server);
         let _ = fs::remove_dir_all(&base);

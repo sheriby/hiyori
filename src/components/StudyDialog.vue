@@ -9,11 +9,52 @@ import { aud, mixedText, passageText, sourceUrl } from "../utils/text.js";
 
 const dialogRef = ref(null);
 const payload = computed(() => uiState.studyDialog);
-const lookupShortcut =
+
+const isApple =
   typeof navigator !== "undefined" &&
-  /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || "")
-    ? "⌘ K"
-    : "Ctrl K";
+  /Mac|iPhone|iPad|iPod/i.test(
+    navigator.userAgentData?.platform ||
+      navigator.platform ||
+      navigator.userAgent ||
+      "",
+  );
+const isTauri =
+  typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+
+const modKey = isApple ? "⌘" : "Ctrl";
+const shiftKey = isApple ? "⇧" : "Shift";
+
+const shortcutGroups = computed(() => [
+  {
+    heading: "学习与答题",
+    items: [
+      { keys: ["Space"], label: "翻卡或播放 / 停止朗读" },
+      { keys: ["Enter"], label: "确认、下一题或记住了" },
+      { keys: ["1–4"], label: "选择答案选项" },
+      { keys: ["←", "→"], label: "切换句子、翻页或评定词卡" },
+    ],
+  },
+  {
+    heading: "显示与收藏",
+    items: [
+      { keys: ["F"], label: "翻转词卡或显示原文" },
+      { keys: ["R"], label: "切换假名注音模式" },
+      { keys: ["T"], label: "显示或隐藏译文" },
+      { keys: ["S"], label: "收藏词条、例句或课文" },
+    ],
+  },
+  {
+    heading: "查词与导航",
+    items: [
+      { keys: [modKey, "K"], label: "打开日中查词（选中文本直查）" },
+      { keys: ["Esc"], label: "关闭弹窗、收起拆句或返回" },
+      { keys: ["?"], label: "打开快捷键一览" },
+      ...(isTauri
+        ? [{ keys: [modKey, shiftKey, "B"], label: "同步与备份" }]
+        : []),
+    ],
+  },
+]);
 
 const titles = {
   spoken: "口语对照",
@@ -183,12 +224,95 @@ function onClose() {
         </div>
       </div>
 
-      <div v-else-if="payload.tool === 'keys'" class="scene-tips">
-        <p>空格　播放或停止　　　Enter　继续</p>
-        <p>← →　切换句子或词卡　　1–4　选择答案</p>
-        <p>F　释义或原文　　R　假名　　T　译文</p>
-        <p>S　收藏　　Esc　返回　　{{ lookupShortcut }}　查词　　?　快捷键</p>
+      <div v-else-if="payload.tool === 'keys'" class="key-guide" data-no-lookup>
+        <section
+          v-for="group in shortcutGroups"
+          :key="group.heading"
+          class="key-group"
+        >
+          <h3>{{ group.heading }}</h3>
+          <dl class="key-list">
+            <div
+              v-for="item in group.items"
+              :key="item.label"
+              class="key-row"
+            >
+              <dt class="key-combo">
+                <kbd v-for="k in item.keys" :key="k">{{ k }}</kbd>
+              </dt>
+              <dd>{{ item.label }}</dd>
+            </div>
+          </dl>
+        </section>
       </div>
     </div>
   </dialog>
 </template>
+
+<style scoped lang="scss">
+.key-guide {
+  display: grid;
+  gap: 14px;
+}
+
+.key-group {
+  display: grid;
+  gap: 6px;
+}
+
+.key-group + .key-group {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.key-group h3 {
+  margin: 0;
+  font-size: var(--font-size-caption);
+  font-weight: 600;
+  color: var(--muted);
+  letter-spacing: 0.02em;
+}
+
+.key-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+.key-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 28px;
+}
+
+.key-combo {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+
+.key-combo kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 7px;
+  border: 1px solid var(--line-dark);
+  border-radius: var(--radius-xs);
+  background: var(--surface-raised);
+  color: var(--ink);
+  font: 600 12px/1 var(--sans);
+  font-variant-numeric: tabular-nums;
+}
+
+.key-row dd {
+  margin: 0;
+  font-size: var(--font-size-control);
+  color: var(--subtle-text);
+  text-align: right;
+}
+</style>

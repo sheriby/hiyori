@@ -2,6 +2,8 @@ package app.hiyori.study;
 
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
 import androidx.media3.common.*;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.session.MediaSession;
@@ -9,8 +11,27 @@ import androidx.media3.session.MediaSessionService;
 import java.io.File;
 
 public class ListeningService extends MediaSessionService {
+    static final String ACTION_SET_SPEED = "app.hiyori.study.action.SET_SPEED";
     static volatile boolean active;
+    private static volatile ListeningService instance;
     private MediaSession session;
+
+    private static float clampSpeed(float rawSpeed) {
+        return (Float.isFinite(rawSpeed) && rawSpeed >= 0.25f && rawSpeed <= 4f) ? rawSpeed : 1f;
+    }
+
+    static boolean updateSpeed(float rawSpeed) {
+        ListeningService svc = instance;
+        if (svc == null || !active) return false;
+        float speed = clampSpeed(rawSpeed);
+        new Handler(Looper.getMainLooper()).post(() -> {
+            MediaSession s = svc.session;
+            if (s != null) {
+                s.getPlayer().setPlaybackSpeed(speed);
+            }
+        });
+        return true;
+    }
 
     @Override public void onCreate() {
         super.onCreate();
@@ -27,6 +48,7 @@ public class ListeningService extends MediaSessionService {
             @Override public void onPlayerError(PlaybackException error) { stopSelf(); }
         });
         session = new MediaSession.Builder(this, player).build();
+        instance = this;
         active = true;
     }
 
@@ -35,7 +57,14 @@ public class ListeningService extends MediaSessionService {
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
-        if (intent == null || !intent.hasExtra("clips")) return super.onStartCommand(intent, flags, startId);
+        if (intent == null) return super.onStartCommand(intent, flags, startId);
+        if (ACTION_SET_SPEED.equals(intent.getAction())) {
+            if (session != null) {
+                session.getPlayer().setPlaybackSpeed(clampSpeed(intent.getFloatExtra("speed", 1f)));
+            }
+            return START_NOT_STICKY;
+        }
+        if (!intent.hasExtra("clips")) return super.onStartCommand(intent, flags, startId);
         String[] clips = intent.getStringArrayExtra("clips");
         if (clips == null || clips.length == 0 || session == null) {
             stopSelf();
@@ -60,8 +89,7 @@ public class ListeningService extends MediaSessionService {
             return START_NOT_STICKY;
         }
         int index = Math.max(0, Math.min(player.getMediaItemCount() - 1, intent.getIntExtra("index", 0)));
-        float rawSpeed = intent.getFloatExtra("speed", 1f);
-        float speed = (Float.isFinite(rawSpeed) && rawSpeed >= 0.25f && rawSpeed <= 4f) ? rawSpeed : 1f;
+        float speed = clampSpeed(intent.getFloatExtra("speed", 1f));
         float rawVolume = intent.getFloatExtra("volume", 1f);
         float volume = Float.isFinite(rawVolume) ? Math.max(0f, Math.min(1f, rawVolume)) : 1f;
         player.seekToDefaultPosition(index);
@@ -81,6 +109,7 @@ public class ListeningService extends MediaSessionService {
 
     @Override public void onDestroy() {
         active = false;
+        instance = null;
         if (session != null) {
             session.getPlayer().release();
             session.release();

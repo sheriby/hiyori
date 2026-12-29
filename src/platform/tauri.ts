@@ -31,6 +31,58 @@ let initialized = false;
 let initPromise: Promise<void> | null = null;
 let unlistenMerge: UnlistenFn | null = null;
 let unlistenMenu: UnlistenFn | null = null;
+let externalClickHandler: ((event: MouseEvent) => void) | null = null;
+
+function isSafeExternalHttpUrl(raw: string): boolean {
+  try {
+    const parsed = new URL(raw);
+    return (
+      (parsed.protocol === "https:" || parsed.protocol === "http:") &&
+      Boolean(parsed.hostname) &&
+      parsed.hostname !== "0.0.0.0" &&
+      !parsed.username &&
+      !parsed.password
+    );
+  } catch {
+    return false;
+  }
+}
+
+function detachExternalClickHandler(): void {
+  if (externalClickHandler && typeof document !== "undefined") {
+    document.removeEventListener("click", externalClickHandler, true);
+    externalClickHandler = null;
+  }
+}
+
+function attachExternalClickHandler(): void {
+  detachExternalClickHandler();
+  if (typeof document === "undefined") return;
+  externalClickHandler = (event: MouseEvent) => {
+    if (event.defaultPrevented) return;
+    const target = event.target as Element | null;
+    const link = target?.closest?.("a[href]") as HTMLAnchorElement | null;
+    if (!link) return;
+    const rawHref = (link.getAttribute("href") || "").trim();
+    if (!rawHref || rawHref.startsWith("#")) return;
+    if (/^(?:javascript|data|file|vbscript):/i.test(rawHref)) {
+      event.preventDefault();
+      return;
+    }
+    const isHttpLink = /^https?:\/\//i.test(rawHref);
+    if (!isHttpLink && link.target !== "_blank") return;
+    if (isSafeExternalHttpUrl(link.href)) {
+      event.preventDefault();
+      event.stopPropagation();
+      void invoke<void>("open_external_url", { url: link.href }).catch((err) => {
+        console.error("[hiyori-tauri] open external url failed:", err);
+      });
+    } else if (link.target === "_blank") {
+      event.preventDefault();
+    }
+  };
+  document.addEventListener("click", externalClickHandler, true);
+}
 
 function validateReadbackStatus(
   status: DesktopLanSyncStatus,
@@ -69,6 +121,17 @@ async function setupTauriDesktop(): Promise<void> {
       });
     },
   };
+
+  window.desktopExternal = {
+    openUrl(url: string): Promise<void> {
+      if (!isSafeExternalHttpUrl(url)) {
+        return Promise.reject(new Error("仅允许打开 http:// 或 https:// 外部链接"));
+      }
+      return invoke<void>("open_external_url", { url });
+    },
+  };
+
+  attachExternalClickHandler();
 
   window.offlineLookup = (params: string | URLSearchParams): Promise<any> => {
     const steps = plan(new URL("https://localhost/?" + String(params)));
@@ -186,6 +249,7 @@ export async function initTauriDesktop(): Promise<void> {
       unlistenMenu();
       unlistenMenu = null;
     }
+    detachExternalClickHandler();
     initPromise = null;
     console.error("[hiyori-tauri] desktop bridge initialization failed:", err);
   });

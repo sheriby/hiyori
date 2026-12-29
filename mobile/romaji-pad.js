@@ -5,6 +5,26 @@ const PREF_KEY = "hiyori-system-keyboard";
 const LEGACY_PREF_KEY = "hiyori.systemKeyboard";
 const controllers = new WeakMap();
 
+function safeGet(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function safeSet(key, value) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {}
+}
+
+function safeRemove(key) {
+  try {
+    localStorage.removeItem(key);
+  } catch {}
+}
+
 // Set inputMode before focus so Android doesn't open the IME over the pad.
 export function setupRomajiPad(input) {
   controllers.get(input)?.abort();
@@ -89,10 +109,8 @@ export function setupRomajiPad(input) {
   toggle.onclick = () => {
     input.blur();
     select(!pad.hidden);
-    try {
-      localStorage.setItem(PREF_KEY, String(pad.hidden));
-      localStorage.removeItem(LEGACY_PREF_KEY);
-    } catch {}
+    safeSet(PREF_KEY, String(pad.hidden));
+    safeRemove(LEGACY_PREF_KEY);
     input.focus({ preventScroll: true });
   };
 
@@ -112,8 +130,7 @@ export function setupRomajiPad(input) {
     pad.append(row);
   }
 
-  const savedSystem =
-    localStorage.getItem(PREF_KEY) ?? localStorage.getItem(LEGACY_PREF_KEY);
+  const savedSystem = safeGet(PREF_KEY) ?? safeGet(LEGACY_PREF_KEY);
   select(savedSystem === "true");
 
   input.addEventListener(

@@ -13,7 +13,7 @@ interface TouchGesture {
 
 const EDGE_GUARD_PX = 24;
 const BLOCKED_ANCESTORS =
-  "input,textarea,select,dialog,.glossary,.detail-pane,.loop-settings,.topic-matrix-wrap,.romaji-pad";
+  "input,textarea,select,dialog,.glossary,.detail-pane,.loop-settings,.topic-matrix-wrap,.romaji-pad,.cmp-table,.catalog-search";
 
 let bound = false;
 
@@ -34,7 +34,7 @@ function canDragCard(): boolean {
 
 function insideHorizontalScroller(target: Element): boolean {
   const scroller = target.closest<HTMLElement>(
-    ".story-tabs, .groupbar, .topic-matrix-wrap",
+    ".story-tabs, .groupbar, .topic-matrix-wrap, .cmp-table",
   );
   return Boolean(scroller && scroller.scrollWidth > scroller.clientWidth + 2);
 }

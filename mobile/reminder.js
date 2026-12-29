@@ -3,6 +3,27 @@ import { LocalNotifications as notifications } from "@capacitor/local-notificati
 const id = 501;
 const TIME_KEY = "hiyori-daily-time";
 const LEGACY_TIME_KEY = "dailyTime";
+
+function safeGet(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function safeSet(key, value) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {}
+}
+
+function safeRemove(key) {
+  try {
+    localStorage.removeItem(key);
+  } catch {}
+}
+
 const row = document.querySelector("#reminder");
 if (row) {
   row.innerHTML =
@@ -15,10 +36,7 @@ if (row) {
     toggle.textContent = value ? "关闭" : "开启";
     time.disabled = value;
   }
-  time.value =
-    localStorage.getItem(TIME_KEY) ||
-    localStorage.getItem(LEGACY_TIME_KEY) ||
-    "20:00";
+  time.value = safeGet(TIME_KEY) || safeGet(LEGACY_TIME_KEY) || "20:00";
   if (!Capacitor.isNativePlatform()) {
     row.hidden = true;
   } else {
@@ -53,10 +71,8 @@ if (row) {
             },
           ],
         });
-        try {
-          localStorage.setItem(TIME_KEY, time.value);
-          localStorage.removeItem(LEGACY_TIME_KEY);
-        } catch {}
+        safeSet(TIME_KEY, time.value);
+        safeRemove(LEGACY_TIME_KEY);
         render(true);
       } catch {
         if (status) status.textContent = "提醒设置失败，请检查通知权限";

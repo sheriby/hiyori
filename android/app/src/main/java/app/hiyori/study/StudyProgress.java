@@ -20,6 +20,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.InetAddress;
+import java.net.SocketTimeoutException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.Iterator;
@@ -171,14 +172,14 @@ public class StudyProgress extends Plugin {
         String pin = call.getString("pin", "").trim();
         String body = call.getString("body", "");
         if (!pin.matches("[0-9]{8}") || body.isEmpty()) {
-            call.reject("请检查局域网地址和 8 位配对码");
+            call.reject("配对码格式有误：请输入电脑端显示的 8 位数字配对码", CourseAudio.ERR_BAD_PIN);
             return;
         }
         final InetAddress addr;
         try {
             addr = CourseAudio.parseLanAddress(host);
         } catch (IOException ex) {
-            call.reject("请输入有效的局域网 IPv4 地址");
+            call.reject("非局域网地址：请输入与电脑同一 Wi-Fi 下的局域网 IP（如 192.168.x.x 或 10.x.x.x）", CourseAudio.ERR_NON_LOCAL_HOST);
             return;
         }
         byte[] payload = body.getBytes(StandardCharsets.UTF_8);
@@ -207,7 +208,7 @@ public class StudyProgress extends Plugin {
                 }
                 int code = conn.getResponseCode();
                 if (code == 404) {
-                    call.reject("配对码无效或电脑端尚未开启同步");
+                    call.reject("配对码无效或电脑端尚未开启同步", CourseAudio.ERR_BAD_PIN);
                     return;
                 }
                 if (code != 200) {
@@ -226,8 +227,10 @@ public class StudyProgress extends Plugin {
                     reply = readStream(in, MAX_SYNC_BYTES);
                 }
                 call.resolve(new JSObject().put("body", reply));
+            } catch (SocketTimeoutException ex) {
+                call.reject("局域网连接超时：请确认与电脑在同一 Wi-Fi 且已开启局域网同步", CourseAudio.ERR_TIMEOUT);
             } catch (IOException ex) {
-                call.reject("连接失败，请确认与电脑在同一 Wi-Fi 且已开启局域网同步");
+                call.reject("连接失败，请确认与电脑在同一 Wi-Fi 且已开启局域网同步", CourseAudio.ERR_TIMEOUT);
             } finally {
                 if (conn != null) conn.disconnect();
             }

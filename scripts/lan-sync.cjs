@@ -38,6 +38,12 @@ function isPrivateIpv4(ip) {
   return false;
 }
 
+// Cross-platform LAN peer allowlist (aligned with Rust lan_sync.rs, Android
+// CourseAudio/StudyProgress, and BackupDialog.vue):
+// - Allows RFC1918 private IPv4 (10/8, 172.16/12, 192.168/16) and loopback (127/8).
+// - Allows IPv6 loopback (::1), ULA (fc00::/7), and IPv4-mapped RFC1918/loopback.
+// - Explicitly rejects carrier-grade NAT (100.64/10), APIPA link-local (169.254/16),
+//   proxy TUN (198.18/15), and public routable addresses.
 function isAllowedLanPeer(remoteAddress) {
   if (!remoteAddress || typeof remoteAddress !== "string") return false;
   const raw = remoteAddress.trim().toLowerCase();
@@ -47,11 +53,10 @@ function isAllowedLanPeer(remoteAddress) {
   if (o) {
     if (isPrivateIpv4(ip)) return true;
     if (o[0] === 127) return true;
-    if (o[0] === 169 && o[1] === 254) return true;
     return false;
   }
-  // IPv6 ULA (fc00::/7) or link-local (fe80::/10)
-  return /^(fc|fd)[0-9a-f]{2}:/i.test(ip) || /^fe[89ab][0-9a-f]:/i.test(ip);
+  // IPv6 ULA (fc00::/7)
+  return /^(fc|fd)[0-9a-f]{2}:/i.test(ip);
 }
 
 function isAllowedLanOrigin(origin) {
@@ -237,7 +242,7 @@ function createLanSync() {
     const cleanTimes = mergeStudyTimes(studyTimes, {});
     const encoded = encodeProgress(decoded);
 
-    if (startingPromise) {
+    while (startingPromise) {
       await startingPromise.catch(() => {});
     }
 

@@ -68,6 +68,9 @@ function saveLanHost(host) {
   } catch {}
 }
 
+// Cross-platform LAN IP allowlist (aligned with Rust lan_sync.rs, Node lan-sync.cjs,
+// and Android CourseAudio/StudyProgress): strictly RFC1918 (10/8, 172.16/12, 192.168/16)
+// and loopback (127/8). Explicitly rejects CGNAT (100.64/10), APIPA (169.254/16), and public IPs.
 function isValidLanHost(host) {
   const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
   if (!m) return false;
@@ -76,7 +79,7 @@ function isValidLanHost(host) {
   if (o[0] === 10) return true;
   if (o[0] === 172 && o[1] >= 16 && o[1] <= 31) return true;
   if (o[0] === 192 && o[1] === 168) return true;
-  if (o[0] === 127 && o[1] === 0 && o[2] === 0 && o[3] === 1) return true;
+  if (o[0] === 127) return true;
   return false;
 }
 

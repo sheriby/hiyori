@@ -204,19 +204,25 @@ fn ct_eq(a: &[u8], b: &[u8]) -> bool {
     diff == 0
 }
 
+/// Cross-platform LAN peer allowlist (aligned with Android CourseAudio/StudyProgress,
+/// Node lan-sync.cjs, and BackupDialog.vue):
+/// - Allows RFC1918 private IPv4 (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16) and loopback (127.0.0.0/8).
+/// - Allows IPv6 loopback (::1), ULA (fc00::/7), and IPv4-mapped RFC1918/loopback addresses.
+/// - Explicitly rejects carrier-grade NAT (100.64.0.0/10), APIPA link-local (169.254.0.0/16),
+///   benchmark/proxy TUN (198.18.0.0/15), and public routable addresses.
 pub fn is_allowed_lan_peer(ip: IpAddr) -> bool {
     match ip {
-        IpAddr::V4(v4) => v4.is_private() || v4.is_loopback() || v4.is_link_local(),
+        IpAddr::V4(v4) => v4.is_private() || v4.is_loopback(),
         IpAddr::V6(v6) => {
             if v6.is_loopback() {
                 return true;
             }
             if let Some(v4) = v6.to_ipv4_mapped() {
-                return v4.is_private() || v4.is_loopback() || v4.is_link_local();
+                return v4.is_private() || v4.is_loopback();
             }
             let seg0 = v6.segments()[0];
-            // Unique Local Address (fc00::/7) or Link-Local (fe80::/10)
-            (seg0 & 0xfe00) == 0xfc00 || (seg0 & 0xffc0) == 0xfe80
+            // Unique Local Address (fc00::/7)
+            (seg0 & 0xfe00) == 0xfc00
         }
     }
 }
@@ -1368,10 +1374,18 @@ mod tests {
         assert!(is_allowed_lan_peer("192.168.1.25".parse().unwrap()));
         assert!(is_allowed_lan_peer("10.0.0.5".parse().unwrap()));
         assert!(is_allowed_lan_peer("172.16.4.2".parse().unwrap()));
+        assert!(is_allowed_lan_peer("172.31.255.1".parse().unwrap()));
         assert!(is_allowed_lan_peer("127.0.0.1".parse().unwrap()));
+        assert!(is_allowed_lan_peer("::1".parse().unwrap()));
+        assert!(is_allowed_lan_peer("::ffff:192.168.1.5".parse().unwrap()));
         assert!(!is_allowed_lan_peer("8.8.8.8".parse().unwrap()));
         assert!(!is_allowed_lan_peer("198.18.0.1".parse().unwrap()));
         assert!(!is_allowed_lan_peer("100.64.0.1".parse().unwrap()));
+        assert!(!is_allowed_lan_peer("100.127.255.254".parse().unwrap()));
+        assert!(!is_allowed_lan_peer("169.254.1.1".parse().unwrap()));
+        assert!(!is_allowed_lan_peer("172.15.255.255".parse().unwrap()));
+        assert!(!is_allowed_lan_peer("172.32.0.1".parse().unwrap()));
+        assert!(!is_allowed_lan_peer("::ffff:100.64.0.1".parse().unwrap()));
 
         assert!(is_allowed_origin("http://127.0.0.1:5299"));
         assert!(is_allowed_origin("http://192.168.1.5:5286"));
@@ -1379,6 +1393,8 @@ mod tests {
         assert!(is_allowed_origin("capacitor://localhost"));
         assert!(!is_allowed_origin("https://evil.example"));
         assert!(!is_allowed_origin("http://8.8.8.8:8080"));
+        assert!(!is_allowed_origin("http://100.64.0.1:5286"));
+        assert!(!is_allowed_origin("http://169.254.1.1:5286"));
     }
 
     #[test]

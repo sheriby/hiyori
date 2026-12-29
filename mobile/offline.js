@@ -4,12 +4,87 @@ const plugin = registerPlugin("CourseAudio");
 import { audioIndex } from "./audio-index";
 const HOST_KEY = "hiyori-lan-host";
 const LEGACY_HOST_KEY = "macHost";
+
+function safeStorageGet(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function safeStorageSet(key, value) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {}
+}
+
+function safeStorageRemove(key) {
+  try {
+    localStorage.removeItem(key);
+  } catch {}
+}
+
+// Strict RFC1918 + loopback 127/8 check aligned with desktop & CourseAudio.java
+function isLanIpv4(value) {
+  const parts = String(value || "").trim().split(".");
+  if (parts.length !== 4) return false;
+  const nums = parts.map((p) => (/^[0-9]{1,3}$/.test(p) ? Number(p) : -1));
+  if (nums.some((n) => n < 0 || n > 255)) return false;
+  const [a, b] = nums;
+  return (
+    a === 10 ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168) ||
+    a === 127
+  );
+}
+
+function formatDownloadError(error, wasCancelled) {
+  const code = String(error?.code || "");
+  const msg = String(error?.message || "");
+  if (wasCancelled || code === "CANCELLED" || msg.includes("已取消")) {
+    return "已取消下载，已完成片段已保留，可随时继续续传";
+  }
+  if (code === "NON_LOCAL_HOST" || msg.includes("非局域网")) {
+    return "非局域网地址：请输入与电脑同一 Wi-Fi 下的局域网 IP（如 192.168.x.x 或 10.x.x.x）";
+  }
+  if (code === "BAD_PIN" || msg.includes("配对码")) {
+    return "配对码错误或缺少该声线音频：请核对 Mac 终端显示的 8 位数字配对码";
+  }
+  if (code === "NO_SPACE" || msg.includes("存储空间")) {
+    return "存储空间不足：请清理手机可用空间后再继续下载";
+  }
+  if (code === "TIMEOUT" || msg.includes("超时") || msg.includes("无法连接")) {
+    return "局域网连接超时：请确认与电脑在同一 Wi-Fi、Mac 未息屏且终端共享保持开启";
+  }
+  return msg || "局域网下载失败，请检查电脑共享、配对码及网络后重试";
+}
+
 const { source, available, ready, files, clear } = audioIndex(
   window.bundledAudio,
   () => Capacitor.isNativePlatform() ? plugin.list() : Promise.resolve({}),
   path => Capacitor.convertFileSrc(path),
 );
-window.mobileAudio = { source };
+window.mobileAudio = {
+  source,
+  setSpeed(rate) {
+    if (!Capacitor.isNativePlatform()) return Promise.resolve(false);
+    const speed = Number(rate);
+    if (!Number.isFinite(speed) || speed < 0.25 || speed > 4) {
+      return Promise.resolve(false);
+    }
+    return plugin
+      .setSpeed({ speed })
+      .then((res) => Boolean(res?.updated))
+      .catch(() => false);
+  },
+};
+window.addEventListener("hiyori-speed", (event) => {
+  const next = event?.detail?.speed ?? event?.detail;
+  window.mobileAudio?.setSpeed?.(next);
+});
+
 let busy = false;
 const dialog = document.createElement("dialog");
 dialog.id = "downloads";
@@ -20,7 +95,7 @@ dialog.innerHTML = `<div class="voice-title"><h2>离线课程</h2><button type="
 <p role="status"></p><div class="packages"></div>`;
 document.body.append(dialog);
 const [host, pin] = dialog.querySelectorAll("input");
-host.value = localStorage.getItem(HOST_KEY) || localStorage.getItem(LEGACY_HOST_KEY) || "";
+host.value = safeStorageGet(HOST_KEY) || safeStorageGet(LEGACY_HOST_KEY) || "";
 const status = dialog.querySelector("p");
 const rows = dialog.querySelector(".packages");
 dialog.querySelector("button").onclick = () => dialog.close();
@@ -31,7 +106,7 @@ dialog.onclose = () => {
   }
 };
 let cancel = false;
-function show() {
+function show(notice = "") {
   rows.replaceChildren();
   const previewStage = typeof isPreviewStage === "function" ? isPreviewStage(stage) : stage > 0;
   const pairBox = dialog.querySelector(".pair");
@@ -40,7 +115,7 @@ function show() {
     status.textContent = `${STAGES[stage]} 当前为预览阶段，暂未内置或开放离线音频包；可切回 N5 下载正式语音包。`;
     return;
   }
-  status.textContent = "";
+  status.textContent = notice;
   const groups = inStage("l", stage).map((id, j) => [
     STAGES[stage] + " · " + pad(j + 1) + " " + LESSONS[id][0],
     lessonFiles(id),
@@ -74,15 +149,22 @@ function show() {
     action.disabled = busy || (!missing.length && !saved.length);
     action.onclick = async () => {
       if (busy) return;
+      const cleanHost = host.value.trim();
+      const cleanPin = pin.value.trim();
       if (!missing.length) {
         if (!confirm("删除本课下载的音频？共用音频会保留。")) return;
-      } else if (!host.value.trim() || pin.value.trim().length !== 8) {
-        status.textContent = "请输入 Mac 地址和 8 位配对码";
+      } else if (!cleanHost || !isLanIpv4(cleanHost)) {
+        status.textContent =
+          "非局域网地址：请输入与电脑同一 Wi-Fi 下的局域网 IP（如 192.168.x.x 或 10.x.x.x）";
+        return;
+      } else if (!/^[0-9]{8}$/.test(cleanPin)) {
+        status.textContent = "配对码格式有误：请输入电脑端显示的 8 位数字配对码";
         return;
       }
       busy = true;
       cancel = false;
       status.textContent = "";
+      let nextNotice = "";
       try {
         if (!missing.length) {
           for (const path of saved) {
@@ -99,29 +181,29 @@ function show() {
             delete files[path];
           }
         } else {
-          const cleanHost = host.value.trim();
-          try {
-            localStorage.setItem(HOST_KEY, cleanHost);
-            localStorage.removeItem(LEGACY_HOST_KEY);
-          } catch {}
+          safeStorageSet(HOST_KEY, cleanHost);
+          safeStorageRemove(LEGACY_HOST_KEY);
           let count = paths.length - missing.length;
           for (const path of missing) {
-            if (cancel) break;
+            if (cancel) {
+              nextNotice = "已取消下载，已完成片段已保留，可随时继续续传";
+              break;
+            }
             action.textContent = ++count + " / " + paths.length;
             files[path] = (
               await plugin.download({
                 path,
                 host: cleanHost,
-                pin: pin.value.trim(),
+                pin: cleanPin,
               })
             ).file;
           }
         }
       } catch (e) {
-        if (!cancel) status.textContent = e?.message || "操作失败，请重试";
+        nextNotice = formatDownloadError(e, cancel);
       } finally {
         busy = false;
-        show();
+        show(nextNotice);
       }
     };
     rows.append(row);
