@@ -179,7 +179,7 @@ watch(
               :checked="voiceDialogState.draft.speed === v"
               @change="onSpeedChange(v)"
             />
-            <span>{{ v }}×</span>
+            <span>{{ v === 1 ? "1.0×" : v + "×" }}</span>
           </label>
         </div>
       </fieldset>

@@ -37,7 +37,7 @@ function cacheClip(clip) {
     return clip + "_level1";
   return revised.has(clip) ? clip + "_rise1" : clip;
 }
-const forceKanaRe = /[０-９0-9一二三四五六七八九十百千万日月時分人本枚冊杯歳席票番円階]|^(?:何|行|空|開|降|熱|辛|弾|着|方|暇|角|描|働)$|心羽|柚葉|美織|七瀬|明日|今朝|昨日|星野|木下|山本|木村|鈴木|森|人気|大勢|上手|下手|風呂|東口|西口|南口|北口|案内|図書委員長|売り場|落とし物/;
+const forceKanaRe = /[０-９0-9一二三四五六七八九十百千万日月時分人本枚冊杯歳席票番円階]|^(?:何|行|空|開|降|熱|辛|弾|着|方|暇|角|描|働|出)$|心羽|柚葉|美織|七瀬|明日|今朝|昨日|星野|木下|山本|木村|鈴木|森|人気|大勢|上手|下手|風呂|東口|西口|南口|北口|案内|図書委員長|売り場|落とし物/;
 
 function annotatedPair(jp) {
   const mixed = jp
@@ -153,11 +153,87 @@ function courseClips() {
   }
   return result;
 }
+function resetCache() {
+  clips = undefined;
+  revised.clear();
+}
+
+// Compute exact incremental recording delta for a level directory against its manifest
+// (used in Wave 3B W3B-02 to target only changed clips such as 思い出しました and rewritten Q04).
+function diffLevelRecordings(
+  relDir = "docs/n5/v4",
+  manifestRel = "assets/n5-audio.json",
+) {
+  const root = path.resolve(__dirname, "..");
+  const absDir = path.isAbsolute(relDir) ? relDir : path.join(root, relDir);
+  const manifestAbs = path.isAbsolute(manifestRel)
+    ? manifestRel
+    : path.join(root, manifestRel);
+  const meta = require("../data/course-meta.js");
+  const { compileLevel, loadManifest } = require("./course-compiler.cjs");
+  const { createAnnotator } = require("./ruby-annotator.cjs");
+  const { recordingsForLevel } = require("./level-recordings.cjs");
+  const manifest = loadManifest(absDir);
+  if (!manifest) throw new Error(`Missing manifest.json in ${absDir}`);
+  const pkg = compileLevel({ dir: absDir, manifest });
+  const { annotate } = createAnnotator({
+    level: manifest.level,
+    extraWords: pkg.extra,
+    overrides: manifest.rubyOverrides || {},
+  });
+  const { map, clips: clipTexts } = recordingsForLevel(pkg, {
+    prefix: manifest.prefix || "",
+    annotate,
+  });
+  const existingManifest = fs.existsSync(manifestAbs)
+    ? new Set(JSON.parse(fs.readFileSync(manifestAbs, "utf8")))
+    : new Set();
+
+  const expectedHashPaths = new Set();
+  const missing = [];
+  const byClipId = new Map();
+  for (const [logicalKey, [clipId, voice]] of Object.entries(map)) {
+    const actor = String(meta.voiceDefaults[voice] ?? voice);
+    const rel = `assets/voices/${actor}/${clipId}.mp3`;
+    const annotated = clipTexts.get(clipId) || "";
+    const entry = {
+      key: logicalKey,
+      clip: clipId,
+      actor,
+      rel,
+      annotated,
+      kind: logicalKey.startsWith("t")
+        ? "quiz"
+        : logicalKey.startsWith("e")
+          ? "example"
+          : "dialogue",
+    };
+    expectedHashPaths.add(rel);
+    if (!byClipId.has(clipId)) byClipId.set(clipId, []);
+    byClipId.get(clipId).push(entry);
+    if (!existingManifest.has(rel) || !fs.existsSync(path.join(root, rel))) {
+      missing.push(entry);
+    }
+  }
+  const obsolete = [...existingManifest].filter(
+    (rel) => /\/s\d+-\d+\.mp3$/.test(rel) && !expectedHashPaths.has(rel),
+  );
+  return {
+    totalLogical: Object.keys(map).length,
+    totalUnique: expectedHashPaths.size,
+    missing,
+    obsolete,
+    byClipId,
+  };
+}
+
 module.exports = {
   styles,
   speechText,
   annotatedPair,
   cacheClip,
+  resetCache,
+  diffLevelRecordings,
   lookup(clip) {
     if (/^x[0-9]{7}$/.test(clip))
       return require("./lexicon.cjs").voice(+clip.slice(1));

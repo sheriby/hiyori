@@ -42,13 +42,19 @@ import {
   stagePassageBase,
   storyClips,
 } from "./useCourseStore.ts";
+import * as sh from "./audioShadowing.ts";
+export {
+  computeShadowingGapMs, pauseShadowingGap, resumeShadowingGap, setMediaSessionHandlers,
+  setShadowingEnabled, setShadowingMultiplier, SHADOWING_MAX_GAP_MS, SHADOWING_MIN_GAP_MS,
+  SHADOWING_MULTIPLIERS, shadowingState, skipShadowingGap, speeds, toggleShadowingPause,
+} from "./audioShadowing.ts";
+export type {
+  MediaSessionHandlers, ShadowingGapMultiplier, ShadowingPhase, ShadowingState,
+} from "./audioShadowing.ts";
 
 export type VoiceRole = "reader" | "a" | "b";
 export type SpeakerRole = "a" | "b";
-export type PackRecordingEntry = readonly [
-  clipId: string,
-  role: VoiceRole | number,
-];
+export type PackRecordingEntry = readonly [clipId: string, role: VoiceRole | number];
 
 export interface AudioState {
   activeAudio: string;
@@ -57,6 +63,7 @@ export interface AudioState {
   activePreview: string;
   autoRead: boolean;
   blocked: boolean;
+  loopSingleClip: boolean;
 }
 
 export interface VoiceDialogState {
@@ -70,32 +77,24 @@ export interface VoiceDialogState {
 const VOICE_ROLES: readonly VoiceRole[] = ["reader", "a", "b"];
 
 export const cast: VoiceStyleItem[] =
-  typeof VOICE_STYLES !== "undefined" && Array.isArray(VOICE_STYLES)
-    ? VOICE_STYLES
-    : [];
+  typeof VOICE_STYLES !== "undefined" && Array.isArray(VOICE_STYLES) ? VOICE_STYLES : [];
 
 export const voiceDefaults: VoicePreferences =
   typeof HIYORI_META !== "undefined" && HIYORI_META?.voiceDefaults
     ? { ...(HIYORI_META.voiceDefaults as VoicePreferences) }
     : { reader: 2, a: 8, b: 10, speed: 1, volume: 100 };
 
-export const speeds: readonly number[] = [0.85, 0.9, 1, 1.1, 1.2];
-
 export function preferences(): VoicePreferences {
   const prefs: VoicePreferences = { ...voiceDefaults };
   const saved = readJSON<Partial<VoicePreferences>>("hiyori-voices");
   for (const role of VOICE_ROLES) {
     const candidate = saved?.[role];
-    if (
-      typeof candidate === "number" &&
-      cast.some((actor) => actor.id === candidate)
-    ) {
+    if (typeof candidate === "number" && cast.some((actor) => actor.id === candidate)) {
       prefs[role] = candidate;
     }
   }
-  if (typeof saved?.speed === "number" && speeds.includes(saved.speed)) {
-    prefs.speed = saved.speed;
-  }
+  const normalizedSpeed = sh.normalizeSavedSpeed(saved?.speed);
+  if (normalizedSpeed != null) prefs.speed = normalizedSpeed;
   if (
     typeof saved?.volume === "number" &&
     Number.isInteger(saved.volume) &&
@@ -123,12 +122,13 @@ function createAudioElement(): HTMLAudioElement {
     } catch {}
     return el;
   }
-  const stub = {
+  return {
     src: "",
     volume: 1,
     currentTime: 0,
     duration: NaN,
     readyState: 0,
+    paused: true,
     defaultPlaybackRate: 1,
     playbackRate: 1,
     preservesPitch: true,
@@ -137,11 +137,8 @@ function createAudioElement(): HTMLAudioElement {
     onended: null,
     onerror: null,
     pause() {},
-    play() {
-      return Promise.resolve();
-    },
-  };
-  return stub as unknown as HTMLAudioElement;
+    play: () => Promise.resolve(),
+  } as unknown as HTMLAudioElement;
 }
 
 export const audio: HTMLAudioElement = createAudioElement();
@@ -154,16 +151,28 @@ export const audioState: AudioState = reactive<AudioState>({
   activePreview: "",
   autoRead: stored("hiyori-auto") !== "off",
   blocked: false,
+  loopSingleClip: false,
 });
 
 let playToken = 0;
 let lastSpeak = "";
 let loadingAudio: ReturnType<typeof setTimeout> | undefined;
-let gapTimer: ReturnType<typeof setTimeout> | undefined;
 let warmTimer: ReturnType<typeof setTimeout> | undefined;
 let warmQueue: string[] = [];
 let warming = false;
 const prepared = new Set<string>();
+let currentLoadedSrc = "";
+
+sh.connectShadowingRuntime({
+  getPlayToken: () => playToken,
+  hasActiveClip: () => Boolean(audioState.activeClip && audio.src),
+  isAudioPaused: () => audio.paused,
+  resumeAudio: () => { audio.play().catch(() => {}); },
+  pauseAudio: () => audio.pause(),
+  stopAll: () => stopSound(),
+  getListeningState: () => uiState.listening,
+  getVoiceDefaults: () => voiceDefaults,
+});
 
 export function resetLastSpeak(): void {
   lastSpeak = "";
@@ -176,15 +185,13 @@ export function clearAudioCaches(): void {
 }
 
 export const sceneIds = (i: number): string[] =>
-  (LESSONS[i][3] as unknown[]).map((_, j) => "l" + i + "-" + j);
+  ((LESSONS?.[i]?.[3] as unknown[] | undefined) || []).map((_, j) => "l" + i + "-" + j);
 
 export const previewClips = (i: number): string[] =>
-  episodes(i).length ? storyClips(i * 6) : sceneIds(i);
+  (episodes(i) || []).length ? (storyClips(i * 6) || []) : sceneIds(i);
 
 export function speakerRole(lesson: number, line: number): SpeakerRole {
-  if (owners.l[lesson] === 0 && line === 2 && [3, 6, 8, 17].includes(lesson)) {
-    return "b";
-  }
+  if (owners?.l?.[lesson] === 0 && line === 2 && [3, 6, 8, 17].includes(lesson)) return "b";
   return line % 2 === 0 ? "a" : "b";
 }
 
@@ -193,39 +200,27 @@ export function packRecording(clip: string): PackRecordingEntry | undefined {
   if (match) {
     const [, type, k, j] = match;
     const kNum = Number(k);
-    if (
-      type === "p" &&
-      (typeof MAIN_SCENES !== "undefined" ? MAIN_SCENES : undefined)?.[kNum]
-    ) {
+    if (type === "p" && (typeof MAIN_SCENES !== "undefined" ? MAIN_SCENES : undefined)?.[kNum]) {
       clip = "s" + (Math.floor(kNum / 4) * 6 + (kNum % 4)) + "-" + j;
     }
     if (type === "l") {
       const lp = packForLesson(kNum);
-      if (lp) {
-        clip = (lp.prefix || "") + "s" + packLocalLesson(kNum) * 6 + "-" + j;
-      }
+      if (lp) clip = (lp.prefix || "") + "s" + packLocalLesson(kNum) * 6 + "-" + j;
     }
   }
-  for (const p of Object.values(coursePacks())) {
+  for (const p of Object.values(coursePacks() || {})) {
     if (p?.audio?.[clip]) return p.audio[clip] as PackRecordingEntry;
   }
-  return typeof N5_AUDIO !== "undefined"
+  return typeof N5_AUDIO !== "undefined" && N5_AUDIO
     ? (N5_AUDIO[clip] as PackRecordingEntry | undefined)
     : undefined;
 }
 
-export function voiceFor(
-  clip: string,
-  prefs: VoicePreferences = voices,
-): number {
+export function voiceFor(clip: string, prefs: VoicePreferences = voices): number {
   const recording = packRecording(clip);
   if (recording) {
     const roleOrActor = recording[1];
-    if (
-      roleOrActor === "reader" ||
-      roleOrActor === "a" ||
-      roleOrActor === "b"
-    ) {
+    if (roleOrActor === "reader" || roleOrActor === "a" || roleOrActor === "b") {
       return prefs[roleOrActor];
     }
     return Number(roleOrActor);
@@ -244,27 +239,19 @@ export function voiceFor(
 export function voiceSource(clip: string, actor: number): string {
   if (clip.startsWith("k")) actor = 0;
   const recording = packRecording(clip);
-  const mainLen =
-    typeof MAIN_SCENES !== "undefined" && MAIN_SCENES ? MAIN_SCENES.length : 0;
+  const mainLen = typeof MAIN_SCENES !== "undefined" && MAIN_SCENES ? MAIN_SCENES.length : 0;
   clip = recording
     ? recording[0]
     : clip.replace(/^p(\d+)-/, (_, k: string) => "p" + (+k - mainLen + 72) + "-");
   clip = clip.replace(/^([glw])(\d+)/, (match, k: string, i: string) => {
     const idx = Number(i);
     if (k === "w" && extraVoices.has(idx)) return "w" + extraVoices.get(idx);
-    const owner = owners[k]?.[idx];
-    const off = owner != null ? offsets[owner] : undefined;
+    const owner = owners?.[k]?.[idx];
+    const off = owner != null ? offsets?.[owner] : undefined;
     if (!off || off[k] == null || off.voice == null) return match;
     return k + (idx - off[k] + off.voice);
   });
-  return (
-    "assets/voices/" +
-    actor +
-    "/" +
-    clip +
-    ".mp3" +
-    (/^[sgpld]/.test(clip) ? "?intonation=1" : "")
-  );
+  return `assets/voices/${actor}/${clip}.mp3${/^[sgpld]/.test(clip) ? "?intonation=1" : ""}`;
 }
 
 export function hasStageAudio(stage: number): boolean {
@@ -272,24 +259,18 @@ export function hasStageAudio(stage: number): boolean {
 }
 
 export function hasAudioForClip(clip: string): boolean {
-  if (!clip) return false;
-  if (clip.startsWith("x")) return false;
+  if (!clip || clip.startsWith("x")) return false;
   if (clip === "demo" || clip.startsWith("k")) return true;
   return !isPreviewClip(clip);
 }
 
 // Detect whether a clip belongs to a preview stage without bundled Style-Bert-VITS2 audio
 export function isPreviewClip(clip: string): boolean {
-  if (!clip) return false;
-  if (clip === "demo" || clip.startsWith("k") || clip.startsWith("x")) {
-    return false;
-  }
-  if (/^n([234])-/.test(clip)) {
-    return isPreviewStage("N" + clip[1]);
-  }
+  if (!clip || clip === "demo" || clip.startsWith("k") || clip.startsWith("x")) return false;
+  if (/^n([234])-/.test(clip)) return isPreviewStage("N" + clip[1]);
   const m = /^([glw])(\d+)/.exec(clip);
   if (m) {
-    const s = owners[m[1]]?.[+m[2]];
+    const s = owners?.[m[1]]?.[+m[2]];
     return s != null ? isPreviewStage(s) : false;
   }
   if (/^(?:s\d+-\d+|t\d+-\d+|e\d+-\d+-\d+|d\d+|extra-\d+)$/.test(clip)) {
@@ -311,42 +292,37 @@ export function isPreviewClip(clip: string): boolean {
 }
 
 export function autoButton(): string {
-  return (
-    '<button class="btn autoread" title="自动朗读" data-do="auto-read" aria-pressed="' +
-    audioState.autoRead +
-    '">' +
-    icon("speaker") +
-    (audioState.blocked && audioState.autoRead
+  const label =
+    audioState.blocked && audioState.autoRead
       ? "开启声音"
       : audioState.autoRead
         ? "自动朗读"
-        : "自动朗读关") +
-    "</button>"
-  );
+        : "自动朗读关";
+  return `<button class="btn autoread" title="自动朗读" data-do="auto-read" aria-pressed="${audioState.autoRead}">${icon("speaker")}${label}</button>`;
+}
+
+function syncAutoReadButtons(label: string): void {
+  if (typeof document === "undefined") return;
+  document
+    .querySelector("#app")
+    ?.querySelectorAll<HTMLElement>(".autoread")
+    .forEach((b) => {
+      if (!b.dataset.vueManaged) b.innerHTML = icon("speaker") + label;
+    });
 }
 
 export function blockedAudio(): void {
   audioState.blocked = true;
-  if (typeof document !== "undefined") {
-    document
-      .querySelector("#app")
-      ?.querySelectorAll<HTMLElement>(".autoread")
-      .forEach((b) => {
-        if (!b.dataset.vueManaged) b.innerHTML = icon("speaker") + " 开启声音";
-      });
-  }
+  syncAutoReadButtons(" 开启声音");
   toast("浏览器需要一次点击才能开启声音");
 }
 
 function syncListening(): void {
   if (!uiState.listening) return;
-  const { ids } = uiState.listening;
   const playing = audioState.activePreview
     ? -1
-    : ids.indexOf(audioState.activeClip);
-  if (playing >= 0) {
-    selectListeningSentence(playing, prepareChapter);
-  }
+    : uiState.listening.ids.indexOf(audioState.activeClip);
+  if (playing >= 0) selectListeningSentence(playing, prepareChapter);
 }
 
 export function updatePlayback(): void {
@@ -354,33 +330,34 @@ export function updatePlayback(): void {
     const appEl = document.querySelector<HTMLElement>("#app");
     document.querySelectorAll<HTMLElement>("[data-do]").forEach((button) => {
       if (button.dataset.vueManaged) return;
-      const doAttr = button.dataset.do || "";
-      const [action, id] = doAttr.split(":");
+      const [action, id] = (button.dataset.do || "").split(":");
       let playing = false;
-      if (action === "audition" || action === "preview") {
-        // Managed declaratively by VoiceDialog.vue via audioState.activePreview
-        return;
-      } else if (action === "passage" || action === "passage-slow") {
+      if (action === "audition" || action === "preview") return;
+      if (action === "passage" || action === "passage-slow") {
         playing =
-          audioState.activeAudio === passageClips(+id).join(",") &&
-          audioState.activeRate ===
-            (action === "passage" ? voices.speed : 0.75);
+          Boolean(audioState.activeAudio) &&
+          audioState.activeAudio === (passageClips(+id) || []).join(",") &&
+          audioState.activeRate === (action === "passage" ? voices.speed : 0.75);
       } else if (action === "story" || action === "story-slow") {
         playing =
-          audioState.activeAudio === storyClips(+id).join(",") &&
+          Boolean(audioState.activeAudio) &&
+          audioState.activeAudio === (storyClips(+id) || []).join(",") &&
           audioState.activeRate === (action === "story" ? voices.speed : 0.75);
       } else if (action === "scene-audio") {
         playing =
           !audioState.activePreview &&
+          Boolean(audioState.activeAudio) &&
           audioState.activeAudio === previewClips(uiState.scene).join(",");
       } else if (action === "dialog" || action === "slow") {
         playing =
           !audioState.activePreview &&
+          Boolean(audioState.activeAudio) &&
           audioState.activeAudio === sceneIds(+id).join(",") &&
           audioState.activeRate === (action === "slow" ? 0.75 : voices.speed);
       } else if (action === "audio" || action === "kana") {
         playing =
           !audioState.activePreview &&
+          Boolean(id) &&
           (audioState.activeClip === id || audioState.activeAudio === id);
       } else return;
 
@@ -395,16 +372,12 @@ export function updatePlayback(): void {
         action === "story-slow"
       ) {
         if (platformAdapter.mobile && action === "story") {
-          button.innerHTML = playing
-            ? icon("stop") + "停止连播"
-            : icon("play") + "连播";
+          button.innerHTML = playing ? icon("stop") + "停止连播" : icon("play") + "连播";
           return;
         }
         button.dataset.idle ||= button.innerHTML;
         button.innerHTML = playing
-          ? action.startsWith("story")
-            ? "■ 停止"
-            : "■ 停止播放"
+          ? action.startsWith("story") ? "■ 停止" : "■ 停止播放"
           : button.dataset.idle;
       }
     });
@@ -413,24 +386,15 @@ export function updatePlayback(): void {
         "current",
         !audioState.activePreview &&
           Boolean(audioState.activeClip) &&
-          Boolean(
-            line.querySelector(
-              '[data-do="audio:' + audioState.activeClip + '"]',
-            ),
-          ),
+          Boolean(line.querySelector('[data-do="audio:' + audioState.activeClip + '"]')),
       );
     });
     if (appEl) {
       const box = appEl.querySelector<HTMLElement>(".scene-lines");
       const active = box?.querySelector<HTMLElement>(".current") ?? null;
-      for (const entry of appEl.querySelectorAll<HTMLElement>(
-        ".gloss-list [data-line]",
-      )) {
+      for (const entry of appEl.querySelectorAll<HTMLElement>(".gloss-list [data-line]")) {
         const lineIdx = Number(entry.dataset.line);
-        entry.classList.toggle(
-          "linked",
-          Boolean(active) && box?.children[lineIdx] === active,
-        );
+        entry.classList.toggle("linked", Boolean(active) && box?.children[lineIdx] === active);
       }
       if (active) followLine(box, active, audioState.activeAudio.includes(","));
     }
@@ -449,18 +413,12 @@ export async function warmClips(ids: readonly string[]): Promise<void> {
   if (warming) return;
   warming = true;
   try {
-    while (
-      warmQueue.length &&
-      !(typeof document !== "undefined" && document.hidden)
-    ) {
+    while (warmQueue.length && !(typeof document !== "undefined" && document.hidden)) {
       const src = warmQueue.shift();
       if (!src || prepared.has(src)) continue;
       const resolvedSrc = await platformAdapter.source(src);
       if (!resolvedSrc) continue;
-      const result = await fetch(resolvedSrc, {
-        method: "HEAD",
-        priority: "low",
-      } as RequestInit);
+      const result = await fetch(resolvedSrc, { method: "HEAD", priority: "low" } as RequestInit);
       if (!result.ok) break;
       prepared.add(src);
     }
@@ -476,8 +434,7 @@ export function prepareChapter(): void {
   if (typeof document === "undefined") return;
   const appEl = document.querySelector<HTMLElement>("#app");
   if (!appEl) return;
-  const story = appEl.querySelector<HTMLElement>("[data-do^='story:']");
-  const storyDo = story?.dataset.do;
+  const storyDo = appEl.querySelector<HTMLElement>("[data-do^='story:']")?.dataset.do;
   const ids = storyDo
     ? storyClips(+storyDo.split(":")[1])
     : uiState.listening
@@ -491,19 +448,37 @@ export function prepareChapter(): void {
           ? storyClips(6 * +uiState.part + nextGroup(+uiState.part))
           : null;
   if (ids) {
-    warmTimer = setTimeout(
-      () => void warmClips(ids.slice(uiState.listening?.index || 0)),
-      350,
-    );
+    warmTimer = setTimeout(() => void warmClips(ids.slice(uiState.listening?.index || 0)), 350);
   }
 }
 
-let currentLoadedSrc = "";
+export function setLoopSingleClip(enabled: boolean): void {
+  audioState.loopSingleClip = Boolean(enabled);
+}
 
-export function setPlaybackRate(rate: number): void {
-  const next = Number.isFinite(rate) && rate > 0 ? rate : voices.speed;
+export function toggleLoopSingleClip(): boolean {
+  audioState.loopSingleClip = !audioState.loopSingleClip;
+  return audioState.loopSingleClip;
+}
+
+export function resetLoopSingleClip(): void {
+  audioState.loopSingleClip = false;
+}
+
+export function setPlaybackRate(rate: number, persist = false): void {
+  const next =
+    Number.isFinite(rate) && rate > 0
+      ? Math.max(0.5, Math.min(2, Math.round(rate * 100) / 100))
+      : voices.speed;
   audio.defaultPlaybackRate = next;
   audio.playbackRate = next;
+  sh.dispatchNativePlaybackRate(next);
+  if (persist) {
+    setVoices({ ...voices, speed: next });
+    if (typeof localStorage !== "undefined") {
+      try { localStorage.setItem("hiyori-voices", JSON.stringify(voices)); } catch {}
+    }
+  }
   if (audioState.activeAudio || audioState.activeClip) {
     audioState.activeRate = next;
     updatePlayback();
@@ -512,36 +487,26 @@ export function setPlaybackRate(rate: number): void {
 
 export function stopSound(keepNative = false): void {
   if (!keepNative) platformAdapter.stopAudio();
-  clearTimeout(gapTimer);
+  sh.clearGapCountdown();
+  sh.shadowingState.phase = "idle";
   clearTimeout(loadingAudio);
-  audio.onloadedmetadata = null;
-  audio.onplaying = null;
+  audio.onloadedmetadata = audio.onplaying = audio.onended = audio.onerror = null;
   playToken++;
-  audio.onended = audio.onerror = null;
   audio.pause();
-  audioState.activeAudio = "";
-  audioState.activeClip = "";
-  audioState.activePreview = "";
+  audioState.activeAudio = audioState.activeClip = audioState.activePreview = "";
+  sh.syncMediaSessionPlaybackState("none");
   updatePlayback();
 }
 
 export function playCurrent(force = false): void {
   if (typeof document === "undefined") return;
-  const speakEl = document
-    .querySelector("#app")
-    ?.querySelector<HTMLElement>("[data-speak]");
-  const key = speakEl?.dataset.speak || "";
+  const key = document.querySelector("#app")?.querySelector<HTMLElement>("[data-speak]")?.dataset.speak || "";
   const changed = key !== lastSpeak;
   lastSpeak = key;
-  if (!audioState.autoRead || document.hidden || !key || (!changed && !force)) {
-    return;
-  }
+  if (!audioState.autoRead || document.hidden || !key || (!changed && !force)) return;
   const hasBeenActive =
-    typeof navigator !== "undefined" &&
-    Boolean(navigator.userActivation?.hasBeenActive);
-  if (audioState.blocked && !force && !hasBeenActive) {
-    return;
-  }
+    typeof navigator !== "undefined" && Boolean(navigator.userActivation?.hasBeenActive);
+  if (audioState.blocked && !force && !hasBeenActive) return;
   toggleAudio(key.split(","), voices.speed, "", true);
 }
 
@@ -574,14 +539,12 @@ export function toggleAudio(
   async function next(): Promise<void> {
     if (token !== playToken) return;
     clearTimeout(loadingAudio);
-    clearTimeout(gapTimer);
+    sh.clearGapCountdown();
     audio.onloadedmetadata = null;
-    if (index >= ids.length) {
-      stopSound();
-      return;
-    }
+    if (index >= ids.length) return stopSound();
     const id = ids[index++];
     audioState.activeClip = id;
+    sh.shadowingState.phase = "playing";
     updatePlayback();
     const speaker =
       id === "demo"
@@ -591,22 +554,10 @@ export function toggleAudio(
     function fail(e?: unknown): void {
       if (token !== playToken || audioState.activeClip !== id) return;
       stopSound();
-      const errName =
-        e && typeof e === "object" && "name" in e
-          ? String((e as { name?: unknown }).name)
-          : "";
-      if (automatic && errName === "NotAllowedError") {
-        blockedAudio();
-        return;
-      }
-      if (isPreviewClip(id)) {
-        if (!automatic) toast("该预览课程暂未内置配音");
-        return;
-      }
-      if (id.startsWith("x")) {
-        if (!automatic) toast("词典扩展词暂未内置配音");
-        return;
-      }
+      const errName = e && typeof e === "object" && "name" in e ? String((e as { name?: unknown }).name) : "";
+      if (automatic && errName === "NotAllowedError") return blockedAudio();
+      if (isPreviewClip(id)) return void (!automatic && toast("该预览课程暂未内置配音"));
+      if (id.startsWith("x")) return void (!automatic && toast("词典扩展词暂未内置配音"));
       toast(
         typeof location !== "undefined" && location.protocol === "file:"
           ? "请从本地网站打开扩展词库音频"
@@ -617,25 +568,35 @@ export function toggleAudio(
     audio.onended = () => {
       if (token !== playToken) return;
       clearTimeout(loadingAudio);
-      if (gap && index < ids.length) {
-        gapTimer = setTimeout(() => void next(), gap * 1000);
-      } else {
+      const inListening = Boolean(uiState.listening && uiState.listening.ids?.includes(id));
+      const shouldLoopCurrent = !preview && inListening && audioState.loopSingleClip;
+      if (!shouldLoopCurrent && index >= ids.length) return stopSound();
+      const proceed = () => {
+        if (token !== playToken) return;
+        if (shouldLoopCurrent && index > 0) index--;
         void next();
-      }
+      };
+      const adaptiveGapMs =
+        !preview && inListening && sh.shadowingState.enabled
+          ? sh.computeShadowingGapMs(audio.duration, audioState.activeRate || rate, sh.shadowingState.gapMultiplier)
+          : 0;
+      const waitMs = adaptiveGapMs || (gap > 0 ? Math.round(gap * 1000) : 0);
+      if (waitMs > 0) sh.startGapCountdown(waitMs, token, proceed);
+      else proceed();
     };
     audio.onerror = fail;
     loadingAudio = setTimeout(() => {
-      if (
-        token === playToken &&
-        audioState.activeClip === id &&
-        !isPreviewClip(id)
-      ) {
+      if (token === playToken && audioState.activeClip === id && !isPreviewClip(id)) {
         toast("正在准备发音…");
       }
     }, 1100);
     audio.onplaying = () => {
       if (token !== playToken || audioState.activeClip !== id) return;
-      if (!preview) studyInteraction();
+      sh.shadowingState.phase = "playing";
+      if (!preview) {
+        studyInteraction();
+        sh.syncMediaSessionMetadata(id, speaker);
+      }
       clearTimeout(loadingAudio);
       const targetRate = audioState.activeRate || rate;
       if (audio.playbackRate !== targetRate) {
@@ -644,18 +605,7 @@ export function toggleAudio(
       }
       if (audioState.blocked) {
         audioState.blocked = false;
-        if (typeof document !== "undefined") {
-          document
-            .querySelector("#app")
-            ?.querySelectorAll<HTMLElement>(".autoread")
-            .forEach((b) => {
-              if (!b.dataset.vueManaged) {
-                b.innerHTML =
-                  icon("speaker") +
-                  (audioState.autoRead ? "自动朗读" : "自动朗读关");
-              }
-            });
-        }
+        syncAutoReadButtons(audioState.autoRead ? "自动朗读" : "自动朗读关");
       }
     };
     if (isPreviewClip(id)) {
@@ -663,14 +613,9 @@ export function toggleAudio(
       if (!automatic) toast("该预览课程暂未内置配音");
       return;
     }
-    const url = voiceSource(id, speaker);
-    let src = platformAdapter.source(url);
+    let src = platformAdapter.source(voiceSource(id, speaker));
     if (src instanceof Promise) {
-      try {
-        src = await src;
-      } catch (error) {
-        return fail(error);
-      }
+      try { src = await src; } catch (error) { return fail(error); }
       if (token !== playToken) return;
     }
     if (!src) {
@@ -679,9 +624,7 @@ export function toggleAudio(
         toast(
           id.startsWith("x")
             ? "词典扩展词暂未内置配音"
-            : isPreviewClip(id)
-              ? "该预览课程暂未内置配音"
-              : "请先下载当前声线的课程音频",
+            : isPreviewClip(id) ? "该预览课程暂未内置配音" : "请先下载当前声线的课程音频",
         );
       }
       return;
@@ -689,14 +632,11 @@ export function toggleAudio(
     const targetRate = audioState.activeRate || rate;
     audio.defaultPlaybackRate = targetRate;
     audio.playbackRate = targetRate;
-    const position =
-      resumeClip?.id === id && resumeClip.actor === speaker ? resumeClip.at : 0;
+    const position = resumeClip?.id === id && resumeClip.actor === speaker ? resumeClip.at : 0;
     if (!preview) setResumeClip(null);
     const applySeek = () => {
       if (token !== playToken || audioState.activeClip !== id) return;
-      const limit = Number.isFinite(audio.duration)
-        ? Math.max(0, audio.duration - 0.05)
-        : position;
+      const limit = Number.isFinite(audio.duration) ? Math.max(0, audio.duration - 0.05) : position;
       if (position > 0) audio.currentTime = Math.min(position, limit);
       const liveRate = audioState.activeRate || rate;
       audio.defaultPlaybackRate = liveRate;
@@ -725,15 +665,9 @@ export function toggleAudio(
       else if (ids.length === 1) {
         const sm = /^((?:n\d+-)?)s(\d+)-/.exec(id);
         if (sm) {
-          const p = Object.values(coursePacks()).find(
-            (pk: any) => (pk?.prefix || "") === sm[1],
-          );
+          const p = Object.values(coursePacks() || {}).find((pk: any) => (pk?.prefix || "") === sm[1]);
           const st = p?.stories?.[+sm[2]];
-          if (st) {
-            track = st.lines.map(
-              (_: unknown, j: number) => sm[1] + "s" + sm[2] + "-" + j,
-            );
-          }
+          if (st?.lines?.length) track = st.lines.map((_: unknown, j: number) => `${sm[1]}s${sm[2]}-${j}`);
         }
       }
       const pos = track?.indexOf(id) ?? -1;
@@ -753,29 +687,16 @@ export const voiceDialogState: VoiceDialogState = reactive<VoiceDialogState>({
 });
 
 export function draftVoices(): VoicePreferences {
-  return {
-    volume: voiceDialogState.draft.volume,
-    reader: voiceDialogState.draft.reader,
-    a: voiceDialogState.draft.a,
-    b: voiceDialogState.draft.b,
-    speed: voiceDialogState.draft.speed,
-  };
+  const { volume, reader, a, b, speed } = voiceDialogState.draft;
+  return { volume, reader, a, b, speed };
 }
 
 export function showVoices(): void {
   if (voiceDialogState.open) return;
   stopSound();
-  voiceDialogState.draft.reader = voices.reader;
-  voiceDialogState.draft.a = voices.a;
-  voiceDialogState.draft.b = voices.b;
-  voiceDialogState.draft.speed = voices.speed;
-  voiceDialogState.draft.volume = voices.volume;
+  Object.assign(voiceDialogState.draft, voices);
   voiceDialogState.draftAutoRead = audioState.autoRead;
-  const kb = readKeyboardPrefs();
-  voiceDialogState.draftKeyboard.sound = kb.sound;
-  voiceDialogState.draftKeyboard.soundStyle = kb.soundStyle;
-  voiceDialogState.draftKeyboard.soundVolume = kb.soundVolume;
-  voiceDialogState.draftKeyboard.haptic = kb.haptic;
+  Object.assign(voiceDialogState.draftKeyboard, readKeyboardPrefs());
   voiceDialogState.previousVolume = voices.volume || 100;
   audio.volume = voiceDialogState.draft.volume / 100;
   voiceDialogState.open = true;
@@ -783,16 +704,9 @@ export function showVoices(): void {
 
 export function resetDraftVoices(): void {
   stopSound();
-  voiceDialogState.draft.reader = voiceDefaults.reader;
-  voiceDialogState.draft.a = voiceDefaults.a;
-  voiceDialogState.draft.b = voiceDefaults.b;
-  voiceDialogState.draft.speed = voiceDefaults.speed;
-  voiceDialogState.draft.volume = voiceDefaults.volume;
+  Object.assign(voiceDialogState.draft, voiceDefaults);
   voiceDialogState.draftAutoRead = true;
-  voiceDialogState.draftKeyboard.sound = DEFAULT_KEYBOARD_PREFS.sound;
-  voiceDialogState.draftKeyboard.soundStyle = DEFAULT_KEYBOARD_PREFS.soundStyle;
-  voiceDialogState.draftKeyboard.soundVolume = DEFAULT_KEYBOARD_PREFS.soundVolume;
-  voiceDialogState.draftKeyboard.haptic = DEFAULT_KEYBOARD_PREFS.haptic;
+  Object.assign(voiceDialogState.draftKeyboard, DEFAULT_KEYBOARD_PREFS);
   voiceDialogState.previousVolume = voiceDefaults.volume;
   audio.volume = voiceDefaults.volume / 100;
 }
@@ -818,8 +732,7 @@ export function setKeyboardSoundStyleDraft(style: KeySoundStyle): void {
 }
 
 export function setKeyboardSoundVolumeDraft(value: number | string): void {
-  const next = Math.max(0, Math.min(100, Math.round(Number(value) || 0)));
-  voiceDialogState.draftKeyboard.soundVolume = next;
+  voiceDialogState.draftKeyboard.soundVolume = Math.max(0, Math.min(100, Math.round(Number(value) || 0)));
 }
 
 export function previewKeyboardSoundDraft(): void {
@@ -846,16 +759,17 @@ export function setDraftVolume(value: number | string): void {
 }
 
 export function toggleMuteDraft(): void {
-  setDraftVolume(
-    voiceDialogState.draft.volume ? 0 : voiceDialogState.previousVolume || 100,
-  );
+  setDraftVolume(voiceDialogState.draft.volume ? 0 : voiceDialogState.previousVolume || 100);
+}
+
+function dismissVoiceHash(): void {
+  if (typeof location !== "undefined" && typeof history !== "undefined" && location.hash === "#voices") {
+    history.replaceState(history.state, "", "#home");
+  }
 }
 
 export function saveVoices(): void {
-  const next = draftVoices();
-  next.reader = voiceDefaults.reader;
-  next.a = voiceDefaults.a;
-  next.b = voiceDefaults.b;
+  const next = { ...draftVoices(), reader: voiceDefaults.reader, a: voiceDefaults.a, b: voiceDefaults.b };
   setVoices(next);
   audioState.autoRead = voiceDialogState.draftAutoRead;
   saveKeyboardPrefs(voiceDialogState.draftKeyboard);
@@ -867,13 +781,7 @@ export function saveVoices(): void {
   }
   voiceDialogState.open = false;
   if (audioState.activePreview) stopSound();
-  if (
-    typeof location !== "undefined" &&
-    typeof history !== "undefined" &&
-    location.hash === "#voices"
-  ) {
-    history.replaceState(history.state, "", "#home");
-  }
+  dismissVoiceHash();
   audio.volume = voices.volume / 100;
   requestRender(false);
   toast("播放设置已保存");
@@ -882,13 +790,7 @@ export function saveVoices(): void {
 export function closeVoiceDialog(): void {
   voiceDialogState.open = false;
   if (audioState.activePreview) stopSound();
-  if (
-    typeof location !== "undefined" &&
-    typeof history !== "undefined" &&
-    location.hash === "#voices"
-  ) {
-    history.replaceState(history.state, "", "#home");
-  }
+  dismissVoiceHash();
   audio.volume = voices.volume / 100;
 }
 
@@ -902,46 +804,34 @@ export function bindVoiceStorageSync(): void {
     audio.volume = voices.volume / 100;
     prepareChapter();
   });
+  window.addEventListener("hashchange", () => resetLoopSingleClip());
 }
 
 export const useAudioStore = defineStore("audio", () => ({
   cast: markRaw(cast),
   voiceDefaults: markRaw(voiceDefaults),
-  speeds: markRaw(speeds),
+  speeds: markRaw(sh.speeds),
+  shadowingMultipliers: markRaw(sh.SHADOWING_MULTIPLIERS),
   audio: markRaw(audio),
   voices: voicesRef,
   audioState,
+  shadowingState: sh.shadowingState,
   voiceDialogState,
-  preferences,
-  setVoices,
-  resetLastSpeak,
-  clearAudioCaches,
-  sceneIds,
-  previewClips,
-  speakerRole,
-  packRecording,
-  voiceFor,
-  voiceSource,
-  isPreviewClip,
-  hasStageAudio,
-  hasAudioForClip,
-  autoButton,
-  blockedAudio,
-  updatePlayback,
-  setPlaybackRate,
-  stopSound,
-  playCurrent,
-  warmClips,
-  prepareChapter,
-  toggleAudio,
-  draftVoices,
-  showVoices,
-  resetDraftVoices,
-  setDraftVolume,
-  toggleMuteDraft,
-  saveVoices,
-  closeVoiceDialog,
-  bindVoiceStorageSync,
+  preferences, setVoices, resetLastSpeak, clearAudioCaches,
+  sceneIds, previewClips, speakerRole, packRecording, voiceFor, voiceSource,
+  isPreviewClip, hasStageAudio, hasAudioForClip, autoButton, blockedAudio, updatePlayback,
+  setPlaybackRate, setLoopSingleClip, toggleLoopSingleClip, resetLoopSingleClip,
+  computeShadowingGapMs: sh.computeShadowingGapMs,
+  setShadowingEnabled: sh.setShadowingEnabled,
+  setShadowingMultiplier: sh.setShadowingMultiplier,
+  pauseShadowingGap: sh.pauseShadowingGap,
+  resumeShadowingGap: sh.resumeShadowingGap,
+  toggleShadowingPause: sh.toggleShadowingPause,
+  skipShadowingGap: sh.skipShadowingGap,
+  setMediaSessionHandlers: sh.setMediaSessionHandlers,
+  stopSound, playCurrent, warmClips, prepareChapter, toggleAudio,
+  draftVoices, showVoices, resetDraftVoices, setDraftVolume, toggleMuteDraft,
+  saveVoices, closeVoiceDialog, bindVoiceStorageSync,
 }));
 
 export function getAudioStore() {
