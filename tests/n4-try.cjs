@@ -16,9 +16,14 @@ const { N4_U10 } = require("../src/domain/levels/n4/units/u10.ts");
 const { N4_U11 } = require("../src/domain/levels/n4/units/u11.ts");
 const { N4_U12 } = require("../src/domain/levels/n4/units/u12.ts");
 const { N4_LEVEL_GUIDE } = require("../src/domain/levels/n4/grammar/index.ts");
-const { getGrammarEntry, hasGrammarGuide } = require("../src/domain/grammarGuide/index.ts");
+const grammarGuide = require("../src/domain/grammarGuide/index.ts");
+const { getGrammarEntry, hasGrammarGuide } = grammarGuide;
 const { extractGrammarHighlights } = require("../src/domain/grammarHighlight.ts");
 const { validateTryPack } = require("./helpers/try-pack-validator.cjs");
+
+if (typeof grammarGuide.registerLevelGuide === "function") {
+  grammarGuide.registerLevelGuide(1, N4_LEVEL_GUIDE);
+}
 
 const LESSONS = [N4_U01, N4_U02, N4_U03, N4_U04, N4_U05, N4_U06, N4_U07, N4_U08, N4_U09, N4_U10, N4_U11, N4_U12];
 const stripRuby = (s) => String(s || "").replace(/\{([^|{}]+)\|([^{}]+)\}/g, "$1");
@@ -389,3 +394,8 @@ validateTryPack({
 console.log(
   `N4 COURSE_PACKS[1] OK: ${LESSONS.length} lessons, ${seenWords.size} words, ${totalLines} dialogue/chunks, ${totalRules} grammar rules, ${checkCount} checks, ${LESSONS.length}x12 exam + ${pack.reviews.length}x12 review items`,
 );
+if (typeof grammarGuide.ensureLevelGuide === "function") {
+  Promise.resolve(grammarGuide.ensureLevelGuide(1)).then(() => {
+    assert.equal(hasGrammarGuide(1), true, "ensureLevelGuide(1) must hydrate N4 guide");
+  });
+}

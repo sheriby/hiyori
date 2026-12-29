@@ -4,9 +4,14 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 const { buildN2CoursePack } = require("../src/domain/levels/n2/pack.ts");
 const { N2_LEVEL_GUIDE } = require("../src/domain/levels/n2/grammar/index.ts");
-const { getGrammarEntry, hasGrammarGuide } = require("../src/domain/grammarGuide/index.ts");
+const grammarGuide = require("../src/domain/grammarGuide/index.ts");
+const { getGrammarEntry, hasGrammarGuide } = grammarGuide;
 const { extractGrammarHighlights } = require("../src/domain/grammarHighlight.ts");
 const { validateTryPack } = require("./helpers/try-pack-validator.cjs");
+
+if (typeof grammarGuide.registerLevelGuide === "function") {
+  grammarGuide.registerLevelGuide(3, N2_LEVEL_GUIDE);
+}
 const { N2_U01 } = require("../src/domain/levels/n2/units/u01.ts");
 const { N2_U02 } = require("../src/domain/levels/n2/units/u02.ts");
 const { N2_U03 } = require("../src/domain/levels/n2/units/u03.ts");
@@ -366,7 +371,7 @@ for (const rv of pack.reviews) {
 }
 assert.equal(missingAvatars.size, 0, "N2 missing avatars: " + [...missingAvatars].join(", "));
 
-// 8. Unified 9-gate zero-defect validator
+// 8. Unified 10-gate zero-defect validator (including 47 compareTables)
 validateTryPack({
   level: "N2",
   lessons: LESSONS,
@@ -375,5 +380,46 @@ validateTryPack({
   storyDocRel: "docs/n2/story.md",
 });
 
+// 9. N2 bare-kanji redline gate (guards U14/U15/U02/U05 + order chips against unannotated kanji regressions)
+const bareKanjiViolations = [];
+const STRICT_BARE_UNITS = new Set(["u02", "u05", "u14", "u15"]);
+for (const unit of LESSONS) {
+  const texts = [];
+  for (const sc of unit.scenes) {
+    for (const d of sc.dialogue) texts.push(d.jp);
+  }
+  for (const seg of unit.reading?.cloze?.segments || []) {
+    if (seg.text) texts.push(seg.text);
+  }
+  for (const p of unit.reading?.passages || []) {
+    for (const blk of p.materials || []) {
+      for (const l of blk.lines || []) texts.push(l);
+    }
+  }
+  for (const q of unit.summaryQuiz?.order || []) {
+    for (const chip of q.chips || []) texts.push(chip);
+  }
+  let bareRuns = 0;
+  for (const t of texts) {
+    const withoutRuby = String(t || "").replace(/\{[^|{}]+\|[^{}]+\}/g, "");
+    const m = withoutRuby.match(/[一-龯々]+/g);
+    if (m) bareRuns += m.length;
+  }
+  const limit = STRICT_BARE_UNITS.has(unit.code) ? 5 : 12;
+  if (bareRuns > limit) {
+    bareKanjiViolations.push(`${unit.code}: ${bareRuns} bare kanji runs (limit <= ${limit})`);
+  }
+}
+assert.equal(
+  bareKanjiViolations.length,
+  0,
+  "N2 bare-kanji redline exceeded:\n" + bareKanjiViolations.join("\n"),
+);
+
 console.log("N2 NEG_CASES OK:", NEG_CASES.length);
 console.log("N2 COURSE_PACKS[3] OK!");
+if (typeof grammarGuide.ensureLevelGuide === "function") {
+  Promise.resolve(grammarGuide.ensureLevelGuide(3)).then(() => {
+    assert.equal(hasGrammarGuide(3), true, "ensureLevelGuide(3) must hydrate N2 guide");
+  });
+}

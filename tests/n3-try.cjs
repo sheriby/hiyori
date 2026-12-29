@@ -4,9 +4,14 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 const { buildN3CoursePack } = require("../src/domain/levels/n3/pack.ts");
 const { N3_LEVEL_GUIDE } = require("../src/domain/levels/n3/grammar/index.ts");
-const { getGrammarEntry, hasGrammarGuide } = require("../src/domain/grammarGuide/index.ts");
+const grammarGuide = require("../src/domain/grammarGuide/index.ts");
+const { getGrammarEntry, hasGrammarGuide } = grammarGuide;
 const { extractGrammarHighlights } = require("../src/domain/grammarHighlight.ts");
 const { validateTryPack } = require("./helpers/try-pack-validator.cjs");
+
+if (typeof grammarGuide.registerLevelGuide === "function") {
+  grammarGuide.registerLevelGuide(2, N3_LEVEL_GUIDE);
+}
 const { N3_U01 } = require("../src/domain/levels/n3/units/u01.ts");
 const { N3_U02 } = require("../src/domain/levels/n3/units/u02.ts");
 const { N3_U03 } = require("../src/domain/levels/n3/units/u03.ts");
@@ -389,3 +394,8 @@ validateTryPack({
 });
 
 console.log("N3 COURSE_PACKS[2] OK!");
+if (typeof grammarGuide.ensureLevelGuide === "function") {
+  Promise.resolve(grammarGuide.ensureLevelGuide(2)).then(() => {
+    assert.equal(hasGrammarGuide(2), true, "ensureLevelGuide(2) must hydrate N3 guide");
+  });
+}

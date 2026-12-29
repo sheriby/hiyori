@@ -66,8 +66,20 @@ const assert = require("node:assert/strict");
     // 2. Section 5 Reading: Read -> 3 Questions -> Unlocked Translation & Breakdown
     await go("lesson/23/4", '[data-study-title="阅读课文"]');
     assert.ok((await page.locator("[data-reading-source]").count()) >= 1);
-    await click("sheet-next");
-    for (const correct of [1, 0, 1]) {
+    if (mobile) {
+      await click("sheet-next");
+    } else {
+      assert.equal(
+        await page.locator('[data-do="sheet-next"]').count(),
+        0,
+        "UI-P1-04: desktop split reading hides redundant sheet-next before answering",
+      );
+    }
+    const readingAnswers = await page.evaluate(() =>
+      STORIES[23 * 6 + 4].tasks.map((t) => t.answer),
+    );
+    assert.equal(readingAnswers.length, 3, "Lesson 24 reading must have 3 tasks");
+    for (const correct of readingAnswers) {
       assert.ok((await page.locator(".sheet-choices button").count()) >= 3);
       await click("sheet-pick:" + correct);
       await click("sheet-next");

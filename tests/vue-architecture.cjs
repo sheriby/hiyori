@@ -620,6 +620,14 @@ assert.deepEqual(
   `Legacy worldview or VOICEVOX copy leaked in UI/services/stores: ${legacyHits.join(", ")}`,
 );
 
+// 14. ESM package boundaries (src/package.json & core/package.json) eliminate Node [MODULE_TYPELESS_PACKAGE_JSON] warnings.
+for (const pkgRel of ["src/package.json", "core/package.json"]) {
+  const full = path.join(root, pkgRel);
+  assert.ok(fs.existsSync(full), `Missing ESM boundary file: ${pkgRel} (eliminates MODULE_TYPELESS_PACKAGE_JSON warnings)`);
+  const parsed = JSON.parse(fs.readFileSync(full, "utf8"));
+  assert.equal(parsed.type, "module", `${pkgRel} must declare "type": "module"`);
+}
+
 console.log(
   `Vue 3 + Vite + SCSS architecture, UI Token Unity & Data/Domain/Platform/View separation OK: ` +
     `${requiredFiles.length} core modules, ${staticDataFiles.length} pure data files, ` +

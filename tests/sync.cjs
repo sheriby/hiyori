@@ -59,7 +59,13 @@ const pc = decodeProgress(
       0: { passed: [0, 1], active: 2, sessions: { 2: { phase: "read", pos: 1 } } },
     },
     history: { 0: { i: 1, at: 1000 } },
-    lexicon: { history: ["天気", "学校"], review: { "天気": cardOld } },
+    lexicon: {
+      history: [
+        { id: 101, word: "天気", kana: "てんき", count: 1 },
+        { id: 102, word: "学校", kana: "がっこう", count: 2 },
+      ],
+      review: { "天気": cardOld },
+    },
   }),
 );
 const phone = decodeProgress(
@@ -79,7 +85,13 @@ const phone = decodeProgress(
       1: { passed: [0], active: 1, sessions: {} },
     },
     history: { 0: { i: 2, at: 2000 } },
-    lexicon: { history: ["学校", "猫"], review: { "天気": cardNew } },
+    lexicon: {
+      history: [
+        { id: 102, word: "学校", kana: "がっこう", count: 5 },
+        { id: 103, word: "猫", kana: "ねこ", count: 1 },
+      ],
+      review: { "天気": cardNew },
+    },
   }),
 );
 
@@ -103,7 +115,30 @@ assert.equal(merged.groups[0].active, 3);
 assert.deepEqual(merged.groups[1].passed, [0]);
 assert.equal(merged.history[0].i, 2);
 assert.equal(merged.lexicon.review["天気"].card.reps, 2);
-assert.deepEqual(new Set(merged.lexicon.history), new Set(["天気", "学校", "猫"]));
+assert.equal(merged.lexicon.history.length, 3);
+assert.deepEqual(
+  new Set(merged.lexicon.history.map((e) => e.word)),
+  new Set(["天気", "学校", "猫"]),
+);
+assert.equal(
+  merged.lexicon.history.find((e) => e.id === 102)?.count,
+  5,
+  "lexicon history merge must preserve higher lookup count",
+);
+
+// Regression (P2-6): legacy pure-string lexicon.history items are safely filtered out without locking readOnly.
+const withLegacyStrings = decodeProgress(
+  JSON.stringify({
+    version: 1,
+    lexicon: {
+      history: ["古い単語", { id: 201, word: "雨", kana: "あめ", count: 1 }, "空白行候補"],
+    },
+  }),
+);
+assert.ok(withLegacyStrings, "legacy pure-string lexicon.history must not fail decode or lock readOnly");
+assert.deepEqual(withLegacyStrings.lexicon.history, [
+  { id: 201, word: "雨", kana: "あめ", count: 1 },
+]);
 
 // Regression: fresh phone on Lesson 1 (no timestamps on history/daily/sessions) must never
 // overwrite PC's further lesson pointer, active section, quiz session, or completed daily challenge.

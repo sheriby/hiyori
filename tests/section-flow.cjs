@@ -135,7 +135,15 @@ module.exports = async function sectionFlow(browser, mobile) {
   await resume.click();
   await page.waitForSelector("[data-reading-source]");
   assert.equal(await page.locator(".groupbar button").count(), 6);
-  await click("sheet-next");
+  if (mobile) {
+    await click("sheet-next");
+  } else {
+    assert.equal(
+      await page.locator('[data-do="sheet-next"]').count(),
+      0,
+      "UI-P1-04: desktop split reading hides redundant sheet-next before answering",
+    );
+  }
   for(let k=0;k<3;k++){
     await click("sheet-pick:0");
     await click("sheet-next");

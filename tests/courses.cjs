@@ -274,6 +274,114 @@ for (const [k, rows] of PASSAGES.entries()) {
   assert.ok(linked.size);
 
 }
+
+// Cross-check all multi-character exact-surface bound vocabulary readings in PASSAGES against WORDS[id]
+{
+  const toHira = (s) =>
+    String(s || "").replace(/[\u30a1-\u30f6]/g, (ch) =>
+      String.fromCharCode(ch.charCodeAt(0) - 0x60),
+    );
+  const ALLOWED_DUAL_READINGS = new Map([
+    ["明日", new Set(["あした", "あす"])],
+    ["悪口", new Set(["わるぐち", "わるくち"])],
+    ["工場", new Set(["こうじょう", "こうば"])],
+    ["言う", new Set(["いう", "ゆう"])],
+    ["父母", new Set(["ちちはは", "ふぼ"])],
+    ["日本", new Set(["にほん", "にっぽん"])],
+    ["私", new Set(["わたし", "わたくし"])],
+    ["一日", new Set(["いちにち", "ついたち"])],
+    ["十分", new Set(["じゅうぶん", "じゅっぷん"])],
+    ["辛い", new Set(["からい", "つらい"])],
+    ["上手", new Set(["じょうず", "うわて"])],
+    ["人気", new Set(["にんき", "ひとけ"])],
+    ["生物", new Set(["せいぶつ", "なまもの"])],
+    ["大家", new Set(["おおや", "たいか"])],
+    ["工夫", new Set(["くふう", "こうふ"])],
+    ["市場", new Set(["しじょう", "いちば"])],
+    ["人間", new Set(["にんげん", "じんかん"])],
+    ["仮名", new Set(["かな", "かめい"])],
+    ["最中", new Set(["さいちゅう", "もなか"])],
+    ["一時", new Set(["いちじ", "ひととき"])],
+    ["自然", new Set(["しぜん", "じねん"])],
+  ]);
+
+  function extractExactTokenReadings(jp, token) {
+    const parts = [];
+    let plainStr = "";
+    let idx = 0;
+    const re = /\{([^|{}]+)\|([^{}]+)\}/g;
+    let m;
+    while ((m = re.exec(jp)) !== null) {
+      if (m.index > idx) {
+        for (const ch of jp.slice(idx, m.index)) {
+          parts.push({ start: plainStr.length, end: plainStr.length + 1, reading: ch });
+          plainStr += ch;
+        }
+      }
+      const start = plainStr.length;
+      plainStr += m[1];
+      parts.push({ start, end: plainStr.length, reading: m[2] });
+      idx = m.index + m[0].length;
+    }
+    if (idx < jp.length) {
+      for (const ch of jp.slice(idx)) {
+        parts.push({ start: plainStr.length, end: plainStr.length + 1, reading: ch });
+        plainStr += ch;
+      }
+    }
+    const results = [];
+    let from = 0;
+    while (true) {
+      const at = plainStr.indexOf(token, from);
+      if (at < 0) break;
+      from = at + 1;
+      const end = at + token.length;
+      const slice = parts.filter((p) => p.start >= at && p.end <= end);
+      if (slice.length && slice[0].start === at && slice[slice.length - 1].end === end) {
+        results.push({ reading: slice.map((p) => p.reading).join(""), nextCh: plainStr[end] || "" });
+      }
+    }
+    return results;
+  }
+
+  let bindingChecks = 0;
+  const bindingMismatches = [];
+  for (let k = 0; k < PASSAGES.length; k++) {
+    for (let li = 0; li < PASSAGES[k].length; li++) {
+      const [jp, , hits] = PASSAGES[k][li];
+      for (const [idStr, token] of Object.entries(hits || {})) {
+        const w = inventory.WORDS[+idStr];
+        if (!w || token.length < 2 || !/[一-龯々]/.test(token) || token !== w[0]) continue;
+        const matches = extractExactTokenReadings(jp, token);
+        if (!matches.length) continue;
+        bindingChecks++;
+        const expected = toHira(w[1]);
+        const allowed = ALLOWED_DUAL_READINGS.get(token);
+        const ok = matches.some((r) => {
+          const actual = toHira(r.reading);
+          if (actual === expected) return true;
+          if (allowed && allowed.has(actual)) return true;
+          // 思い出 bound on 思い出す verb stem (おもいだ+す/し/さ/せ) is not the noun おもいで
+          if (token === "思い出" && actual === "おもいだ" && /^[すしさぜせ]/.test(r.nextCh)) return true;
+          return false;
+        });
+        if (!ok) {
+          bindingMismatches.push(
+            `PASSAGES[${k}][${li}] W${idStr} "${token}": actual=${matches.map((r) => r.reading).join("|")} expected=${w[1]}`,
+          );
+        }
+      }
+    }
+  }
+  assert.ok(bindingChecks >= 1500, `Expected >= 1500 bound-vocab reading checks, got ${bindingChecks}`);
+  assert.equal(
+    bindingMismatches.length,
+    0,
+    `PASSAGES bound-vocab reading mismatches (${bindingMismatches.length}):\n` +
+      bindingMismatches.slice(0, 30).join("\n"),
+  );
+  console.log(bindingChecks, "bound vocabulary readings cross-checked in PASSAGES");
+}
 console.log(
   PASSAGES.length,
   "passages,",

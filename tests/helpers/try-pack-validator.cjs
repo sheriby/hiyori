@@ -1,4 +1,4 @@
-// Shared 9-gate zero-defect validator for N4, N3, and N2 TRY! course packs.
+// Shared 10-gate zero-defect validator for N4, N3, and N2 TRY! course packs.
 // Enforces:
 //   1. Option validity & deduplication (raw + ruby-stripped) across Check/Cloze/Passage/Speak/MCQ/Order/Listen/Review
 //   2. `why` vs answer index & quoted Japanese answer self-consistency
@@ -9,6 +9,7 @@
 //   7. Breakdown chunk `role` strict 5-color whitelist (`topic`, `obj`, `mod`, `pred`, `interj`) + exact text parity
 //   8. Full speaker & partner avatar resolution (dialogue, listen, speak.partner, review turns via `speaker`) + voiceId validity
 //   9. Zero legacy worldview / internal-terminology residue across packs, grammar guides & story outlines
+//  10. `compareTables` structure, unique IDs, ruby hygiene, zero raw `**`, and compiled pack pass-through (137 tables across N4/N3/N2)
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -429,6 +430,67 @@ function validateTryPack({ level, lessons, pack, levelGuide, storyDocRel }) {
       if (q.kind === "句序排序") {
         if (!Array.isArray(q.optionsAnnotated) || q.optionsAnnotated.length !== 4) {
           issues.push(`ORDER_MISSING_ANNOTATED ${level} paper[${li}] Q${qi + 1}`);
+        }
+      }
+    }
+
+    // Gate 10: compareTables structure, unique IDs, ruby hygiene, zero raw `**`, and pack pass-through
+    const cmpTables = unit.compareTables;
+    if (!Array.isArray(cmpTables) || cmpTables.length === 0) {
+      issues.push(`CMP_MISSING ${level} ${unit.code}: expected >= 1 compareTables`);
+    } else {
+      const seenCmpIds = new Set();
+      for (const [ti, tbl] of cmpTables.entries()) {
+        const loc = `${level} ${unit.code}.compareTables[${ti}]`;
+        if (!tbl || typeof tbl !== "object") {
+          issues.push(`CMP_BAD_OBJ ${loc}`);
+          continue;
+        }
+        if (!tbl.id || typeof tbl.id !== "string" || !tbl.id.trim()) {
+          issues.push(`CMP_NO_ID ${loc}`);
+        } else if (seenCmpIds.has(tbl.id)) {
+          issues.push(`CMP_DUP_ID ${loc}: ${tbl.id}`);
+        } else {
+          seenCmpIds.add(tbl.id);
+        }
+        for (const field of ["title", "leftLabel", "rightLabel"]) {
+          const val = tbl[field];
+          if (typeof val !== "string" || !val.trim()) {
+            issues.push(`CMP_EMPTY_${field.toUpperCase()} ${loc}`);
+          } else {
+            checkRubyString(`${loc}.${field}`, val, { forbidBold: true });
+            if (BANNED_USER_TEXT.test(val)) {
+              issues.push(`BANNED_TEXT ${loc}.${field}: "${val.match(BANNED_USER_TEXT)[0]}"`);
+            }
+          }
+        }
+        if (!Array.isArray(tbl.rows) || tbl.rows.length < 2) {
+          issues.push(`CMP_TOO_FEW_ROWS ${loc}: got ${tbl.rows?.length ?? 0}`);
+        } else {
+          for (const [ri, row] of tbl.rows.entries()) {
+            for (const col of ["aspect", "left", "right"]) {
+              const val = row?.[col];
+              if (typeof val !== "string" || !val.trim()) {
+                issues.push(`CMP_EMPTY_CELL ${loc}.rows[${ri}].${col}`);
+              } else {
+                checkRubyString(`${loc}.rows[${ri}].${col}`, val, { forbidBold: true });
+                if (BANNED_USER_TEXT.test(val)) {
+                  issues.push(`BANNED_TEXT ${loc}.rows[${ri}].${col}: "${val.match(BANNED_USER_TEXT)[0]}"`);
+                }
+              }
+            }
+          }
+        }
+      }
+      if (Array.isArray(pack.lessonCompareTables)) {
+        if ((pack.lessonCompareTables[li]?.length || 0) !== cmpTables.length) {
+          issues.push(`CMP_PACK_MISMATCH ${level} ${unit.code}: pack.lessonCompareTables[${li}] len != ${cmpTables.length}`);
+        }
+        for (let si = 0; si < 3; si++) {
+          const st = pack.stories[li * 6 + si];
+          if (!Array.isArray(st?.compareTables) || st.compareTables.length !== cmpTables.length) {
+            issues.push(`CMP_STORY_MISMATCH ${level} ${unit.code} s${si}: story.compareTables missing or wrong length`);
+          }
         }
       }
     }

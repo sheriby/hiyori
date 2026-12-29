@@ -114,7 +114,10 @@ function checkCleanText(level, where, text) {
   const courseStore = await import(pathToFileURL(path.join(root, "src/stores/useCourseStore.ts")).href);
 
   // Ensure all 4 levels (N5, N4, N3, N2) are mounted into coursePacks / LESSONS / PLAN
-  for (const stage of [1, 2, 3]) courseStore.loadLevel(stage);
+  for (const stage of [1, 2, 3]) {
+    courseStore.loadLevel(stage);
+    await courseStore.ensureStageLoaded(stage);
+  }
 
   // 2. Verify packQuestions invariants across ALL 4 active levels (63 lessons: N5=24, N4=12, N3=12, N2=15)
   const ranges = [
