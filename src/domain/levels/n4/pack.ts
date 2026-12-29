@@ -14,6 +14,7 @@ import { N4_U11 } from "./units/u11.ts";
 import { N4_U12 } from "./units/u12.ts";
 import { N4_LEVEL_GUIDE } from "./grammar/index.ts";
 import { N4_REVIEWS } from "./reviews/index.ts";
+import { registerLevelGuide } from "../../grammarGuide/index.ts";
 import { extractGrammarHighlights } from "../../grammarHighlight.ts";
 import type { N4ReadingPassage, N4Unit } from "./types.ts";
 
@@ -263,7 +264,7 @@ const LESSON_META: Record<
   u07: {
     readingTitle: "お{礼|れい}メールと{活動|かつどう}メモ",
     readingLabel: "お礼メールと活動メモ",
-    speakingTitle: "{お礼|おれい}とお{願|ねが}い",
+    speakingTitle: "お{礼|れい}とお{願|ねが}い",
     speakingLabel: "お礼とお願い",
     catalogJa: "{夏休|なつやす}みの{宿題|しゅくだい}と{贈|おく}り{物|もの}",
     cueToken: "〜てくれる",
@@ -350,6 +351,7 @@ function passageToPackFields(p: N4ReadingPassage) {
 let cachedPack: Record<string, any> | null = null;
 
 export function buildN4CoursePack(): Record<string, any> {
+  registerLevelGuide(1, N4_LEVEL_GUIDE);
   if (cachedPack) return cachedPack;
 
   const entryById = new Map(N4_LEVEL_GUIDE.entries.map((e) => [e.id, e]));
@@ -443,6 +445,7 @@ export function buildN4CoursePack(): Record<string, any> {
         sceneNote: scene.sceneNote,
         grammar: [...scene.grammarIds],
         rules,
+        compareTables: unit.compareTables || [],
       };
       if (!firstSceneStory) firstSceneStory = sceneStory;
       stories.push(sceneStory);
@@ -581,6 +584,7 @@ export function buildN4CoursePack(): Record<string, any> {
       "秋日点心与星川学园祭",
     ],
     lessonTitles,
+    lessonCompareTables: N4_LESSONS.map((u) => u.compareTables || []),
     baseWordCount: 630,
     extraWords: [],
     contextual: contextualIds.sort((a, b) => a - b),
