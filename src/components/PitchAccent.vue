@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { buildPitchMorae, lookupPitch, pitchBadge } from "../utils/pitch.ts";
+import {
+  buildPitchMorae,
+  ensurePitchLoaded,
+  lookupPitch,
+  pitchBadge,
+  pitchVersion,
+} from "../utils/pitch.ts";
 
 const props = defineProps<{
   word: string;
@@ -8,8 +14,13 @@ const props = defineProps<{
   compact?: boolean;
 }>();
 
+void ensurePitchLoaded();
+
 const kana = computed(() => props.reading || props.word || "");
-const accent = computed(() => lookupPitch(props.word, kana.value));
+const accent = computed(() => {
+  void pitchVersion.value;
+  return lookupPitch(props.word, kana.value);
+});
 const badge = computed(() => pitchBadge(accent.value));
 const morae = computed(() =>
   accent.value != null && !props.compact

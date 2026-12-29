@@ -47,11 +47,7 @@ interface LexiconHistoryItem {
   count: number;
 }
 
-function sanitizeLexiconHistoryEntry(item: unknown): string | LexiconHistoryItem | null {
-  if (typeof item === "string") {
-    const trimmed = item.slice(0, 120);
-    return trimmed ? trimmed : null;
-  }
+function sanitizeLexiconHistoryEntry(item: unknown): LexiconHistoryItem | null {
   if (!record(item)) return null;
   if (typeof item.id !== "number" || !Number.isInteger(item.id) || item.id < 0) return null;
   if (typeof item.word !== "string" || !item.word.trim()) return null;
@@ -82,8 +78,10 @@ function sanitizeLexiconCardTuple(value: unknown): [string, string, string] | nu
 
 function sanitizeLexicon(value: unknown): Fields | null {
   if (!record(value) || !Array.isArray(value.history)) return null;
-  const history: Array<string | LexiconHistoryItem> = [];
+  const history: LexiconHistoryItem[] = [];
   for (const item of value.history) {
+    // Gracefully drop legacy pure-string entries that cannot render in DictionarySurface.
+    if (typeof item === "string") continue;
     const clean = sanitizeLexiconHistoryEntry(item);
     if (!clean) return null;
     history.push(clean);
@@ -198,10 +196,34 @@ interface Catalogue {
 function index(value: unknown, length: number) {
   return typeof value === "number" && Number.isInteger(value) && value >= 0 && value < length;
 }
+// Structural story-line upper bounds for lazily loaded N4/N3/N2 packs so
+// bookmarks like "n4-s0-2" stay valid during N5 cold start before lazy chunks load.
+const LAZY_STORY_LINE_BOUNDS: Readonly<Record<string, readonly number[]>> = {
+  "n4-s": [
+    12, 12, 12, 3, 6, 0, 12, 12, 12, 3, 6, 0, 12, 12, 12, 3, 6, 0, 12, 12, 12, 3, 6, 0,
+    12, 12, 12, 3, 6, 0, 12, 12, 12, 3, 6, 0, 12, 12, 12, 3, 6, 0, 12, 12, 12, 3, 6, 0,
+    12, 12, 12, 3, 6, 0, 12, 12, 12, 3, 6, 0, 12, 12, 12, 3, 6, 0, 12, 12, 12, 4, 6, 0,
+  ],
+  "n3-s": [
+    12, 12, 12, 3, 6, 0, 12, 12, 12, 3, 6, 0, 12, 12, 12, 3, 6, 0, 12, 12, 12, 3, 6, 0,
+    12, 12, 12, 3, 6, 0, 12, 12, 12, 3, 6, 0, 12, 12, 12, 3, 6, 0, 12, 12, 12, 3, 6, 0,
+    12, 12, 12, 3, 6, 0, 12, 12, 12, 3, 6, 0, 12, 12, 12, 4, 6, 0, 12, 12, 12, 3, 6, 0,
+  ],
+  "n2-s": [
+    12, 12, 12, 3, 6, 0, 12, 12, 12, 3, 6, 0, 12, 12, 12, 3, 6, 0, 12, 12, 12, 3, 6, 0,
+    12, 12, 12, 4, 6, 0, 12, 12, 12, 3, 6, 0, 12, 12, 12, 3, 6, 0, 12, 12, 12, 3, 6, 0,
+    12, 12, 12, 3, 6, 0, 12, 12, 12, 3, 6, 0, 12, 12, 12, 3, 6, 0, 12, 12, 12, 3, 6, 0,
+    12, 12, 12, 3, 6, 0, 12, 12, 12, 3, 6, 0, 12, 12, 12, 3, 6, 0,
+  ],
+};
+
 function validStar(id: string, limits: Catalogue) {
   if (/^x[0-9]+$/.test(id)) return true;
   const line = /^((?:n\d+-)?[slp])(\d+)-(\d+)$/.exec(id);
-  if (line) return index(+line[3], limits.lines[line[1]]?.[+line[2]]);
+  if (line) {
+    const table = limits.lines[line[1]] ?? LAZY_STORY_LINE_BOUNDS[line[1]];
+    return index(+line[3], table?.[+line[2]]);
+  }
   return /^[wgl]\d+$/.test(id) && index(+id.slice(1), limits[id[0] as "w"|"g"|"l"]);
 }
 function validQuiz(q: unknown) {
@@ -624,32 +646,24 @@ function mergeWeak(a: Fields | undefined, b: Fields | undefined): Fields | undef
 function mergeLexiconHistory(
   primary: readonly unknown[],
   secondary: readonly unknown[],
-): Array<string | LexiconHistoryItem> {
-  const byKey = new Map<string, number>();
-  const out: Array<string | LexiconHistoryItem> = [];
+): LexiconHistoryItem[] {
+  const byKey = new Map<number, number>();
+  const out: LexiconHistoryItem[] = [];
   for (const raw of [...primary, ...secondary]) {
     const clean = sanitizeLexiconHistoryEntry(raw);
     if (!clean) continue;
-    if (typeof clean === "string") {
-      const key = "s:" + clean;
-      if (byKey.has(key)) continue;
-      byKey.set(key, out.length);
-      out.push(clean);
+    const prevIdx = byKey.get(clean.id);
+    if (prevIdx !== undefined) {
+      const prev = out[prevIdx];
+      out[prevIdx] = {
+        id: prev.id,
+        word: prev.word || clean.word,
+        kana: prev.kana || clean.kana,
+        count: Math.min(Math.max(prev.count, clean.count), MAX_LEXICON_COUNT),
+      };
     } else {
-      const key = "o:" + clean.id;
-      const prevIdx = byKey.get(key);
-      if (prevIdx !== undefined) {
-        const prev = out[prevIdx] as LexiconHistoryItem;
-        out[prevIdx] = {
-          id: prev.id,
-          word: prev.word || clean.word,
-          kana: prev.kana || clean.kana,
-          count: Math.min(Math.max(prev.count, clean.count), MAX_LEXICON_COUNT),
-        };
-      } else {
-        byKey.set(key, out.length);
-        out.push(clean);
-      }
+      byKey.set(clean.id, out.length);
+      out.push(clean);
     }
   }
   return out.slice(0, MAX_LEXICON_HISTORY);

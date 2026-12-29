@@ -1,8 +1,10 @@
 // Generic pure builder converting structured lesson manuscripts into the standard COURSE_PACKS[stage] shape
 // so N4, N3, and N2 reuse 100% of N5's existing UI, study flow, reader, grammar sheet, and quiz engine.
 import { extractGrammarHighlights } from "../../grammarHighlight.ts";
+import { registerLevelGuide } from "../../grammarGuide/index.ts";
 import type { LevelGrammarGuide } from "../../grammarGuide/types.ts";
 import type {
+  TryCompareTable,
   TryLessonMeta,
   TryReadingPassage,
   TryReview,
@@ -102,6 +104,8 @@ export function buildTryCoursePack(
     lessonMeta,
   } = config;
 
+  if (levelGuide) registerLevelGuide(stage, levelGuide);
+
   const entryById = new Map(levelGuide.entries.map((e) => [e.id, e]));
   const introduced = new Map<number, string>();
   const plan: Array<Array<[number[], number[]]>> = [];
@@ -111,6 +115,7 @@ export function buildTryCoursePack(
   const cues: Array<[number, string, string]> = [];
   const listen: Array<[string, string[], string]> = [];
   const lessonTitles: string[] = [];
+  const lessonCompareTables: TryCompareTable[][] = [];
 
   for (const unit of lessons) {
     const meta = lessonMeta[unit.code];
@@ -186,6 +191,7 @@ export function buildTryCoursePack(
         sceneNote: scene.sceneNote,
         grammar: [...scene.grammarIds],
         rules,
+        compareTables: unit.compareTables || [],
       };
       if (!firstSceneStory) firstSceneStory = sceneStory;
       stories.push(sceneStory);
@@ -284,6 +290,7 @@ export function buildTryCoursePack(
 
     plan.push(planGroups);
     lessonTitles.push(unit.titleJa);
+    lessonCompareTables.push(unit.compareTables || []);
     papers.push({
       title: `第 ${String(unit.unitNum).padStart(2, "0")} 课综合测验`,
       questions: [...mcqQuestions, ...orderQuestions, ...listenQuestions],
@@ -332,5 +339,6 @@ export function buildTryCoursePack(
     catalog,
     cues,
     listen,
+    lessonCompareTables,
   };
 }

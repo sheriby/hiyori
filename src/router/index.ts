@@ -6,19 +6,22 @@ import {
 } from "vue-router";
 import { createSlashlessHashHistory, type SlashlessHashHistory } from "./hashHistory";
 import { attachNavHistory } from "./navHistory";
+import { ensureStageLoaded, owners } from "../stores/courseStore.js";
+import { stageFromLevelName } from "../domain/levels/stageMeta.ts";
 import HomeView from "../views/HomeView.vue";
 import CatalogView from "../views/CatalogView.vue";
 import PracticeView from "../views/PracticeView.vue";
-import SavedView from "../views/SavedView.vue";
-import DictionaryView from "../features/dictionary/DictionaryView.vue";
 import FlashcardView from "../features/flashcards/FlashcardView.vue";
 import DrillView from "../features/drills/DrillView.vue";
 import QuizView from "../features/quiz/QuizView.vue";
-import SourcesView from "../views/SourcesView.vue";
-import TopicView from "../views/TopicView.vue";
 import StudyLessonView from "../views/StudyLessonView.vue";
-import VocabBookView from "../views/VocabBookView.vue";
-import WordGuideView from "../views/WordGuideView.vue";
+
+const SavedView = () => import("../views/SavedView.vue");
+const DictionaryView = () => import("../features/dictionary/DictionaryView.vue");
+const SourcesView = () => import("../views/SourcesView.vue");
+const TopicView = () => import("../views/TopicView.vue");
+const WordGuideView = () => import("../views/WordGuideView.vue");
+const VocabBookView = () => import("../views/VocabBookView.vue");
 
 declare module "vue-router" {
   interface RouteMeta {
@@ -31,6 +34,7 @@ declare module "vue-router" {
 export interface AppRouterOptions {
   hasLesson?: (id: number) => boolean;
   hasGrammar?: (id: number) => boolean;
+  ensureStage?: (stage: number) => Promise<void>;
 }
 
 export interface AppRouterBundle {
@@ -87,14 +91,58 @@ export function extractRouteFields(
   return { route, arg, part, openVoices: Boolean(to.meta.openVoices) };
 }
 
+export function resolveStagesForSegments(
+  route: string,
+  arg = "",
+  part = "",
+  routeName = "",
+): number[] {
+  const courseOwners = owners as Record<string, number[]>;
+  const stages = new Set<number>();
+  const add = (s: number | undefined) => {
+    if (typeof s === "number" && Number.isInteger(s) && s >= 1) stages.add(s);
+  };
+  if ((route === "lesson" || route === "listen") && /^\d+$/.test(arg)) {
+    add(courseOwners.l[Number(arg)]);
+  } else if (route === "point") {
+    if (/^\d+$/.test(arg)) add(courseOwners.g[Number(arg)]);
+    if (/^\d+$/.test(part)) add(courseOwners.l[Number(part)]);
+  } else if (route === "flash") {
+    if ((routeName === "flash-lesson" || arg === "lesson" || arg === "course") && /^\d+$/.test(part)) {
+      add(courseOwners.l[Number(part)]);
+    } else {
+      const m = /^(?:all|due)-(n[234])$/i.exec(arg);
+      if (m) add(stageFromLevelName(m[1]));
+    }
+  } else if (route === "quiz") {
+    if (["read", "unit", "lesson", "focus", "listen"].includes(arg) && /^\d+$/.test(part)) {
+      add(courseOwners.l[Number(part)]);
+    } else if (arg === "point" && /^\d+$/.test(part)) {
+      add(courseOwners.g[Number(part)]);
+    }
+  } else if (route === "topic") {
+    add(stageFromLevelName(arg));
+  }
+  return [...stages];
+}
+
 export function createAppRouter(options?: AppRouterOptions): AppRouterBundle {
   const history = createSlashlessHashHistory();
   const router = createRouter({ history, routes });
   attachNavHistory(router, history);
+  const loadStage = options?.ensureStage ?? ensureStageLoaded;
 
-  router.beforeEach((to) => {
+  router.beforeEach(async (to) => {
     const route = typeof to.meta.route === "string" ? to.meta.route : "";
     const rawArg = firstString(to.params.arg);
+    const rawPart = firstString(to.params.part);
+    const routeName = typeof to.name === "string" ? to.name : "";
+
+    const neededStages = resolveStagesForSegments(route, rawArg, rawPart, routeName);
+    if (neededStages.length) {
+      await Promise.all(neededStages.map((s) => loadStage(s).catch(() => {})));
+    }
+
     if (
       (route === "lesson" || route === "listen") &&
       options?.hasLesson &&

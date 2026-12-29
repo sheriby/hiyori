@@ -1,29 +1,37 @@
 // Pure Course Data Store — zero DOM/rendering dependencies.
-// Mounts N5..N2 packs, lazy level tables, stable global IDs, story refs, and vocab indices.
+// Mounts N5 eagerly and lazily hydrates N4/N3/N2 packs on demand via ensureStageLoaded()
+// while preserving exact synchronous global ID offsets and progress bounds via stageMeta.ts.
 import { bindVocabLookup, pad, range } from "../utils/text.js";
-import { buildN4CoursePack } from "../domain/levels/n4/pack.ts";
-import { buildN3CoursePack } from "../domain/levels/n3/pack.ts";
-import { buildN2CoursePack } from "../domain/levels/n2/pack.ts";
+import { STAGE_PACK_META } from "../domain/levels/stageMeta.ts";
+import {
+  ensureLevelGuide,
+  registerLevelGuide,
+} from "../domain/grammarGuide/index.ts";
 
 let mountedPacksCache = null;
 
 export const STAGES = ["N5", "N4", "N3", "N2"];
 export const loadedLevels = new Set([0]);
 export const packMounted = new Set();
+export let stagePackVersion = 0;
+
+const pendingStageLoads = new Map();
+const stageLoadListeners = new Set();
+
+export function onStageLoaded(listener) {
+  if (typeof listener !== "function") return () => {};
+  stageLoadListeners.add(listener);
+  return () => stageLoadListeners.delete(listener);
+}
+
+export function isStageLoaded(stage) {
+  if (stage === 0 || !STAGE_PACK_META[stage]) return true;
+  return packMounted.has(stage);
+}
 
 export function coursePacks() {
   if (mountedPacksCache) return mountedPacksCache;
-  const base = typeof COURSE_PACKS !== "undefined" ? COURSE_PACKS : {};
-  if (!base[1] && typeof buildN4CoursePack === "function") {
-    base[1] = buildN4CoursePack();
-  }
-  if (!base[2] && typeof buildN3CoursePack === "function") {
-    base[2] = buildN3CoursePack();
-  }
-  if (!base[3] && typeof buildN2CoursePack === "function") {
-    base[3] = buildN2CoursePack();
-  }
-  mountedPacksCache = base;
+  mountedPacksCache = typeof COURSE_PACKS !== "undefined" ? COURSE_PACKS : {};
   return mountedPacksCache;
 }
 
@@ -49,21 +57,28 @@ for (const key of ["w", "g", "l", "c"]) {
   owners[key] = Array(tables[key].length).fill(0);
 }
 
+const deferredPlanStages = new Set();
+
 for (const [index, level] of (typeof levelData !== "undefined" ? levelData : []).entries()) {
   const s = index + 1;
   const off = { voice: [1000, 2000, 5000][index] };
   offsets.push(off);
   const pack = packForStage(s);
+  const meta = STAGE_PACK_META[s] || null;
   const authored = !!(pack && pack.catalog);
   if (authored) packMounted.add(s);
   spellings.push(...level.spellings);
   lessonLengths.push(
-    ...(authored ? pack.catalog.map((row) => row[3].length) : level.lines),
+    ...(authored
+      ? pack.catalog.map((row) => row[3].length)
+      : meta
+        ? meta.catalogLineLengths
+        : level.lines),
   );
   const sizes = {
     w: level.spellings.length,
     g: level.grammar,
-    l: authored ? pack.catalog.length : level.lines.length,
+    l: authored ? pack.catalog.length : meta ? meta.lessonCount : level.lines.length,
     c: level.gaps,
   };
   for (const [key, size] of Object.entries(sizes)) {
@@ -88,11 +103,13 @@ for (const [index, level] of (typeof levelData !== "undefined" ? levelData : [])
   } else {
     for (const key of ["cues", "listen"])
       tables[key].push(...Array(sizes.l).fill(null));
+    if (meta) deferredPlanStages.add(s);
   }
 }
 
 export function loadLevel(s) {
   const level = levelData[s - 1];
+  if (!level) return;
   const [words, grammar, lessons, gaps, cues, listen] = level.read();
   const off = offsets[s];
   const fill = (key, start, rows) => {
@@ -109,7 +126,7 @@ export function loadLevel(s) {
     off.c,
     gaps.map(([stem, opts, gi]) => [stem, opts, gi + off.g]),
   );
-  if (!packMounted.has(s)) {
+  if (!packMounted.has(s) && !STAGE_PACK_META[s]) {
     fill(
       "l",
       off.l,
@@ -129,7 +146,7 @@ export function releaseLevels(current) {
     tables.w.fill(null, off.w, off.w + level.spellings.length);
     tables.g.fill(null, off.g, off.g + level.grammar);
     tables.c.fill(null, off.c, off.c + level.gaps);
-    if (!packMounted.has(s)) {
+    if (!packMounted.has(s) && !STAGE_PACK_META[s]) {
       for (const key of ["l", "cues", "listen"])
         tables[key].fill(null, off.l, off.l + level.lines.length);
     }
@@ -140,7 +157,11 @@ export function releaseLevels(current) {
 function courseTable(key, owner = key) {
   return new Proxy(tables[key], {
     get(rows, id) {
-      if (rows[id] === null && owners[owner][id] != null) {
+      if (
+        rows[id] === null &&
+        owners[owner][id] != null &&
+        !loadedLevels.has(owners[owner][id])
+      ) {
         loadLevel(owners[owner][id]);
       }
       return rows[id];
@@ -173,11 +194,10 @@ export function packExtraBase(stage) {
   return 10000 + stage * PACK_EXTRA_STRIDE;
 }
 
-for (const s of packMounted) {
-  const pack = packForStage(s);
+function mapPackToGlobal(s, pack, replaceLen) {
   const off = offsets[s];
-  const oldLen = levelData[s - 1].lines.length;
-  const baseW = pack.baseWordCount ?? levelData[s - 1].spellings.length;
+  const level = (typeof levelData !== "undefined" ? levelData : [])[s - 1];
+  const baseW = pack.baseWordCount ?? level?.spellings?.length ?? 0;
   const baseSlot = packExtraBase(s);
   const packExtraIds = (pack.extraWords || []).map(({ slot, row }, idx) => {
     const id = Number.isInteger(slot) && slot >= baseSlot ? slot : baseSlot + idx;
@@ -185,53 +205,99 @@ for (const s of packMounted) {
     tables.w[id] = row;
     owners.w[id] = s;
     extraVoices.set(id, Number.isInteger(slot) ? slot : id);
+    if (typeof vocabMap !== "undefined" && row[0] && !vocabMap.has(row[0])) {
+      vocabMap.set(row[0], id);
+    }
     return id;
   });
   const toGlobalW = (w) => (w < baseW ? off.w + w : packExtraIds[w - baseW]);
   const toGlobalG = (g) => (g == null ? null : off.g + g);
-  pack.contextual = (pack.contextual || []).map(toGlobalW);
-  if (pack.glossLesson) {
-    pack.glossLesson = Object.fromEntries(
-      Object.entries(pack.glossLesson).map(([k, v]) => [
-        toGlobalW(+k),
-        off.l + v,
-      ]),
-    );
-  }
-  for (const story of pack.stories || []) {
-    if (!story) continue;
-    for (const line of story.lines || []) {
-      if (line[2] && Object.keys(line[2]).length) {
-        line[2] = Object.fromEntries(
-          Object.entries(line[2]).map(([k, v]) => [toGlobalW(+k), v]),
-        );
+
+  if (!pack.__hiyoriGlobalMapped) {
+    pack.contextual = (pack.contextual || []).map(toGlobalW);
+    if (pack.glossLesson) {
+      pack.glossLesson = Object.fromEntries(
+        Object.entries(pack.glossLesson).map(([k, v]) => [
+          toGlobalW(+k),
+          off.l + v,
+        ]),
+      );
+    }
+    for (const story of pack.stories || []) {
+      if (!story) continue;
+      for (const line of story.lines || []) {
+        if (line[2] && Object.keys(line[2]).length) {
+          line[2] = Object.fromEntries(
+            Object.entries(line[2]).map(([k, v]) => [toGlobalW(+k), v]),
+          );
+        }
+      }
+      if (story.grammar) story.grammar = story.grammar.map(toGlobalG);
+      for (const rule of story.rules || []) {
+        if (rule.g != null) rule.g = toGlobalG(rule.g);
       }
     }
-    if (story.grammar) story.grammar = story.grammar.map(toGlobalG);
-    for (const rule of story.rules || []) {
-      if (rule.g != null) rule.g = toGlobalG(rule.g);
-    }
+    pack.__hiyoriGlobalMapped = true;
   }
+
   if (pack.plan) {
     const mappedPlan = pack.plan.map((groups) =>
       groups.map(([ws, gs]) => [ws.map(toGlobalW), gs.map(toGlobalG)]),
     );
-    PLAN.splice(off.l, oldLen, ...mappedPlan);
-    const delta = mappedPlan.length - oldLen;
+    PLAN.splice(off.l, replaceLen, ...mappedPlan);
+    const delta = mappedPlan.length - replaceLen;
+    if (delta !== 0) {
+      for (const rows of [
+        typeof FOCUS !== "undefined" ? FOCUS : null,
+        typeof PAIRS !== "undefined" ? PAIRS : null,
+        typeof RECALL !== "undefined" ? RECALL : null,
+      ]) {
+        if (rows)
+          rows.splice(off.l, replaceLen, ...Array(mappedPlan.length).fill(null));
+      }
+      if (typeof RECALL !== "undefined") {
+        for (const row of RECALL) {
+          if (row && row[0] >= off.l + replaceLen) row[0] += delta;
+        }
+      }
+    }
+  }
+}
+
+// Reserve exact PLAN slots for lazily loaded stages synchronously so offsets,
+// section counts, and progressLimits remain invariant before chunks load.
+for (const s of deferredPlanStages) {
+  const off = offsets[s];
+  const meta = STAGE_PACK_META[s];
+  const level = (typeof levelData !== "undefined" ? levelData : [])[s - 1];
+  const oldLen = level?.lines?.length || 0;
+  const placeholderPlan = Array.from({ length: meta.lessonCount }, () =>
+    Array.from({ length: meta.sectionCountPerLesson }, () => [[], []]),
+  );
+  PLAN.splice(off.l, oldLen, ...placeholderPlan);
+  const delta = placeholderPlan.length - oldLen;
+  if (delta !== 0) {
     for (const rows of [
       typeof FOCUS !== "undefined" ? FOCUS : null,
       typeof PAIRS !== "undefined" ? PAIRS : null,
       typeof RECALL !== "undefined" ? RECALL : null,
     ]) {
       if (rows)
-        rows.splice(off.l, oldLen, ...Array(mappedPlan.length).fill(null));
+        rows.splice(off.l, oldLen, ...Array(placeholderPlan.length).fill(null));
     }
-    if (delta && typeof RECALL !== "undefined") {
+    if (typeof RECALL !== "undefined") {
       for (const row of RECALL) {
         if (row && row[0] >= off.l + oldLen) row[0] += delta;
       }
     }
   }
+}
+
+for (const s of packMounted) {
+  const pack = packForStage(s);
+  const level = (typeof levelData !== "undefined" ? levelData : [])[s - 1];
+  const oldLen = level?.lines?.length || 0;
+  mapPackToGlobal(s, pack, oldLen);
 }
 
 const coursePlan = PLAN;
@@ -369,7 +435,7 @@ export function allStageWords(s) {
   return allStageWordIds.get(s);
 }
 
-export const sections = PLAN.map((groups, i) => {
+function buildLessonSections(groups, i) {
   const scenes = episodes(i);
   const rows = groups.map(([words, grammar], j) => ({
     label: scenes[j]?.label ?? j + 1,
@@ -379,7 +445,9 @@ export const sections = PLAN.map((groups, i) => {
   for (const scene of scenes.slice(groups.length))
     rows.push({ label: scene.label, words: [], grammar: [], scene });
   return rows;
-});
+}
+
+export const sections = PLAN.map((groups, i) => buildLessonSections(groups, i));
 
 export const courseWords = (i) => PLAN[i].flatMap((row) => row[0]);
 export const courseGrammar = (i) => [
@@ -477,6 +545,103 @@ export const lessonWords = [
   ...(packMounted.has(3) ? inStage("l", 3).map((i) => courseWords(i)) : []),
 ];
 export const firstWords = [...new Set(lessonWords.flat())];
+
+function rebuildWordIndicesInPlace() {
+  const nextLessonWords = [
+    ...N5_LESSONS.map((_, i) => courseWords(i)),
+    ...(packMounted.has(1) ? inStage("l", 1).map((i) => courseWords(i)) : []),
+    ...(packMounted.has(2) ? inStage("l", 2).map((i) => courseWords(i)) : []),
+    ...(packMounted.has(3) ? inStage("l", 3).map((i) => courseWords(i)) : []),
+  ];
+  lessonWords.splice(0, lessonWords.length, ...nextLessonWords);
+  firstWords.splice(0, firstWords.length, ...new Set(nextLessonWords.flat()));
+}
+
+function mountStagePack(s, pack) {
+  if (!pack || packMounted.has(s)) return;
+  const off = offsets[s];
+  if (!off) return;
+  const packs = coursePacks();
+  packs[s] = pack;
+  packMounted.add(s);
+
+  if (Array.isArray(pack.catalog)) {
+    for (let k = 0; k < pack.catalog.length; k++) {
+      const [zh, jp, gi, ...rest] = pack.catalog[k];
+      tables.l[off.l + k] = [zh, jp, off.g + gi, ...rest];
+      lessonLengths[off.l + k] = rest[0]?.length ?? lessonLengths[off.l + k];
+    }
+  }
+  if (Array.isArray(pack.cues)) {
+    for (let k = 0; k < pack.cues.length; k++) tables.cues[off.l + k] = pack.cues[k];
+  }
+  if (Array.isArray(pack.listen)) {
+    for (let k = 0; k < pack.listen.length; k++) tables.listen[off.l + k] = pack.listen[k];
+  }
+
+  const meta = STAGE_PACK_META[s];
+  const replaceLen = deferredPlanStages.has(s)
+    ? meta?.lessonCount || pack.plan?.length || 0
+    : (typeof levelData !== "undefined" ? levelData : [])[s - 1]?.lines?.length || 0;
+  deferredPlanStages.delete(s);
+  mapPackToGlobal(s, pack, replaceLen);
+
+  if (Array.isArray(pack.units) && pack.units.length) {
+    chapters[s] = pack.units;
+  }
+
+  const count = pack.catalog?.length || meta?.lessonCount || 0;
+  for (let k = 0; k < count; k++) {
+    const lessonId = off.l + k;
+    sections[lessonId] = buildLessonSections(PLAN[lessonId] || [], lessonId);
+  }
+
+  stageIds.clear();
+  allStageWordIds.clear();
+  resetCourseCaches();
+  rebuildWordIndicesInPlace();
+  stagePackVersion++;
+  for (const listener of [...stageLoadListeners]) {
+    try {
+      listener(s, stagePackVersion);
+    } catch {}
+  }
+}
+
+export async function ensureStageLoaded(stage) {
+  const s = Number(stage);
+  if (!Number.isInteger(s) || s <= 0 || !STAGE_PACK_META[s]) return;
+  if (packMounted.has(s)) {
+    await ensureLevelGuide(s);
+    return;
+  }
+  if (pendingStageLoads.has(s)) return pendingStageLoads.get(s);
+
+  const task = (async () => {
+    if (s === 1) {
+      const [packMod, guideMod] = await Promise.all([
+        import("../domain/levels/n4/pack.ts"),
+        import("../domain/levels/n4/grammar/index.ts"),
+      ]);
+      if (guideMod?.N4_LEVEL_GUIDE) registerLevelGuide(1, guideMod.N4_LEVEL_GUIDE);
+      mountStagePack(1, packMod.buildN4CoursePack());
+    } else if (s === 2) {
+      const packMod = await import("../domain/levels/n3/pack.ts");
+      mountStagePack(2, packMod.buildN3CoursePack());
+      await ensureLevelGuide(2);
+    } else if (s === 3) {
+      const packMod = await import("../domain/levels/n2/pack.ts");
+      mountStagePack(3, packMod.buildN2CoursePack());
+      await ensureLevelGuide(3);
+    }
+  })().catch((err) => {
+    pendingStageLoads.delete(s);
+    throw err;
+  });
+
+  pendingStageLoads.set(s, task);
+  return task;
+}
 
 export const n5Art = (typeof HIYORI_META !== "undefined" ? HIYORI_META : undefined)?.n5Covers?.lessons || [];
 export function coverStyle(id, covers = (typeof HIYORI_META !== "undefined" ? HIYORI_META : undefined)?.n5Covers) {

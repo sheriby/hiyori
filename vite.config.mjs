@@ -48,9 +48,50 @@ export default defineConfig(({ mode }) => {
       emptyOutDir: true,
       target: "chrome105",
       assetsInlineLimit: 0,
+      modulePreload: isMobile ? { polyfill: false } : true,
       rollupOptions: {
         input: path.resolve(__dirname, "index.html"),
         output: {
+          chunkFileNames: "app/[name]-[hash].js",
+          manualChunks(id) {
+            const norm = id.replace(/\\/g, "/");
+            if (
+              norm.includes("/node_modules/vue/") ||
+              norm.includes("/node_modules/@vue/") ||
+              norm.includes("/node_modules/pinia/") ||
+              norm.includes("/node_modules/vue-router/")
+            ) {
+              return "vendor-vue";
+            }
+            if (norm.includes("/src/data/pitch.json")) {
+              return "pitch-data";
+            }
+            if (
+              /\/src\/domain\/levels\/n4\/(pack\.ts|types\.ts|units\/|grammar\/|reviews\/)/.test(
+                norm,
+              )
+            ) {
+              return "level-n4";
+            }
+            if (
+              /\/src\/domain\/levels\/n3\/(pack\.ts|units\/|grammar\/|reviews\/)/.test(
+                norm,
+              )
+            ) {
+              return "level-n3";
+            }
+            if (
+              /\/src\/domain\/levels\/n2\/(pack\.ts|units\/|grammar\/|reviews\/)/.test(
+                norm,
+              )
+            ) {
+              return "level-n2";
+            }
+            if (norm.includes("/src/domain/levels/n5/grammar/")) {
+              return "level-n5-guide";
+            }
+            return undefined;
+          },
           assetFileNames: (info) =>
             /\.(svg|jpg|jpeg|png|webp)$/i.test(info.names?.[0] || "")
               ? "app/[name][extname]"

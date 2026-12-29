@@ -19,6 +19,10 @@ export interface CourseDataModule {
   owners: Record<string, number[]>;
   loadLevel(s: number): void;
   releaseLevels(current: number): void;
+  isStageLoaded(s: number): boolean;
+  ensureStageLoaded(s: number): Promise<any>;
+  stagePackVersion(): number;
+  onStageLoaded(fn: (s: number) => void): () => void;
   WORDS: any[];
   GRAMMAR: any[];
   LESSONS: any[];
@@ -72,7 +76,8 @@ export const storyNames = ["心羽", "柚叶"] as const;
 
 export const {
   STAGES, loadedLevels, packMounted, coursePacks, packForStage, spellings,
-  lessonLengths, offsets, owners, loadLevel, releaseLevels, WORDS, GRAMMAR,
+  lessonLengths, offsets, owners, loadLevel, releaseLevels, isStageLoaded,
+  ensureStageLoaded, stagePackVersion, onStageLoaded, WORDS, GRAMMAR,
   LESSONS, CLOZE, CUES, LISTEN, extraVoices, extraIds, PLAN, ACTIVE_STAGES,
   stages, isPreviewStage, packForLesson, packLocalLesson, chapters, localId,
   levelOf, unitName, kindOf, episodes, dialogueCount, storyRef, storyClipId, storyClips,

@@ -1,8 +1,92 @@
-import pitchMap from "../data/pitch.json";
+import { ref } from "vue";
 
-const PITCH_TABLE = pitchMap as Record<string, number>;
+export type PitchTable = Record<string, number>;
+
 const SMALL_YOON = /^[ゃゅょぁぃぅぇぉゎャュョァィゥェォヮ]$/;
 const CIRCLED = ["⓪", "①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨", "⑩", "⑪", "⑫", "⑬", "⑭"];
+
+let pitchTable: PitchTable | null = null;
+let loadingPromise: Promise<void> | null = null;
+const listeners = new Set<() => void>();
+
+export const pitchVersion = ref(0);
+
+function notifyLoaded(): void {
+  pitchVersion.value += 1;
+  for (const cb of listeners) {
+    try {
+      cb();
+    } catch {
+      // Ignore individual subscriber errors
+    }
+  }
+  listeners.clear();
+}
+
+function loadPitchSyncInNode(): PitchTable | null {
+  const proc = (globalThis as any)?.process;
+  if (!proc?.versions?.node) return null;
+  try {
+    const getBuiltin = proc.getBuiltinModule;
+    if (typeof getBuiltin === "function") {
+      const fs = getBuiltin("node:fs");
+      const path = getBuiltin("node:path");
+      if (fs && path) {
+        const file = path.resolve(proc.cwd(), "src/data/pitch.json");
+        if (fs.existsSync(file)) {
+          return JSON.parse(fs.readFileSync(file, "utf8")) as PitchTable;
+        }
+      }
+      const mod = getBuiltin("node:module");
+      if (mod?.createRequire && typeof path?.resolve === "function") {
+        const req = mod.createRequire(path.resolve(proc.cwd(), "src/utils/pitch.ts"));
+        return req("../data/pitch.json") as PitchTable;
+      }
+    }
+  } catch {
+    // Fall through to async loader
+  }
+  return null;
+}
+
+export function isPitchLoaded(): boolean {
+  return pitchTable !== null;
+}
+
+export function onPitchLoaded(cb: () => void): () => void {
+  if (pitchTable !== null) {
+    cb();
+    return () => {};
+  }
+  listeners.add(cb);
+  return () => {
+    listeners.delete(cb);
+  };
+}
+
+export function ensurePitchLoaded(): Promise<void> {
+  if (pitchTable !== null) return Promise.resolve();
+  const syncTable = loadPitchSyncInNode();
+  if (syncTable) {
+    pitchTable = syncTable;
+    notifyLoaded();
+    return Promise.resolve();
+  }
+  if (!loadingPromise) {
+    loadingPromise = import("../data/pitch.json")
+      .then((mod) => {
+        const data = (mod?.default ?? mod) as PitchTable;
+        if (data && typeof data === "object") {
+          pitchTable = data;
+          notifyLoaded();
+        }
+      })
+      .catch(() => {
+        loadingPromise = null;
+      });
+  }
+  return loadingPromise;
+}
 
 function toHiragana(s: string): string {
   return s.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 96));
@@ -26,6 +110,17 @@ export function splitMora(kana: string): string[] {
 }
 
 export function lookupPitch(word: string, reading?: string): number | null {
+  // Register reactive dependency so Vue templates/computeds re-evaluate once pitch-data chunk arrives.
+  void pitchVersion.value;
+  if (pitchTable === null) {
+    const syncTable = loadPitchSyncInNode();
+    if (syncTable) {
+      pitchTable = syncTable;
+    } else {
+      void ensurePitchLoaded();
+      return null;
+    }
+  }
   const w = String(word || "").trim();
   const r = String(reading || w).trim();
   if (!w && !r) return null;
@@ -42,8 +137,8 @@ export function lookupPitch(word: string, reading?: string): number | null {
     candidates.push(`${w}|${kata}`, `${kata}|${kata}`);
   }
   for (const key of candidates) {
-    if (Object.prototype.hasOwnProperty.call(PITCH_TABLE, key)) {
-      return PITCH_TABLE[key];
+    if (Object.prototype.hasOwnProperty.call(pitchTable, key)) {
+      return pitchTable[key];
     }
   }
   return null;

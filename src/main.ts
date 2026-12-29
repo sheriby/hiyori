@@ -3,8 +3,9 @@ import "@styles";
 import { createApp } from "vue";
 import App from "./App.vue";
 import { pinia } from "./stores/pinia.ts";
-import { createAppRouter } from "./router/index.ts";
-import { GRAMMAR, LESSONS } from "./stores/courseStore.js";
+import { createAppRouter, resolveStagesForSegments } from "./router/index.ts";
+import { ensureStageLoaded, GRAMMAR, LESSONS } from "./stores/courseStore.js";
+import { stageFromLevelName } from "./domain/levels/stageMeta.ts";
 import {
   bindTimeTracking,
   initProgress,
@@ -22,6 +23,42 @@ import { bindDictionaryEvents } from "./features/dictionary/dictionaryEvents.js"
 import { closeLexiconDialog } from "./features/dictionary/dictionaryController.js";
 import { installBridge } from "./bridge.js";
 
+function detectInitialStages(): number[] {
+  const stages = new Set<number>();
+  const add = (s: number) => {
+    if (Number.isInteger(s) && s >= 1) stages.add(s);
+  };
+  const addFromHash = (hash: string) => {
+    const clean = String(hash || "")
+      .replace(/^#/, "")
+      .split("?")[0]
+      .replace(/^\/+/, "");
+    if (!clean) return;
+    const [route = "", arg = "", part = ""] = clean.split("/");
+    for (const s of resolveStagesForSegments(route, arg, part)) add(s);
+  };
+
+  if (typeof location !== "undefined" && location.href) {
+    try {
+      add(stageFromLevelName(new URL(location.href).searchParams.get("stage")));
+    } catch {}
+    if (location.hash) addFromHash(location.hash);
+  }
+  if (typeof localStorage !== "undefined") {
+    try {
+      const savedStage =
+        localStorage.getItem("hiyori-level") ||
+        localStorage.getItem("hiyori-stage");
+      add(stageFromLevelName(savedStage));
+      if (typeof location !== "undefined" && !location.hash) {
+        const desk = JSON.parse(localStorage.getItem("hiyori-desk") || "null");
+        if (typeof desk?.hash === "string") addFromHash(desk.hash);
+      }
+    } catch {}
+  }
+  return [...stages];
+}
+
 async function bootstrap(): Promise<void> {
   const isMobileBuild = import.meta.env.MODE === "mobile";
   let mobileMod: {
@@ -37,6 +74,13 @@ async function bootstrap(): Promise<void> {
     const { initTauriDesktop } = await import("./platform/tauri.ts");
     await initTauriDesktop();
     refreshPlatform();
+  }
+
+  const initialStages = detectInitialStages();
+  if (initialStages.length) {
+    await Promise.all(
+      initialStages.map((s) => ensureStageLoaded(s).catch(() => {})),
+    );
   }
 
   initProgress();
