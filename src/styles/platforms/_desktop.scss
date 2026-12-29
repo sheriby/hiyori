@@ -67,6 +67,15 @@
 }
 .desktop .lesson-number { display: inline-flex; align-items: center; gap: 6px; font-size: 13px }
 .desktop .lesson-number .icon { color: var(--positive) }
+.desktop .scene-lines .speaker:has(img) {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: none;
+  overflow: hidden;
+}
+.desktop .speaker img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit }
+.desktop .current .speaker img { outline: 2px solid var(--accent); outline-offset: 2px }
 @media (min-width: 900px) {
   .desktop .panel:has(.saved-tools) { max-width: 900px; margin-inline: auto }
   .desktop .word-list {
@@ -183,15 +192,7 @@
   #app.desktop > .lex { height: 100%; min-height: 0 }
   .desktop:has(> .lex) + footer { display: none }
   .desktop .lex-detail { padding: 24px clamp(24px, 3vw, 44px) }
-  .desktop .scene-lines .speaker:has(img) {
-    width: 38px;
-    height: 38px;
-    border-radius: 50%;
-    background: none;
-  }
-  .desktop .speaker img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit }
   .desktop .scopes.single-stage { display: none }
-  .desktop .current .speaker img { outline: 2px solid var(--accent); outline-offset: 2px }
   .desktop .scene-lines .dialogline:hover { background-color: var(--surface-raised) }
   .desktop .ear-heading .lesson-cover {
     width: 72px;

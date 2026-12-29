@@ -11,17 +11,23 @@
   --surface-hover: #eaeaf0;
   --surface-muted: #ececf2;
   --control-track: #e6e6ed;
+  --control-thumb: #ffffff;
+  --sheet-bg: #f2f2f7;
+  --sheet-card: #ffffff;
+  --input-fill: #e6e6ed;
   --bar-glass: rgba(245, 245, 249, 0.72);
   --border: #e6e6ec;
   --border-strong: #d4d4dc;
   --border-subtle: #ededf2;
   --text-primary: #171719;
   --text-secondary: #4c4c56;
-  --text-muted: #74747d;
-  --text-dim: #8a8a93;
-  --accent: #007aff;
-  --accent-strong: #0062d6;
+  --text-muted: #5c5c66;
+  --text-dim: #696973;
+  --accent: #0066d6;
+  --accent-strong: #0055b3;
+  --primary-fill: #0066d6;
+  --primary-hover: #0055b3;
   --accent-soft: #eaf2ff;
   --accent-tint: #dceaff;
-  --soft: #f2f2f7;
+  --soft: var(--accent-soft);
 }

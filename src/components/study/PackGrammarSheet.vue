@@ -7,6 +7,7 @@ import {
   ref,
   watch,
 } from "vue";
+import { useRoute } from "vue-router";
 import AppIcon from "../AppIcon.vue";
 import { esc, mixedText, passageText, plain } from "../../utils/text.js";
 import {
@@ -18,6 +19,7 @@ import {
 import {
   dialogueCount,
   episodes,
+  isPreviewStage,
   localId,
   packForLesson,
   packLocalLesson,
@@ -28,6 +30,7 @@ import {
   platformMobileRef,
   progressVersion,
   rememberSection,
+  uiState,
 } from "../../stores/useAppStore.ts";
 import { audioState, stopSound } from "../../stores/useAudioStore.ts";
 import { pruneSliders, syncSlider } from "../../composables/useSegmentedSlider.js";
@@ -57,6 +60,7 @@ const props = defineProps({
   },
 });
 
+const route = useRoute();
 const sliderRef = ref(null);
 const sheetBodyRef = ref(null);
 const ruleIndex = ref(0);
@@ -73,16 +77,31 @@ const packStory = computed(() => sectionEpisodes.value[packSection.value] || nul
 const packRules = computed(() => packStory.value?.rules || []);
 
 watch(
-  [() => props.lessonId, packSection, () => props.session],
+  [
+    () => props.lessonId,
+    packSection,
+    () => props.session,
+    () => route.params.rule,
+    () => uiState.renderTick,
+  ],
   () => {
     const raw = props.session
       ? props.session.ruleIndex
-      : Number(location.hash.split("/")[4]);
+      : Number(route.params.rule ?? location.hash.split("/")[4]);
     const list = packRules.value;
     ruleIndex.value = Number.isInteger(raw) && list[raw] ? raw : 0;
   },
   { immediate: true, flush: "sync" },
 );
+
+watch([() => props.lessonId, packSection], () => {
+  stopSound();
+  nextTick(() => {
+    sheetBodyRef.value?.scrollTo?.(0, 0);
+    sheetBodyRef.value?.querySelector(".rule-main")?.scrollTo?.(0, 0);
+    sheetBodyRef.value?.querySelector(".rule-examples")?.scrollTo?.(0, 0);
+  });
+});
 
 watch([() => props.lessonId, packSection, ruleIndex, platformMobileRef], () => {
   notesOpen.value = !platformMobileRef.value;
@@ -90,6 +109,7 @@ watch([() => props.lessonId, packSection, ruleIndex, platformMobileRef], () => {
 
 const packRule = computed(() => packRules.value[ruleIndex.value] || null);
 const packInfo = computed(() => packForLesson(props.lessonId));
+const stageAudioAvailable = computed(() => !isPreviewStage(packInfo.value?.stage ?? 0));
 const localLesson = computed(() => packLocalLesson(props.lessonId));
 const packPrefix = computed(() => packInfo.value?.prefix || "");
 const n5Mapping = computed(() =>
@@ -280,6 +300,7 @@ function cellHtml(cell) {
           :source-phrase="packRuleParts.sourcePhrase"
           :source-highlights="packRuleParts.sourceHighlights"
           :pack-theme="packTheme"
+          :hide-audio="!stageAudioAvailable"
           embedded
         />
       </div>
@@ -357,6 +378,7 @@ function cellHtml(cell) {
                 v-html="passageText(packRuleParts.source[0], packRuleParts.sourceHighlights.length ? packRuleParts.sourceHighlights : (packRuleParts.sourcePhrase ? [packRuleParts.sourcePhrase] : []))"
               ></div>
               <button
+                v-if="stageAudioAvailable"
                 type="button"
                 class="linkbtn"
                 :class="{ playing: isClipPlaying(packRuleParts.sourceClip) }"
@@ -378,6 +400,7 @@ function cellHtml(cell) {
           >
             <div lang="ja" v-html="passageText(jp)"></div>
             <button
+              v-if="stageAudioAvailable"
               type="button"
               class="linkbtn"
               :class="{ playing: isClipPlaying(packExampleClip(j)) }"
@@ -415,16 +438,32 @@ function cellHtml(cell) {
         <span data-no-lookup v-html="esc(cleanTab(packRules[ruleIndex + 1].tab))"></span><AppIcon name="arrow" />
       </button>
       <button
-        v-else-if="session"
+        v-else-if="session && stageAudioAvailable"
         type="button"
         class="btn primary"
         data-do="section-listen"
       >本节盲听<AppIcon name="arrow" /></button>
+      <button
+        v-else-if="session"
+        type="button"
+        class="btn primary"
+        data-do="start-section"
+      >本节测验<AppIcon name="arrow" /></button>
       <a
-        v-else
+        v-else-if="stageAudioAvailable"
         class="btn primary"
         :href="'#listen/' + lessonId + '/' + packSection"
       >本节盲听<AppIcon name="arrow" /></a>
+      <a
+        v-else-if="packSection + 1 < sectionEpisodes.length"
+        class="btn primary"
+        :href="packTabHref(packSection + 1)"
+      >{{ sectionEpisodes[packSection + 1].label }}<AppIcon name="arrow" /></a>
+      <a
+        v-else
+        class="btn primary"
+        :href="'#quiz/read/' + lessonId"
+      >整课测验<AppIcon name="arrow" /></a>
     </div>
   </div>
 </template>

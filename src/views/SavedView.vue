@@ -24,7 +24,7 @@ import {
   star,
   uiState,
 } from "../stores/useAppStore.ts";
-import { stopSound } from "../stores/useAudioStore.ts";
+import { isPreviewClip, stopSound } from "../stores/useAudioStore.ts";
 import { savedRowInnerHtml } from "../features/dictionary/dictionaryData.js";
 
 const categories = { "": "全部", w: "词汇", g: "语法", l: "课文", s: "句子" };
@@ -36,31 +36,39 @@ const isMobile = computed(() => {
 });
 
 function groupForKey(key) {
+  if (typeof key !== "string" || !key) return "";
   if (key[0] === "x") return "w";
-  if (/^n\d+-s/.test(key)) return "s";
+  if (/^n\d+-s/.test(key) || /^[lp]\d+-/.test(key)) return "s";
   return key[0];
 }
 
 const savedRows = computed(() => {
   void progressVersion.value;
   void uiState.renderTick;
-  return db.stars
+  return (db?.stars || [])
     .map((key) => {
+      if (typeof key !== "string" || !key) return null;
       const group = groupForKey(key);
+      const audioBtn = isPreviewClip(key) ? "" : aud(key);
       if (key.startsWith("x")) {
-        return {
-          key,
-          group,
-          innerHtml: savedRowInnerHtml(db, key),
-        };
+        const innerHtml = savedRowInnerHtml(db, key);
+        if (!innerHtml) return null;
+        return { key, group, innerHtml };
       }
       if (/^[lp]\d+-/.test(key)) {
         const [i, j] = key.slice(1).split("-").map(Number);
-        const [jp, zh] = key[0] === "p" ? PASSAGES[i][j] : LESSONS[i][3][j];
+        const pair =
+          key[0] === "p"
+            ? typeof PASSAGES !== "undefined"
+              ? PASSAGES[i]?.[j]
+              : null
+            : LESSONS[i]?.[3]?.[j];
+        if (!pair) return null;
+        const [jp, zh] = pair;
         return {
           key,
           group,
-          innerHtml: `<div><strong>${passageText(jp)}</strong><small class="reading">${esc(zh)}</small></div><span class="push"></span>${aud(key)}${star(key)}`,
+          innerHtml: `<div><strong>${passageText(jp)}</strong><small class="reading">${esc(zh)}</small></div><span class="push"></span>${audioBtn}${star(key)}`,
         };
       }
       const storyMatch = /^((?:n\d+-)?)s(\d+)-(\d+)$/.exec(key);
@@ -72,37 +80,34 @@ const savedRows = computed(() => {
           (p) => (p.prefix || "") === pref,
         );
         const st = pack?.stories?.[s];
-        const item = st?.lines[j];
-        if (!item) return null;
+        const item = st?.lines?.[j];
+        if (!pack || !item) return null;
         const globalLesson = (offsets[pack.stage]?.l || 0) + Math.floor(s / 6);
         return {
           key,
           group,
-          innerHtml: `${link('<small class="tiny">' + pack.level + " · " + pad(Math.floor(s / 6) + 1) + " · " + st.label + "</small><strong>" + passageText(item[0], [], false) + '</strong><small class="reading">' + esc(item[1]) + "</small>", "listen/" + globalLesson + "/" + (s % 6) + "/" + j, "")}<span class="push"></span>${aud(key)}${star(key)}`,
+          innerHtml: `${link('<small class="tiny">' + pack.level + " · " + pad(Math.floor(s / 6) + 1) + " · " + st.label + "</small><strong>" + passageText(item[0], [], false) + '</strong><small class="reading">' + esc(item[1]) + "</small>", "listen/" + globalLesson + "/" + (s % 6) + "/" + j, "")}<span class="push"></span>${audioBtn}${star(key)}`,
         };
       }
       const t = key[0],
-        i = Number(key.slice(1)),
-        lv = levelOf(t, i),
-        title =
-          t === "w" ? WORDS[i][0] : t === "l" ? LESSONS[i][0] : GRAMMAR[i][0],
-        sub =
-          t === "w"
-            ? WORDS[i][1] + " · " + WORDS[i][2]
-            : t === "l"
-              ? LESSONS[i][1]
-              : GRAMMAR[i][1];
+        i = Number(key.slice(1));
+      if (!["w", "l", "g"].includes(t) || !Number.isInteger(i) || i < 0) {
+        return null;
+      }
+      const entry = t === "w" ? WORDS[i] : t === "l" ? LESSONS[i] : GRAMMAR[i];
+      if (!entry) return null;
+      const lv = levelOf(t, i) || "",
+        title = entry[0],
+        sub = t === "w" ? entry[1] + " · " + entry[2] : entry[1];
       const titleHtml =
         t === "w"
-          ? wordLabel(title, title, WORDS[i][1])
+          ? wordLabel(title, title, entry[1])
           : t === "g"
             ? passageText(title)
             : esc(title);
       const readingHtml =
         t === "w"
-          ? wordLabel(WORDS[i][1], title, WORDS[i][1]) +
-            " · " +
-            esc(WORDS[i][2])
+          ? wordLabel(entry[1], title, entry[1]) + " · " + esc(entry[2])
           : t === "l"
             ? passageText(sub)
             : mixedText(sub);
@@ -115,7 +120,7 @@ const savedRows = computed(() => {
             ? "<div>" + text + "</div>"
             : link(text, (t === "l" ? "lesson/" : "point/") + i, "")) +
           '<span class="push"></span>' +
-          (t === "w" ? aud(key) : "") +
+          (t === "w" ? audioBtn : "") +
           star(key),
       };
     })

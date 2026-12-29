@@ -14,7 +14,12 @@
   color: var(--subtle-text);
 }
 .feedback .usage {
-  max-width: 580px;
+  max-width: none;
+  margin: 10px 0 0;
+  padding: 10px 0 0;
+  background: transparent;
+  border-radius: 0;
+  text-align: left;
 }
 .usage > div[lang="ja"],
 .lex-example > div[lang="ja"],

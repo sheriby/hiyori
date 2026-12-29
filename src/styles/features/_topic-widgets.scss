@@ -206,8 +206,16 @@
   line-height: 1.65;
   color: var(--sheet-blue);
   background: var(--sheet-note);
+  border-left: 3px solid var(--accent);
   padding: 9px 12px;
-  border-radius: var(--radius-md);
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+}
+.topic-sheet .topic-prose-wrap.is-family td:nth-child(2).is-prose {
+  background: transparent;
+  border-left: 0;
+  padding: 0;
+  border-radius: 0;
+  color: var(--text-primary);
 }
 .topic-sheet .topic-prose-wrap.is-family td:nth-child(n + 2) {
   flex: 1 0 100%;
@@ -300,6 +308,8 @@
     overscroll-behavior: contain;
     min-height: 0;
     align-content: start;
+    align-self: start;
+    max-height: 100%;
   }
   .topic-sheet:not(.has-clips) .topic-page-body,
   .topic-sheet .topic-quiz {

@@ -1,4 +1,4 @@
-.touch-gloss {
+.reader-tools .touch-gloss {
   display: none;
 }
 @media (max-width: 760px) {
@@ -19,10 +19,10 @@
     position: fixed;
     inset: auto 0 0;
     display: flex;
-    height: 62px;
+    height: calc(62px + var(--safe-bottom));
     border-top: 1px solid var(--border);
     background: var(--surface);
-    padding: 5px 12px;
+    padding: 5px 12px max(5px, var(--safe-bottom));
     gap: 6px;
   }
   #nav .navlink {
@@ -200,7 +200,7 @@
   width: 100%;
   position: fixed;
   inset: auto 0 0;
-  z-index: 10;
+  z-index: var(--z-sheet);
   height: 50vh;
   height: 50dvh;
   max-width: none;
@@ -247,6 +247,7 @@
   background: var(--border-strong);
 }
 .gloss-sheet .gloss-dismiss {
+  position: relative;
   display: grid;
   place-items: center;
   width: 32px;
@@ -258,11 +259,17 @@
   color: var(--text-muted);
   flex-shrink: 0;
 }
+.gloss-sheet .gloss-dismiss::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
 .gloss-sheet .gloss-dismiss .icon {
   width: 16px;
   height: 16px;
   stroke-width: 2.3;
   color: inherit;
+  pointer-events: none;
 }
 .gloss-sheet .page-turn { display: none; }
 .gloss-sheet .gloss-list {

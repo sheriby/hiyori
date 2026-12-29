@@ -1,3 +1,5 @@
+@use "../mixins" as *;
+
 .hero {
   position: relative;
   isolation: isolate;
@@ -73,15 +75,17 @@
   background: var(--primary-fill);
   box-shadow: none;
 }
-.btn.primary:hover {
-  background: var(--primary-hover);
-}
-.btn:not(.primary):hover,
-.round:hover,
-.tab:hover,
-.option:not([aria-disabled]):hover {
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
-  background: var(--surface-raised);
+@include hover-only {
+  .btn.primary:hover {
+    background: var(--primary-hover);
+  }
+  .btn:not(.primary):hover,
+  .round:hover,
+  .tab:hover,
+  .option:not([aria-disabled]):hover {
+    border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+    background: var(--surface-raised);
+  }
 }
 .hero .btn {
   min-height: 46px;
@@ -101,7 +105,7 @@
   color: var(--accent);
 }
 .round.on .icon {
-  fill: var(--text-muted);
+  fill: currentColor;
 }
 .hero .wavebox {
   display: flex;

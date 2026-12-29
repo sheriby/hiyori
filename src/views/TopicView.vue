@@ -19,7 +19,7 @@ import {
   renderTopicBlocks,
   shortTopicTab,
 } from "../utils/studyPackFormat.ts";
-import { offsets, packForStage, STAGES } from "../stores/courseStore.js";
+import { isPreviewStage, offsets, packForStage, STAGES } from "../stores/courseStore.js";
 import {
   activity,
   db,
@@ -57,14 +57,24 @@ watch(
   () => [resolved.value.stage, resolved.value.idx],
   ([s, i]) => {
     if (topicState.stage !== s || topicState.idx !== i) {
+      stopSound();
       topicState.stage = s;
       topicState.idx = i;
       topicState.page = 0;
       topicState.answers = [];
       topicState.submitted = false;
+      nextTick(() => {
+        if (bodyRef.value) {
+          bodyRef.value.scrollTop = 0;
+          bodyRef.value.querySelector(".topic-page-body")?.scrollTo?.(0, 0);
+          bodyRef.value.querySelector(".topic-clips")?.scrollTo?.(0, 0);
+        }
+      });
     }
   },
 );
+
+const stageAudioAvailable = computed(() => !isPreviewStage(topicState.stage));
 
 const sliderRef = ref(null);
 const bodyRef = ref(null);
@@ -97,7 +107,7 @@ const blocksHtml = computed(() =>
 
 const uniqueClips = computed(() => {
   const p = currentPage.value;
-  if (!p) return [];
+  if (!p || !stageAudioAvailable.value) return [];
   const audioMap = p.audioMap || {};
   return (p.clips || []).filter((c) => {
     const plain = String(c.jp || "")
@@ -173,7 +183,13 @@ function submitQuiz() {
   stopSound();
   topicState.submitted = true;
   markTopicDone();
-  nextTick(updatePlayback);
+  nextTick(() => {
+    if (bodyRef.value) {
+      bodyRef.value.scrollTo?.({ top: 0, behavior: "smooth" });
+      bodyRef.value.querySelector(".topic-quiz")?.scrollTo?.({ top: 0, behavior: "smooth" });
+    }
+    updatePlayback();
+  });
 }
 
 function resetQuiz() {

@@ -4,6 +4,7 @@ import AppIcon from "../AppIcon.vue";
 import SentenceBreakdown from "../SentenceBreakdown.vue";
 import GlossaryPanel from "./GlossaryPanel.vue";
 import { icon } from "../../utils/icons.js";
+import { isPreviewStage, owners } from "../../stores/courseStore.js";
 import {
   lastLocation,
   platformMobileRef,
@@ -51,6 +52,9 @@ const introExpanded = ref(false);
 
 const iconSpeaker = icon("speaker");
 const isMobile = computed(() => platformMobileRef.value);
+const stageAudioAvailable = computed(
+  () => !isPreviewStage(owners.l[props.lessonId] ?? 0),
+);
 const sceneMeta = computed(() => resolveSceneMeta(props));
 const viewMeta = computed(() =>
   resolveViewMeta(props, sceneMeta.value, {
@@ -159,7 +163,11 @@ function syncPickedTokens() {
 
 function onLineClick(e, j) {
   if (props.mode !== "story") return;
-  if (e.target?.closest?.("button") || window.getSelection?.()?.toString()) {
+  if (
+    e.detail >= 2 ||
+    e.target?.closest?.("button") ||
+    window.getSelection?.()?.toString()
+  ) {
     return;
   }
   e.stopPropagation();
@@ -191,13 +199,19 @@ function syncSceneState() {
   nextTick(() => {
     scrollActiveTabIntoView();
     const list = sceneLinesRef.value;
+    const panel = list?.closest?.(".story-panel");
     if (
       props.mode === "story" &&
       lastLocation?.scene &&
       String(lastLocation.scene) === String(props.storyIndex) &&
       list
     ) {
-      list.scrollTop = lastLocation.scroll || 0;
+      const target =
+        list.scrollHeight > list.clientHeight + 1 ? list : panel || list;
+      target.scrollTop = lastLocation.scroll || 0;
+    } else {
+      if (list) list.scrollTop = 0;
+      if (panel) panel.scrollTop = 0;
     }
     if (
       props.mode === "story" &&
@@ -276,7 +290,7 @@ onMounted(() => syncSceneState());
           <div class="story-head">
             <h2 lang="ja" v-html="viewMeta.titleHtml"></h2>
             <div v-if="isMobile" class="story-actions">
-              <div class="read-controls">
+              <div v-if="stageAudioAvailable" class="read-controls">
                 <button
                   type="button"
                   class="btn primary"
@@ -315,27 +329,29 @@ onMounted(() => syncSceneState());
               </div>
             </div>
             <div v-else class="read-controls">
-              <button
-                type="button"
-                class="btn primary"
-                :class="{ playing: isPlaying }"
-                :data-do="'story:' + storyIndex"
-                data-vue-managed="1"
-                :aria-pressed="String(isPlaying)"
-              >
-                <template v-if="isPlaying">■ 停止</template>
-                <template v-else><AppIcon name="play" />连播</template>
-              </button>
-              <button
-                type="button"
-                class="btn"
-                :class="{ playing: isSlowPlaying }"
-                :data-do="'story-slow:' + storyIndex"
-                data-vue-managed="1"
-                :aria-pressed="String(isSlowPlaying)"
-              >
-                {{ isSlowPlaying ? "■ 停止" : "慢速" }}
-              </button>
+              <template v-if="stageAudioAvailable">
+                <button
+                  type="button"
+                  class="btn primary"
+                  :class="{ playing: isPlaying }"
+                  :data-do="'story:' + storyIndex"
+                  data-vue-managed="1"
+                  :aria-pressed="String(isPlaying)"
+                >
+                  <template v-if="isPlaying">■ 停止</template>
+                  <template v-else><AppIcon name="play" />连播</template>
+                </button>
+                <button
+                  type="button"
+                  class="btn"
+                  :class="{ playing: isSlowPlaying }"
+                  :data-do="'story-slow:' + storyIndex"
+                  data-vue-managed="1"
+                  :aria-pressed="String(isSlowPlaying)"
+                >
+                  {{ isSlowPlaying ? "■ 停止" : "慢速" }}
+                </button>
+              </template>
               <div class="read-switches">
                 <button
                   type="button"
@@ -378,27 +394,29 @@ onMounted(() => syncSceneState());
             </div>
           </div>
           <div class="actions">
-            <button
-              type="button"
-              class="btn primary"
-              :class="{ playing: isPlaying }"
-              :data-do="'dialog:' + lessonId"
-              data-vue-managed="1"
-              :aria-pressed="String(isPlaying)"
-            >
-              <template v-if="isPlaying">■ 停止播放</template>
-              <template v-else><AppIcon name="play" />播放对话</template>
-            </button>
-            <button
-              type="button"
-              class="btn"
-              :class="{ playing: isSlowPlaying }"
-              :data-do="'slow:' + lessonId"
-              data-vue-managed="1"
-              :aria-pressed="String(isSlowPlaying)"
-            >
-              {{ isSlowPlaying ? "■ 停止播放" : "慢速 0.75×" }}
-            </button>
+            <template v-if="stageAudioAvailable">
+              <button
+                type="button"
+                class="btn primary"
+                :class="{ playing: isPlaying }"
+                :data-do="'dialog:' + lessonId"
+                data-vue-managed="1"
+                :aria-pressed="String(isPlaying)"
+              >
+                <template v-if="isPlaying">■ 停止播放</template>
+                <template v-else><AppIcon name="play" />播放对话</template>
+              </button>
+              <button
+                type="button"
+                class="btn"
+                :class="{ playing: isSlowPlaying }"
+                :data-do="'slow:' + lessonId"
+                data-vue-managed="1"
+                :aria-pressed="String(isSlowPlaying)"
+              >
+                {{ isSlowPlaying ? "■ 停止播放" : "慢速 0.75×" }}
+              </button>
+            </template>
             <button type="button" class="btn" data-do="trans">
               {{ uiState.showTrans ? "隐藏译文" : "显示译文" }}
             </button>
@@ -414,27 +432,29 @@ onMounted(() => syncSceneState());
             <span class="en">{{ sceneMeta.passageGrammarHeader }}</span>
           </div>
           <div class="actions">
-            <button
-              type="button"
-              class="btn primary"
-              :class="{ playing: isPlaying }"
-              :data-do="'passage:' + sceneMeta.passageK"
-              data-vue-managed="1"
-              :aria-pressed="String(isPlaying)"
-            >
-              <template v-if="isPlaying">■ 停止播放</template>
-              <template v-else><AppIcon name="play" /> 连播</template>
-            </button>
-            <button
-              type="button"
-              class="btn"
-              :class="{ playing: isSlowPlaying }"
-              :data-do="'passage-slow:' + sceneMeta.passageK"
-              data-vue-managed="1"
-              :aria-pressed="String(isSlowPlaying)"
-            >
-              {{ isSlowPlaying ? "■ 停止播放" : "慢速" }}
-            </button>
+            <template v-if="stageAudioAvailable">
+              <button
+                type="button"
+                class="btn primary"
+                :class="{ playing: isPlaying }"
+                :data-do="'passage:' + sceneMeta.passageK"
+                data-vue-managed="1"
+                :aria-pressed="String(isPlaying)"
+              >
+                <template v-if="isPlaying">■ 停止播放</template>
+                <template v-else><AppIcon name="play" /> 连播</template>
+              </button>
+              <button
+                type="button"
+                class="btn"
+                :class="{ playing: isSlowPlaying }"
+                :data-do="'passage-slow:' + sceneMeta.passageK"
+                data-vue-managed="1"
+                :aria-pressed="String(isSlowPlaying)"
+              >
+                {{ isSlowPlaying ? "■ 停止播放" : "慢速" }}
+              </button>
+            </template>
             <button type="button" class="btn" data-do="trans">
               {{ uiState.showTrans ? "隐藏译文" : "显示译文" }}
             </button>
@@ -470,6 +490,7 @@ onMounted(() => syncSceneState());
                 <div v-if="uiState.showTrans" class="hint" v-html="row.zhHtml"></div>
               </div>
               <button
+                v-if="stageAudioAvailable"
                 type="button"
                 class="linkbtn chat-avatar"
                 :class="{ 'guest-avatar': !row.avatar, playing: isLinePlaying(row.clip) }"
@@ -480,6 +501,15 @@ onMounted(() => syncSceneState());
                 <img v-if="row.avatar" :src="row.avatar" alt="" />
                 <span v-else aria-hidden="true">{{ row.guestInitial }}</span>
               </button>
+              <span
+                v-else
+                class="chat-avatar"
+                :class="{ 'guest-avatar': !row.avatar }"
+                aria-hidden="true"
+              >
+                <img v-if="row.avatar" :src="row.avatar" alt="" />
+                <span v-else>{{ row.guestInitial }}</span>
+              </span>
             </template>
             <template v-else>
               <span class="speaker">
@@ -496,6 +526,7 @@ onMounted(() => syncSceneState());
                 <div v-if="uiState.showTrans" class="hint" v-html="row.zhHtml"></div>
               </div>
               <button
+                v-if="stageAudioAvailable"
                 type="button"
                 class="linkbtn"
                 :class="{ playing: isLinePlaying(row.clip) }"
@@ -512,6 +543,7 @@ onMounted(() => syncSceneState());
           <template v-if="mode === 'story'">
             <div class="reader-tools">
               <button
+                v-if="isMobile"
                 type="button"
                 class="touch-gloss"
                 aria-haspopup="dialog"

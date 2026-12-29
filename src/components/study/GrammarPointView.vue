@@ -3,9 +3,10 @@ import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
 import AppIcon from "../AppIcon.vue";
 import GrammarGuideBody from "./GrammarGuideBody.vue";
-import { GRAMMAR, offsets } from "../../stores/courseStore.js";
+import { GRAMMAR, isPreviewStage, offsets } from "../../stores/courseStore.js";
 import { mixedText } from "../../utils/text.js";
 import { db, progressVersion } from "../../stores/useAppStore.ts";
+import { stopSound } from "../../stores/useAudioStore.ts";
 import {
   getGrammarChapter,
   getGrammarEntry,
@@ -43,12 +44,16 @@ const isStarred = computed(() => {
 
 const backTarget = computed(() => resolveBackTarget("/grammar", "语法手册"));
 
+const hideAudio = computed(() => isPreviewStage(props.stage));
+
 function handleBack() {
+  stopSound();
   goBackOr(router, "/grammar");
 }
 
 function goSibling(id: number | null) {
   if (id == null) return;
+  stopSound();
   router.replace("/point/" + id);
 }
 
@@ -90,6 +95,7 @@ function neighborLabel(id: number | null): string {
         :grammar-id="grammarId"
         :stage="stage"
         :neighbors="neighbors"
+        :hide-audio="hideAudio"
         @navigate-point="goSibling"
         @tab-change="(tab) => (activeTab = tab)"
       />
@@ -131,7 +137,7 @@ function neighborLabel(id: number | null): string {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 14px;
-  padding-bottom: 44px;
+  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
   min-width: 0;
 }
 

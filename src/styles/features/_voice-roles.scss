@@ -1,3 +1,5 @@
+@use "../mixins" as *;
+
 /* Playback toggle & cast audition strip inside #voice-dialog */
 html:has(#voice-dialog[open]) {
   overflow: hidden;
@@ -25,7 +27,6 @@ html:has(#voice-dialog[open]) {
   color: var(--muted-dark);
 }
 .ios-switch {
-  position: relative;
   width: 46px;
   height: 28px;
   border-radius: 999px;
@@ -33,6 +34,7 @@ html:has(#voice-dialog[open]) {
   background: var(--line-dark);
   flex-shrink: 0;
   transition: background 0.18s ease;
+  @include touch-expand(-6px 0);
 }
 .ios-switch[aria-checked="true"] {
   background: var(--primary-fill);
@@ -165,12 +167,18 @@ html:has(#voice-dialog[open]) {
   border-radius: var(--radius-lg);
   background: var(--surface-raised);
 }
-.kb-row,
-.kb-haptic-row {
+.kb-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  font-size: var(--font-size-control);
+}
+.kb-haptic-row {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
   font-size: var(--font-size-control);
 }
 .kb-row strong,
@@ -214,25 +222,41 @@ html:has(#voice-dialog[open]) {
   border-radius: 50%;
   box-shadow: var(--shadow-pill);
 }
+#kb-sound-volume::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  background: var(--accent);
+  border: 2.5px solid var(--surface);
+  border-radius: 50%;
+  box-shadow: var(--shadow-pill);
+}
+#kb-sound-volume:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-xs);
+}
 .kb-haptic-pills {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 4px;
   padding: 3px;
   border-radius: 10px;
-  background: var(--control-track, var(--surface));
-  min-width: 168px;
+  background: var(--control-track);
+  width: 100%;
+  min-width: 0;
 }
 .kb-haptic-pills button {
-  padding: 5px 8px;
+  padding: 6px 4px;
+  min-height: 34px;
   border-radius: 7px;
   font-size: 12px;
   font-weight: 600;
   color: var(--subtle-text);
   background: transparent;
+  white-space: nowrap;
 }
 .kb-haptic-pills button.active {
-  background: var(--surface);
+  background: var(--control-thumb);
   color: var(--accent-text);
   box-shadow: var(--shadow-pill);
 }

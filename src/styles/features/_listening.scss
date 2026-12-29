@@ -153,7 +153,7 @@
   color: var(--muted-dark);
 }
 .loop-settings button {
-  background: var(--surface);
+  background: var(--control-thumb);
   border-radius: var(--radius-sm);
   font-size: 13px;
   flex: 1;
@@ -192,12 +192,12 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding: 14px 16px 22px;
-  border-radius: 20px;
-  background: var(--surface-subtle);
-  border: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
-  box-shadow: var(--shadow-sm);
+  padding: 14px 16px 20px;
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  border: 0;
 }
+.dictate-stage:has(textarea:focus-visible) { box-shadow: var(--shadow-focus); }
 .dictate-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .d-card-label { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--muted-dark); }
 .d-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 12px; }
@@ -206,7 +206,8 @@
 .d-bars b:nth-child(2) { height: 12px; }
 .d-bars b:nth-child(3) { height: 8px; }
 .d-card-actions { display: inline-flex; align-items: center; gap: 10px; }
-.d-card-actions button { padding: 2px 4px; font-size: 13px; font-weight: 500; background: transparent; }
+.d-card-actions button { position: relative; padding: 4px 6px; font-size: 13px; font-weight: 500; background: transparent; }
+.d-card-actions button::after { content: ""; position: absolute; inset: -8px -4px; }
 .d-card-actions .d-hint-btn { color: var(--accent-text); font-weight: 600; }
 .d-card-actions .d-clear-btn { color: var(--muted-dark); }
 .d-card-actions .d-clear-btn:disabled { opacity: 0.35; }
@@ -302,19 +303,11 @@
 }
 .dictate-guide .d-punct-before { margin-right: 2px; }
 .dictate-guide .d-punct-mark { margin-left: 2px; }
-.dictate-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 10px;
-}
-.dictate-nav {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
+.dictate-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+@media (min-width: 761px) { .desktop .dictate-toolbar { display: none; } }
+.dictate-nav { display: inline-flex; align-items: center; gap: 4px; }
 .dictate-nav .d-icon-btn {
+  position: relative;
   display: inline-grid;
   place-items: center;
   width: 34px;
@@ -325,6 +318,7 @@
   font-size: 13px;
   flex: none;
 }
+.dictate-nav .d-icon-btn::after { content: ""; position: absolute; inset: -4px; }
 .dictate-nav .d-icon-btn:disabled {
   opacity: 0.28;
 }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from "vue";
+import { computed, nextTick, reactive, ref, watch } from "vue";
 import { mixedText, passageText, ruby } from "../../utils/text.js";
 
 interface ClozeBlank {
@@ -29,6 +29,35 @@ const emit = defineEmits<{
 const activeBlank = ref<number>(props.cloze.blanks[0]?.num ?? 1);
 const answers = reactive<Record<number, number>>({ ...(props.savedAnswers || {}) });
 const showZh = ref(false);
+const feedbackRef = ref<HTMLElement | null>(null);
+const nextRowRef = ref<HTMLElement | null>(null);
+
+function syncAnswersMap(source?: Record<number, number>) {
+  const next = source || {};
+  for (const k of Object.keys(answers)) {
+    if (!(k in next)) delete answers[Number(k)];
+  }
+  for (const [k, v] of Object.entries(next)) {
+    if (answers[Number(k)] !== v) answers[Number(k)] = v;
+  }
+}
+
+watch(
+  () => props.cloze,
+  (nextCloze) => {
+    activeBlank.value = nextCloze?.blanks?.[0]?.num ?? 1;
+    showZh.value = false;
+    syncAnswersMap(props.savedAnswers);
+  },
+);
+
+watch(
+  () => props.savedAnswers,
+  (saved) => {
+    syncAnswersMap(saved);
+  },
+  { deep: true },
+);
 
 const activeItem = computed(
   () => props.cloze.blanks.find((b) => b.num === activeBlank.value) || null,
@@ -56,6 +85,12 @@ function pickOpt(num: number, optIdx: number) {
   if (answers[num] != null) return;
   answers[num] = optIdx;
   emit("update:savedAnswers", { ...answers });
+  nextTick(() => {
+    (nextRowRef.value || feedbackRef.value)?.scrollIntoView({
+      behavior: "smooth",
+      block: "nearest",
+    });
+  });
 }
 
 function choiceClass(item: ClozeBlank, optIdx: number) {
@@ -148,8 +183,9 @@ defineExpose({ resetAll });
           type="button"
           class="choice"
           :class="choiceClass(activeItem, oi)"
+          :data-do="'answer:' + oi"
           :disabled="answers[activeItem.num] != null"
-          @click="pickOpt(activeItem.num, oi)"
+          @click.stop="pickOpt(activeItem.num, oi)"
         >
           <b>{{ "ABCD"[oi] }}</b>
           <span lang="ja" data-no-lookup v-html="ruby(opt)"></span>
@@ -157,6 +193,7 @@ defineExpose({ resetAll });
       </div>
       <div
         v-if="answers[activeItem.num] != null"
+        ref="feedbackRef"
         class="speak-feedback"
         :class="answers[activeItem.num] === activeItem.ans ? 'is-right' : 'is-wrong'"
       >
@@ -167,9 +204,15 @@ defineExpose({ resetAll });
       </div>
       <div
         v-if="answers[activeItem.num] != null && nextUnanswered != null"
+        ref="nextRowRef"
         class="cloze-next-row"
       >
-        <button type="button" class="btn primary" @click="goNextUnanswered">
+        <button
+          type="button"
+          class="btn primary"
+          data-do="next"
+          @click.stop="goNextUnanswered"
+        >
           下一空（{{ nextUnanswered }}） →
         </button>
       </div>
@@ -183,6 +226,13 @@ defineExpose({ resetAll });
 .cloze-sheet {
   display: grid;
   gap: var(--gap-md);
+  padding-top: 8px;
+}
+
+.cloze-right .sheet-choices.is-answered .choice.is-dimmed {
+  padding: 8px 14px;
+  opacity: 0.48;
+  font-size: 14px;
 }
 
 .cloze-left {
@@ -292,6 +342,7 @@ defineExpose({ resetAll });
 }
 
 .cloze-dot {
+  position: relative;
   width: 30px;
   height: 30px;
   min-height: 0;
@@ -303,6 +354,12 @@ defineExpose({ resetAll });
   color: var(--text-secondary);
   font-size: 13px;
   font-weight: 600;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -5px;
+  }
 
   &.is-active {
     border-color: var(--accent);
@@ -333,6 +390,7 @@ defineExpose({ resetAll });
     font-size: var(--font-size-sm);
     line-height: 1.65;
     color: var(--text-secondary);
+    white-space: pre-line;
   }
 }
 </style>

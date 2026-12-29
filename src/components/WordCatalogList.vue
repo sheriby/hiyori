@@ -1,6 +1,7 @@
 <script setup>
 import AppIcon from "./AppIcon.vue";
 import ConjugationStrip from "./ConjugationStrip.vue";
+import { isPreviewClip } from "../stores/useAudioStore.ts";
 
 defineProps({
   pages: { type: Array, required: true },
@@ -37,6 +38,8 @@ defineProps({
         <span class="gloss">{{ w.gloss }}</span>
         <span class="push"></span>
         <button
+          v-if="!isPreviewClip('w' + w.id)"
+          type="button"
           class="linkbtn"
           :data-do="'audio:w' + w.id"
           aria-label="播放发音"
@@ -44,6 +47,7 @@ defineProps({
           <AppIcon name="speaker" />
         </button>
         <button
+          type="button"
           class="linkbtn"
           :class="{ on: w.starred }"
           :data-do="'star:w' + w.id"

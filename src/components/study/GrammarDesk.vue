@@ -8,11 +8,11 @@ import { getGrammarEntry } from "../../domain/grammarGuide/index.ts";
 import { goBackOr, resolveBackTarget } from "../../router/navHistory";
 import { esc, mixedText, pad, passageText, plain, wordLabel } from "../../utils/text.js";
 import {
-  episodes, GRAMMAR, LESSONS, levelOf, localId, offsets, owners,
+  episodes, GRAMMAR, isPreviewStage, LESSONS, levelOf, localId, offsets, owners,
   packForLesson, passageClips, passageId, PLAN, sections, storyClips, unitName,
 } from "../../stores/courseStore.js";
 import { db, platformMobileRef, progressVersion, uiState } from "../../stores/useAppStore.ts";
-import { audioState, stopSound } from "../../stores/useAudioStore.ts";
+import { audioState, isPreviewClip, stopSound } from "../../stores/useAudioStore.ts";
 import { applicationTitle, flowLabels, stepUrl } from "../../services/studyFlow.js";
 import { explainFocus } from "../../features/quiz/quizLogic.js";
 import { usePageBook } from "../../composables/usePageBook.js";
@@ -227,6 +227,19 @@ function starAttrs(id, cls = "linkbtn") {
   };
 }
 
+function hasAudio(clipId) {
+  return Boolean(clipId) && !isPreviewClip(clipId);
+}
+
+const showPointVerbTable = computed(
+  () => (owners.g[props.grammarId] ?? 0) === 0 && props.grammarId >= 30 && props.grammarId <= 56,
+);
+
+const lessonHasAudio = computed(() => {
+  const stage = owners.l[props.lessonId] ?? 0;
+  return !isPreviewStage(stage);
+});
+
 function audioAttrs(clipId, label = "播放发音") {
   const playing = isClipPlaying(clipId);
   return {
@@ -351,6 +364,9 @@ function audioAttrs(clipId, label = "播放发音") {
             class="btn primary"
             data-do="start-section"
           >阅读理解</button>
+          <button v-else-if="!lessonHasAudio" type="button" class="btn primary" data-do="start-section">
+            本节测验<AppIcon name="arrow" />
+          </button>
           <button v-else type="button" class="btn primary" data-do="section-listen">
             本节盲听<AppIcon v-if="mode !== 'application'" name="arrow" />
           </button>
@@ -394,7 +410,7 @@ function audioAttrs(clipId, label = "播放发音") {
           <div>
             <div class="jp" lang="ja">
               <span v-html="ex.jpHtml"></span>
-              <button v-bind="audioAttrs(ex.clip, pagedDeck.audioLabel)"><AppIcon name="speaker" /></button>
+              <button v-if="hasAudio(ex.clip)" v-bind="audioAttrs(ex.clip, pagedDeck.audioLabel)"><AppIcon name="speaker" /></button>
             </div>
             <p v-html="esc(ex.zh)"></p>
             <p v-if="pagedDeck.showWhy" class="hint" v-html="ex.whyHtml"></p>
@@ -405,12 +421,12 @@ function audioAttrs(clipId, label = "播放发音") {
 
     <section v-else-if="mode === 'application' && appData" class="panel examples">
       <h3>{{ appData.scene.reading ? "原句" : "对话原声" }}</h3>
-      <div class="example-deck">
+      <div class="page-body example-deck">
         <article v-for="(ex, j) in appData.examples" :key="j">
           <div>
             <div class="jp" lang="ja">
               <span v-html="ex.jpHtml"></span>
-              <button v-bind="audioAttrs(ex.clip, '朗读')"><AppIcon name="speaker" /></button>
+              <button v-if="hasAudio(ex.clip)" v-bind="audioAttrs(ex.clip, '朗读')"><AppIcon name="speaker" /></button>
             </div>
             <p v-html="esc(ex.zh)"></p>
           </div>
@@ -427,6 +443,9 @@ function audioAttrs(clipId, label = "播放发音") {
           class="btn primary"
           data-do="start-section"
         >阅读理解</button>
+        <button v-else-if="!lessonHasAudio" type="button" class="btn primary" data-do="start-section">
+          本节测验<AppIcon name="arrow" />
+        </button>
         <button v-else type="button" class="btn primary" data-do="section-listen">
           本节盲听<AppIcon v-if="mode !== 'application'" name="arrow" />
         </button>
@@ -470,7 +489,7 @@ function audioAttrs(clipId, label = "播放发音") {
             ></div>
             <p class="hint" v-html="esc(legacyData.zh)"></p>
           </div>
-          <button v-bind="audioAttrs(`l${lessonId}-${legacyData.j}`)"><AppIcon name="speaker" /></button>
+          <button v-if="hasAudio(`l${lessonId}-${legacyData.j}`)" v-bind="audioAttrs(`l${lessonId}-${legacyData.j}`)"><AppIcon name="speaker" /></button>
         </div>
         <p v-html="mixedText(legacyData.explained)"></p>
         <p v-if="legacyData.explained !== legacyData.g[1]" v-html="esc(legacyData.g[1])"></p>
@@ -499,7 +518,7 @@ function audioAttrs(clipId, label = "播放发音") {
             <p v-html="mixedText(item.desc)"></p>
             <div lang="ja">
               <span style="display: contents" v-html="passageText(item.jp)"></span>
-              <button v-bind="audioAttrs('g' + item.gid)"><AppIcon name="speaker" /></button>
+              <button v-if="hasAudio('g' + item.gid)" v-bind="audioAttrs('g' + item.gid)"><AppIcon name="speaker" /></button>
             </div>
             <small v-html="esc(item.zh)"></small>
           </div>
@@ -511,7 +530,7 @@ function audioAttrs(clipId, label = "播放发音") {
         <div class="usage">
           <div lang="ja">
             <span style="display: contents" v-html="legacyData.recallInfo.jpHtml"></span>
-            <button v-bind="audioAttrs(legacyData.recallInfo.clip, '回听旧课')"><AppIcon name="speaker" /></button>
+            <button v-if="hasAudio(legacyData.recallInfo.clip)" v-bind="audioAttrs(legacyData.recallInfo.clip, '回听旧课')"><AppIcon name="speaker" /></button>
           </div>
           <small v-html="esc(legacyData.recallInfo.zh)"></small>
         </div>
@@ -522,7 +541,7 @@ function audioAttrs(clipId, label = "播放发音") {
         <summary>再看一个例句</summary>
         <p lang="ja">
           <span style="display: contents" v-html="passageText(legacyData.g[3])"></span>
-          <button v-bind="audioAttrs('g' + legacyData.gi)"><AppIcon name="speaker" /></button>
+          <button v-if="hasAudio('g' + legacyData.gi)" v-bind="audioAttrs('g' + legacyData.gi)"><AppIcon name="speaker" /></button>
         </p>
         <p v-html="esc(legacyData.g[2])"></p>
       </details>
@@ -566,10 +585,10 @@ function audioAttrs(clipId, label = "播放发音") {
           <div class="jp" v-html="passageText(pointRow[3])"></div>
           <p class="hint" v-html="esc(pointRow[2])"></p>
         </div>
-        <button v-bind="audioAttrs('g' + grammarId)"><AppIcon name="speaker" /></button>
+        <button v-if="hasAudio('g' + grammarId)" v-bind="audioAttrs('g' + grammarId)"><AppIcon name="speaker" /></button>
       </div>
 
-      <details v-if="grammarId >= 30 && grammarId <= 56" class="phonetics">
+      <details v-if="showPointVerbTable" class="phonetics">
         <summary>动词变形速查</summary>
         <p>一类动词按词尾变化。二类动词去掉最后的「る」再接词尾。三类动词「する、来る」要单独记。</p>
         <div class="table-scroll">

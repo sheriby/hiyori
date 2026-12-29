@@ -1,3 +1,5 @@
+@use "../mixins" as *;
+
 .studybox {
   text-align: center;
   padding: 42px 18px;
@@ -59,10 +61,20 @@
 .option.good {
   background: var(--positive-soft);
   border-color: var(--positive-border);
+  color: var(--positive);
 }
 .option.bad {
   background: var(--negative-soft);
   border-color: var(--negative-border);
+  color: var(--negative);
+}
+.option.good b {
+  background: color-mix(in srgb, var(--positive) 16%, transparent);
+  color: var(--positive);
+}
+.option.bad b {
+  background: color-mix(in srgb, var(--negative) 16%, transparent);
+  color: var(--negative);
 }
 .option:disabled {
   opacity: 1;
@@ -91,6 +103,13 @@
   flex: none;
   font: 12px var(--mono);
 }
+.speaker img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+}
 .dialogline .jp {
   font-size: 20px;
   line-height: 2.1;
@@ -103,13 +122,15 @@
 }
 ruby {
   ruby-align: center;
+  ruby-position: over;
 }
 rt {
   font-size: 0.56em;
   line-height: 1.2;
-  color: var(--accent-text);
+  color: var(--ruby-color);
   font-weight: 400;
   letter-spacing: -0.02em;
+  user-select: none;
 }
 .reading-title {
   margin: 8px 0 17px;
@@ -126,6 +147,10 @@ rt {
   gap: var(--gap-sm);
   max-width: 620px;
   margin: 15px 0;
+}
+.kanagrid.compound {
+  grid-template-columns: repeat(3, minmax(60px, 1fr));
+  max-width: 420px;
 }
 .kanacell {
   border: 1px solid var(--line-dark);
@@ -360,6 +385,7 @@ button.linkbtn[data-do^="audio:"] {
   line-height: 1;
   vertical-align: middle;
   border-radius: 50%;
+  @include touch-expand(-5px);
 }
 button.linkbtn[data-do^="audio:"]:hover {
   background: var(--accent-soft);

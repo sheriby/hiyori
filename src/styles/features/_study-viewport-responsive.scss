@@ -184,7 +184,7 @@
 
 .study .lesson-tools .groupbar {
   flex: 0 1 auto;
-  background: var(--surface-raised);
+  background: var(--control-track);
   gap: var(--gap-xs);
   border-radius: var(--border-radius-control);
   padding: 4px;
@@ -201,7 +201,7 @@
 }
 .study .groupbar button.chosen {
   color: var(--accent-text);
-  background: var(--surface);
+  background: var(--control-thumb);
   box-shadow: var(--shadow-pill);
 }
 @media (min-width: 761px) and (max-width: 1150px) {

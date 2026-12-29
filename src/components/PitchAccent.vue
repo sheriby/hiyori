@@ -24,6 +24,7 @@ const morae = computed(() =>
     class="pitch-accent"
     :class="{ 'is-compact': compact }"
     :title="`东京音调：${accent}型`"
+    data-no-lookup
   >
     <span v-if="!compact && morae.length" class="pitch-morae" lang="ja">
       <span

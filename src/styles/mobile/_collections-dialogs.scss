@@ -7,14 +7,16 @@
 #app .panel .library-bar .btn {
   padding: 8px 12px;
 }
-body
+html body
   :is(
     #downloads,
     #voice-dialog,
     #stage-dialog,
     #index-dialog,
     #study-dialog,
-    #lex-dialog
+    #lex-dialog,
+    #backup-dialog,
+    #theme-dialog
   ) {
   margin: auto auto 0;
   inset: auto 0 0;
@@ -24,18 +26,23 @@ body
   max-width: none;
   max-height: 92dvh;
   box-shadow: none;
+  padding-bottom: max(18px, calc(12px + var(--safe-bottom)));
 }
-body #downloads,
-body #stage-dialog {
-  background: var(--surface-raised);
+html body #lex-dialog,
+html body #voice-dialog {
+  padding-bottom: 0;
+}
+html body #downloads,
+html body #stage-dialog {
+  background: var(--sheet-bg);
 }
 #downloads .packages {
   border-radius: 18px;
-  background: var(--surface);
+  background: var(--sheet-card);
   padding: 0 14px;
 }
 #downloads .pair input {
-  background: var(--surface);
+  background: var(--sheet-card);
   border: 0;
   font-size: 15px;
 }
@@ -89,18 +96,36 @@ body .voice-close .icon,
 #lex-dialog .lex-row[data-id] {
   border-radius: 14px;
 }
+body #voice-form {
+  padding: 18px 18px 0;
+}
+body #voice-form .voice-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin: 0 -18px;
+  padding: 12px 18px max(12px, var(--safe-bottom));
+  background: var(--surface);
+}
+body #voice-form .reset-voices {
+  min-height: 40px;
+}
 body #voice-form .btn {
   border-radius: var(--border-radius-pill);
   box-shadow: none;
 }
 body #toast {
   border-radius: var(--border-radius-pill);
-  bottom: 94px;
-  z-index: 40;
+  inset: auto auto calc(94px + var(--safe-bottom)) 50%;
+  bottom: calc(94px + var(--safe-bottom));
+  z-index: var(--z-toast);
   white-space: normal;
   text-align: center;
   max-width: calc(100vw - 32px);
   box-shadow: var(--shadow-floating);
+}
+body:has(main.study) #toast {
+  bottom: calc(24px + var(--safe-bottom));
 }
 @media (prefers-reduced-motion: no-preference) {
   dialog[open] {
@@ -194,7 +219,7 @@ body #toast {
   border-top: 1px solid var(--line-dark);
 }
 .practice-review b {
-  background: var(--surface-raised);
+  background: var(--control-thumb);
   text-align: center;
   min-width: 24px;
   padding: 3px 7px;

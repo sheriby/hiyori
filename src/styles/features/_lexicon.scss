@@ -130,6 +130,11 @@
   width: 32px;
   height: 32px;
   border-radius: 50%;
+  @include touch-expand(-4px);
+}
+.lex-top .lex-close {
+  background: var(--surface-raised);
+  color: var(--muted-dark);
 }
 .lex-top button .icon {
   width: 17px;

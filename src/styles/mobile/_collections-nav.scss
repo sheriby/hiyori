@@ -26,7 +26,7 @@
   z-index: 0;
   inset: var(--tab-pad) auto var(--tab-pad) var(--tab-pad);
   border-radius: 9px;
-  background: var(--surface);
+  background: var(--control-thumb);
   box-shadow: var(--shadow-pill), 0 0 0 0.5px var(--floating-ring);
 }
 #app .tabbar a {
@@ -45,7 +45,7 @@
   transition: color 160ms ease;
 }
 #app .tabbar a.active {
-  background: var(--surface);
+  background: var(--control-thumb);
   box-shadow: var(--shadow-pill);
   font-weight: 620;
 }
@@ -65,7 +65,7 @@
   width: 100%;
   flex: 1 0 100%;
   margin: 0;
-  background: var(--control-track);
+  background: var(--input-fill);
   border: 0;
   border-radius: 13px;
   height: 42px;

@@ -6,6 +6,7 @@ import { esc, mixedText, pad, passageText, ruby } from "../../utils/text.js";
 import { renderMaterials } from "../../utils/studyPackFormat.ts";
 import {
   episodes,
+  isPreviewStage,
   packForLesson,
   packLocalLesson,
 } from "../../stores/courseStore.js";
@@ -80,7 +81,10 @@ function syncFromSource() {
 
 watch(
   [() => props.lessonId, () => props.section, () => props.session],
-  syncFromSource,
+  () => {
+    syncFromSource();
+    scrollBodyTop();
+  },
   { immediate: true, flush: "sync" },
 );
 
@@ -133,8 +137,16 @@ const readingDisplayStep = computed(() =>
 );
 
 const pack = computed(() => packForLesson(props.lessonId));
+const stageAudioAvailable = computed(() => !isPreviewStage(pack.value?.stage ?? 0));
 const localLesson = computed(() => packLocalLesson(props.lessonId));
 const prefix = computed(() => pack.value?.prefix || "");
+
+const firstUnansweredReadingIdx = computed(() =>
+  tasks.value.findIndex((_, idx) => work.answers[idx] == null),
+);
+const allCurrentReadingAnswered = computed(
+  () => tasks.value.length > 0 && firstUnansweredReadingIdx.value === -1,
+);
 
 const showRubyNow = computed(() => work.ruby ?? uiState.showRuby);
 
@@ -286,7 +298,14 @@ function onToggleRuby() {
 }
 
 function onSwitchReadingTab(tab) {
-  if (tab === readingTab.value) return;
+  if (tab === readingTab.value) {
+    if (tab !== "cloze" && firstUnansweredReadingIdx.value >= 0) {
+      work.step = firstUnansweredReadingIdx.value + 1;
+      persistSession();
+      scrollBodyTop();
+    }
+    return;
+  }
   stopSound();
   if (hasClozeMode.value && readingTab.value !== "cloze") {
     work.tabs[readingTab.value] = {
@@ -311,7 +330,7 @@ function onReset() {
     clozeRef.value?.resetAll?.();
     return;
   }
-  work.step = 0;
+  work.step = isDesktopSplit.value ? 1 : 0;
   work.answers = [];
   work.picks = [];
   work.open = false;
@@ -364,6 +383,18 @@ function onNext() {
     work.open = true;
   } else if (isDesktopSplit.value && work.step === 0) {
     work.step = work.answers[0] != null ? 2 : 1;
+    if (work.step === 1) {
+      nextTick(() => {
+        sheetBodyRef.value?.querySelector(".sheet-task .choice")?.focus?.({ preventScroll: true });
+      });
+    }
+  } else if (
+    isReading.value &&
+    readingDisplayStep.value === tasks.value.length &&
+    !allCurrentReadingAnswered.value &&
+    firstUnansweredReadingIdx.value >= 0
+  ) {
+    work.step = firstUnansweredReadingIdx.value + 1;
   } else {
     work.step++;
     work.open = false;
@@ -422,6 +453,7 @@ function onDone() {
     >
       <ClozeSheet
         ref="clozeRef"
+        :key="lessonId + '-' + section"
         :cloze="story.cloze"
         :saved-answers="work.clozeAnswers"
         @update:saved-answers="onUpdateClozeAnswers"
@@ -536,6 +568,7 @@ function onDone() {
             <div class="turn-head">
               <strong>{{ speakTask.role }}</strong>
               <button
+                v-if="stageAudioAvailable"
                 type="button"
                 class="linkbtn"
                 :class="{ playing: isClipPlaying(promptClip) }"
@@ -580,7 +613,9 @@ function onDone() {
           <p :class="speakPick === speakTask.answer ? 'sheet-right' : 'sheet-wrong'">
             {{
               speakPick === speakTask.answer
-                ? "选对了！试着跟着参考音频大声说一遍："
+                ? stageAudioAvailable
+                  ? "选对了！试着跟着参考音频大声说一遍："
+                  : "选对了！试着大声朗读参考答法一遍："
                 : "再对照一下更自然的说法："
             }}
           </p>
@@ -589,6 +624,7 @@ function onDone() {
               <div class="turn-head">
                 <strong>参考答法</strong>
                 <button
+                  v-if="stageAudioAvailable"
                   type="button"
                   class="linkbtn"
                   :class="{ playing: isClipPlaying(refClip) }"
@@ -654,25 +690,37 @@ function onDone() {
           class="btn primary"
           data-do="sheet-next"
           @click.stop="onNext"
-        >{{ isDesktopSplit ? "开始答题" : "阅读理解" }}<AppIcon name="arrow" /></button>
+        >{{
+          isDesktopSplit
+            ? work.answers[0] != null
+              ? "下一题"
+              : "开始答题"
+            : "阅读理解"
+        }}<AppIcon name="arrow" /></button>
       </template>
 
       <template v-else-if="isReading && currentReadingTask">
         <button
-          v-if="!isDesktopSplit || work.step > 1"
+          v-if="!isDesktopSplit || readingDisplayStep > 1"
           type="button"
           class="btn"
           data-do="sheet-back"
           @click.stop="onBack"
-        >{{ work.step === 1 ? "阅读课文" : "上一题" }}</button>
+        >{{ readingDisplayStep === 1 ? "阅读课文" : "上一题" }}</button>
         <span v-else></span>
         <button
-          v-if="work.answers[work.step - 1] != null"
+          v-if="work.answers[readingDisplayStep - 1] != null"
           type="button"
           class="btn primary"
           data-do="sheet-next"
           @click.stop="onNext"
-        >{{ work.step === tasks.length ? "提交并看精讲" : "下一题" }}<AppIcon name="arrow" /></button>
+        >{{
+          readingDisplayStep === tasks.length
+            ? allCurrentReadingAnswered
+              ? "提交并看精讲"
+              : "补答第 " + (firstUnansweredReadingIdx + 1) + " 题"
+            : "下一题"
+        }}<AppIcon name="arrow" /></button>
       </template>
 
       <template v-else-if="isReading">

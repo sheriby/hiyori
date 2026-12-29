@@ -13,8 +13,8 @@
   margin-bottom: 10px;
 }
 .topic-sheet .topic-back {
-  width: 38px;
-  height: 38px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   display: grid;
   place-items: center;
@@ -246,12 +246,15 @@
 .topic-chip-grid[data-count="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .topic-chip-grid[data-count="7"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .topic-chip-grid[data-count="10"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.topic-chip-grid[data-count="10"] .topic-chip-tile { padding: 9px 4px; }
-.topic-chip-grid[data-count="10"] .chip-top { font-size: 14px; }
-.topic-chip-grid[data-count="10"] .chip-sub { font-size: 11px; }
+.topic-chip-grid[data-count="10"] .topic-chip-tile { padding: 18px 6px 10px; }
+.topic-chip-grid[data-count="10"] .chip-top { font-size: 14.5px; }
+.topic-chip-grid[data-count="10"] .chip-sub { font-size: 12px; }
 .topic-num-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .topic-formula-card .topic-num-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .topic-sample-grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+.topic-num-grid .topic-chip-tile.tap-audio,
+.topic-chip-grid[data-count="4"] .topic-chip-tile.tap-audio,
+.topic-chip-grid[data-count="7"] .topic-chip-tile.tap-audio { padding-top: 18px; }
 .topic-num-grid .chip-top {
   font-size: 18px;
   font-variant-numeric: tabular-nums;
@@ -259,6 +262,15 @@
 .topic-num-grid .chip-sub {
   font-size: 11.5px;
   white-space: nowrap;
+}
+@media (max-width: 720px) {
+  .topic-chip-grid[data-count="10"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .topic-chip-grid[data-count="10"] .topic-chip-tile { padding: 11px 26px 11px 12px; }
+  .topic-chip-grid[data-count="10"] .chip-top { font-size: 16px; }
+  .topic-chip-grid[data-count="10"] .chip-sub { font-size: 13px; }
+}
+@media (max-width: 374px) {
+  .topic-num-grid .chip-sub { font-size: 10.5px; white-space: normal; }
 }
 .topic-chip-tile {
   padding: 10px 8px;

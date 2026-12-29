@@ -15,6 +15,7 @@ import {
   uiState,
 } from "../../stores/useAppStore.ts";
 import { settings, showSheet } from "../../stores/useSheetStore.ts";
+import { stopSound } from "../../stores/useAudioStore.ts";
 import { clearLine } from "../../services/breakdown.js";
 import { go } from "../../services/renderer.js";
 import { flowLabels, stepUrl, visited } from "../../services/studyFlow.js";
@@ -127,6 +128,11 @@ const computedMobileTitle = computed(() => {
 });
 
 function onMobileBack() {
+  if (uiState.previewReading) {
+    uiState.previewReading = false;
+    stopSound();
+    return;
+  }
   if (uiState.breakdown || document.querySelector(".detail-pane:not([hidden])")) {
     clearLine();
     return;
@@ -215,19 +221,19 @@ function openMore() {
     </div>
 
     <div v-if="platformMobileRef" class="study-bar" data-no-lookup>
-      <button type="button" aria-label="返回课程" @click="onMobileBack">
+      <button type="button" aria-label="返回课程" @click.stop="onMobileBack">
         <AppIcon name="chev" />
       </button>
       <button
         type="button"
         class="lesson-picker"
         aria-haspopup="dialog"
-        @click="openPicker"
+        @click.stop="openPicker"
       >
         <span>{{ computedMobileTitle }}</span>
         <AppIcon name="chev" />
       </button>
-      <button type="button" aria-label="更多操作" @click="openMore">
+      <button type="button" aria-label="更多操作" @click.stop="openMore">
         <svg
           width="23"
           height="24"

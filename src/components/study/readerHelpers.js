@@ -14,6 +14,7 @@ import {
   episodes,
   GRAMMAR,
   isDialogue,
+  isPreviewStage,
   LESSONS,
   lessonWords,
   localId,
@@ -300,6 +301,8 @@ export function buildGlossaryItems({
   if (mode === "story") {
     if (!story?.lines) return [];
     const n = storyIndex;
+    const storyStage = storyRef(n)?.pack?.stage ?? 0;
+    const hideAudio = isPreviewStage(storyStage);
     const lines = story.lines;
     const ids = new Set(
       lines.flatMap(([, , hits]) => Object.keys(hits || {}).map(Number)),
@@ -318,6 +321,7 @@ export function buildGlossaryItems({
     }
     if (!story.tasks && n >= 6 && ids.size < 6) {
       for (const [w] of storyWords()) {
+        if (owners.w[w] !== storyStage) continue;
         const word = WORDS[w]?.[0];
         if (
           word &&
@@ -331,22 +335,25 @@ export function buildGlossaryItems({
     }
     const wordEntries = [...ids].map((w) => ({
       w,
+      clip: hideAudio ? null : "w" + w,
       line: findLineIndex(lines, WORDS[w]?.[0] || "", w),
       isWord: true,
     }));
     const known = new Set([...ids].map((w) => WORDS[w]?.[0]));
     const rawExtras =
-      (typeof FIRST_GLOSS !== "undefined" ? FIRST_GLOSS : undefined)?.[n] ??
-      (typeof STORY_GLOSS !== "undefined" ? STORY_GLOSS : []).filter(
-        ([term]) =>
-          !known.has(term) && lines.some(([jp]) => plain(jp).includes(term)),
-      );
+      storyStage === 0
+        ? (typeof FIRST_GLOSS !== "undefined" ? FIRST_GLOSS : undefined)?.[n] ??
+          (typeof STORY_GLOSS !== "undefined" ? STORY_GLOSS : []).filter(
+            ([term]) =>
+              !known.has(term) && lines.some(([jp]) => plain(jp).includes(term)),
+          )
+        : [];
     const extraEntries = rawExtras.map(([jp, kana, zh, w = null, clip]) => ({
       jp,
       kana,
       zh,
       w,
-      clip: clip !== undefined ? clip : w == null ? null : "w" + w,
+      clip: hideAudio ? null : clip !== undefined ? clip : w == null ? null : "w" + w,
       line: findLineIndex(lines, jp, w),
       isWord: w != null,
     }));

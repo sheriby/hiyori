@@ -103,9 +103,15 @@
   min-width: 0;
 }
 #app .scene-lines .dialogline.turn-read .linkbtn {
+  position: relative;
   width: 26px;
   height: 26px;
   color: var(--accent-text);
+}
+#app .scene-lines .dialogline.turn-read .linkbtn::after {
+  content: "";
+  position: absolute;
+  inset: -7px;
 }
 #app .scene-lines .dialogline .jp {
   color: var(--text-dark);
@@ -269,8 +275,14 @@
   text-overflow: ellipsis;
 }
 #app .ear-heading .phone-next {
+  position: relative;
   height: 30px;
   width: 30px;
+}
+#app .ear-heading .phone-next::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
 }
 #app .ear-heading .phone-next.ear-next {
   position: relative;
@@ -345,28 +357,35 @@
   align-items: center;
   gap: 3px;
   padding: 3px;
-  background: var(--surface-raised);
+  background: var(--control-track);
   border-radius: 12px;
 }
 #app .ear-controls button {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   margin: 0;
-  height: 32px;
-  min-height: 0;
+  min-height: 36px;
+  height: auto;
   font-size: 13px;
   font-weight: 500;
   line-height: 1;
-  padding: 0 6px;
+  padding: 8px 4px;
+  white-space: nowrap;
   background: transparent;
   color: var(--subtle-text);
   border-radius: 9px;
   transition: background 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
 }
+#app .ear-controls button::after {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
+}
 #app .ear-controls button[aria-pressed="true"] {
   color: var(--accent-text);
-  background: var(--surface);
+  background: var(--control-thumb);
   font-weight: 600;
   box-shadow: var(--shadow-pill);
 }

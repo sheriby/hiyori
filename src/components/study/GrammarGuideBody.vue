@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from "vue";
+import { computed, nextTick, reactive, ref, watch } from "vue";
 import AppIcon from "../AppIcon.vue";
 import { esc, mixedText, passageText, plain, wordLabel } from "../../utils/text.js";
-import { GRAMMAR, offsets } from "../../stores/courseStore.js";
+import { GRAMMAR, isPreviewStage, offsets } from "../../stores/courseStore.js";
 import {
   activity,
   db,
@@ -10,7 +10,7 @@ import {
   save,
   schedule,
 } from "../../stores/useAppStore.ts";
-import { audioState } from "../../stores/useAudioStore.ts";
+import { audioState, stopSound } from "../../stores/useAudioStore.ts";
 import {
   getGrammarChapter,
   getGrammarEntry,
@@ -69,6 +69,8 @@ const VERB_FORMS = [
 type TabKey = "explain" | "examples" | "check";
 
 const rootRef = ref<HTMLElement | null>(null);
+const feedbackRef = ref<HTMLElement | null>(null);
+const nextBtnRef = ref<HTMLElement | null>(null);
 const activeTab = ref<TabKey>("explain");
 const checkIdx = ref(0);
 const quizDone = ref(false);
@@ -77,7 +79,7 @@ const checkAnswers = reactive<Record<number, number>>({});
 const localGrammarId = computed(() =>
   props.stage === 0 ? props.grammarId : props.grammarId - (offsets[props.stage]?.g || 0),
 );
-const showAudio = computed(() => !props.hideAudio);
+const showAudio = computed(() => !props.hideAudio && !isPreviewStage(props.stage));
 const entry = computed(() => getGrammarEntry(localGrammarId.value, props.stage));
 const chapter = computed(() => getGrammarChapter(localGrammarId.value, props.stage));
 const row = computed(() => GRAMMAR[props.grammarId] || null);
@@ -127,8 +129,9 @@ const isDemoPlaying = computed(() => isClipPlaying("g" + props.grammarId));
 const isSourcePlaying = computed(() => isClipPlaying(props.sourceClip));
 
 watch(
-  () => props.grammarId,
+  () => [props.grammarId, props.stage],
   () => {
+    stopSound();
     activeTab.value = "explain";
     emit("tab-change", "explain");
     checkIdx.value = 0;
@@ -167,6 +170,7 @@ const progressPct = computed(() => {
 
 function switchTab(tab: TabKey) {
   if (activeTab.value === tab) return;
+  stopSound();
   activeTab.value = tab;
   emit("tab-change", tab);
   const el = rootRef.value;
@@ -198,6 +202,12 @@ function pickCheck(ci: number, oi: number) {
     save();
     activity();
   }
+  nextTick(() => {
+    (nextBtnRef.value || feedbackRef.value)?.scrollIntoView({
+      behavior: "smooth",
+      block: "nearest",
+    });
+  });
 }
 
 function nextCheck() {
@@ -471,7 +481,7 @@ const connectionRows = computed<ConnRow[]>(() =>
       </div>
 
       <!-- Verb Conjugation Table -->
-      <details v-if="grammarId >= 30 && grammarId <= 56" class="gp-details" data-no-lookup>
+      <details v-if="stage === 0 && grammarId >= 30 && grammarId <= 56" class="gp-details" data-no-lookup>
         <summary>动词变形速查表（一 / 二 / 三类）</summary>
         <p
           class="gp-details-hint"
@@ -639,8 +649,9 @@ const connectionRows = computed<ConnRow[]>(() =>
               correct: activeAnswer !== undefined && oi === activeCheck.ans,
               wrong: activeAnswer === oi && oi !== activeCheck.ans,
             }"
+            :data-do="'answer:' + oi"
             :disabled="activeAnswer !== undefined"
-            @click="pickCheck(checkIdx, oi)"
+            @click.stop="pickCheck(checkIdx, oi)"
           >
             <b>{{ String.fromCharCode(65 + oi) }}</b>
             <span lang="ja" v-html="mixedText(opt)"></span>
@@ -651,18 +662,22 @@ const connectionRows = computed<ConnRow[]>(() =>
 
         <div
           v-if="activeAnswer !== undefined"
+          ref="feedbackRef"
           class="gp-q-feedback"
           :class="isActiveCorrect ? 'is-correct' : 'is-wrong'"
         >
-          <strong>{{ isActiveCorrect ? "回答正确" : "正确答案：" + activeCheck.opts[activeCheck.ans] }}</strong>
+          <strong v-if="isActiveCorrect">回答正确</strong>
+          <strong v-else>正确答案：<span lang="ja" v-html="mixedText(activeCheck.opts[activeCheck.ans])"></span></strong>
           <p v-html="mixedText(activeCheck.why)"></p>
         </div>
 
         <button
           v-if="activeAnswer !== undefined"
+          ref="nextBtnRef"
           type="button"
           class="btn primary gp-cta-btn gp-next-q"
-          @click="nextCheck"
+          data-do="next"
+          @click.stop="nextCheck"
         >
           {{ checkIdx < totalChecks - 1 ? "下一题" : "查看结果" }}<AppIcon name="arrow" />
         </button>
@@ -955,8 +970,15 @@ const connectionRows = computed<ConnRow[]>(() =>
   }
 
   &.is-sm {
+    position: relative;
     width: 34px;
     height: 34px;
+
+    &::after {
+      content: "";
+      position: absolute;
+      inset: -4px;
+    }
 
     :deep(svg) {
       width: 16px;
@@ -1242,6 +1264,7 @@ const connectionRows = computed<ConnRow[]>(() =>
 /* Tab 3: Stepped Check Quiz */
 .gp-check-pane {
   gap: 12px;
+  padding-bottom: 20px;
 }
 
 .gp-progress-head {
@@ -1301,6 +1324,7 @@ const connectionRows = computed<ConnRow[]>(() =>
   line-height: 2.15;
   color: var(--text-primary);
   overflow-wrap: anywhere;
+  white-space: pre-line;
 }
 
 .gp-q-opts {

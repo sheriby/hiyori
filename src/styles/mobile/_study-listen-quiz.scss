@@ -59,12 +59,6 @@
   white-space: nowrap;
   font-size: 13px;
 }
-#app .ear-controls button {
-  white-space: nowrap;
-  flex: 1;
-  max-width: 83px;
-  padding: 11px 4px;
-}
 #app .study-bar .lesson-picker {
   color: var(--text-dark);
 }
@@ -125,11 +119,13 @@
     gap: 6px;
   }
   #app .story-head .btn[data-do^="story:"] {
+    min-width: 0;
     padding: 0 10px;
     font-size: 12px;
   }
   #app .story-head .btn,
   #app .read-switches button {
+    min-width: 0;
     padding: 0 8px;
     font-size: 12px;
   }
@@ -266,7 +262,7 @@ body:is([data-page="quiz"], [data-page="train"]) #app.study {
   background: var(--surface);
 }
 #app .explain-nav .pattern-tabs {
-  background: var(--surface-raised);
+  background: var(--control-track);
   border-radius: 13px;
 }
 #app .explain-nav .pattern-tabs .btn {
@@ -339,6 +335,9 @@ body:is([data-page="quiz"], [data-page="train"]) #app.study {
   margin: 0;
   background: var(--surface);
   border-top: 1px solid var(--line-dark);
+}
+#app .section-next > .primary:only-child {
+  margin-left: auto;
 }
 #app :is(.section-next, .grammar-desk .story-next) [data-do^="section-"],
 #app .section-next [data-do="start-section"] {

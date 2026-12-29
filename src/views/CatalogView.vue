@@ -284,6 +284,7 @@ function setWordScope(scope) {
   wordScope.value = scope === "all" ? "all" : "core";
   visibleLimit.value = PAGE_SIZE;
   activePage.value = 0;
+  pageHeights.value = {};
 }
 
 function setWordPos(key) {
@@ -291,12 +292,14 @@ function setWordPos(key) {
   wordSubFilter.value = "all";
   visibleLimit.value = PAGE_SIZE;
   activePage.value = 0;
+  pageHeights.value = {};
 }
 
 function setWordSub(key) {
   wordSubFilter.value = key;
   visibleLimit.value = PAGE_SIZE;
   activePage.value = 0;
+  pageHeights.value = {};
 }
 
 const filteredWordIds = computed(() => {
@@ -415,7 +418,7 @@ function buildGrammarTile(i) {
     num: pad(num),
     reviewed: Boolean(db?.grammarReview?.[i]),
     patternHtml: passageText(GRAMMAR[i][0]),
-    descHtml: entry ? entry.meaning : mixedText(GRAMMAR[i][1]),
+    descHtml: entry ? mixedText(entry.meaning) : mixedText(GRAMMAR[i][1]),
     conn: entry ? entry.connection[0] : "",
   };
 }
@@ -443,10 +446,11 @@ const grammarChapterSections = computed(() => {
     filteredGrammarIds.value.slice(0, visibleLimit.value),
   );
   const rev = db?.grammarReview || {};
-  const list =
+  const matched =
     grammarChapterFilter.value === "all"
       ? stageGrammarChapters.value
       : stageGrammarChapters.value.filter((c) => c.id === grammarChapterFilter.value);
+  const list = matched.length ? matched : stageGrammarChapters.value;
   return list
     .map((ch) => {
       const items = ch.ids.filter((id) => visibleIds.has(id)).map(buildGrammarTile);
@@ -478,7 +482,7 @@ const kanaCells = computed(() => {
   const kType = uiState.kType;
   return kana[kGroup].map((k, j) => {
     const column =
-      kGroup === 0 ? { 36: 1, 37: 3, 38: 5, 43: 1, 44: 5, 45: 1 }[j] : null;
+      kGroup === 0 ? { 35: 1, 36: 3, 37: 5, 43: 1, 44: 5, 45: 1 }[j] : null;
     return {
       ...k,
       style: column ? { gridColumn: column } : undefined,
@@ -575,6 +579,7 @@ watch(
     wordScope.value = s >= 1 ? "all" : "core";
     wordPosFilter.value = "all";
     wordSubFilter.value = "all";
+    grammarChapterFilter.value = "all";
   },
   { immediate: true },
 );
@@ -814,7 +819,7 @@ onBeforeUnmount(() => {
       />
       <div v-else class="empty">没有找到匹配的内容</div>
       <div v-if="hasMore" ref="loadMoreRef" class="actions center above load-more-sentinel">
-        <button class="btn load-more-btn" data-do="more" @click="loadMore">正在加载更多…</button>
+        <button type="button" class="btn load-more-btn" data-do="more" @click="loadMore">正在加载更多…</button>
       </div>
     </template>
 
@@ -855,7 +860,7 @@ onBeforeUnmount(() => {
       </div>
       <div v-else class="empty">没有找到匹配的内容</div>
       <div v-if="hasMore" ref="loadMoreRef" class="actions center above load-more-sentinel">
-        <button class="btn load-more-btn" data-do="more" @click="loadMore">正在加载更多…</button>
+        <button type="button" class="btn load-more-btn" data-do="more" @click="loadMore">正在加载更多…</button>
       </div>
     </template>
   </div>

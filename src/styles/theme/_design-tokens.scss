@@ -9,11 +9,17 @@
 
   /* ── 1. Typography ─────────────────────────────────────────── */
   --sans:
-    "DM Sans", -apple-system, BlinkMacSystemFont, "PingFang SC",
-    "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    "DM Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text",
+    "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  --sans-ja:
+    "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI",
+    "Noto Sans JP", "Noto Sans CJK JP", -apple-system, sans-serif;
+  --serif-ja:
+    "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", "Songti SC", serif;
   --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
 
   --font-size-caption: 12px;
+  --font-size-meta: 12px;
   --font-size-sm: 13px;
   --font-size-control: 14px;
   --font-size-md: 15px;
@@ -21,13 +27,17 @@
   --font-size-heading: 18px;
   --font-size-title: 22px;
 
-  /* ── 2. Spacing Scale ──────────────────────────────────────── */
+  /* ── 2. Spacing & Safe Area ────────────────────────────────── */
   --gap-xs: 4px;
   --gap-sm: 8px;
   --gap-md: 12px;
   --gap-lg: 16px;
   --gap-xl: 20px;
   --gap-2xl: 24px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
 
   /* ── 3. Radius Scale ───────────────────────────────────────── */
   --radius-2xs: 4px;
@@ -65,6 +75,10 @@
   --surface-hover: #ebf1fa;
   --surface-muted: #eef2f7;
   --control-track: #e8eef6;
+  --control-thumb: #ffffff;
+  --sheet-bg: var(--surface-raised);
+  --sheet-card: var(--surface);
+  --input-fill: #e8eef6;
   --surface-overlay: rgba(255, 255, 255, 0.88);
   --bar-glass: rgba(255, 255, 255, 0.84);
   --floating: rgba(255, 255, 255, 0.9);
@@ -89,21 +103,21 @@
   --border-accent: #c9dcf7;
   --disclosure: #bdbdc4;
 
-  /* ── 7. Text Hierarchy (Light) ─────────────────────────────── */
+  /* ── 7. Text Hierarchy (Light, WCAG AA >= 4.5:1) ───────────── */
   --text-primary: #192e46;
   --text-secondary: #446083;
-  --text-muted: #65758a;
-  --text-dim: #76879c;
+  --text-muted: #54657a;
+  --text-dim: #5e6f84;
   --text-on-accent: #ffffff;
   --text-on-media: #ffffff;
-  --text-on-media-muted: rgba(255, 255, 255, 0.84);
-  --ruby-color: #5b7391;
+  --text-on-media-muted: rgba(255, 255, 255, 0.9);
+  --ruby-color: #4e6685;
 
-  /* ── 8. Brand & Semantic Status (Light) ────────────────────── */
-  --primary-fill: #316bdb;
-  --primary-hover: #235aba;
-  --accent: #316bdb;
-  --accent-strong: #235ab9;
+  /* ── 8. Brand & Semantic Status (Light, WCAG AA >= 4.5:1) ──── */
+  --primary-fill: #255cc7;
+  --primary-hover: #1d4ca8;
+  --accent: #255cc7;
+  --accent-strong: #1d4ca8;
   --accent-soft: #eaf2ff;
   --accent-tint: #dceaff;
 
@@ -115,7 +129,7 @@
   --negative-soft: #fcece8;
   --negative-border: #f2c4ba;
 
-  --warm: #b56816;
+  --warm: #9e560d;
   --warm-soft: #fff2dc;
   --warm-border: #f0d7ac;
 
@@ -123,14 +137,14 @@
   --purple-soft: #f1ecfc;
   --purple-border: #d9cbf5;
 
-  --gold: #d99b18;
+  --gold: #996500;
   --gold-soft: #fff6dc;
 
   /* ── 9. Syntax Breakdown Roles (Light) ─────────────────────── */
   --role-topic: var(--accent);
   --role-obj: var(--positive);
   --role-mod: #5856d6;
-  --role-pred: #d97706;
+  --role-pred: #b45309;
   --role-interj: var(--text-muted);
 
   /* ── 10. Keyboard / Romaji Pad (Light) ─────────────────────── */
@@ -180,7 +194,11 @@
   --surface-subtle: #232326;
   --surface-hover: #353539;
   --surface-muted: #262629;
-  --control-track: #2c2c2e;
+  --control-track: #121214;
+  --control-thumb: #3a3a3c;
+  --sheet-bg: #141416;
+  --sheet-card: #1c1c1e;
+  --input-fill: #242428;
   --surface-overlay: rgba(28, 28, 30, 0.9);
   --bar-glass: rgba(11, 11, 13, 0.82);
   --floating: rgba(28, 28, 32, 0.9);
@@ -212,7 +230,7 @@
   --text-dim: #98989f;
   --text-on-accent: #ffffff;
   --text-on-media: #ffffff;
-  --text-on-media-muted: rgba(255, 255, 255, 0.82);
+  --text-on-media-muted: rgba(255, 255, 255, 0.9);
   --ruby-color: #a4ceff;
 
   /* ── Brand & Semantic Status (Dark) ────────────────────────── */

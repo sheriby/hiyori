@@ -3,6 +3,7 @@ import { computed } from "vue";
 import { icon } from "../utils/icons.js";
 import { mixedText, pad, wordLabel } from "../utils/text.js";
 import { db, progressVersion, uiState } from "../stores/useAppStore.ts";
+import { isPreviewClip } from "../stores/useAudioStore.ts";
 import { clearLine, selectBreakdownChunk } from "../services/breakdown.js";
 
 const props = defineProps({
@@ -40,12 +41,15 @@ function isStarred(id) {
       </h3>
       <div class="detail-actions">
         <button
+          v-if="!isPreviewClip(data.clip)"
+          type="button"
           class="linkbtn"
           :data-do="'audio:' + data.clip"
           aria-label="朗读本句"
           v-html="iconSpeaker"
         ></button>
         <button
+          type="button"
           class="linkbtn"
           :class="{ on: isStarred(data.clip) }"
           :data-do="'star:' + data.clip"
@@ -104,13 +108,15 @@ function isStarred(id) {
             <small v-if="term.p" class="term-pos">{{ term.p }}</small>
             <span class="term-actions">
               <button
+                type="button"
                 class="linkbtn"
                 :data-lookup="term.b"
                 :aria-label="'查词 ' + term.b"
                 v-html="iconSearch"
               ></button>
               <button
-                v-if="term.w != null"
+                v-if="term.w != null && !isPreviewClip('w' + term.w)"
+                type="button"
                 class="linkbtn"
                 :data-do="'audio:w' + term.w"
                 aria-label="播放发音"
@@ -118,6 +124,7 @@ function isStarred(id) {
               ></button>
               <button
                 v-if="term.w != null"
+                type="button"
                 class="linkbtn"
                 :class="{ on: isStarred('w' + term.w) }"
                 :data-do="'star:w' + term.w"

@@ -1,3 +1,5 @@
+@use "../mixins" as *;
+
 section.block {
   margin-top: 30px;
 }
@@ -77,11 +79,13 @@ section.block {
 .module:nth-child(4) .stationery {
   background-position: 100% 100%;
 }
-.module:hover,
-.tile:hover {
-  transform: translateY(-3px);
-  border-color: var(--border-strong);
-  box-shadow: var(--shadow-md);
+@include hover-only {
+  .module:hover,
+  .tile:hover {
+    transform: translateY(-3px);
+    border-color: var(--border-strong);
+    box-shadow: var(--shadow-md);
+  }
 }
 .panel {
   padding: 24px 26px;

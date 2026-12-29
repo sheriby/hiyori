@@ -112,7 +112,7 @@ body dialog.phone-sheet {
   margin: auto auto 0;
   border: 0;
   border-radius: 28px 28px 0 0;
-  background: var(--surface-raised);
+  background: var(--sheet-bg);
   padding: 0;
   color: var(--text-dark);
 }
@@ -120,7 +120,7 @@ body dialog::backdrop {
   background: var(--backdrop);
 }
 .sheet-content {
-  padding: 0 16px 30px;
+  padding: 0 max(16px, var(--safe-right)) calc(30px + var(--safe-bottom)) max(16px, var(--safe-left));
 }
 .sheet-title {
   display: flex;
@@ -129,7 +129,7 @@ body dialog::backdrop {
   position: sticky;
   top: 0;
   min-height: 64px;
-  background: var(--surface-raised);
+  background: var(--sheet-bg);
   z-index: 1;
   font-size: 17px;
 }
@@ -157,6 +157,7 @@ body dialog::backdrop {
   width: 16px;
   height: 16px;
   stroke-width: 2.3;
+  pointer-events: none;
 }
 .sheet-content h3 {
   font-size: var(--font-size-control);
@@ -165,7 +166,7 @@ body dialog::backdrop {
   margin: 18px 14px 7px;
 }
 .sheet-content section {
-  background: var(--surface);
+  background: var(--sheet-card);
   padding: 0 16px;
   border-radius: 18px;
 }
@@ -202,7 +203,7 @@ body dialog::backdrop {
   color: var(--accent-text);
 }
 body #app:not(.study):has(.lex input:focus) {
-  height: calc(100dvh - 62px);
+  height: calc(100dvh - 62px - var(--safe-top));
 }
 #app .hero .home-streak {
   display: inline-block;

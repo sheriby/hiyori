@@ -2,7 +2,7 @@
   background: var(--surface);
   width: 100%;
   max-width: 740px;
-  padding: 0 18px 16px;
+  padding: var(--safe-top) max(18px, var(--safe-right)) calc(16px + var(--safe-bottom)) max(18px, var(--safe-left));
   --space: 10px;
   gap: 10px;
   --inset: 14px;
@@ -93,7 +93,7 @@
   color: var(--accent-text);
 }
 #app .word-card .big {
-  font-size: clamp(24px, 7.6vw, 44px);
+  font-size: clamp(22px, 7.2vw, 40px);
   font-weight: 650;
   line-height: 1.4;
   color: var(--text-dark);

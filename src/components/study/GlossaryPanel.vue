@@ -5,6 +5,7 @@ import { icon } from "../../utils/icons.js";
 import { esc, wordLabel } from "../../utils/text.js";
 import { WORDS } from "../../stores/courseStore.js";
 import { db, progressVersion } from "../../stores/useAppStore.ts";
+import { isPreviewClip, stopSound } from "../../stores/useAudioStore.ts";
 import { usePageBook } from "../../composables/usePageBook.js";
 
 const props = defineProps({
@@ -90,6 +91,7 @@ function isStarred(id) {
 }
 
 function closeSheet() {
+  stopSound();
   const el = sheetRef.value;
   if (el?.open) {
     el.close();
@@ -103,6 +105,7 @@ function onSheetBackdrop(e) {
 }
 
 function onSheetClose() {
+  stopSound();
   if (props.sheetOpen) emit("close-sheet");
 }
 
@@ -155,6 +158,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  stopSound();
   if (sheetRef.value?.open) sheetRef.value.close();
 });
 </script>
@@ -192,12 +196,12 @@ onBeforeUnmount(() => {
           type="button"
           title="定位原句"
           :data-do="'locate:' + item.line"
-          @click="onLocateClick(item.line)"
+          @click.stop="onLocateClick(item.line)"
           v-html="item.labelHtml"
         ></button>
         <div v-else v-html="item.labelHtml"></div>
         <button
-          v-if="item.clip"
+          v-if="item.clip && !isPreviewClip(item.clip)"
           type="button"
           class="linkbtn"
           :data-do="'audio:' + item.clip"
@@ -269,12 +273,12 @@ onBeforeUnmount(() => {
             type="button"
             title="定位原句"
             :data-do="'locate:' + item.line"
-            @click="onLocateClick(item.line)"
+            @click.stop="onLocateClick(item.line)"
             v-html="item.labelHtml"
           ></button>
           <div v-else v-html="item.labelHtml"></div>
           <button
-            v-if="item.clip"
+            v-if="item.clip && !isPreviewClip(item.clip)"
             type="button"
             class="linkbtn"
             :data-do="'audio:' + item.clip"

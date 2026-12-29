@@ -109,7 +109,7 @@ rt {
 #backup-dialog .sync-form input:focus-visible {
   outline: none;
   border-color: var(--accent);
-  background: var(--surface);
+  background: var(--control-thumb);
   box-shadow: var(--shadow-focus);
 }
 #backup-dialog .sync-btn {
@@ -153,6 +153,7 @@ rt {
 }
 :is(#theme-dialog, #backup-dialog)::backdrop {
   background: var(--backdrop);
+  backdrop-filter: blur(4px);
 }
 :is(#theme-dialog, #backup-dialog) .voice-title {
   padding: 0 6px 10px;
@@ -183,14 +184,14 @@ rt {
 :root[data-theme="dark"] header #nav .active {
   background: var(--nav-highlight);
 }
-:root[data-theme="dark"] :is(.phone-sheet, .sheet-title) {
-  background: var(--canvas);
-}
 :root[data-theme="dark"] #app .daily-drill {
   background: var(--surface);
 }
 :root[data-theme="dark"] .stationery {
   display: none;
+}
+:root[data-theme="dark"] :is(.desktop .daily-drill::before, #app:not(.desktop) .daily-drill::after, .saved-tools + .empty img) {
+  filter: brightness(0.92) saturate(0.95);
 }
 
 .desktop .daily-drill::before,

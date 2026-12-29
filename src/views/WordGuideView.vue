@@ -4,7 +4,7 @@ import { useRoute, useRouter } from "vue-router";
 import AppIcon from "../components/AppIcon.vue";
 import { goBackOr } from "../router/navHistory";
 import ConjugationStrip from "../components/ConjugationStrip.vue";
-import { offsets, WORDS } from "../stores/courseStore.js";
+import { isPreviewStage, offsets, WORDS } from "../stores/courseStore.js";
 import { db, progressVersion, stageRef, uiState } from "../stores/useAppStore.ts";
 import { wordLabel } from "../utils/text.js";
 import {
@@ -23,6 +23,7 @@ const activeStage = computed(() =>
   stageRef.value >= 0 && stageRef.value <= 3 ? stageRef.value : 0,
 );
 const guideData = computed(() => getWordGuideData(activeStage.value));
+const stageAudioAvailable = computed(() => !isPreviewStage(activeStage.value));
 const levelLabel = computed(() => guideData.value.levelLabel);
 const wordOffset = computed(() => offsets[activeStage.value]?.w || 0);
 
@@ -225,10 +226,17 @@ const godanTeRules = [
               <span class="guide-gloss">{{ w.gloss }}</span>
             </div>
             <div class="guide-row-actions">
-              <button class="linkbtn" :data-do="'audio:w' + w.id" aria-label="播放发音">
+              <button
+                v-if="stageAudioAvailable"
+                type="button"
+                class="linkbtn"
+                :data-do="'audio:w' + w.id"
+                aria-label="播放发音"
+              >
                 <AppIcon name="speaker" />
               </button>
               <button
+                type="button"
                 class="linkbtn"
                 :class="{ on: w.starred }"
                 :data-do="'star:w' + w.id"
@@ -271,10 +279,17 @@ const godanTeRules = [
               <span class="guide-gloss">{{ w.gloss }}</span>
             </div>
             <div class="guide-row-actions">
-              <button class="linkbtn" :data-do="'audio:w' + w.id" aria-label="播放发音">
+              <button
+                v-if="stageAudioAvailable"
+                type="button"
+                class="linkbtn"
+                :data-do="'audio:w' + w.id"
+                aria-label="播放发音"
+              >
                 <AppIcon name="speaker" />
               </button>
               <button
+                type="button"
                 class="linkbtn"
                 :class="{ on: w.starred }"
                 :data-do="'star:w' + w.id"
@@ -344,7 +359,13 @@ const godanTeRules = [
                   <small class="reading" v-html="row.left.readingHtml"></small>
                   <span class="guide-pair-gloss">{{ row.left.gloss }}</span>
                 </div>
-                <button class="linkbtn" :data-do="'audio:w' + row.left.id" aria-label="播放发音">
+                <button
+                  v-if="stageAudioAvailable"
+                  type="button"
+                  class="linkbtn"
+                  :data-do="'audio:w' + row.left.id"
+                  aria-label="播放发音"
+                >
                   <AppIcon name="speaker" />
                 </button>
               </div>
@@ -355,7 +376,13 @@ const godanTeRules = [
                   <small class="reading" v-html="row.right.readingHtml"></small>
                   <span class="guide-pair-gloss">{{ row.right.gloss }}</span>
                 </div>
-                <button class="linkbtn" :data-do="'audio:w' + row.right.id" aria-label="播放发音">
+                <button
+                  v-if="stageAudioAvailable"
+                  type="button"
+                  class="linkbtn"
+                  :data-do="'audio:w' + row.right.id"
+                  aria-label="播放发音"
+                >
                   <AppIcon name="speaker" />
                 </button>
               </div>
@@ -381,7 +408,13 @@ const godanTeRules = [
                   <small class="reading" v-html="row.left.readingHtml"></small>
                   <span class="guide-pair-gloss">{{ row.left.gloss }}</span>
                 </div>
-                <button class="linkbtn" :data-do="'audio:w' + row.left.id" aria-label="播放发音">
+                <button
+                  v-if="stageAudioAvailable"
+                  type="button"
+                  class="linkbtn"
+                  :data-do="'audio:w' + row.left.id"
+                  aria-label="播放发音"
+                >
                   <AppIcon name="speaker" />
                 </button>
               </div>
@@ -392,7 +425,13 @@ const godanTeRules = [
                   <small class="reading" v-html="row.right.readingHtml"></small>
                   <span class="guide-pair-gloss">{{ row.right.gloss }}</span>
                 </div>
-                <button class="linkbtn" :data-do="'audio:w' + row.right.id" aria-label="播放发音">
+                <button
+                  v-if="stageAudioAvailable"
+                  type="button"
+                  class="linkbtn"
+                  :data-do="'audio:w' + row.right.id"
+                  aria-label="播放发音"
+                >
                   <AppIcon name="speaker" />
                 </button>
               </div>
@@ -420,10 +459,17 @@ const godanTeRules = [
               <span class="guide-gloss">{{ w.gloss }}</span>
             </div>
             <div class="guide-row-actions">
-              <button class="linkbtn" :data-do="'audio:w' + w.id" aria-label="播放发音">
+              <button
+                v-if="stageAudioAvailable"
+                type="button"
+                class="linkbtn"
+                :data-do="'audio:w' + w.id"
+                aria-label="播放发音"
+              >
                 <AppIcon name="speaker" />
               </button>
               <button
+                type="button"
                 class="linkbtn"
                 :class="{ on: w.starred }"
                 :data-do="'star:w' + w.id"
@@ -461,10 +507,17 @@ const godanTeRules = [
               <span class="guide-gloss">{{ w.gloss }}</span>
             </div>
             <div class="guide-row-actions">
-              <button class="linkbtn" :data-do="'audio:w' + w.id" aria-label="播放发音">
+              <button
+                v-if="stageAudioAvailable"
+                type="button"
+                class="linkbtn"
+                :data-do="'audio:w' + w.id"
+                aria-label="播放发音"
+              >
                 <AppIcon name="speaker" />
               </button>
               <button
+                type="button"
                 class="linkbtn"
                 :class="{ on: w.starred }"
                 :data-do="'star:w' + w.id"
@@ -500,10 +553,17 @@ const godanTeRules = [
               <span class="guide-gloss">{{ w.gloss }}</span>
             </div>
             <div class="guide-row-actions">
-              <button class="linkbtn" :data-do="'audio:w' + w.id" aria-label="播放发音">
+              <button
+                v-if="stageAudioAvailable"
+                type="button"
+                class="linkbtn"
+                :data-do="'audio:w' + w.id"
+                aria-label="播放发音"
+              >
                 <AppIcon name="speaker" />
               </button>
               <button
+                type="button"
                 class="linkbtn"
                 :class="{ on: w.starred }"
                 :data-do="'star:w' + w.id"
@@ -551,7 +611,8 @@ const godanTeRules = [
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  padding: 0;
+  min-height: 40px;
+  padding: 0 4px 0 0;
   border: 0;
   background: transparent;
   font-size: 14px;
@@ -567,6 +628,10 @@ const godanTeRules = [
 }
 
 .guide-switch {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 0 0 4px;
   font-size: 13px;
   font-weight: 560;
   color: var(--accent-text);

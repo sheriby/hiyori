@@ -15,8 +15,10 @@ import {
   dialogueCount,
   episodes,
   GRAMMAR,
+  isPreviewStage,
   LESSONS,
   localId,
+  owners,
   sections,
   storyClips,
   storyRef,
@@ -77,7 +79,16 @@ const lessonSections = computed(() =>
 const isFlashLesson = computed(
   () => uiState.route === "flash" && uiState.arg === "lesson" && lessonId.value >= 0,
 );
-const sectionIdx = computed(() => (/^[0-5]$/.test(uiState.part) ? +uiState.part : 0));
+const lessonHasAudio = computed(() =>
+  lessonId.value < 0 ? true : !isPreviewStage(owners.l[lessonId.value] ?? 0),
+);
+const sectionIdx = computed(() => {
+  const raw = /^[0-5]$/.test(uiState.part) ? +uiState.part : 0;
+  if (hasEpisodes.value) {
+    return Math.min(raw, Math.max(0, lessonEpisodes.value.length - 1));
+  }
+  return raw;
+});
 const listenSectionIdx = sectionIdx;
 
 const pointGrammarId = computed(() => {
@@ -427,23 +438,27 @@ const toolItems = computed(() => {
     ]);
     if (showSectionTools.value) {
       items.push(["本节课文", () => clickDo("open-reading")]);
-      items.push([autoReadLabel.value, () => clickDo("auto-read")]);
+      if (lessonHasAudio.value) {
+        items.push([autoReadLabel.value, () => clickDo("auto-read")]);
+      }
     }
   }
 
   if (activeStoryIndex.value >= 0) {
     const s = activeStoryIndex.value;
     const story = storyRef(s)?.story;
-    const slowPlaying =
-      !audioState.activePreview &&
-      audioState.activeAudio === storyClips(s).join(",") &&
-      audioState.activeRate === 0.75;
-    items.push([slowPlaying ? "■ 停止" : "慢速", () => clickDo("story-slow:" + s)]);
+    if (lessonHasAudio.value && !platformMobileRef.value) {
+      const slowPlaying =
+        !audioState.activePreview &&
+        audioState.activeAudio === storyClips(s).join(",") &&
+        audioState.activeRate === 0.75;
+      items.push([slowPlaying ? "■ 停止" : "慢速", () => clickDo("story-slow:" + s)]);
+    }
     if (story?.reply) items.push(["接话练习", () => clickDo("reply:" + s)]);
     if (story?.tip) items.push(["提示", () => clickDo("tips:" + s)]);
   }
 
-  if (activeListeningLocal.value >= 0) {
+  if (activeListeningLocal.value >= 0 && lessonHasAudio.value) {
     const story = storyRef(lessonId.value * 6 + activeListeningLocal.value)?.story;
     if (story) {
       const l = uiState.listening;
@@ -452,7 +467,7 @@ const toolItems = computed(() => {
           ? `${l.repeat} 次 · ${l.gap}s`
           : "精听";
       items.push([loopLabel, () => clickDo("loop-tools")]);
-      items.push(["听写", () => clickDo("write-line")]);
+      items.push([l?.write ? "退出听写" : "听写", () => clickDo("write-line")]);
     }
     if (platformMobileRef.value) {
       items.push(["锁屏连播", () => document.querySelector(".screen-listen")?.click()]);
@@ -499,6 +514,7 @@ const toolItems = computed(() => {
         :data-do="uiState.previewReading ? 'close-reading' : 'open-reading'"
       ><AppIcon name="book" /> 本节课文</button>
       <button
+        v-if="lessonHasAudio"
         type="button"
         class="btn autoread"
         title="自动朗读"

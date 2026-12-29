@@ -117,14 +117,20 @@ body[data-page="words"] #results .panel {
   gap: 2px;
 }
 .saved-filters button {
+  position: relative;
   flex: 1;
   font-size: var(--font-size-control);
   font-weight: 550;
   min-height: 36px;
   border-radius: 10px;
 }
+.saved-filters button::after {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
+}
 .saved-filters [aria-pressed=true] {
-  background: var(--surface);
+  background: var(--control-thumb);
   box-shadow: var(--shadow-pill);
 }
 #app .saved-tools {
@@ -205,4 +211,10 @@ body[data-page="words"] #results .panel {
 
 #results .catalog-page + .catalog-page {
   border-top: 1px solid var(--line-dark);
+}
+#app:not(.study) .gp-view {
+  padding-bottom: calc(120px + var(--safe-bottom));
+}
+#app :is(.gp-check-pane, .gp-q-feedback, .gp-next-q) {
+  scroll-margin-bottom: calc(112px + var(--safe-bottom));
 }

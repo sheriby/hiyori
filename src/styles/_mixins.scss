@@ -31,6 +31,16 @@
   }
 }
 
+@mixin touch-expand($inset: -6px) {
+  position: relative;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: #{$inset};
+  }
+}
+
 @mixin hide-scrollbar {
   scrollbar-width: none;
 

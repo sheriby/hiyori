@@ -1,11 +1,16 @@
+@use "../mixins" as *;
+
 #toast {
   position: fixed;
-  bottom: 24px;
-  left: 50%;
+  inset: auto auto calc(24px + var(--safe-bottom)) 50%;
+  margin: 0;
+  width: max-content;
+  max-width: min(420px, calc(100vw - 32px));
+  overflow: visible;
   transform: translate(-50%, 12px);
   opacity: 0;
   pointer-events: none;
-  transition: 0.18s;
+  transition: opacity 0.18s var(--ease-standard), transform 0.18s var(--ease-standard);
   background: var(--floating);
   border: 1px solid var(--border-strong);
   color: var(--text-primary);
@@ -14,7 +19,7 @@
   border-radius: 9px;
   padding: 10px 17px;
   font-size: 13px;
-  z-index: 10;
+  z-index: var(--z-toast);
 }
 #toast.show {
   opacity: 1;
@@ -59,6 +64,10 @@
   padding: 7px 10px;
   border-radius: var(--radius-sm);
   color: var(--text-dim);
+}
+.searchbox:focus-within {
+  border-color: var(--accent);
+  box-shadow: var(--shadow-focus);
 }
 .searchbox input {
   min-width: 0;
@@ -149,6 +158,7 @@ button.linkbtn:has(> .icon:only-child) {
   line-height: 1;
   vertical-align: middle;
   border-radius: 50%;
+  @include touch-expand(-5px);
 }
 button.linkbtn:has(> .icon:only-child) > .icon {
   display: block;

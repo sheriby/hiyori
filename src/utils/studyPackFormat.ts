@@ -71,9 +71,12 @@ export function pointUrl(i: number, n: number, lessons: any[] = LESSONS): string
   return "point/" + lessons[i][2] + "/" + i + "/" + n;
 }
 
+function stripBackticks(raw: unknown): string {
+  return String(raw || "").replace(/`([^`]+)`/g, "$1");
+}
+
 export function cleanRuleHeading(raw: string): string {
-  return String(raw || "")
-    .replace(/`([^`]+)`/g, "$1")
+  return stripBackticks(raw)
     .replace(/[（(][^）)]*[，,、]\s*[GA]\d+(?:\s*[、，,]\s*[GA]\d+)*\s*[）)]/g, (m) =>
       m.replace(/[，,、]\s*[GA]\d+(?:\s*[、，,]\s*[GA]\d+)*/g, ""),
     )
@@ -241,7 +244,7 @@ function renderSimpleTable(rows: any[][], f: TopicFormatters): string {
                 .map(
                   (cell) =>
                     (r === 0 ? "<th>" : "<td>") +
-                    f.mixedText(String(cell || "").replace(/<br>/g, " ")) +
+                    f.mixedText(stripBackticks(cell).replace(/<br>/g, " ")) +
                     (r === 0 ? "</th>" : "</td>"),
                 )
                 .join("") +
@@ -286,7 +289,7 @@ function inlineAudioText(
   audioMap: Record<string, string>,
   f: TopicFormatters,
 ): { html: string; count: number } {
-  const s = String(raw || "");
+  const s = stripBackticks(raw);
   if (!audioMap) return { html: f.mixedText(s), count: 0 };
   const re = /([０-９0-9一-龯ぁ-んァ-ヶー]+)[（(]([ぁ-んァ-ヶー]+)[）)](\*?)/g;
   let out = "";
@@ -339,7 +342,7 @@ function topicNoteBlock(
       );
     }
   }
-  return '<p class="topic-lead">' + f.mixedText(raw) + "</p>";
+  return '<p class="topic-lead">' + f.mixedText(stripBackticks(raw)) + "</p>";
 }
 
 interface CompactFormulaCard {
@@ -537,7 +540,7 @@ function topicTable(
           tapBox(
             "topic-pair-tile",
             m,
-            `<div class="pair-main">${f.mixedText(m.replace(/<br>/g, " "))}</div><div class="pair-sub">${f.mixedText(s.replace(/<br>/g, " "))}</div>`,
+            `<div class="pair-main">${f.mixedText(stripBackticks(m).replace(/<br>/g, " "))}</div><div class="pair-sub">${f.mixedText(stripBackticks(s).replace(/<br>/g, " "))}</div>`,
             audioMap,
             f,
           ),
@@ -579,10 +582,10 @@ function topicTable(
           tapBox(
             "topic-chip-tile",
             top,
-            `<div class="chip-top">${f.mixedText(top.replace(/<br>/g, " "))}</div>${subs
+            `<div class="chip-top">${f.mixedText(stripBackticks(top).replace(/<br>/g, " "))}</div>${subs
               .map(
                 (s, si) =>
-                  `<div class="chip-sub${si > 0 ? " muted" : ""}">${f.mixedText(s.replace(/<br>/g, " "))}</div>`,
+                  `<div class="chip-sub${si > 0 ? " muted" : ""}">${f.mixedText(stripBackticks(s).replace(/<br>/g, " "))}</div>`,
               )
               .join("")}`,
             audioMap,
@@ -600,10 +603,10 @@ function topicTable(
       '<div class="topic-greet-list">' +
       body
         .map((row) => {
-          const jp = String(row[0] || "").trim();
-          const read = String(row[1] || "").trim();
-          const zh = String(row[2] || "").trim();
-          const use = String(row[3] || "").trim();
+          const jp = stripBackticks(row[0]).trim();
+          const read = stripBackticks(row[1]).trim();
+          const zh = stripBackticks(row[2]).trim();
+          const use = stripBackticks(row[3]).trim();
           const diffRead = read && read !== jp;
           const id = audioMap && audioMap[audioKey(jp)];
           const inner = `<div class="greet-top">
@@ -669,11 +672,11 @@ function topicTable(
               .split(/<br>/i)
               .map((s) => s.trim())
               .filter(Boolean);
-            const plainForm = parts[0] || "";
-            const politeForm = parts.slice(1).join(" ");
+            const plainForm = stripBackticks(parts[0] || "");
+            const politeForm = stripBackticks(parts.slice(1).join(" "));
             return `<div class="quad-cell"><div class="quad-label">${f.esc(stateLabels[ci])}</div><div class="quad-plain">${f.mixedText(plainForm)}</div>${politeForm ? `<div class="quad-polite">${f.mixedText(politeForm)}</div>` : ""}</div>`;
           });
-          return `<div class="topic-quad-card"><div class="quad-head">${f.mixedText(title)}</div><div class="quad-grid">${cells.join("")}</div></div>`;
+          return `<div class="topic-quad-card"><div class="quad-head">${f.mixedText(stripBackticks(title))}</div><div class="quad-grid">${cells.join("")}</div></div>`;
         })
         .join("") +
       "</div>"
@@ -709,11 +712,11 @@ function topicTable(
             .trim(),
         );
     const legendHtml = legends.length
-      ? `<p class="topic-table-legend">${isFamily ? "" : "注："}${legends.map((l) => f.mixedText(l)).join("；")}</p>`
+      ? `<p class="topic-table-legend">${isFamily ? "" : "注："}${legends.map((l) => f.mixedText(stripBackticks(l))).join("；")}</p>`
       : "";
     return (
       `<div class="topic-table-wrap topic-prose-wrap${isFamily ? " is-family" : ""}" data-cols="${cols}">${legendHtml}<table><thead><tr>` +
-      hdr.map((h) => "<th>" + f.mixedText(h.replace(/<br>/g, " ")) + "</th>").join("") +
+      hdr.map((h) => "<th>" + f.mixedText(stripBackticks(h).replace(/<br>/g, " ")) + "</th>").join("") +
       "</tr></thead><tbody>" +
       body
         .map((row) => {
@@ -725,11 +728,11 @@ function topicTable(
                 const text = String(cell || "").replace(/<br>/g, " / ");
                 const hasStar = isFamily && ci === 2 && /\*/.test(text);
                 const displayText = isFamily ? text.replace(/\*/g, "") : text;
-                const plain = displayText.replace(/`([^`]+)`/g, "$1").trim();
+                const plain = stripBackticks(displayText).trim();
                 const inline =
                   ci >= 1
                     ? inlineAudioText(displayText, audioMap, f)
-                    : { html: f.mixedText(displayText), count: 0 };
+                    : { html: f.mixedText(plain), count: 0 };
                 let content = inline.html;
                 if (ci >= 1 && inline.count === 0) {
                   const { main } = splitTermKana(displayText);
@@ -811,8 +814,8 @@ export function renderTopicBlocks(
         items
           .map(
             (it, idx) =>
-              `<details class="topic-guide-item"${idx === 0 ? " open" : ""}><summary><span class="topic-guide-title">${f.mixedText(it.title)}</span></summary><div class="topic-guide-body">${it.body
-                .map((b) => "<p>" + f.mixedText(b) + "</p>")
+              `<details class="topic-guide-item"${idx === 0 ? " open" : ""}><summary><span class="topic-guide-title">${f.mixedText(stripBackticks(it.title))}</span></summary><div class="topic-guide-body">${it.body
+                .map((b) => "<p>" + f.mixedText(stripBackticks(b)) + "</p>")
                 .join("")}</div></details>`,
           )
           .join("") +
@@ -821,15 +824,16 @@ export function renderTopicBlocks(
     }
     const html = lines
       .map((l) => {
-        if (l.length > 100) {
-          const splitParen = l.match(
+        const cleanLine = stripBackticks(l);
+        if (cleanLine.length > 100) {
+          const splitParen = cleanLine.match(
             /^([^（]{18,80}[。！？」：:])（([\s\S]{35,})）[。.]?$/,
           );
           if (splitParen) {
             return `<p>${f.mixedText(splitParen[1])}</p><details class="topic-more"><summary>展开举例与说明</summary><p>${f.mixedText(splitParen[2])}</p></details>`;
           }
         }
-        return "<p>" + f.mixedText(l) + "</p>";
+        return "<p>" + f.mixedText(cleanLine) + "</p>";
       })
       .join("");
     return '<div class="rule-note topic-callout">' + html + "</div>";
@@ -837,7 +841,7 @@ export function renderTopicBlocks(
 
   return mergedBlocks
     .map((b) => {
-      if (b.type === "heading") return "<h3>" + f.mixedText(b.text) + "</h3>";
+      if (b.type === "heading") return "<h3>" + f.mixedText(stripBackticks(b.text)) + "</h3>";
       if (b.type === "callout") return renderCallout(b.lines);
       if (b.type === "list") return topicListBlock(b.items, audioMap, f);
       if (b.type === "table") return topicTable(b.rows, audioMap, f);

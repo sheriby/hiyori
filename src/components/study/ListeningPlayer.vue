@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { useRoute } from "vue-router";
 import AppIcon from "../AppIcon.vue";
 import { useDictation } from "../../composables/useDictation.js";
 import { sentenceChunkTexts } from "../../services/breakdown.js";
@@ -7,7 +8,9 @@ import { esc, pad, passageText } from "../../utils/text.js";
 import {
   coverStyle,
   episodes,
+  isPreviewStage,
   LESSONS,
+  owners,
   packForLesson,
   packLocalLesson,
   passageClips,
@@ -54,6 +57,7 @@ const props = defineProps({
   },
 });
 
+const route = useRoute();
 const rootRef = ref(null);
 const dictateInputRef = ref(null);
 
@@ -61,6 +65,9 @@ const storyIndex = computed(() => props.lessonId * 6 + props.localSection);
 const story = computed(() => storyRef(storyIndex.value)?.story || null);
 const hasStory = computed(() => Boolean(story.value));
 const sectionEpisodes = computed(() => episodes(props.lessonId));
+const stageAudioAvailable = computed(
+  () => !isPreviewStage(owners.l[props.lessonId] ?? 0),
+);
 
 function initListening() {
   const i = props.lessonId;
@@ -72,7 +79,7 @@ function initListening() {
   const ids = st ? storyClips(n) : k != null ? passageClips(k) : sceneIds(i);
   const start = props.session
     ? props.session.sentence
-    : Number(location.hash.split("/")[3]);
+    : Number(route.params.sentence ?? location.hash.split("/")[3]);
   const cur = uiState.listening;
   const same =
     cur &&
@@ -98,11 +105,21 @@ function initListening() {
       from: null,
       to: null,
     };
+  } else if (!props.session && Number.isInteger(start) && lines[start] && cur.index !== start) {
+    cur.index = start;
+    uiState.showScript = false;
+    uiState.showTrans = false;
   }
 }
 
 watch(
-  [() => props.lessonId, () => props.localSection, () => props.session],
+  [
+    () => props.lessonId,
+    () => props.localSection,
+    () => props.session,
+    () => route.params.sentence,
+    () => uiState.renderTick,
+  ],
   initListening,
   { immediate: true, flush: "sync" },
 );
@@ -290,12 +307,14 @@ const hasReply = computed(() =>
 
 const nextTarget = computed(() => {
   if (!hasStory.value || props.session) return null;
-  if (props.localSection < 5) {
+  if (props.localSection < sectionEpisodes.value.length - 1) {
     const nextStory = storyRef(storyIndex.value + 1)?.story;
-    return {
-      href: `listen/${props.lessonId}/${props.localSection + 1}`,
-      label: nextStory?.label || "下一节",
-    };
+    if (nextStory) {
+      return {
+        href: `listen/${props.lessonId}/${props.localSection + 1}`,
+        label: nextStory.label || "下一节",
+      };
+    }
   }
   return {
     href: stepUrl(props.lessonId, 4),
@@ -310,9 +329,13 @@ function onSeek(targetIdx) {
 
 function onPlay(mode) {
   const cur = uiState.listening;
-  if (!cur) return;
+  if (!cur || !stageAudioAvailable.value) return;
   const { ids: clipIds, index, slow, repeat, gap, from, to } = cur;
-  if (clipIds.includes(audioState.activeClip)) {
+  const sameModeActive =
+    mode === "hear"
+      ? isHearing.value && !isChaining.value
+      : isChaining.value;
+  if (sameModeActive) {
     stopSound();
     return;
   }
@@ -352,15 +375,10 @@ function onToggleTools() {
 }
 
 function onToggleWrite() {
-  if (!uiState.listening) return;
+  if (!uiState.listening || !stageAudioAvailable.value) return;
   clearAdvance();
   uiState.listening.write = !uiState.listening.write;
-  if (uiState.listening.write) {
-    nextTick(() => {
-      syncDictatePad();
-      dictateInputRef.value?.focus({ preventScroll: true });
-    });
-  } else {
+  if (!uiState.listening.write) {
     cleanupDictatePad();
   }
 }
@@ -452,13 +470,17 @@ function onScreenListen() {
           </div>
           <span aria-live="polite">{{ pad(idx + 1) }} / {{ pad(lines.length) }}</span>
           <button
-            v-if="platformMobileRef"
+            v-if="platformMobileRef && stageAudioAvailable"
             type="button"
             class="phone-next ear-next"
             :aria-pressed="String(Boolean(l?.write))"
             @click.stop="onToggleWrite"
           >{{ l?.write ? "盲听" : "听写" }}</button>
         </div>
+
+        <p v-if="!stageAudioAvailable" class="preview-audio-banner" data-no-lookup>
+          本等级配音制作中 · 可逐句切换并点选「原文」「译文」进行文本精听演练
+        </p>
 
         <div class="segments">
           <button
@@ -482,6 +504,7 @@ function onScreenListen() {
             @click.stop="onSeek(idx - 1)"
           ><AppIcon name="chev" /></button>
           <button
+            v-if="stageAudioAvailable"
             type="button"
             data-do="hear"
             data-vue-managed="1"
@@ -502,6 +525,7 @@ function onScreenListen() {
 
         <div class="ear-controls">
           <button
+            v-if="stageAudioAvailable"
             type="button"
             data-do="chain"
             data-vue-managed="1"
@@ -509,6 +533,7 @@ function onScreenListen() {
             @click.stop="onPlay('chain')"
           >{{ chainLabel }}</button>
           <button
+            v-if="stageAudioAvailable"
             type="button"
             data-do="pace"
             :aria-pressed="String(Boolean(l?.slow))"
@@ -526,7 +551,7 @@ function onScreenListen() {
             :aria-pressed="String(uiState.showTrans)"
             @click.stop="onToggleTrans"
           >译文</button>
-          <template v-if="hasStory">
+          <template v-if="hasStory && stageAudioAvailable">
             <button
               type="button"
               data-do="loop-tools"
@@ -590,7 +615,7 @@ function onScreenListen() {
           </template>
         </div>
 
-        <div class="dictate" :hidden="!l?.write">
+        <div class="dictate" :hidden="!l?.write || !stageAudioAvailable" data-no-lookup>
           <div class="dictate-toolbar">
             <div class="dictate-nav">
               <button
@@ -714,7 +739,7 @@ function onScreenListen() {
         </div>
 
         <button
-          v-if="platformMobileRef"
+          v-if="platformMobileRef && stageAudioAvailable"
           type="button"
           class="btn screen-listen"
           @click="onScreenListen"
@@ -739,3 +764,16 @@ function onScreenListen() {
     </div>
   </div>
 </template>
+
+<style scoped lang="scss">
+.preview-audio-banner {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: center;
+}
+</style>

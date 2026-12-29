@@ -11,9 +11,12 @@
 }
 #app .lesson-sheet .sheet-body {
   flex: 1;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-x: clip;
+  overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 4px 1px 20px;
+  padding: 4px 16px 20px;
+  margin-inline: -16px;
 }
 .lesson-sheet .sheet-footer {
   margin: 0;
@@ -25,7 +28,7 @@
 .lesson-sheet h2, .lesson-sheet h3 { margin: 0; line-height: 1.55; font-size: 17px; }
 .lesson-sheet p { margin: 7px 0 12px; line-height: 1.65; font-size: 15px; }
 .lesson-sheet [lang="ja"] { font-size: 17px; line-height: 2; }
-.lesson-rule { padding: 15px 0; }
+.lesson-rule { padding: 15px 0; overflow-x: clip; }
 .lesson-rule + .lesson-rule { border-top: 1px solid var(--sheet-line); }
 .lesson-rule h2 { color: var(--sheet-blue); font-size: 20px; }
 .lesson-rule h2 small { font-size: 13px; margin-right: 10px; font-family: var(--mono); }
@@ -104,7 +107,7 @@
 .sheet-choices .choice.correct { background: var(--positive-soft); border-color: color-mix(in srgb, var(--positive) 38%, transparent); }
 .sheet-choices .choice.incorrect, .sheet-wrong { color: var(--negative); }
 .sheet-choices .choice.incorrect { background: var(--negative-soft); border-color: currentColor; }
-.sheet-choices.is-answered .choice.is-dimmed { padding: 8px 14px; opacity: 0.5; font-size: 14px; }
+.sheet-choices.is-answered .choice.is-dimmed { padding: 8px 14px; opacity: 0.5; font-size: 14px; transition: opacity var(--dur-base) var(--ease-standard), padding var(--dur-base) var(--ease-standard); }
 .choice svg { margin-left: auto; flex-shrink: 0; }
 .turn-prompt, .turn-gap {
   grid-template-columns: auto minmax(0,1fr);
@@ -116,7 +119,7 @@
 .turn-prompt:not(:has(.turn-avatar)) { grid-template-columns: minmax(0,1fr); }
 .turn-prompt .turn-body { min-width: 0; display: grid; gap: 6px; }
 .turn-prompt .turn-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; }
-.turn-prompt .turn-head .linkbtn { width: 28px; height: 28px; margin: -4px -4px -4px 0; }
+.turn-prompt .turn-head .linkbtn { width: 28px; height: 28px; margin: -4px -4px -4px 0; @include touch-expand(-6px); }
 .turn-prompt .turn-text { line-height: 1.85; font-size: 16.5px; }
 .turn-prompt img, .turn-gap img { width: 40px; height: 40px; margin-top: 2px; }
 .turn-gap { display:block; text-align:center; color: var(--sheet-blue); background: var(--sheet-note); }
@@ -138,7 +141,7 @@
   z-index: 0;
   inset: var(--slider-pad) auto var(--slider-pad) var(--slider-pad);
   border-radius: 11px;
-  background: var(--surface);
+  background: var(--control-thumb);
   box-shadow: var(--shadow-pill);
 }
 .rule-slider button {
@@ -158,7 +161,7 @@
 }
 .rule-slider button[aria-pressed=true] {
   color: var(--sheet-blue);
-  background: var(--surface);
+  background: var(--control-thumb);
   box-shadow: var(--shadow-pill);
 }
 .rule-slider[data-slider] button[aria-pressed=true] {
@@ -291,6 +294,7 @@
   #app .lesson-sheet .sheet-body {
     min-height: 0;
     padding: 0;
+    margin-inline: 0;
     display: grid;
     grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
@@ -309,7 +313,7 @@
     min-width: min(100%, 420px);
     max-width: 640px;
     margin: 0 0 4px;
-    background: var(--sheet-note);
+    background: var(--control-track);
   }
   .lesson-sheet .rule-slider button { padding: 7px 14px; }
   .lesson-sheet .sheet-ref { display: none; }
@@ -357,6 +361,7 @@
     align-items: start;
   }
   .lesson-sheet .sheet-body > .source-note { max-height: 100%; }
+  .lesson-sheet .sheet-body > :is(.sheet-task, .turn-context) { align-self: start; max-height: 100%; }
   #app .lesson-sheet.speak-intro .sheet-body {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto;
@@ -365,6 +370,7 @@
     margin: 0 auto;
     align-content: start;
   }
+  #app .lesson-sheet.speak-intro .sheet-footer { max-width: 720px; width: 100%; margin: 0 auto; }
   .lesson-sheet .rule-main > p, .lesson-sheet .rule-note { text-wrap: pretty; }
   .lesson-sheet .source-note h3 { font-size: 16px; margin-bottom: 14px; }
   .lesson-sheet .sheet-sources .source-note:first-child, .lesson-sheet .sheet-count { margin-top: 0; }
@@ -402,11 +408,7 @@
 .lesson-sheet .unlocked-translation h3 { font-size: 13px; color: var(--sheet-blue); margin-bottom: 4px; }
 .lesson-sheet .unlocked-translation p { margin: 0; font-size: 14px; line-height: 1.7; background: transparent; }
 .lesson-sheet .reading-detail { margin: 6px 0; font-size: 14px; line-height: 1.65; background: transparent; }
-.lesson-sheet .speak-feedback {
-  margin-top: 14px;
-  padding: 14px 16px;
-  border-radius: 14px;
-}
+.lesson-sheet .speak-feedback { margin-top: 14px; padding: 14px 16px; border-radius: 14px; }
 .lesson-sheet .speak-feedback.is-right { background: var(--positive-soft); }
 .lesson-sheet .speak-feedback.is-wrong { background: var(--negative-soft); }
 .lesson-sheet .speak-feedback .turn-prompt { background: transparent; padding: 6px 0; margin: 4px 0 8px; border-radius: 0; }
