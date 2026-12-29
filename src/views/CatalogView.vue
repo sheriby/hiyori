@@ -16,6 +16,7 @@ import { syncSlider } from "../composables/useSegmentedSlider.js";
 import { classifyWord, conjugateAdj, conjugateVerb, hasWordGuide, verbDictForm } from "../domain/wordGuide.ts";
 import { N4_DIALOGUE_WORD_IDS } from "../domain/levels/n4/wordGuide.ts";
 import { getGrammarChapters, getGrammarEntry, hasGrammarGuide } from "../domain/grammarGuide/index.ts";
+import { countMasteredKana, KANA_TOTAL } from "../domain/kanaLab.ts";
 
 const tabs = computed(() => {
   const s = stageRef.value;
@@ -482,6 +483,7 @@ const kanaCells = computed(() => {
   });
 });
 
+const kanaMasteredCount = computed(() => (void progressVersion.value, countMasteredKana(db?.heard)));
 const kanaGroups = computed(() =>
   typeof KANA_GROUPS !== "undefined" ? KANA_GROUPS : [],
 );
@@ -668,12 +670,11 @@ onBeforeUnmount(() => {
           {{ label }}
         </button>
       </div>
-      <a
-        class="btn primary"
-        :href="'#quiz/kana/' + uiState.kGroup + '-' + uiState.kType"
-      >
-        认读测验
-      </a>
+      <div class="kana-bar-actions">
+        <span class="kana-mastery-badge" :title="'已听读 ' + kanaMasteredCount + ' / ' + KANA_TOTAL + ' 个假名'">{{ kanaMasteredCount }} / {{ KANA_TOTAL }}</span>
+        <a class="btn" href="#kana-lab">易混诊所 &amp; 互认</a>
+        <a class="btn primary" :href="'#quiz/kana/' + uiState.kGroup + '-' + uiState.kType">认读测验</a>
+      </div>
     </div>
     <div class="filters">
       <button
@@ -877,6 +878,24 @@ onBeforeUnmount(() => {
 <style scoped lang="scss">
 .kanagrid.compound {
   grid-template-columns: repeat(3, minmax(60px, 1fr));
+}
+.kana-bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.kana-mastery-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: var(--radius-full);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .kana-ex-chip {
