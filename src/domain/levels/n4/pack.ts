@@ -167,7 +167,7 @@ const SCENE_ANNOTATED_TITLES: Record<string, string> = {
   "u03.3": "みんなで{乗|の}り{切|き}る",
   "u04.1": "{駅前|えきまえ}の{集合|しゅうごう}",
   "u04.2": "{坂道|さかみち}と{景色|けしき}",
-  "u04.3": "{陽傘|ひがさ}と{光|ひかり}",
+  "u04.3": "{日傘|ひがさ}と{光|ひかり}",
   "u05.1": "{赤|あか}い{橋|はし}とお{祭|まつ}り",
   "u05.2": "{神社|じんじゃ}とりんご{飴|あめ}",
   "u05.3": "{花火|はなび}と{赤|あか}い{橋|はし}",
@@ -362,13 +362,20 @@ export function buildN4CoursePack(): Record<string, any> {
   const listen: Array<[string, string[], string]> = [];
   const lessonTitles: string[] = [];
 
+  const contextualIds: number[] = [];
+
   for (const unit of N4_LESSONS) {
     const meta = LESSON_META[unit.code];
     const planGroups: Array<[number[], number[]]> = [];
     let firstSceneStory: Record<string, any> | null = null;
 
     for (const scene of unit.scenes) {
-      const wordIds = scene.words.map((w) => parseWordId(w.id));
+      const dialogueWordIds: number[] = [];
+      for (const w of scene.words) {
+        const wid = parseWordId(w.id);
+        if (w.inDialogue) dialogueWordIds.push(wid);
+        else contextualIds.push(wid);
+      }
       const wordTerms = new Map<number, string>(
         scene.words.map((w) => [parseWordId(w.id), w.jp]),
       );
@@ -379,7 +386,7 @@ export function buildN4CoursePack(): Record<string, any> {
       }
       for (const [id, jp] of wordTerms) introduced.set(id, jp);
 
-      planGroups.push([wordIds, [...scene.grammarIds]]);
+      planGroups.push([dialogueWordIds, [...scene.grammarIds]]);
 
       const lines = scene.dialogue.map((line) => {
         const plainLine = stripRuby(line.jp);
@@ -506,6 +513,7 @@ export function buildN4CoursePack(): Record<string, any> {
       return {
         ask: `将下列词语排序，选出填入 ★ 位置的选项：\n${q.prefix} ${slots.join(" ")} ${q.suffix}\n${chipList}`,
         options: q.chips.map(stripRuby),
+        optionsAnnotated: q.chips,
         answer: starChipIdx,
         why: q.why,
         kind: "句序排序",
@@ -575,7 +583,7 @@ export function buildN4CoursePack(): Record<string, any> {
     lessonTitles,
     baseWordCount: 630,
     extraWords: [],
-    contextual: [],
+    contextual: contextualIds.sort((a, b) => a - b),
     themes: [],
     reviews: N4_REVIEWS,
     audio: {},

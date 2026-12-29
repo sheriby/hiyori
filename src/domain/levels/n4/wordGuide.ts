@@ -73,10 +73,10 @@ export const N4_ADJ_I_IDS = new Set<number>([
   484, 510, 518, 573, 588, 593, 610,
 ]);
 
-// 30 N4 na-adjectives (includes 305 心配 & 408 丁寧)
+// 27 N4 na-adjectives (includes 305 心配 & 408 丁寧; excludes の-adj/nouns 504 久しぶり, 522 普通, 534 別)
 export const N4_ADJ_NA_IDS = new Set<number>([
   24, 39, 149, 152, 168, 245, 258, 280, 282, 286, 304, 305, 349, 359, 367, 377,
-  381, 408, 410, 429, 466, 504, 509, 519, 522, 527, 534, 536, 549, 571,
+  381, 408, 410, 429, 466, 509, 519, 527, 536, 549, 571,
 ]);
 
 // Godan verbs ending in -iru/-eru often mistaken for Ichidan.
@@ -214,7 +214,7 @@ export const N4_ADJ_PAIR_GROUPS: readonly PairGroupSpec[] = [
     pairs: [
       { left: 24, right: 152, note: "安全 ↔ 危险" },
       { left: 149, right: 519, note: "简单 ↔ 复杂" },
-      { left: 429, right: 522, note: "特别 ↔ 普通" },
+      { left: 377, right: 258, note: "期待 ↔ 遗憾" },
       { left: 286, right: 381, note: "充分 ↔ 不行" },
     ],
   },
