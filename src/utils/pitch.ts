@@ -1,8 +1,16 @@
 import pitchMap from "../data/pitch.json";
 
 const PITCH_TABLE = pitchMap as Record<string, number>;
-const SMALL_YOON = /^[ゃゅょぁぃぅぇぉャュョァィゥェォ]$/;
+const SMALL_YOON = /^[ゃゅょぁぃぅぇぉゎャュョァィゥェォヮ]$/;
 const CIRCLED = ["⓪", "①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨", "⑩", "⑪", "⑫", "⑬", "⑭"];
+
+function toHiragana(s: string): string {
+  return s.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 96));
+}
+
+function toKatakana(s: string): string {
+  return s.replace(/[ぁ-ん]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 96));
+}
 
 export function splitMora(kana: string): string[] {
   const clean = String(kana || "").replace(/[^ぁ-んァ-ヶー]/g, "");
@@ -21,13 +29,22 @@ export function lookupPitch(word: string, reading?: string): number | null {
   const w = String(word || "").trim();
   const r = String(reading || w).trim();
   if (!w && !r) return null;
-  const k1 = `${w}|${r}`;
-  if (Object.prototype.hasOwnProperty.call(PITCH_TABLE, k1)) {
-    return PITCH_TABLE[k1];
+  const candidates = [
+    `${w}|${r}`,
+    `${r}|${r}`,
+  ];
+  const hira = toHiragana(r);
+  const kata = toKatakana(r);
+  if (hira !== r) {
+    candidates.push(`${w}|${hira}`, `${hira}|${hira}`);
   }
-  const k2 = `${r}|${r}`;
-  if (Object.prototype.hasOwnProperty.call(PITCH_TABLE, k2)) {
-    return PITCH_TABLE[k2];
+  if (kata !== r) {
+    candidates.push(`${w}|${kata}`, `${kata}|${kata}`);
+  }
+  for (const key of candidates) {
+    if (Object.prototype.hasOwnProperty.call(PITCH_TABLE, key)) {
+      return PITCH_TABLE[key];
+    }
   }
   return null;
 }

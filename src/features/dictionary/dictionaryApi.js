@@ -2,6 +2,7 @@
 import { platformAdapter } from "../../platform/adapter.ts";
 import { Hiyori } from "../../domain/study.ts";
 import {
+  isPreviewStage,
   levelOf,
   owners,
   passageId,
@@ -26,6 +27,12 @@ export function isOfflineMode() {
   return platformAdapter.isOfflineLookup;
 }
 
+// Mobile single-pane lexicon layout is controlled strictly by mobile shell,
+// NOT by offlineLookup (Tauri desktop uses offlineLookup in dual-pane desktop layout).
+export function isCompactLexicon() {
+  return platformAdapter.mobile;
+}
+
 export async function fetchLexicon(query) {
   return platformAdapter.lookup(query);
 }
@@ -45,6 +52,15 @@ export function cardKey(x, w = courseId(x)) {
   return w >= 0 ? "w" + w : "x" + x.id;
 }
 
+// Reuse bundled course audio `w<id>` whenever the entry maps to a released-stage course word.
+// Return empty string for external/preview entries that have no offline MP3, preventing 404 errors.
+export function audioClipKey(x, w = courseId(x)) {
+  if (w >= 0 && owners.w[w] != null && !isPreviewStage(owners.w[w])) {
+    return "w" + w;
+  }
+  return "";
+}
+
 export function entryLevel(x, w = courseId(x)) {
   return w >= 0 ? levelOf("w", w) : x.level;
 }
@@ -60,16 +76,18 @@ export function courseExamples(x, w = courseId(x)) {
   const stories = typeof STORIES !== "undefined" ? STORIES : [];
   for (const [s, story] of stories.entries()) {
     for (const [j, [jp, zh, hits]] of story.lines.entries()) {
+      const lineToks = typeof TOKEN_INDEX !== "undefined" ? TOKEN_INDEX.lines?.[s]?.[j] : null;
       if (
         (w >= 0 && hits?.[w]) ||
-        TOKEN_INDEX.lines[s][j].some((idx) => {
-          const [, b, p] = TOKEN_INDEX.tokens[idx];
-          return (
-            forms.has(b) &&
-            (!["助词", "助动"].includes(p) ||
-              x.senses.some(([, tag]) => tag && tag.includes("助")))
-          );
-        })
+        (Array.isArray(lineToks) &&
+          lineToks.some((idx) => {
+            const [, b, p] = TOKEN_INDEX.tokens[idx];
+            return (
+              forms.has(b) &&
+              (!["助词", "助动"].includes(p) ||
+                x.senses.some(([, tag]) => tag && tag.includes("助")))
+            );
+          }))
       ) {
         matches.push({
           jp,

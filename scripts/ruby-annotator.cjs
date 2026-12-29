@@ -86,8 +86,10 @@ const SHARED_READINGS = `
 `.trim();
 
 const VARIANTS = {
-  曲: [[/^が[るりっら]/, "ま"]],
-  何: [[/^(です|だ|の)/, "なん"]],
+  曲: [[/^(?:が[るりっられろ]|げ)/, "ま"]],
+  何: [[/^(?:です|だ|の|と|でも|でもない|でしょう|だろう)/, "なん"]],
+  変: [[/^(?:な|だ|です|に)/, "へん"]],
+  急: [[/^に/, "きゅう"]],
   来: [
     [/^る|^れ/, "く"],
     [/^な|^られ|^させ|^よう|^い/, "こ"],
@@ -185,6 +187,9 @@ function createAnnotator({ level = "N5", extraWords = [], overrides = {} } = {})
     ["心羽", "こはね"], ["柚葉", "ゆずは"], ["美織", "みおり"], ["七瀬", "ななせ"],
     ["上海", "しゃんはい"], ["急に", "きゅうに"], ["変", "へん"],
     ["目覚まし", "めざまし"], ["委員長", "いいんちょう"], ["北海道", "ほっかいどう"],
+    ["図書委員長", "としょいいんちょう"], ["落とし物", "おとしもの"], ["講座", "こうざ"],
+    ["仲間", "なかま"], ["新メンバー", "しんメンバー"], ["事務室", "じむしつ"],
+    ["気象", "きしょう"], ["健康", "けんこう"],
   ];
   for (const [jp, kana] of v4Extras) wordRows.push([jp, kana, 0]);
   for (const ew of extraWords) {
@@ -194,10 +199,19 @@ function createAnnotator({ level = "N5", extraWords = [], overrides = {} } = {})
 
   const forms = new Map();
   if (level === "N5") {
-    for (const [jp, kana] of wordRows) {
-      const m = String(jp || "").match(/^([一-龯々]+)([ぁ-ん]*)$/u);
-      if (m && String(kana || "").endsWith(m[2])) {
+    for (const [jpRaw, kanaRaw] of wordRows) {
+      const jp = String(jpRaw || "");
+      const kana = String(kanaRaw || "");
+      if (!jp || !kana) continue;
+      const m = jp.match(/^([一-龯々]+)([ぁ-ん]*)$/u);
+      if (m && kana.endsWith(m[2])) {
         forms.set(m[1], kana.slice(0, kana.length - m[2].length));
+        continue;
+      }
+      // Also register explicit v4Extras/extraWords with digits, medial okurigana, or katakana tails
+      // (e.g. １階, ２０日, 売り場, 落とし物, 変な, 急に, 新メンバー)
+      if (/^[0-9０-９一-龯々]/.test(jp) && /[一-龯々]/.test(jp)) {
+        forms.set(jp, kana);
       }
     }
   } else {
@@ -250,6 +264,46 @@ function createAnnotator({ level = "N5", extraWords = [], overrides = {} } = {})
   addCounters(forms, "分", { def: "ふん", 1: "いっぷん", 3: "さんぷん", 4: "よんぷん", 6: "ろっぷん", 8: "はっぷん", 10: "じゅっぷん" });
   addCounters(forms, "時間", { def: "じかん", 4: "よじかん", 7: "しちじかん", 9: "くじかん", 10: "じゅうじかん" });
 
+  const toFullwidth = (s) =>
+    String(s).replace(/[0-9]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0xfee0));
+  const addArabicMap = (pairs) => {
+    for (const [num, suf, rd] of pairs) {
+      forms.set(String(num) + suf, rd);
+      forms.set(toFullwidth(num) + suf, rd);
+    }
+  };
+  const floorReads = {
+    1: "いっかい", 2: "にかい", 3: "さんがい", 4: "よんかい", 5: "ごかい",
+    6: "ろっかい", 7: "ななかい", 8: "はっかい", 9: "きゅうかい", 10: "じゅっかい",
+  };
+  addArabicMap(Object.entries(floorReads).map(([n, r]) => [n, "階", r]));
+  const monthReads = {
+    1: "いちがつ", 2: "にがつ", 3: "さんがつ", 4: "しがつ", 5: "ごがつ", 6: "ろくがつ",
+    7: "しちがつ", 8: "はちがつ", 9: "くがつ", 10: "じゅうがつ", 11: "じゅういちがつ", 12: "じゅうにがつ",
+  };
+  addArabicMap(Object.entries(monthReads).map(([n, r]) => [n, "月", r]));
+  const dayReads = {
+    1: "ついたち", 2: "ふつか", 3: "みっか", 4: "よっか", 5: "いつか", 6: "むいか",
+    7: "なのか", 8: "ようか", 9: "ここのか", 10: "とおか", 11: "じゅういちにち",
+    12: "じゅうににち", 13: "じゅうさんにち", 14: "じゅうよっか", 15: "じゅうごにち",
+    16: "じゅうろくにち", 17: "じゅうしちにち", 18: "じゅうはちにち", 19: "じゅうくにち",
+    20: "はつか", 21: "にじゅういちにち", 22: "にじゅうににち", 23: "にじゅうさんにち",
+    24: "にじゅうよっか", 25: "にじゅうごにち", 26: "にじゅうろくにち", 27: "にじゅうしちにち",
+    28: "にじゅうはちにち", 29: "にじゅうくにち", 30: "さんじゅうにち", 31: "さんじゅういちにち",
+  };
+  addArabicMap(Object.entries(dayReads).map(([n, r]) => [n, "日", r]));
+  const minUnit = { 1: "いっぷん", 3: "さんぷん", 4: "よんぷん", 6: "ろっぷん", 8: "はっぷん", 10: "じゅっぷん" };
+  for (let n = 1; n <= 59; n++) {
+    const u = n % 10;
+    const t = Math.floor(n / 10);
+    const rd =
+      u === 0
+        ? (t > 1 ? kRead[t] : "") + "じゅっぷん"
+        : (t ? (t > 1 ? kRead[t] : "") + "じゅう" : "") + (minUnit[u] || kRead[u] + "ふん");
+    forms.set(String(n) + "分", rd);
+    forms.set(toFullwidth(n) + "分", rd);
+  }
+
   // For N4/N3/N2: avoid overriding multi-char lexicon entries with single-kanji stem guesses
   // (like 表:ひょう, 済:すみ, 上:あ, 温:ぬる), while still keeping N5 bit-for-bit identical.
   const SKIP_SINGLE_NON_N5 = new Set([
@@ -295,19 +349,32 @@ function createAnnotator({ level = "N5", extraWords = [], overrides = {} } = {})
   const matcher = new RegExp(keys.join("|"), "gu");
 
   function annotate(text) {
-    return String(text || "").replace(matcher, (word, pos) => {
-      const prev = text.slice(0, pos);
-      const tail = text.slice(pos + word.length);
-      // For N4/N3/N2: NEVER split an unknown multi-kanji compound by annotating a bare 1-kanji
-      // character adjacent to another kanji (prevents 不{足|あし}, {書|か}{店|みせ}, {高|たか}{三|みっ}).
-      if (
-        level !== "N5" &&
-        word.length === 1 &&
-        /[一-龯々]/.test(word) &&
-        !(word === "開" && /^[きくいけこか]/.test(tail)) &&
-        (/[一-龯々]$/u.test(prev) || /^[一-龯々]/u.test(tail))
-      ) {
-        return word;
+    const input = String(text || "");
+    // Pre-compute character coverage so N5 can also refuse splitting unknown multi-kanji
+    // compounds (e.g. 講{座|すわ}, 仲{間|あいだ}) while keeping valid adjacent annotated tokens
+    // like {三人|さんにん}{分|ぶん} and {一時|いちじ}{着|ちゃく}.
+    const covered = new Uint8Array(input.length);
+    for (const m of input.matchAll(matcher)) {
+      covered.fill(1, m.index, m.index + m[0].length);
+    }
+    return input.replace(matcher, (word, pos) => {
+      const prev = input.slice(0, pos);
+      const tail = input.slice(pos + word.length);
+      if (word.length === 1 && /[一-龯々]/.test(word)) {
+        if (
+          level !== "N5" &&
+          !(word === "開" && /^[きくいけこか]/.test(tail)) &&
+          (/[一-龯々]$/u.test(prev) || /^[一-龯々]/u.test(tail))
+        ) {
+          return word;
+        }
+        if (
+          level === "N5" &&
+          ((pos > 0 && !covered[pos - 1] && /[一-龯々]/.test(input[pos - 1])) ||
+            (pos + 1 < input.length && !covered[pos + 1] && /[一-龯々]/.test(input[pos + 1])))
+        ) {
+          return word;
+        }
       }
       let kana = VARIANTS[word]?.find(([regex]) => regex.test(tail))?.[1] || forms.get(word);
       if (level !== "N5" && word === "十分") {
@@ -371,9 +438,9 @@ function createAnnotator({ level = "N5", extraWords = [], overrides = {} } = {})
       if (level !== "N5" && word === "末" && prev.endsWith("の")) {
         kana = "すえ";
       }
-      if (word === "曲" && !/^が/.test(tail)) kana = "きょく";
+      if (word === "曲" && !/^(?:が|げ)/.test(tail)) kana = "きょく";
       if (word === "下" && /^り/.test(tail)) kana = "お";
-      if (word === "止" && /^[みむんま]/.test(tail)) kana = "や";
+      if (word === "止" && /^(?:み|む|ん|ま(?:な|ず|ぬ|れ|せ))/.test(tail)) kana = "や";
       if (word === "二" && /^、三/.test(tail)) kana = "に";
       if (word.length === 1 && /[0-9０-９]$/.test(prev)) {
         const digitCounter = {
@@ -395,10 +462,15 @@ function createAnnotator({ level = "N5", extraWords = [], overrides = {} } = {})
       if (word === "後" && /(?:分|週間)$/.test(prev)) kana = "ご";
       if (word === "間" && /(?:分|日)$/.test(prev)) kana = "かん";
       if (word === "着" && /(?:時|分|前|駅|口)$/.test(prev)) kana = "ちゃく";
-      // For N4/N3/N2: if a full kanji+kana surface matched (e.g. 大きな -> おおきな, 当センター -> とうセンター, パン屋 -> パンや),
-      // keep furigana strictly on the kanji stem.
-      if (level !== "N5") {
-        const surfM = word.match(/^([一-龯々]+)([ぁ-んァ-ヶー]+)$/u);
+      // For N5, keep existing kanji+okurigana whole-token format (e.g. {五つ|いつつ}),
+      // but always strip trailing katakana so <rt> stays pure hiragana (e.g. {新|しん}メンバー).
+      if (level === "N5") {
+        const kataTail = word.match(/^([0-9０-９一-龯々]+)([ァ-ヶー]+)$/u);
+        if (kataTail && kana.endsWith(kataTail[2]) && kana.length > kataTail[2].length) {
+          return "{" + kataTail[1] + "|" + kana.slice(0, kana.length - kataTail[2].length) + "}" + kataTail[2];
+        }
+      } else {
+        const surfM = word.match(/^([0-9０-９一-龯々]+)([ぁ-んァ-ヶー]+)$/u);
         if (surfM && kana.endsWith(surfM[2]) && kana.length > surfM[2].length) {
           return "{" + surfM[1] + "|" + kana.slice(0, kana.length - surfM[2].length) + "}" + surfM[2];
         }

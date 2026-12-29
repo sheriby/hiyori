@@ -1,7 +1,7 @@
 // Pure Dictionary Progress & History Data Helpers.
 // All functions accept `db` explicitly to avoid circular imports with useAppStore.ts.
 import { icon } from "../../utils/icons.js";
-import { aud, esc, wordLabel } from "../../utils/text.js";
+import { esc, wordLabel } from "../../utils/text.js";
 import { Review } from "../../domain/review.ts";
 
 export function lexiconState(db) {
@@ -72,10 +72,10 @@ export function savedRowInnerHtml(db, key) {
     icon("bookmark") +
     "</button>";
   return (
-    `<button data-lookup="${esc(word)}" data-entry="${entryId}">` +
+    `<button data-lookup="${esc(word)}" data-entry="${esc(entryId)}">` +
     `<small class="tiny">词典 · </small>` +
     `<strong>${wordLabel(word, word, kana, entryId)}</strong>` +
     `<small class="reading">${wordLabel(kana, word, kana, entryId)} · ${esc(meaning)}</small>` +
-    `</button><span class="push"></span>${aud(key)}${starBtn}`
+    `</button><span class="push"></span>${starBtn}`
   );
 }

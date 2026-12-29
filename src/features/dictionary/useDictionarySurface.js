@@ -1,7 +1,7 @@
 // Composable managing search, selection, mobile views, history debounce, and lifecycle cleanup.
 import { nextTick, onUnmounted, ref } from "vue";
 import { db, save } from "../../stores/useAppStore.ts";
-import { fetchLexicon, isOfflineMode } from "./dictionaryApi.js";
+import { fetchLexicon, isCompactLexicon, isOfflineMode } from "./dictionaryApi.js";
 import { clearHistory, rememberEntry } from "./dictionaryData.js";
 
 export function useDictionarySurface() {
@@ -26,7 +26,7 @@ export function useDictionarySurface() {
   let active = true;
 
   function setMobileView(view) {
-    if (!isOfflineMode()) return;
+    if (!isCompactLexicon()) return;
     mobileView.value = view;
     if (gridRef.value) gridRef.value.scrollTop = 0;
     if (view === "detail") inputRef.value?.blur();
@@ -63,7 +63,7 @@ export function useDictionarySurface() {
     detailError.value = "";
     notFound.value = false;
     setMobileView("detail");
-    if (isOfflineMode()) {
+    if (isCompactLexicon()) {
       entry.value = null;
       selectedId.value = null;
     }
@@ -108,7 +108,7 @@ export function useDictionarySurface() {
       showStart();
       return;
     }
-    if (isOfflineMode()) {
+    if (isCompactLexicon()) {
       results.value = [];
       contrast.value = "";
     }
@@ -127,7 +127,7 @@ export function useDictionarySurface() {
         notFound.value = true;
         return;
       }
-      if (isOfflineMode() && !remember && !id) return;
+      if (isCompactLexicon() && !remember && !id) return;
       show(id || data.items[0].id, remember);
     } catch {
       if (active && request === requestSeq) {
@@ -145,7 +145,7 @@ export function useDictionarySurface() {
     clearTimeout(recordTimer);
     const text = String(query ?? "");
     inputValue.value = text;
-    if (!isOfflineMode() || !text) {
+    if (!isCompactLexicon() || !text) {
       focusInput();
     }
     requestSeq++;
@@ -169,6 +169,19 @@ export function useDictionarySurface() {
 
   function selectEntry(id) {
     show(Number(id), true);
+  }
+
+  function moveSelection(delta) {
+    const list = results.value;
+    if (!list.length) return;
+    const curIdx = list.findIndex((item) => item.id === selectedId.value);
+    const nextIdx =
+      curIdx < 0
+        ? delta > 0
+          ? 0
+          : list.length - 1
+        : (curIdx + delta + list.length) % list.length;
+    show(list[nextIdx].id, false);
   }
 
   function backToResults() {
@@ -227,6 +240,7 @@ export function useDictionarySurface() {
     onInput,
     onEnter,
     selectEntry,
+    moveSelection,
     backToResults,
     clearRecentHistory,
     focusInput,

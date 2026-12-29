@@ -10,12 +10,17 @@ const interactiveControl =
 
 const touchText = [
   ".dialogline .jp",
+  ".ear-line",
+  ".turn-prompt .turn-text",
   "[data-reading-source] [lang=ja]",
+  ".cloze-text",
   ".rule-example > [lang=ja]",
   ".gp-jp",
   ".gp-jp-sm",
+  ".gp-q-stem",
   ".example-deck .jp",
   ".usage > [lang=ja]",
+  ".extension-example",
   '.grammar-links .phonetics > p[lang="ja"]',
   '.lex-example > [lang="ja"]',
 ].join(",");
@@ -27,12 +32,14 @@ const lookupText = [
   ".ear-line",
   ".turn-prompt .turn-text",
   ".daily-phrase .quotejp",
-  // Reading & cloze passages
+  // Reading, cloze & quiz stems
   "[data-reading-source]",
   ".sheet-sources",
   ".source-note",
   ".cloze-text",
   ".quiz-sources",
+  ".quiz-stem",
+  ".gp-q-stem",
   // Non-clickable example sentences
   '.rule-example > [lang="ja"]',
   ".gp-jp",

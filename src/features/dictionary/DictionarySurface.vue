@@ -4,16 +4,17 @@ import AppIcon from "../../components/AppIcon.vue";
 import PitchAccent from "../../components/PitchAccent.vue";
 import { lookupPitch } from "../../utils/pitch.ts";
 import { Review } from "../../domain/review.ts";
-import { aud, mixedText, passageText, wordLabel } from "../../utils/text.js";
+import { aud, esc, mixedText, passageText, wordLabel } from "../../utils/text.js";
 import { db, progressVersion, save, uiState } from "../../stores/useAppStore.ts";
 import { render } from "../../services/renderer.js";
 import {
+  audioClipKey,
   cardKey,
   courseExamples,
   courseId,
   courseLocation,
   entryLevel,
-  isOfflineMode,
+  isCompactLexicon,
   SAMPLES,
 } from "./dictionaryApi.js";
 import {
@@ -33,9 +34,9 @@ const bindInput = (el) => (props.surface.inputRef.value = el);
 const bindGrid = (el) => (props.surface.gridRef.value = el);
 const bindDetail = (el) => (props.surface.detailRef.value = el);
 
-const offline = computed(() => {
+const compact = computed(() => {
   void uiState.renderTick;
-  return isOfflineMode();
+  return isCompactLexicon();
 });
 const entry = computed(() => props.surface.entry.value);
 const history = computed(() => {
@@ -45,6 +46,7 @@ const history = computed(() => {
 
 const courseWordId = computed(() => (entry.value ? courseId(entry.value) : -1));
 const entryCardKey = computed(() => (entry.value ? cardKey(entry.value, courseWordId.value) : ""));
+const entryAudioClip = computed(() => (entry.value ? audioClipKey(entry.value, courseWordId.value) : ""));
 const entryLevelLabel = computed(() => (entry.value ? entryLevel(entry.value, courseWordId.value) : ""));
 const courseLoc = computed(() => courseLocation(courseWordId.value));
 const exampleList = computed(() => (entry.value ? courseExamples(entry.value, courseWordId.value) : []));
@@ -115,13 +117,15 @@ const kanjiHtml = computed(() => {
   const rows = x.kanji
     .map(
       ([c, on, kun, count]) =>
-        `<div class="lex-kanji"><b>${wordLabel(c)}</b><div>${count || ""} 画　音　${on?.map((t) => wordLabel(t, c)).join("、") || "—"}<br>训　${kun?.map((t) => wordLabel(t, c)).join("、") || "—"}</div></div>`,
+        `<div class="lex-kanji"><b>${wordLabel(c)}</b><div>${esc(count || "")} 画　音　${on?.map((t) => wordLabel(t, c)).join("、") || "—"}<br>训　${kun?.map((t) => wordLabel(t, c)).join("、") || "—"}</div></div>`,
     )
     .join("");
   return `<h3>汉字</h3>${rows}`;
 });
 
-const historyMetaHtml = (x) => `${wordLabel(x.kana, x.word, x.kana, x.id)} · ${x.count} 次`;
+const safeCount = (n) => Math.max(0, Math.floor(Number(n) || 0));
+const historyMetaHtml = (x) =>
+  `${wordLabel(x.kana, x.word, x.kana, x.id)} · ${esc(String(safeCount(x.count)))} 次`;
 const senseHtml = (zh, pos) => (pos ? `<small>${mixedText(pos)}</small>` : "") + mixedText(zh);
 
 function onInput(e) {
@@ -131,6 +135,11 @@ function onKeydown(e) {
   if (e.key === "Escape" && props.mode === "dialog" && !e.isComposing) {
     e.preventDefault();
     emit("close");
+    return;
+  }
+  if (!compact.value && !e.isComposing && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+    e.preventDefault();
+    props.surface.moveSelection?.(e.key === "ArrowDown" ? 1 : -1);
     return;
   }
   if (e.key === "Enter" && !e.isComposing) props.surface.onEnter(false);
@@ -158,9 +167,9 @@ function onSurfaceClick(e) {
 </script>
 
 <template>
-  <section class="lex" :data-view="offline ? surface.mobileView.value : undefined" @click="onSurfaceClick">
+  <section class="lex" :data-view="compact ? surface.mobileView.value : undefined" @click="onSurfaceClick">
     <div class="lex-top">
-      <button v-if="offline" type="button" class="lex-back-btn" data-lex="results" aria-label="返回搜索结果" @click="surface.backToResults()">
+      <button v-if="compact" type="button" class="lex-back-btn" data-lex="results" aria-label="返回搜索结果" @click="surface.backToResults()">
         <AppIcon name="chev" />
       </button>
       <label>
@@ -199,7 +208,7 @@ function onSurfaceClick(e) {
           </template>
           <p v-else class="lex-muted">暂无记录</p>
         </template>
-        <template v-else-if="offline && surface.searchError.value">{{ surface.searchError.value }}</template>
+        <template v-else-if="compact && surface.searchError.value">{{ surface.searchError.value }}</template>
         <template v-else-if="surface.results.value.length">
           <button
             v-for="x in surface.results.value"
@@ -235,13 +244,19 @@ function onSurfaceClick(e) {
             ></button>
           </div>
         </template>
-        <template v-else-if="!offline && surface.searchError.value">{{ surface.searchError.value }}</template>
+        <template v-else-if="!compact && surface.searchError.value">{{ surface.searchError.value }}</template>
         <p v-else-if="surface.notFound.value" class="lex-muted">未找到词条，试试原形或假名。</p>
         <template v-else-if="surface.detailError.value">{{ surface.detailError.value }}</template>
         <template v-else-if="entry">
           <div class="lex-title">
             <h2 lang="ja" v-html="wordLabel(entry.word, entry.word, entry.kana, entry.id)"></h2>
-            <button type="button" class="linkbtn" :data-do="'audio:x' + entry.id" aria-label="播放发音">
+            <button
+              v-if="entryAudioClip"
+              type="button"
+              class="linkbtn"
+              :data-do="'audio:' + entryAudioClip"
+              aria-label="播放发音"
+            >
               <AppIcon name="speaker" />
             </button>
             <span v-if="entryLevelLabel">{{ entryLevelLabel }}</span>

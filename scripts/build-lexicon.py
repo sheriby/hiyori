@@ -48,8 +48,10 @@ with tempfile.TemporaryDirectory() as tmp:
                 continue
             tags=list(dict.fromkeys(filter(None,map(pos,s['pos']))))
             senses.append([zh,' · '.join(tags)])
-            for t in re.split('[；，、（）;]',zh):
-                if 0<len(t.strip())<=14: terms.add((t.strip(),key,1))
+            clean_zh=re.sub(r'（[^）]*）|\([^)]*\)','',zh)
+            for t in re.split('[；，、;]',clean_zh):
+                t=t.strip()
+                if 0<len(t)<=14: terms.add((t,key,1))
         if not senses: continue
         db.execute('insert into words values (?,?,?,?,?,?,?)',(key,word,readings[0],level,rank or (60000 if common else 999999),encode(senses),encode(forms)))
         db.executemany('insert into terms values(?,?,?)',terms)

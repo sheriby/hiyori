@@ -1,6 +1,6 @@
 <script setup>
 import { onMounted, onUnmounted, ref } from "vue";
-import { audioState, stopSound } from "../../stores/useAudioStore.ts";
+import { stopSound } from "../../stores/useAudioStore.ts";
 import DictionarySurface from "./DictionarySurface.vue";
 import { registerDialog, unregisterDialog } from "./dictionaryController.js";
 import { useDictionarySurface } from "./useDictionarySurface.js";
@@ -40,7 +40,7 @@ function onBackdrop(e) {
 
 function onNativeClose() {
   if (dialogRef.value?.open) return;
-  if (audioState.activeClip?.startsWith("x")) stopSound();
+  stopSound();
   isOpen.value = false;
   surface.reset();
 }
