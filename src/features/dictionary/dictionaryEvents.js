@@ -21,6 +21,7 @@ const touchText = [
   ".example-deck .jp",
   ".usage > [lang=ja]",
   ".extension-example",
+  ".cmp-table td",
   '.grammar-links .phonetics > p[lang="ja"]',
   '.lex-example > [lang="ja"]',
 ].join(",");
@@ -47,6 +48,7 @@ const lookupText = [
   ".example-deck .jp",
   ".usage",
   ".extension-example",
+  ".cmp-table td",
   '.grammar-links .phonetics > p[lang="ja"]',
   '.grammar-links .related [lang="ja"]',
   '.grammar-links .compare [lang="ja"]',

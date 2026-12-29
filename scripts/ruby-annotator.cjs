@@ -189,7 +189,7 @@ function createAnnotator({ level = "N5", extraWords = [], overrides = {} } = {})
     ["目覚まし", "めざまし"], ["委員長", "いいんちょう"], ["北海道", "ほっかいどう"],
     ["図書委員長", "としょいいんちょう"], ["落とし物", "おとしもの"], ["講座", "こうざ"],
     ["仲間", "なかま"], ["新メンバー", "しんメンバー"], ["事務室", "じむしつ"],
-    ["気象", "きしょう"], ["健康", "けんこう"],
+    ["気象", "きしょう"], ["健康", "けんこう"], ["思い出", "おもいで"],
   ];
   for (const [jp, kana] of v4Extras) wordRows.push([jp, kana, 0]);
   for (const ew of extraWords) {
@@ -360,6 +360,14 @@ function createAnnotator({ level = "N5", extraWords = [], overrides = {} } = {})
     return input.replace(matcher, (word, pos) => {
       const prev = input.slice(0, pos);
       const tail = input.slice(pos + word.length);
+      // Disambiguate verb 思い出す (おもいだす) inflections vs noun 思い出 (おもいで).
+      if (word.startsWith("思い出")) {
+        const rest = word.slice(3) + tail;
+        if (/^(?:す|し|さ|せ|そ)/.test(rest)) {
+          return "{思|おも}い{出|だ}" + word.slice(3);
+        }
+        return "{思い出|おもいで}";
+      }
       if (word.length === 1 && /[一-龯々]/.test(word)) {
         if (
           level !== "N5" &&
