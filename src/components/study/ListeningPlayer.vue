@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import AppIcon from "../AppIcon.vue";
+import ShadowingBar from "./ShadowingBar.vue";
 import { useDictation } from "../../composables/useDictation.js";
 import { sentenceChunkTexts } from "../../services/breakdown.js";
 import { esc, pad, passageText } from "../../utils/text.js";
@@ -42,12 +43,9 @@ import {
   setShadowingMultiplier,
   SHADOWING_MULTIPLIERS,
   shadowingState,
-  skipShadowingGap,
   speeds,
   stopSound,
   toggleAudio,
-  toggleLoopSingleClip,
-  toggleShadowingPause,
   voices,
 } from "../../stores/useAudioStore.ts";
 import { platformAdapter } from "../../platform/adapter.ts";
@@ -93,6 +91,7 @@ function initListening() {
     cur.ids[0] === ids[0];
   if (!same) {
     resetLoopSingleClip();
+    setShadowingEnabled(false);
     currentSpeed.value = voices.speed;
     if (props.session) {
       uiState.showScript = false;
@@ -204,6 +203,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   setMediaSessionHandlers(null);
   resetLoopSingleClip();
+  setShadowingEnabled(false);
   if (shadowingState.phase === "gap") stopSound();
   disposeDictation();
 });
@@ -269,9 +269,6 @@ const chainLabel = computed(() => {
 const loopToolsLabel = computed(() => {
   const cur = l.value;
   if (!cur) return "精听";
-  if (shadowingState.enabled) {
-    return `影读 · ${formatSpeed(shadowingState.gapMultiplier)}`;
-  }
   return cur.repeat > 1 || cur.gap || cur.from != null || cur.to != null
     ? `${cur.repeat} 次 · ${cur.gap}s`
     : "精听";
@@ -279,22 +276,6 @@ const loopToolsLabel = computed(() => {
 
 const liveSpeed = computed(() =>
   isHearing.value ? audioState.activeRate : currentSpeed.value,
-);
-
-const isShadowingGapActive = computed(
-  () => isHearing.value && shadowingState.phase === "gap" && shadowingState.gapTotalMs > 0,
-);
-
-const gapProgressPct = computed(() => {
-  if (!shadowingState.gapTotalMs) return 0;
-  return Math.max(
-    0,
-    Math.min(100, Math.round((shadowingState.gapRemainMs / shadowingState.gapTotalMs) * 100)),
-  );
-});
-
-const gapRemainLabel = computed(() =>
-  (Math.max(0, shadowingState.gapRemainMs) / 1000).toFixed(1) + "s",
 );
 
 const isStarred = computed(() => {
@@ -420,14 +401,6 @@ function onSelectSpeed(rate) {
   uiState.listening.slow = rate <= 0.75;
   setPlaybackRate(rate);
 }
-
-function onCycleSpeed() {
-  const pos = speeds.indexOf(liveSpeed.value);
-  onSelectSpeed(speeds[(pos + 1) % speeds.length]);
-}
-
-const onToggleLoopSingle = () => toggleLoopSingleClip();
-const onToggleShadowing = () => setShadowingEnabled(!shadowingState.enabled);
 
 function onSelectShadowingMultiplier(mult) {
   if (mult === 0) return setShadowingEnabled(false);
@@ -641,35 +614,12 @@ function onScreenListen() {
           </template>
         </div>
 
-        <div v-if="stageAudioAvailable && !l?.write" class="ear-shadow-strip" data-no-lookup>
-          <button
-            type="button" class="ear-micro-pill" data-do="loop-single" data-vue-managed="1"
-            :aria-pressed="String(audioState.loopSingleClip)" @click.stop="onToggleLoopSingle"
-          >{{ audioState.loopSingleClip ? "单句复读 · 开" : "单句复读" }}</button>
-          <button
-            type="button" class="ear-micro-pill" data-do="shadow-toggle" data-vue-managed="1"
-            :aria-pressed="String(shadowingState.enabled)" @click.stop="onToggleShadowing"
-          >{{ shadowingState.enabled ? "影读 " + formatSpeed(shadowingState.gapMultiplier) : "影读留白" }}</button>
-          <button
-            type="button" class="ear-micro-pill" data-do="speed-cycle" data-vue-managed="1"
-            :aria-pressed="String(liveSpeed !== 1)"
-            :aria-label="'切换语速，当前 ' + formatSpeed(liveSpeed)" @click.stop="onCycleSpeed"
-          >倍速 {{ formatSpeed(liveSpeed) }}</button>
-        </div>
-
-        <div v-if="isShadowingGapActive" class="shadow-gap-bar" role="status" aria-live="polite" data-no-lookup>
-          <div class="shadow-gap-head">
-            <span class="shadow-gap-label">
-              <i class="shadow-gap-dot" :class="{ paused: shadowingState.paused }" aria-hidden="true"></i>
-              {{ shadowingState.paused ? "留白已暂停" : "请开口跟读" }} · {{ gapRemainLabel }}
-            </span>
-            <div class="shadow-gap-actions">
-              <button type="button" class="shadow-gap-btn" @click.stop="toggleShadowingPause">{{ shadowingState.paused ? "继续" : "暂停" }}</button>
-              <button type="button" class="shadow-gap-btn primary" @click.stop="skipShadowingGap">跳过</button>
-            </div>
-          </div>
-          <div class="shadow-gap-track" aria-hidden="true"><i :style="{ width: gapProgressPct + '%' }"></i></div>
-        </div>
+        <ShadowingBar
+          v-if="stageAudioAvailable && !l?.write"
+          :clips="ids"
+          :speed="liveSpeed"
+          @speed-change="onSelectSpeed"
+        />
 
         <div class="loop-settings" :hidden="!l?.tools">
           <template v-if="hasStory && l">
@@ -863,96 +813,5 @@ function onScreenListen() {
   font-size: 13px;
   line-height: 1.5;
   text-align: center;
-}
-.ear-shadow-strip {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-  margin-top: 8px;
-}
-.ear-micro-pill {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 0;
-  min-height: 34px;
-  padding: 6px;
-  border-radius: var(--radius-md);
-  background: var(--surface-raised);
-  color: var(--subtle-text);
-  font-size: 12.5px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.1;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  transition: background 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
-  &::after { content: ""; position: absolute; inset: -4px 0; }
-  &[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
-  &:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-}
-.shadow-gap-bar {
-  display: grid;
-  gap: 8px;
-  margin-top: 10px;
-  padding: 10px 12px;
-  border-radius: var(--radius-md);
-  background: var(--accent-soft);
-}
-.shadow-gap-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-width: 0;
-}
-.shadow-gap-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-  font-size: 13px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--accent-text);
-  white-space: nowrap;
-}
-.shadow-gap-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--primary-fill);
-  flex: none;
-  animation: shadow-pulse 1.1s ease-in-out infinite;
-  &.paused { animation: none; opacity: 0.45; }
-}
-.shadow-gap-actions { display: inline-flex; align-items: center; gap: 6px; flex: none; }
-.shadow-gap-btn {
-  position: relative;
-  padding: 4px 10px;
-  border-radius: var(--radius-sm);
-  background: var(--control-thumb);
-  color: var(--subtle-text);
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-  &::after { content: ""; position: absolute; inset: -6px -2px; }
-  &.primary { background: var(--primary-fill); color: var(--text-on-accent); }
-}
-.shadow-gap-track {
-  height: 3px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--accent-text) 18%, transparent);
-  overflow: hidden;
-  > i { display: block; height: 100%; border-radius: inherit; background: var(--primary-fill); transition: width 55ms linear; }
-}
-@keyframes shadow-pulse {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.35; transform: scale(0.82); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .shadow-gap-dot { animation: none; }
 }
 </style>

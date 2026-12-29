@@ -1,8 +1,9 @@
 <script setup>
-import { computed, nextTick, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import AppIcon from "../AppIcon.vue";
 import SentenceBreakdown from "../SentenceBreakdown.vue";
 import GlossaryPanel from "./GlossaryPanel.vue";
+import ShadowingBar from "./ShadowingBar.vue";
 import { icon } from "../../utils/icons.js";
 import { isPreviewStage, owners } from "../../stores/courseStore.js";
 import {
@@ -14,7 +15,11 @@ import {
 } from "../../stores/useAppStore.ts";
 import {
   audioState,
+  resetLoopSingleClip,
+  setShadowingEnabled,
+  shadowingState,
   stopSound,
+  toggleAudio,
   updatePlayback,
   voices,
 } from "../../stores/useAudioStore.ts";
@@ -23,7 +28,6 @@ import { followLine } from "../../services/pagination.js";
 import {
   buildGlossaryData,
   buildRenderedLines,
-  isChainPlaying,
   isClipPlaying,
   resolveSceneMeta,
   resolveViewMeta,
@@ -64,12 +68,21 @@ const viewMeta = computed(() =>
     isMobile: isMobile.value,
   }),
 );
-const isPlaying = computed(() =>
-  isChainPlaying(audioState, sceneMeta.value.clipsKey, voices.speed),
+const sceneClips = computed(() =>
+  sceneMeta.value.clipsKey ? sceneMeta.value.clipsKey.split(",").filter(Boolean) : [],
 );
-const isSlowPlaying = computed(() =>
-  isChainPlaying(audioState, sceneMeta.value.clipsKey, 0.75),
+const isChainActive = computed(
+  () =>
+    !audioState.activePreview &&
+    Boolean(sceneMeta.value.clipsKey) &&
+    (audioState.activeAudio === sceneMeta.value.clipsKey ||
+      (audioState.activeAudio.includes(",") &&
+        sceneClips.value.includes(audioState.activeClip))),
 );
+const isSlowPlaying = computed(
+  () => isChainActive.value && audioState.activeRate === 0.75,
+);
+const isPlaying = computed(() => isChainActive.value && !isSlowPlaying.value);
 const hasBreakdown = computed(
   () =>
     props.mode === "story" &&
@@ -182,6 +195,43 @@ function openGlossSheet() {
   glossSheetOpen.value = true;
 }
 
+function onChainButtonClick(e, slow) {
+  if ((slow && isSlowPlaying.value) || (!slow && isPlaying.value)) {
+    e.stopPropagation();
+    stopSound();
+  }
+}
+
+function onLineAudioClick(e, j) {
+  const clip = sceneClips.value[j];
+  if (!clip) return;
+  if (shadowingState.enabled && !audioState.loopSingleClip) {
+    if (isLinePlaying(clip)) {
+      e.stopPropagation();
+      stopSound();
+      return;
+    }
+    const tail = sceneClips.value.slice(j);
+    if (tail.length > 1) {
+      e.stopPropagation();
+      const rate = audioState.activeAudio
+        ? audioState.activeRate
+        : audioState.preferredRate || voices.speed;
+      toggleAudio(tail, rate);
+    }
+  }
+}
+
+function resetStoryShadowing() {
+  const shouldStop =
+    shadowingState.enabled ||
+    audioState.loopSingleClip ||
+    shadowingState.phase === "gap";
+  setShadowingEnabled(false);
+  resetLoopSingleClip();
+  if (shouldStop) stopSound();
+}
+
 function onLocate(lineIndex) {
   const box = sceneLinesRef.value;
   stopSound();
@@ -229,7 +279,10 @@ function syncSceneState() {
 
 watch(
   () => [props.mode, props.lessonId, props.storyIndex, props.sectionIndex],
-  () => syncSceneState(),
+  () => {
+    resetStoryShadowing();
+    syncSceneState();
+  },
 );
 watch(
   () => [
@@ -247,7 +300,15 @@ watch(
 watch(
   () => audioState.activeClip,
   (clip) => {
-    if (clip) locatedLine.value = -1;
+    if (!clip) return;
+    locatedLine.value = -1;
+    if (sceneClips.value.includes(clip)) {
+      nextTick(() => {
+        const box = sceneLinesRef.value;
+        const active = box?.querySelector(".current");
+        if (box && active) followLine(box, active, true);
+      });
+    }
   },
 );
 watch(hasBreakdown, (open) => {
@@ -255,6 +316,7 @@ watch(hasBreakdown, (open) => {
 });
 watch(isMobile, () => measureIntro());
 onMounted(() => syncSceneState());
+onBeforeUnmount(() => resetStoryShadowing());
 </script>
 
 <template>
@@ -298,6 +360,7 @@ onMounted(() => syncSceneState());
                   :data-do="'story:' + storyIndex"
                   data-vue-managed="1"
                   :aria-pressed="String(isPlaying)"
+                  @click="onChainButtonClick($event, false)"
                 >
                   <AppIcon :name="isPlaying ? 'stop' : 'play'" />
                   {{ isPlaying ? "停止" : "连播" }}
@@ -309,6 +372,7 @@ onMounted(() => syncSceneState());
                   :data-do="'story-slow:' + storyIndex"
                   data-vue-managed="1"
                   :aria-pressed="String(isSlowPlaying)"
+                  @click="onChainButtonClick($event, true)"
                 >
                   {{ isSlowPlaying ? "停止" : "慢速" }}
                 </button>
@@ -337,6 +401,7 @@ onMounted(() => syncSceneState());
                   :data-do="'story:' + storyIndex"
                   data-vue-managed="1"
                   :aria-pressed="String(isPlaying)"
+                  @click="onChainButtonClick($event, false)"
                 >
                   <template v-if="isPlaying">■ 停止</template>
                   <template v-else><AppIcon name="play" />连播</template>
@@ -348,6 +413,7 @@ onMounted(() => syncSceneState());
                   :data-do="'story-slow:' + storyIndex"
                   data-vue-managed="1"
                   :aria-pressed="String(isSlowPlaying)"
+                  @click="onChainButtonClick($event, true)"
                 >
                   {{ isSlowPlaying ? "■ 停止" : "慢速" }}
                 </button>
@@ -402,6 +468,7 @@ onMounted(() => syncSceneState());
                 :data-do="'dialog:' + lessonId"
                 data-vue-managed="1"
                 :aria-pressed="String(isPlaying)"
+                @click="onChainButtonClick($event, false)"
               >
                 <template v-if="isPlaying">■ 停止播放</template>
                 <template v-else><AppIcon name="play" />播放对话</template>
@@ -413,6 +480,7 @@ onMounted(() => syncSceneState());
                 :data-do="'slow:' + lessonId"
                 data-vue-managed="1"
                 :aria-pressed="String(isSlowPlaying)"
+                @click="onChainButtonClick($event, true)"
               >
                 {{ isSlowPlaying ? "■ 停止播放" : "慢速 0.75×" }}
               </button>
@@ -440,6 +508,7 @@ onMounted(() => syncSceneState());
                 :data-do="'passage:' + sceneMeta.passageK"
                 data-vue-managed="1"
                 :aria-pressed="String(isPlaying)"
+                @click="onChainButtonClick($event, false)"
               >
                 <template v-if="isPlaying">■ 停止播放</template>
                 <template v-else><AppIcon name="play" /> 连播</template>
@@ -451,6 +520,7 @@ onMounted(() => syncSceneState());
                 :data-do="'passage-slow:' + sceneMeta.passageK"
                 data-vue-managed="1"
                 :aria-pressed="String(isSlowPlaying)"
+                @click="onChainButtonClick($event, true)"
               >
                 {{ isSlowPlaying ? "■ 停止播放" : "慢速" }}
               </button>
@@ -463,6 +533,12 @@ onMounted(() => syncSceneState());
             </button>
           </div>
         </template>
+
+        <ShadowingBar
+          v-if="stageAudioAvailable && sceneClips.length"
+          :clips="sceneClips"
+          compact
+        />
 
         <div
           ref="sceneLinesRef"
@@ -497,6 +573,7 @@ onMounted(() => syncSceneState());
                 :data-do="'audio:' + row.clip"
                 :aria-label="row.speakerName + '，' + row.audioLabel"
                 :aria-pressed="String(isLinePlaying(row.clip))"
+                @click="onLineAudioClick($event, j)"
               >
                 <img v-if="row.avatar" :src="row.avatar" alt="" />
                 <span v-else aria-hidden="true">{{ row.guestInitial }}</span>
@@ -533,6 +610,7 @@ onMounted(() => syncSceneState());
                 :data-do="'audio:' + row.clip"
                 :aria-label="row.audioLabel"
                 :aria-pressed="String(isLinePlaying(row.clip))"
+                @click="onLineAudioClick($event, j)"
                 v-html="iconSpeaker"
               ></button>
             </template>

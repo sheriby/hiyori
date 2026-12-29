@@ -45,7 +45,7 @@ import {
 import * as sh from "./audioShadowing.ts";
 export {
   computeShadowingGapMs, pauseShadowingGap, resumeShadowingGap, setMediaSessionHandlers,
-  setShadowingEnabled, setShadowingMultiplier, SHADOWING_MAX_GAP_MS, SHADOWING_MIN_GAP_MS,
+  setShadowingMultiplier, SHADOWING_MAX_GAP_MS, SHADOWING_MIN_GAP_MS,
   SHADOWING_MULTIPLIERS, shadowingState, skipShadowingGap, speeds, toggleShadowingPause,
 } from "./audioShadowing.ts";
 export type {
@@ -59,6 +59,7 @@ export type PackRecordingEntry = readonly [clipId: string, role: VoiceRole | num
 export interface AudioState {
   activeAudio: string;
   activeRate: number;
+  preferredRate: number;
   activeClip: string;
   activePreview: string;
   autoRead: boolean;
@@ -146,13 +147,45 @@ audio.volume = voices.volume / 100;
 
 export const audioState: AudioState = reactive<AudioState>({
   activeAudio: "",
-  activeRate: 1,
+  activeRate: voices.speed,
+  preferredRate: voices.speed,
   activeClip: "",
   activePreview: "",
   autoRead: stored("hiyori-auto") !== "off",
   blocked: false,
   loopSingleClip: false,
 });
+
+const activeShadowingScopes = new Map<symbol, ReadonlySet<string>>();
+
+export function registerShadowingScope(clips: readonly string[]): () => void {
+  const key = Symbol("shadowing-scope");
+  activeShadowingScopes.set(key, new Set(clips.filter(Boolean)));
+  return () => {
+    activeShadowingScopes.delete(key);
+  };
+}
+
+export function isClipInShadowingScope(clipId: string): boolean {
+  if (!clipId) return false;
+  if (uiState.listening?.ids?.includes(clipId)) return true;
+  for (const scope of activeShadowingScopes.values()) {
+    if (scope.has(clipId)) return true;
+  }
+  return false;
+}
+
+export const setShadowingGap = sh.setShadowingMultiplier;
+
+export function setShadowingEnabled(enabled: boolean): void {
+  const next = Boolean(enabled);
+  sh.setShadowingEnabled(next);
+  if (typeof window !== "undefined" && typeof CustomEvent !== "undefined") {
+    try {
+      window.dispatchEvent(new CustomEvent("hiyori-shadowing", { detail: { enabled: next } }));
+    } catch {}
+  }
+}
 
 let playToken = 0;
 let lastSpeak = "";
@@ -473,8 +506,12 @@ export function setPlaybackRate(rate: number, persist = false): void {
   audio.defaultPlaybackRate = next;
   audio.playbackRate = next;
   sh.dispatchNativePlaybackRate(next);
+  if (!voiceDialogState.open) {
+    audioState.preferredRate = next;
+  }
   if (persist) {
     setVoices({ ...voices, speed: next });
+    audioState.preferredRate = next;
     if (typeof localStorage !== "undefined") {
       try { localStorage.setItem("hiyori-voices", JSON.stringify(voices)); } catch {}
     }
@@ -517,12 +554,19 @@ export function toggleAudio(
   automatic = false,
   gap = 0,
 ): void {
+  const effectiveRate =
+    !preview &&
+    rate === voices.speed &&
+    ids.length > 0 &&
+    isClipInShadowingScope(ids[0])
+      ? audioState.preferredRate
+      : rate;
   const key = ids.join(",");
   const replay = ids.length === 1 && /^[wkx]/.test(key);
   if (
     !replay &&
     audioState.activeAudio === key &&
-    audioState.activeRate === rate &&
+    audioState.activeRate === effectiveRate &&
     audioState.activePreview === preview
   ) {
     stopSound();
@@ -532,8 +576,9 @@ export function toggleAudio(
   const token = playToken;
   const prefs = preview ? draftVoices() : voices;
   audioState.activePreview = preview;
-  audioState.activeRate = rate;
+  audioState.activeRate = effectiveRate;
   audioState.activeAudio = key;
+  rate = effectiveRate;
   let index = 0;
 
   async function next(): Promise<void> {
@@ -568,8 +613,8 @@ export function toggleAudio(
     audio.onended = () => {
       if (token !== playToken) return;
       clearTimeout(loadingAudio);
-      const inListening = Boolean(uiState.listening && uiState.listening.ids?.includes(id));
-      const shouldLoopCurrent = !preview && inListening && audioState.loopSingleClip;
+      const inScope = isClipInShadowingScope(id);
+      const shouldLoopCurrent = !preview && inScope && audioState.loopSingleClip;
       if (!shouldLoopCurrent && index >= ids.length) return stopSound();
       const proceed = () => {
         if (token !== playToken) return;
@@ -577,7 +622,7 @@ export function toggleAudio(
         void next();
       };
       const adaptiveGapMs =
-        !preview && inListening && sh.shadowingState.enabled
+        !preview && inScope && sh.shadowingState.enabled
           ? sh.computeShadowingGapMs(audio.duration, audioState.activeRate || rate, sh.shadowingState.gapMultiplier)
           : 0;
       const waitMs = adaptiveGapMs || (gap > 0 ? Math.round(gap * 1000) : 0);
@@ -771,6 +816,7 @@ function dismissVoiceHash(): void {
 export function saveVoices(): void {
   const next = { ...draftVoices(), reader: voiceDefaults.reader, a: voiceDefaults.a, b: voiceDefaults.b };
   setVoices(next);
+  audioState.preferredRate = next.speed;
   audioState.autoRead = voiceDialogState.draftAutoRead;
   saveKeyboardPrefs(voiceDialogState.draftKeyboard);
   if (typeof localStorage !== "undefined") {
@@ -822,8 +868,11 @@ export const useAudioStore = defineStore("audio", () => ({
   isPreviewClip, hasStageAudio, hasAudioForClip, autoButton, blockedAudio, updatePlayback,
   setPlaybackRate, setLoopSingleClip, toggleLoopSingleClip, resetLoopSingleClip,
   computeShadowingGapMs: sh.computeShadowingGapMs,
-  setShadowingEnabled: sh.setShadowingEnabled,
+  setShadowingEnabled,
   setShadowingMultiplier: sh.setShadowingMultiplier,
+  setShadowingGap,
+  registerShadowingScope,
+  isClipInShadowingScope,
   pauseShadowingGap: sh.pauseShadowingGap,
   resumeShadowingGap: sh.resumeShadowingGap,
   toggleShadowingPause: sh.toggleShadowingPause,
