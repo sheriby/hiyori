@@ -10,6 +10,12 @@ import {
   uiState,
 } from "../stores/useAppStore.ts";
 import { platformAdapter } from "../platform/adapter.ts";
+import { today } from "../utils/text.js";
+
+const MAX_IMPORT_BYTES = 4 * 1024 * 1024;
+const LAN_HOST_KEY = "hiyori-lan-host";
+const LEGACY_HOST_KEY = "macHost";
+const REV_KEY = "hiyori-lan-rev";
 
 const dialogRef = ref(null);
 const fileInputRef = ref(null);
@@ -17,6 +23,7 @@ const actions = ref([]);
 
 const lanActive = ref(false);
 const lanHosts = ref([]);
+const lanPort = ref(5287);
 const lanPin = ref("");
 const lanRevision = ref(0);
 const lanBusy = ref(false);
@@ -26,14 +33,51 @@ const lanError = ref("");
 const phoneHost = ref("");
 const phonePin = ref("");
 let pollTimer = null;
-const revKey = "hiyori-lan-rev";
 
 function savedRevision() {
-  try { return Number(sessionStorage.getItem(revKey) || 0) || 0; } catch { return 0; }
+  try {
+    return Number(sessionStorage.getItem(REV_KEY) || 0) || 0;
+  } catch {
+    return 0;
+  }
 }
+
 function rememberRevision(rev) {
   lanRevision.value = rev;
-  try { sessionStorage.setItem(revKey, String(rev)); } catch {}
+  try {
+    sessionStorage.setItem(REV_KEY, String(rev));
+  } catch {}
+}
+
+function readSavedHost() {
+  try {
+    return (
+      localStorage.getItem(LAN_HOST_KEY) ||
+      localStorage.getItem(LEGACY_HOST_KEY) ||
+      ""
+    );
+  } catch {
+    return "";
+  }
+}
+
+function saveLanHost(host) {
+  try {
+    localStorage.setItem(LAN_HOST_KEY, host);
+    localStorage.removeItem(LEGACY_HOST_KEY);
+  } catch {}
+}
+
+function isValidLanHost(host) {
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+  if (!m) return false;
+  const o = [Number(m[1]), Number(m[2]), Number(m[3]), Number(m[4])];
+  if (o.some((n) => n < 0 || n > 255)) return false;
+  if (o[0] === 10) return true;
+  if (o[0] === 172 && o[1] >= 16 && o[1] <= 31) return true;
+  if (o[0] === 192 && o[1] === 168) return true;
+  if (o[0] === 127 && o[1] === 0 && o[2] === 0 && o[3] === 1) return true;
+  return false;
 }
 
 function formatPin(pin) {
@@ -87,16 +131,16 @@ function buildActions() {
   return list;
 }
 
-async function applyMergedSnapshot(progressRaw, incomingStudyTimes, successMsg) {
+async function applyMergedSnapshot(
+  progressRaw,
+  incomingStudyTimes,
+  successMsg,
+  onCommitted,
+) {
   if (!progress || progress.readOnly) {
     throw Error("当前进度为只读状态，请先恢复备份");
   }
-  if (incomingStudyTimes && typeof incomingStudyTimes === "object") {
-    const mergedTimes = HiyoriCore.mergeStudyTimes(studyTimes, incomingStudyTimes);
-    try {
-      localStorage.setItem(timeKey, JSON.stringify(mergedTimes));
-    } catch {}
-  }
+  // 1. Validate and merge progress first before mutating studyTimes or revision.
   const mergedRaw = progress.importMerged(progressRaw);
   if (!mergedRaw) {
     throw Error(
@@ -106,6 +150,25 @@ async function applyMergedSnapshot(progressRaw, incomingStudyTimes, successMsg) 
     );
   }
   await progress.flush();
+
+  // 2. Mutate shared reactive studyTimes in-place so pagehide cannot clobber merged totals.
+  if (incomingStudyTimes && typeof incomingStudyTimes === "object") {
+    const mergedTimes = HiyoriCore.mergeStudyTimes(
+      studyTimes,
+      incomingStudyTimes,
+    );
+    for (const k of Object.keys(studyTimes)) {
+      if (!(k in mergedTimes)) delete studyTimes[k];
+    }
+    Object.assign(studyTimes, mergedTimes);
+    try {
+      localStorage.setItem(timeKey, JSON.stringify(studyTimes));
+    } catch {}
+  }
+
+  // 3. Commit synced revision only after persistence succeeds.
+  onCommitted?.();
+
   toast(successMsg);
   setTimeout(() => location.reload(), 320);
 }
@@ -117,19 +180,25 @@ async function pollLanSync() {
     if (!data) return;
     if (!data.active) {
       lanActive.value = false;
-      lanMessage.value = "局域网同步已超时关闭";
+      lanMessage.value = "局域网同步已超时或自动关闭";
       stopPolling();
       return;
     }
     if (data.snapshot?.progressRaw) {
       stopPolling();
-      rememberRevision(data.revision || lanRevision.value);
+      lanError.value = "";
       lanMessage.value = "已收到手机进度，正在合并…";
-      await applyMergedSnapshot(
-        data.snapshot.progressRaw,
-        data.snapshot.studyTimes,
-        "已与手机完成双向同步",
-      );
+      try {
+        await applyMergedSnapshot(
+          data.snapshot.progressRaw,
+          data.snapshot.studyTimes,
+          "已与手机完成双向同步",
+          () => rememberRevision(data.revision || lanRevision.value),
+        );
+      } catch (err) {
+        lanMessage.value = "";
+        lanError.value = err?.message || "合并手机进度失败，请刷新后重试";
+      }
     }
   } catch {
     // Transient network poll failure; try again on next tick.
@@ -152,14 +221,22 @@ async function refreshDesktopLanStatus() {
     lanActive.value = Boolean(data.active);
     if (data.active) {
       lanHosts.value = data.hosts || [];
+      lanPort.value = data.port || 5287;
       lanPin.value = data.pin || "";
-      if (data.snapshot?.progressRaw && data.syncedCount > 0 && knownRev > 0) {
-        rememberRevision(data.revision);
-        await applyMergedSnapshot(
-          data.snapshot.progressRaw,
-          data.snapshot.studyTimes,
-          "已与手机完成双向同步",
-        );
+      if (data.snapshot?.progressRaw && data.syncedCount > 0) {
+        lanError.value = "";
+        lanMessage.value = "检测到手机已同步的进度，正在合并…";
+        try {
+          await applyMergedSnapshot(
+            data.snapshot.progressRaw,
+            data.snapshot.studyTimes,
+            "已与手机完成双向同步",
+            () => rememberRevision(data.revision || knownRev),
+          );
+        } catch (err) {
+          lanMessage.value = "";
+          lanError.value = err?.message || "合并手机进度失败，请刷新后重试";
+        }
         return;
       }
       rememberRevision(data.revision || 1);
@@ -189,7 +266,18 @@ async function startDesktopLanSync() {
     });
     lanActive.value = true;
     lanHosts.value = data.hosts || [];
+    lanPort.value = data.port || 5287;
     lanPin.value = data.pin || "";
+    if (data.snapshot?.progressRaw && data.syncedCount > 0) {
+      lanMessage.value = "已检测到手机同步进度，正在合并…";
+      await applyMergedSnapshot(
+        data.snapshot.progressRaw,
+        data.snapshot.studyTimes,
+        "已与手机完成双向同步",
+        () => rememberRevision(data.revision || 1),
+      );
+      return;
+    }
     rememberRevision(data.revision || 1);
     lanMessage.value = "等待手机连接（15 分钟无操作自动关闭）";
     startPolling();
@@ -218,12 +306,26 @@ async function stopDesktopLanSync() {
   }
 }
 
+async function copySyncText(text, label) {
+  if (!text) return;
+  try {
+    await navigator.clipboard?.writeText(text);
+    toast(`已复制${label}`);
+  } catch {
+    toast("复制失败，请手动抄写");
+  }
+}
+
 async function runMobileLanSync() {
   if (!progress || progress.readOnly || lanBusy.value) return;
   const host = phoneHost.value.trim();
   const pin = phonePin.value.replace(/\s+/g, "");
   if (!/^[0-9]{1,3}(\.[0-9]{1,3}){3}$/.test(host) || !/^[0-9]{8}$/.test(pin)) {
     lanError.value = "请输入电脑局域网 IP 和 8 位配对码";
+    return;
+  }
+  if (!isValidLanHost(host)) {
+    lanError.value = "仅支持局域网私有 IP 地址（如 192.168.x.x）";
     return;
   }
   const progressRaw = progress.exportRaw();
@@ -235,9 +337,7 @@ async function runMobileLanSync() {
   lanError.value = "";
   lanMessage.value = "正在与电脑双向合并…";
   try {
-    try {
-      localStorage.setItem("macHost", host);
-    } catch {}
+    saveLanHost(host);
     const payload = JSON.stringify({ progressRaw, studyTimes });
     let replyText = "";
     if (typeof window !== "undefined" && window.mobileSync?.sync) {
@@ -250,6 +350,10 @@ async function runMobileLanSync() {
       });
       if (res.status === 404) {
         throw Error("配对码无效或电脑端尚未开启同步");
+      }
+      if (res.status === 429) {
+        const err = await res.json().catch(() => ({}));
+        throw Error(err.error || "配对码错误次数过多，请稍后重试");
       }
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
@@ -273,7 +377,7 @@ async function runMobileLanSync() {
   }
 }
 
-function exportProgressFile() {
+async function exportProgressFile() {
   if (!progress) return;
   const progressRaw = progress.exportRaw();
   if (!progressRaw) {
@@ -286,17 +390,41 @@ function exportProgressFile() {
     progressRaw,
     studyTimes,
   };
-  const blob = new Blob([JSON.stringify(bundle, null, 2)], {
-    type: "application/json;charset=utf-8",
-  });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  const day = new Date().toISOString().slice(0, 10);
-  a.href = url;
-  a.download = `hiyori-progress-${day}.json`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-  toast("进度文件已导出");
+  const json = JSON.stringify(bundle, null, 2);
+  const filename = `hiyori-progress-${today()}.json`;
+
+  try {
+    if (
+      typeof window !== "undefined" &&
+      typeof window.mobileSync?.exportFile === "function"
+    ) {
+      const res = await window.mobileSync.exportFile(filename, json);
+      if (res?.saved) toast("进度文件已导出");
+      return;
+    }
+    if (
+      typeof window !== "undefined" &&
+      typeof window.desktopExport?.exportFile === "function"
+    ) {
+      const res = await window.desktopExport.exportFile(filename, json);
+      if (res?.saved) {
+        toast(`进度文件已保存至下载目录：${res.filename || filename}`);
+      }
+      return;
+    }
+    const blob = new Blob([json], {
+      type: "application/json;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast("进度文件已导出");
+  } catch (err) {
+    lanError.value = err?.message || "导出进度文件失败";
+  }
 }
 
 function triggerImportFile() {
@@ -308,6 +436,10 @@ async function onImportFile(event) {
   event.target.value = "";
   if (!file) return;
   lanError.value = "";
+  if (file.size > MAX_IMPORT_BYTES) {
+    lanError.value = "进度文件超过 4 MB 大小限制，已拒绝导入";
+    return;
+  }
   try {
     const text = await file.text();
     const parsed = JSON.parse(text);
@@ -340,9 +472,7 @@ watch(
       actions.value = buildActions();
       lanError.value = "";
       if (platformMobileRef.value) {
-        try {
-          phoneHost.value = localStorage.getItem("macHost") || phoneHost.value;
-        } catch {}
+        phoneHost.value = readSavedHost() || phoneHost.value;
       } else {
         void refreshDesktopLanStatus();
       }
@@ -411,11 +541,19 @@ function onClose() {
         <div v-if="lanActive" class="sync-card">
           <div class="sync-row">
             <span class="sync-label">电脑地址</span>
-            <code class="sync-code">{{ lanHosts.join(" / ") || "127.0.0.1" }}</code>
+            <code
+              class="sync-code"
+              title="点击复制首选地址"
+              @click="copySyncText(lanHosts[0] || '127.0.0.1', '电脑地址')"
+            >{{ lanHosts.join(" / ") || "127.0.0.1" }}:{{ lanPort }}</code>
           </div>
           <div class="sync-row">
             <span class="sync-label">配对码</span>
-            <code class="sync-pin">{{ formatPin(lanPin) }}</code>
+            <code
+              class="sync-pin"
+              title="点击复制配对码"
+              @click="copySyncText(lanPin, '配对码')"
+            >{{ formatPin(lanPin) }}</code>
           </div>
           <p v-if="lanMessage" class="sync-status" role="status">{{ lanMessage }}</p>
           <button

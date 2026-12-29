@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
 import AppIcon from "./AppIcon.vue";
 import { storyClipId, storyRef } from "../stores/courseStore.js";
 import { uiState } from "../stores/useAppStore.ts";
@@ -9,6 +9,11 @@ import { aud, mixedText, passageText, sourceUrl } from "../utils/text.js";
 
 const dialogRef = ref(null);
 const payload = computed(() => uiState.studyDialog);
+const lookupShortcut =
+  typeof navigator !== "undefined" &&
+  /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || "")
+    ? "⌘ K"
+    : "Ctrl K";
 
 const titles = {
   spoken: "口语对照",
@@ -63,9 +68,12 @@ const tipsData = computed(() => {
   if (!p || p.tool !== "tips") return null;
   const scene = storyRef(p.n)?.story;
   if (!scene) return null;
+  const noteRaw = String(scene.note || "").trim();
+  const tipRaw = String(scene.tip || "").trim();
+  const showTip = Boolean(tipRaw) && tipRaw !== noteRaw;
   return {
-    noteHtml: mixedText(scene.note),
-    tipHtml: mixedText(scene.tip),
+    noteHtml: noteRaw ? mixedText(noteRaw) : "",
+    tipHtml: showTip ? mixedText(tipRaw) : "",
     showSources: p.n === 0,
   };
 });
@@ -77,6 +85,10 @@ watch(
     if (!d) return;
     if (next) {
       if (!d.open) d.showModal();
+      nextTick(() => {
+        if (!d.open) return;
+        d.querySelector(".voice-close")?.focus({ preventScroll: true });
+      });
     } else if (d.open) {
       d.close();
     }
@@ -155,8 +167,8 @@ function onClose() {
         v-else-if="payload.tool === 'tips' && tipsData"
         class="scene-tips"
       >
-        <p v-html="tipsData.noteHtml"></p>
-        <p v-html="tipsData.tipHtml"></p>
+        <p v-if="tipsData.noteHtml" v-html="tipsData.noteHtml"></p>
+        <p v-if="tipsData.tipHtml" v-html="tipsData.tipHtml"></p>
         <div v-if="tipsData.showSources" class="source-links">
           <a
             :href="sourceUrl + '/assets/data/starter/pdf/X_L01.pdf'"
@@ -175,7 +187,7 @@ function onClose() {
         <p>空格　播放或停止　　　Enter　继续</p>
         <p>← →　切换句子或词卡　　1–4　选择答案</p>
         <p>F　释义或原文　　R　假名　　T　译文</p>
-        <p>S　收藏　　Esc　返回　　⌘ K　查词　　?　快捷键</p>
+        <p>S　收藏　　Esc　返回　　{{ lookupShortcut }}　查词　　?　快捷键</p>
       </div>
     </div>
   </dialog>

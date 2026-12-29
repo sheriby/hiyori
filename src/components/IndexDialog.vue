@@ -55,28 +55,45 @@ const groupData = computed(() => {
   if (!p || p.mode !== "group") return null;
   const i = p.lesson;
   if (!sections[i]) return null;
+  const current = nextGroup(i);
   const doneList = passed(i);
   const eps = episodes(i);
-  const rows = sections[i].map(({ words: ws, grammar: gs, scene }, j) => {
+  const rows = sections[i].map(({ words: ws = [], grammar: gs = [], scene }, j) => {
     const done = doneList.includes(j);
-    const labelPart = eps.length ? mixedText(eps[j].label) + " " : "";
+    const isCurrent = j === current;
+    const epLabel = eps[j]?.label;
+    const labelPart = epLabel ? mixedText(epLabel) + " " : "";
     const titleHtml =
-      "第 " + (j + 1) + " 节 " + labelPart + (done ? "✓" : "");
+      "第 " +
+      (j + 1) +
+      " 节 " +
+      labelPart +
+      (done ? "✓" : isCurrent ? "· 当前" : "");
     const bodyHtml = scene
-      ? passageText(scene.title)
+      ? passageText(scene.title || "")
       : ws
-          .map((w) => wordLabel(WORDS[w][0], WORDS[w][0], WORDS[w][1]))
+          .map((w) => {
+            const entry = WORDS[w];
+            return entry ? wordLabel(entry[0], entry[0], entry[1]) : "";
+          })
+          .filter(Boolean)
           .join("　");
-    const grammarHtmls = gs.map(
-      (g) =>
-        passageText(GRAMMAR[g][0]) +
-        "　<small>" +
-        mixedText(GRAMMAR[g][1]) +
-        "</small>",
-    );
+    const grammarHtmls = gs
+      .map((g) => {
+        const row = GRAMMAR[g];
+        if (!row) return "";
+        return (
+          passageText(row[0]) +
+          "　<small>" +
+          mixedText(row[1]) +
+          "</small>"
+        );
+      })
+      .filter(Boolean);
     return {
       j,
       done,
+      current: isCurrent,
       titleHtml,
       bodyHtml,
       grammarHtmls,
@@ -98,13 +115,23 @@ watch(
     if (!d) return;
     if (next) {
       if (!d.open) d.showModal();
-      if (next.mode === "group") {
-        nextTick(() => {
-          d.querySelectorAll(".related")[nextGroup(next.lesson)]?.scrollIntoView(
-            { block: "nearest" },
-          );
-        });
-      }
+      nextTick(() => {
+        if (!d.open) return;
+        if (next.mode === "group") {
+          const activeCard = d.querySelectorAll(".related")[nextGroup(next.lesson)];
+          activeCard?.scrollIntoView({ block: "nearest" });
+          const target =
+            activeCard?.querySelector("button") ||
+            d.querySelector(".voice-close");
+          target?.focus({ preventScroll: true });
+        } else {
+          const target =
+            d.querySelector(".section-entry.current") ||
+            d.querySelector(".section-entry") ||
+            d.querySelector(".voice-close");
+          target?.focus({ preventScroll: true });
+        }
+      });
     } else if (d.open) {
       d.close();
     }
@@ -193,7 +220,12 @@ function onClose() {
           <a class="btn" :href="groupData.lessonHref" @click="close">课文</a>
           <a class="btn" :href="groupData.quizHref" @click="close">整课测验</a>
         </div>
-        <div v-for="row in groupData.rows" :key="row.j" class="related">
+        <div
+          v-for="row in groupData.rows"
+          :key="row.j"
+          class="related"
+          :class="{ current: row.current }"
+        >
           <strong v-html="row.titleHtml"></strong>
           <p lang="ja" v-html="row.bodyHtml"></p>
           <p
