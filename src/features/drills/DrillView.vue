@@ -7,8 +7,15 @@ import { goBackOr, resolveBackTarget } from "../../router/navHistory";
 import { Drills } from "../../domain/drills.ts";
 import { bindRomajiInput } from "../../utils/romajiInput.ts";
 import { mixedText, passageText } from "../../utils/text.js";
-import { unitName } from "../../stores/courseStore.js";
-import { platform, uiState } from "../../stores/useAppStore.ts";
+import {
+  isPreviewStage,
+  LESSONS,
+  onStageLoaded,
+  owners,
+  STAGES,
+  unitName,
+} from "../../stores/courseStore.js";
+import { platform, stageRef, uiState } from "../../stores/useAppStore.ts";
 import { audioState, toggleAudio, voices } from "../../stores/useAudioStore.ts";
 import { newDrill } from "../../services/drills.js";
 import { wordScene } from "../../services/readerViews.js";
@@ -34,27 +41,56 @@ function keyForQuestion(q) {
 }
 
 const isMobile = computed(() => platform.mobile);
+const stagePackTick = ref(0);
+const offStageLoaded =
+  typeof onStageLoaded === "function"
+    ? onStageLoaded(() => {
+        stagePackTick.value++;
+      })
+    : null;
 
 const isLocal = computed(
   () =>
     uiState.arg === "lesson" &&
     /^\d+$/.test(uiState.part) &&
-    +uiState.part < N5_LESSONS.length,
+    Boolean(LESSONS[+uiState.part]),
 );
+
+const activeStage = computed(() => {
+  const raw = isLocal.value ? owners.l[+uiState.part] : stageRef.value;
+  return Number.isInteger(raw) && raw >= 0 && raw <= 3 ? raw : 0;
+});
+
+const stageHasAudio = computed(() => !isPreviewStage(activeStage.value));
 
 const mode = computed(() =>
   isLocal.value
     ? "lesson"
     : Object.hasOwn(Drills.modes, uiState.arg)
       ? uiState.arg
-      : "hear",
+      : stageHasAudio.value
+        ? "hear"
+        : "recall",
 );
 
 watch(
-  () => [uiState.route, uiState.arg, uiState.part, uiState.drill],
+  () => [
+    uiState.route,
+    uiState.arg,
+    uiState.part,
+    uiState.drill,
+    activeStage.value,
+    stagePackTick.value,
+  ],
   () => {
-    if (uiState.route === "train" && !uiState.drill) {
-      uiState.drill = newDrill(mode.value);
+    if (uiState.route !== "train") return;
+    const stageMismatch =
+      Boolean(uiState.drill) &&
+      !isLocal.value &&
+      uiState.drill.stage != null &&
+      uiState.drill.stage !== activeStage.value;
+    if (!uiState.drill || stageMismatch) {
+      uiState.drill = newDrill(mode.value, activeStage.value);
     }
   },
   { immediate: true, flush: "sync" },
@@ -62,7 +98,9 @@ watch(
 
 const drill = computed(() => uiState.drill);
 const title = computed(() => (isLocal.value ? "本课巩固" : Drills.modes[mode.value]));
-const subtitle = computed(() => (isLocal.value ? unitName(+uiState.part) : "N5"));
+const subtitle = computed(() =>
+  isLocal.value ? unitName(+uiState.part) : STAGES[activeStage.value],
+);
 const destination = computed(() =>
   isLocal.value ? "lesson/" + uiState.part : "practice",
 );
@@ -75,7 +113,11 @@ function handleBack() {
   goBackOr(router, backFallbackPath.value);
 }
 const verbLocked = computed(
-  () => mode.value === "verb" && Boolean(drill.value) && !drill.value.qs.length,
+  () =>
+    activeStage.value === 0 &&
+    mode.value === "verb" &&
+    Boolean(drill.value) &&
+    !drill.value.qs.length,
 );
 
 const currentQ = computed(() => {
@@ -152,7 +194,10 @@ function cleanupRomajiUI() {
   }
 }
 
-onBeforeUnmount(cleanupRomajiUI);
+onBeforeUnmount(() => {
+  offStageLoaded?.();
+  cleanupRomajiUI();
+});
 
 let lastPlayedKey = 0;
 
@@ -185,7 +230,12 @@ function syncQuestionUI() {
 
   input?.focus({ preventScroll: true });
 
-  if (q.mode === "hear" && questionKey.value !== lastPlayedKey && !audioState.activeClip) {
+  if (
+    q.mode === "hear" &&
+    stageHasAudio.value &&
+    questionKey.value !== lastPlayedKey &&
+    !audioState.activeClip
+  ) {
     lastPlayedKey = questionKey.value;
     toggleAudio(["w" + q.w], voices.speed, "", true);
   }
@@ -247,6 +297,7 @@ watch(
       v-else-if="drill && !currentQ"
       :session="drill"
       :training="true"
+      :stage="activeStage"
       empty-title="暂时没有到期训练"
       :actions="resultActions"
     />
@@ -264,7 +315,7 @@ watch(
         <h2>
           <span v-html="mixedText(currentQ.stem)"></span>
           <button
-            v-if="currentQ.mode === 'hear'"
+            v-if="currentQ.mode === 'hear' && stageHasAudio"
             type="button"
             class="linkbtn"
             :data-do="'audio:w' + currentQ.w"
@@ -327,7 +378,7 @@ watch(
             {{ currentQ.ok ? "正确" : "参考答案" }}　<span v-html="passageText(currentQ.answer)"></span>
           </b>
           <button
-            v-if="isWordInput"
+            v-if="isWordInput && stageHasAudio"
             type="button"
             class="linkbtn"
             :data-do="'audio:w' + currentQ.w"

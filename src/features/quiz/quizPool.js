@@ -1,6 +1,8 @@
 // Pure Quiz Formatting, Stage-Isolation Helpers, and Result Action Builders.
-import { esc, mixedText, passageText } from "../../utils/text.js";
+import { Review } from "../../domain/review.ts";
+import { esc, mixedText, passageText, shuffled } from "../../utils/text.js";
 import {
+  allStageWords,
   kindOf,
   LESSONS,
   levelOf,
@@ -38,6 +40,7 @@ export const quizNames = {
   listen: "听力问答",
   point: "句意理解",
   wrong: "错题重练",
+  "weak-target": "薄弱靶向速清",
 };
 
 export function resolveQuestionKind(type) {
@@ -65,6 +68,85 @@ export function stageMistakes(stage = stageRef.value) {
     const k = resolveQuestionKind(m.type);
     return k ? owners[k]?.[m.i] === stage : false;
   });
+}
+
+export function stageLeeches(stage = stageRef.value, threshold = 6) {
+  if (!db?.review) return [];
+  return Review.detectLeeches(db.review, allStageWords(stage), threshold);
+}
+
+export function stageWeakSummary(stage = stageRef.value) {
+  const mistakes = stageMistakes(stage);
+  const seenMistakeWords = new Set(
+    mistakes
+      .filter((m) => m.type === "word" && typeof m.i === "number")
+      .map((m) => m.i),
+  );
+  const seenMistakeGrammar = new Set(
+    mistakes
+      .filter((m) => m.type === "point" && typeof m.i === "number")
+      .map((m) => m.i),
+  );
+  const dueGrammarIds = dueGrammar().filter(
+    (g) => owners.g[g] === stage && !seenMistakeGrammar.has(g),
+  );
+  const leeches = stageLeeches(stage, 6);
+  const weakWordIds = [];
+  const seenWords = new Set(seenMistakeWords);
+  for (const item of leeches) {
+    if (typeof item.id === "number" && !seenWords.has(item.id)) {
+      seenWords.add(item.id);
+      weakWordIds.push(item.id);
+    }
+  }
+  const trackedWeak = Object.entries(db?.weak || {})
+    .filter(([key, rec]) => {
+      if (!key.startsWith("w") || !rec) return false;
+      const wid = Number(key.slice(1));
+      if (!Number.isInteger(wid) || owners.w[wid] !== stage || seenWords.has(wid))
+        return false;
+      const misses = Number(rec.misses ?? rec.miss ?? 0);
+      const hits = Number(rec.correct ?? rec.hit ?? 0);
+      return misses >= 2 || (misses > 0 && misses >= hits);
+    })
+    .sort(([, a], [, b]) => {
+      const aMiss = Number(a.misses ?? a.miss ?? 0);
+      const bMiss = Number(b.misses ?? b.miss ?? 0);
+      return bMiss - aMiss;
+    });
+  for (const [key] of trackedWeak) {
+    const wid = Number(key.slice(1));
+    if (!seenWords.has(wid)) {
+      seenWords.add(wid);
+      weakWordIds.push(wid);
+    }
+  }
+  return {
+    mistakes,
+    dueGrammarIds,
+    leechIds: leeches.map((x) => x.id),
+    weakWordIds,
+    total: mistakes.length + dueGrammarIds.length + weakWordIds.length,
+  };
+}
+
+export function buildWeakTargetPlan(stage = stageRef.value, limit = 8) {
+  const cap = Math.max(1, Math.min(20, Math.floor(Number(limit) || 8)));
+  const { mistakes, dueGrammarIds, weakWordIds } = stageWeakSummary(stage);
+  const mPool = shuffled(mistakes).map((q) => ({ kind: "mistake", q }));
+  const gPool = shuffled(dueGrammarIds).map((id) => ({ kind: "grammar", id }));
+  const wPool = shuffled(weakWordIds).map((id) => ({ kind: "word", id }));
+
+  const picked = [
+    ...mPool.splice(0, Math.min(4, cap)),
+    ...gPool.splice(0, Math.min(2, cap)),
+    ...wPool.splice(0, Math.min(2, cap)),
+  ];
+  const overflow = [...mPool, ...gPool, ...wPool];
+  while (picked.length < cap && overflow.length) {
+    picked.push(overflow.shift());
+  }
+  return shuffled(picked.slice(0, cap));
 }
 
 function decodeHtmlEntities(s) {
@@ -166,7 +248,24 @@ export function buildQuizResultActions(arg, part = "") {
       });
     }
   }
-  if (stageMistakes(stageRef.value).length) {
+  if (arg === "weak-target") {
+    if (stageWeakSummary(stageRef.value).total > 0) {
+      actions.push({
+        type: "button",
+        label: "继续速清",
+        do: "weak-target",
+        primary: true,
+      });
+    } else {
+      actions.push({
+        type: "link",
+        label: "继续学习",
+        href: stepUrl(nextUnit(), nextStep(nextUnit())),
+        primary: true,
+      });
+    }
+  }
+  if (arg !== "weak-target" && stageMistakes(stageRef.value).length) {
     actions.push({
       type: "button",
       label: "重练错题",

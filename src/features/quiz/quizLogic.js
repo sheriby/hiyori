@@ -68,13 +68,16 @@ import {
 } from "../../services/storyExamples.ts";
 import {
   buildQuizResultActions,
+  buildWeakTargetPlan,
   formatOptionHtml,
   formatQuizReading,
   pruneOldDailyPlans,
   quizNames,
   quizNextLabel,
   quizProgressLabel,
+  stageLeeches,
   stageMistakes,
+  stageWeakSummary,
 } from "./quizPool.js";
 export {
   buildQuizResultActions,
@@ -83,7 +86,9 @@ export {
   quizNames,
   quizNextLabel,
   quizProgressLabel,
+  stageLeeches,
   stageMistakes,
+  stageWeakSummary,
   storyFeedback,
   storyFeedbackData,
 };
@@ -345,6 +350,30 @@ export function startQuiz(type, specific) {
     qs = shuffled(stageMistakes(stageRef.value))
       .slice(0, 10)
       .map((q) => ({ ...q, opts: shuffled(q.opts) }));
+  } else if (type === "weak-target") {
+    const plan = buildWeakTargetPlan(stageRef.value, 8);
+    const seenIds = new Set();
+    for (const item of plan) {
+      let q = null;
+      if (item.kind === "mistake" && item.q) {
+        q = { ...item.q, opts: shuffled(item.q.opts) };
+      } else if (item.kind === "grammar") {
+        const g = item.id;
+        if (getGrammarEntry(localId("g", g), owners.g[g] ?? 0)?.checks?.length) {
+          q = mkQ("point", g);
+        } else {
+          const c = CLOZE.findIndex((row) => row[2] === g);
+          q = c >= 0 ? mkQ("grammar", c) : mkQ("point", g);
+        }
+      } else if (item.kind === "word" && WORDS[item.id]) {
+        q = mkQ("word", item.id);
+      }
+      if (q && !seenIds.has(q.id)) {
+        seenIds.add(q.id);
+        qs.push(q);
+      }
+      if (qs.length >= 8) break;
+    }
   } else if (type === "daily") {
     let n = indexDay() + stageRef.value * 97;
     const r = () =>

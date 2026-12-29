@@ -1,5 +1,6 @@
 // Route State Coordinator (100% declarative Vue 3 rendering — zero innerHTML mounting).
 import { nextTick } from "vue";
+import { isStudyRoute } from "../../core/navigation.ts";
 import { $ } from "../utils/text.js";
 import { Drills } from "../domain/drills.ts";
 import {
@@ -150,6 +151,8 @@ export function render(reset = true) {
     "grammar",
     "topic",
     "train",
+    "dojo",
+    "kana-lab",
     "practice",
     "quiz",
     "saved",
@@ -270,9 +273,7 @@ export function render(reset = true) {
     ensureQuizSession(arg, part);
   }
 
-  const isStudy =
-    ["flash", "lesson", "listen", "quiz", "train", "topic"].includes(route) ||
-    (route === "point" && Boolean(part));
+  const isStudy = isStudyRoute(route, part);
   appEl.classList.toggle("study", isStudy);
   appEl.classList.toggle("desktop", !platform.mobile);
   syncTime();

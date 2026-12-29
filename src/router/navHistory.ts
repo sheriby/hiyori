@@ -88,6 +88,8 @@ export function labelForRoutePath(path: string): string {
     flash: "词卡",
     quiz: "测验",
     train: "练习",
+    dojo: "活用特训",
+    "kana-lab": "五十音诊所",
   };
   return labels[seg] || "上一页";
 }

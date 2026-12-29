@@ -1,8 +1,10 @@
 <script setup>
 import { computed } from "vue";
 import AppIcon from "./AppIcon.vue";
+import { pickCompletionNote } from "../domain/studyCelebration.ts";
 import { mixedText, pad, passageText } from "../utils/text.js";
 import { LESSONS } from "../stores/courseStore.js";
+import { db, stageRef } from "../stores/useAppStore.ts";
 import { audioState, sceneIds, toggleAudio } from "../stores/useAudioStore.ts";
 import { answerExplanation } from "../services/studyFlow.js";
 
@@ -53,6 +55,14 @@ const props = defineProps({
     type: Array,
     required: true,
   },
+  kind: {
+    type: String,
+    default: "",
+  },
+  stage: {
+    type: Number,
+    default: undefined,
+  },
 });
 
 const total = computed(() => props.session?.qs?.length || 0);
@@ -94,6 +104,17 @@ const correct = computed(() => total.value - errors.value.length);
 const scorePct = computed(() =>
   total.value ? (correct.value / total.value) * 100 : 0,
 );
+
+const completionNote = computed(() => {
+  if (!total.value) return null;
+  return pickCompletionNote({
+    kind: props.kind || (props.training ? "drill" : props.session?.type || "quiz"),
+    stage: props.stage ?? props.session?.stage ?? stageRef.value,
+    score: correct.value,
+    total: total.value,
+    streak: Object.keys(db?.days || {}).length,
+  });
+});
 
 const normalizedActions = computed(() => {
   if (!total.value) {
@@ -182,6 +203,25 @@ function hrefFor(href) {
           <strong>{{ correct }}<small>{{ " / " + total }}</small></strong>
         </div>
         <h2>{{ errors.length ? "练习完成" : "全部答对" }}</h2>
+        <div v-if="completionNote" class="celebration-note">
+          <img
+            class="celebration-avatar"
+            :src="completionNote.avatar"
+            :alt="completionNote.speaker"
+            width="36"
+            height="36"
+            loading="lazy"
+            decoding="async"
+          />
+          <div class="celebration-copy">
+            <p class="celebration-jp" lang="ja">{{ completionNote.jp }}</p>
+            <p class="celebration-zh">
+              <span class="celebration-speaker">{{ completionNote.speaker }}</span>
+              <span aria-hidden="true">·</span>
+              <span>{{ completionNote.zh }}</span>
+            </p>
+          </div>
+        </div>
         <details v-if="errors.length" open>
           <summary>错题回顾 · {{ errors.length }}</summary>
           <article v-for="err in errors" :key="err.index">
@@ -242,5 +282,47 @@ function hrefFor(href) {
   color: var(--subtle-text);
   font-size: var(--font-size-body);
   line-height: 1.65;
+}
+.celebration-note {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-md);
+  max-width: 460px;
+  margin: var(--gap-md) auto var(--gap-xs);
+  padding: var(--gap-xs) var(--gap-xs);
+  text-align: left;
+  background: transparent;
+}
+.celebration-avatar {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: var(--radius-full);
+  object-fit: cover;
+  border: 1px solid var(--border);
+}
+.celebration-copy {
+  min-width: 0;
+}
+.celebration-jp {
+  margin: 0;
+  font-family: var(--sans-ja);
+  font-size: var(--font-size-control);
+  color: var(--text-primary);
+  line-height: 1.55;
+}
+.celebration-zh {
+  margin: 2px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--gap-xs);
+  font-size: var(--font-size-caption);
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+.celebration-speaker {
+  font-weight: 600;
+  color: var(--text-secondary);
 }
 </style>

@@ -11,13 +11,10 @@ import StudyDialog from "./components/StudyDialog.vue";
 import ActionSheet from "./components/ActionSheet.vue";
 import AppToast from "./components/AppToast.vue";
 import LexiconDialog from "./features/dictionary/LexiconDialog.vue";
+import { isStudyRoute } from "../core/navigation.ts";
 import { platformMobileRef, uiState } from "./stores/useAppStore.ts";
 
-const isStudy = computed(
-  () =>
-    ["flash", "lesson", "listen", "quiz", "train", "topic"].includes(uiState.route) ||
-    (uiState.route === "point" && Boolean(uiState.part)),
-);
+const isStudy = computed(() => isStudyRoute(uiState.route, uiState.part));
 
 function openStageDialog() {
   uiState.stageDialogOpen = true;

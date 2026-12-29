@@ -17,7 +17,13 @@ import {
   stageDrillStats,
 } from "../services/drills.js";
 import { isPreviewStage, onStageLoaded, owners, STAGES } from "../stores/courseStore.js";
-import { dailyKey, quizNames, stageMistakes } from "../features/quiz/quizLogic.js";
+import {
+  dailyKey,
+  quizNames,
+  stageLeeches,
+  stageMistakes,
+  stageWeakSummary,
+} from "../features/quiz/quizLogic.js";
 
 const stagePackTick = ref(0);
 const offStageLoaded =
@@ -87,6 +93,8 @@ const drillData = computed(() => {
   const s = stageRef.value;
   const stats = stageDrillStats(s);
   const due = skillsDue(s).length;
+  const weakCount = stageWeakSummary(s).total;
+  const leechCount = stageLeeches(s, 6).length;
   const symbols = {
     hear: "headphones",
     recall: "cards",
@@ -96,6 +104,8 @@ const drillData = computed(() => {
   };
   return {
     due,
+    weakCount,
+    leechCount,
     stats,
     items: stageDrillModes(s).map((k) => ({
       key: k,
@@ -115,12 +125,11 @@ const practiceGroups = computed(() => {
     ["word", "cards"],
     ...(stageRef.value === 0 ? [["kana", "grid"]] : []),
     ["read", "library"],
-    ["listen", "headphones"],
+    ...(!previewNoAudio ? [["listen", "headphones"]] : []),
   ].map(([id, ic]) => ({
     id,
     name: quizNames[id],
     icon: ic,
-    previewNote: id === "listen" && previewNoAudio ? "暂未配音" : "",
   }));
 });
 </script>
@@ -190,6 +199,15 @@ const practiceGroups = computed(() => {
       </span>
     </div>
     <div class="actions">
+      <a class="btn" href="#dojo">
+        <AppIcon name="grammar" />活用特训台<AppIcon v-if="!isMobile" name="chev" />
+      </a>
+      <a class="btn" href="#quiz/weak-target">
+        <AppIcon name="bookmark" />薄弱速清<span v-if="drillData.weakCount" class="action-badge">{{ drillData.weakCount }}</span><AppIcon v-if="!isMobile" name="chev" />
+      </a>
+      <a v-if="drillData.leechCount" class="btn" href="#flash/leech">
+        <AppIcon name="cards" />易忘词速清<span class="action-badge">{{ drillData.leechCount }}</span><AppIcon v-if="!isMobile" name="chev" />
+      </a>
       <a class="btn" href="#vocab">
         <AppIcon name="book" />{{ STAGES[stageRef] }} 词汇书<AppIcon v-if="!isMobile" name="chev" />
       </a>
@@ -201,14 +219,12 @@ const practiceGroups = computed(() => {
       >
         <AppIcon :name="item.icon" />{{ item.label }}<AppIcon v-if="!isMobile" name="chev" />
       </a>
-      <template v-if="stageRef >= 1">
-        <a class="btn" href="#guide/verbs">
-          <AppIcon name="cards" />动词梳理<AppIcon v-if="!isMobile" name="chev" />
-        </a>
-        <a class="btn" href="#guide/adjectives">
-          <AppIcon name="grammar" />形容词梳理<AppIcon v-if="!isMobile" name="chev" />
-        </a>
-      </template>
+      <a class="btn" href="#guide/verbs">
+        <AppIcon name="cards" />动词梳理<AppIcon v-if="!isMobile" name="chev" />
+      </a>
+      <a class="btn" href="#guide/adjectives">
+        <AppIcon name="grammar" />形容词梳理<AppIcon v-if="!isMobile" name="chev" />
+      </a>
     </div>
   </section>
 
@@ -223,9 +239,8 @@ const practiceGroups = computed(() => {
         :key="g.id"
         class="tile"
         :href="'#quiz/' + g.id"
-        :title="g.previewNote ? '该预览等级暂未内置听力配音' : undefined"
       >
-        <AppIcon :name="g.icon" />{{ g.name }}<small v-if="g.previewNote" class="tile-note">{{ g.previewNote }}</small><AppIcon name="chev" />
+        <AppIcon :name="g.icon" />{{ g.name }}<AppIcon name="chev" />
       </a>
     </div>
   </section>
@@ -237,15 +252,15 @@ const practiceGroups = computed(() => {
   color: var(--text-muted);
   white-space: nowrap;
 }
-.tile-note {
-  margin-left: 6px;
-  padding: 2px 6px;
-  border-radius: 999px;
-  background: var(--surface-raised);
-  color: var(--text-muted);
-  font-size: 11px;
-  font-weight: 500;
-  line-height: 1.3;
-  white-space: nowrap;
+.action-badge {
+  margin-left: var(--gap-xs);
+  padding: 1px 7px;
+  border-radius: var(--radius-full);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: var(--font-size-caption);
+  font-weight: 600;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
 }
 </style>

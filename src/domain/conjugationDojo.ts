@@ -631,6 +631,15 @@ function isUnnaturalAdjFormCombo(dict: string, form: AdjFormKey): boolean {
 const DEFAULT_DOJO_COUNT = 10;
 const MAX_DOJO_COUNT = 50;
 
+/** Strip parenthetical conjugation hints like "(I类 → 触って)" so prompts never leak answers. */
+function sanitizeDojoMeaning(raw: string): string {
+  const s = String(raw || "").trim();
+  const cleaned = s
+    .replace(/\s*[（(][^()（）]*(?:→|->|て形|た形|ない形|ます形|I类|II类|III类|一类|二类|三类|五段|一段)[^()（）]*[）)]/g, "")
+    .trim();
+  return cleaned || s;
+}
+
 /** Generate a Conjugation Dojo training session. */
 export function generateDojoSession(options: DojoSessionOptions = {}): DojoQuestion[] {
   const stage = clampStage(options.stage);
@@ -704,7 +713,7 @@ export function generateDojoSession(options: DojoSessionOptions = {}): DojoQuest
         tricky: seed.tricky,
         dict: seed.jp,
         reading: seed.kana,
-        meaning: seed.meaning,
+        meaning: sanitizeDojoMeaning(seed.meaning),
         form: vf,
         formLabel: VERB_FORM_LABEL[vf],
         answer: res.answer,
@@ -723,7 +732,7 @@ export function generateDojoSession(options: DojoSessionOptions = {}): DojoQuest
       tricky: seed.tricky,
       dict: seed.jp,
       reading: seed.kana,
-      meaning: seed.meaning,
+      meaning: sanitizeDojoMeaning(seed.meaning),
       form: af,
       formLabel: ADJ_FORM_LABEL[af],
       answer: res.answer,

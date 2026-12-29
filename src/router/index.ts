@@ -8,6 +8,7 @@ import { createSlashlessHashHistory, type SlashlessHashHistory } from "./hashHis
 import { attachNavHistory } from "./navHistory";
 import { ensureStageLoaded, owners } from "../stores/courseStore.js";
 import { stageFromLevelName } from "../domain/levels/stageMeta.ts";
+import { stageRef } from "../stores/useAppStore.ts";
 import HomeView from "../views/HomeView.vue";
 import CatalogView from "../views/CatalogView.vue";
 import PracticeView from "../views/PracticeView.vue";
@@ -22,6 +23,8 @@ const SourcesView = () => import("../views/SourcesView.vue");
 const TopicView = () => import("../views/TopicView.vue");
 const WordGuideView = () => import("../views/WordGuideView.vue");
 const VocabBookView = () => import("../views/VocabBookView.vue");
+const DojoView = () => import("../views/DojoView.vue");
+const KanaLabView = () => import("../views/KanaLabView.vue");
 
 declare module "vue-router" {
   interface RouteMeta {
@@ -68,6 +71,8 @@ const routes: RouteRecordRaw[] = [
   { path: "/point/:arg?/:part?/:section?/:rule?", name: "point", component: StudyLessonView, meta: { route: "point", surface: "study" } },
   { path: "/quiz/:arg?/:part?", name: "quiz", component: QuizView, meta: { route: "quiz", surface: "study" } },
   { path: "/train/:arg?/:part?", name: "train", component: DrillView, meta: { route: "train", surface: "study" } },
+  { path: "/dojo/:arg?", name: "dojo", component: DojoView, meta: { route: "dojo", surface: "study" } },
+  { path: "/kana-lab/:arg?", name: "kana-lab", component: KanaLabView, meta: { route: "kana-lab", surface: "study" } },
   { path: "/topic/:arg?/:part?", name: "topic", component: TopicView, meta: { route: "topic", surface: "study" } },
   { path: "/guide/:arg?", name: "guide", component: WordGuideView, meta: { route: "guide", surface: "browse" } },
   { path: "/vocab", name: "vocab", component: VocabBookView, meta: { route: "vocab", surface: "browse" } },
@@ -122,6 +127,30 @@ export function resolveStagesForSegments(
     }
   } else if (route === "topic") {
     add(stageFromLevelName(arg));
+  } else if (route === "dojo") {
+    add(stageFromLevelName(arg));
+  }
+  return [...stages];
+}
+
+function resolveActiveStagesForDojo(): number[] {
+  const stages = new Set<number>();
+  const add = (s: number) => {
+    if (Number.isInteger(s) && s >= 1) stages.add(s);
+  };
+  add(stageRef.value);
+  if (typeof location !== "undefined" && location.href) {
+    try {
+      add(stageFromLevelName(new URL(location.href).searchParams.get("stage")));
+    } catch {}
+  }
+  if (typeof localStorage !== "undefined") {
+    try {
+      const saved =
+        localStorage.getItem("hiyori-level") ||
+        localStorage.getItem("hiyori-stage");
+      add(stageFromLevelName(saved));
+    } catch {}
   }
   return [...stages];
 }
@@ -138,9 +167,14 @@ export function createAppRouter(options?: AppRouterOptions): AppRouterBundle {
     const rawPart = firstString(to.params.part);
     const routeName = typeof to.name === "string" ? to.name : "";
 
-    const neededStages = resolveStagesForSegments(route, rawArg, rawPart, routeName);
-    if (neededStages.length) {
-      await Promise.all(neededStages.map((s) => loadStage(s).catch(() => {})));
+    const neededStages = new Set(
+      resolveStagesForSegments(route, rawArg, rawPart, routeName),
+    );
+    if (route === "dojo") {
+      for (const s of resolveActiveStagesForDojo()) neededStages.add(s);
+    }
+    if (neededStages.size) {
+      await Promise.all([...neededStages].map((s) => loadStage(s).catch(() => {})));
     }
 
     if (

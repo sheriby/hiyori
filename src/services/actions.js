@@ -85,6 +85,7 @@ function findVisible(root, selector) {
 }
 
 function readerKeys(e) {
+  if (e.defaultPrevented) return;
   const appEl = $("#app");
   if (!appEl) return;
 
@@ -150,6 +151,9 @@ function readerKeys(e) {
     return;
   }
 
+  // KanaLabView owns its own 1-4 / Enter / Space / R quiz keyboard controls.
+  if (uiState.route === "kana-lab") return;
+
   const code = e.code;
   const list = appEl.querySelector(".scene-lines[data-scene]");
   const index =
@@ -187,6 +191,15 @@ function readerKeys(e) {
     target = act("ruby");
   } else if (code === "KeyT") {
     target = act("trans");
+  } else if (code === "KeyG") {
+    target = findVisible(
+      appEl,
+      '[data-shortcut="shadow-toggle"]:not(:disabled)',
+    );
+    if (!target) return;
+  } else if (code === "KeyL") {
+    target = findVisible(appEl, '[data-shortcut="loop-toggle"]:not(:disabled)');
+    if (!target) return;
   } else if (code === "Space") {
     if (uiState.route === "flash" && !e.target?.closest?.("button,a")) {
       const flipBtn = act("reveal") || act("flip");
@@ -206,6 +219,7 @@ function readerKeys(e) {
         act("hear") ||
         find('.word-card [data-do^="audio:"],.panel [data-do^="audio:"]');
   } else if (code === "Enter") {
+    if (uiState.route === "dojo") return;
     if (
       e.target?.closest?.("a,button,summary") &&
       e.target?.matches?.(":focus-visible")
@@ -219,6 +233,7 @@ function readerKeys(e) {
       ) ||
       act("learn:1") ||
       act("grade:1") ||
+      act("rate:3") ||
       act("start-section") ||
       act("section-listen") ||
       act("section-reply") ||
@@ -226,31 +241,43 @@ function readerKeys(e) {
       act("hear") ||
       find(".story-next .primary");
   } else if (/^Digit[1-4]$/.test(code)) {
-    const choiceIdx = +code.slice(-1) - 1;
-    let opt = act("answer:" + choiceIdx);
-    if (!opt) {
-      const embedded = appEl.querySelectorAll(
-        ".gp-q-opts .gp-opt:not(:disabled), .sheet-choices .choice:not(:disabled)",
-      );
-      opt = embedded[choiceIdx] || null;
-    }
-    if (opt) {
-      const closedOral = opt.closest("details.oral-options:not([open])");
-      if (closedOral) {
-        closedOral.open = true;
-        e.preventDefault();
-        return;
+    const digit = Number(code.slice(-1));
+    const rateBtn = find(".word-card")
+      ? findVisible(appEl, `[data-do="rate:${digit}"]:not(:disabled)`)
+      : null;
+    if (rateBtn && rateBtn.getAttribute("aria-disabled") !== "true") {
+      target = rateBtn;
+    } else {
+      const choiceIdx = digit - 1;
+      let opt = act("answer:" + choiceIdx);
+      if (!opt) {
+        const embedded = appEl.querySelectorAll(
+          ".gp-q-opts .gp-opt:not(:disabled), .sheet-choices .choice:not(:disabled)",
+        );
+        opt = embedded[choiceIdx] || null;
       }
-      if (!opt.disabled && opt.getAttribute("aria-disabled") !== "true") {
-        target = opt;
+      if (opt) {
+        const closedOral = opt.closest("details.oral-options:not([open])");
+        if (closedOral) {
+          closedOral.open = true;
+          e.preventDefault();
+          return;
+        }
+        if (!opt.disabled && opt.getAttribute("aria-disabled") !== "true") {
+          target = opt;
+        }
       }
     }
   } else if (["ArrowLeft", "ArrowRight"].includes(code)) {
     const right = code === "ArrowRight";
     if (uiState.route === "flash" && find(".word-card")) {
       target = right
-        ? act("learn:1") || act("grade:1")
-        : act("learn:0") || act("grade:0") || act("reveal") || act("flip");
+        ? act("learn:1") || act("grade:1") || act("rate:3")
+        : act("learn:0") ||
+          act("grade:0") ||
+          act("rate:1") ||
+          act("reveal") ||
+          act("flip");
       if (!target) return;
     } else if (list && !e.target?.closest?.(".glossary")) {
       stopSound();
@@ -371,6 +398,8 @@ export function bindGlobalEvents() {
             "vocab",
             "guide",
             "practice",
+            "dojo",
+            "kana-lab",
           ].includes(uiState.route)
         )
           go("home");
@@ -697,6 +726,12 @@ export function bindGlobalEvents() {
           startQuiz("wrong");
           render(false);
         } else go("quiz/wrong");
+        break;
+      case "weak-target":
+        if (uiState.arg === "weak-target") {
+          startQuiz("weak-target");
+          render(false);
+        } else go("quiz/weak-target");
         break;
     }
   });
