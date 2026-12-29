@@ -109,15 +109,15 @@ export const N5_VERB_V2_IDS = new Set<number>([
 export const N5_VERB_V3_IDS = new Set<number>([214, 249, 322]);
 
 export const N5_ADJ_I_IDS = new Set<number>([
-  2, 4, 5, 17, 19, 21, 22, 23, 32, 33, 42, 53, 54, 77, 93, 94, 95, 109, 131,
+  2, 4, 5, 17, 19, 21, 22, 23, 32, 33, 42, 53, 54, 77, 83, 93, 94, 95, 109, 131,
   132, 167, 170, 174, 178, 183, 211, 217, 268, 304, 311, 314, 329, 356, 363,
   373, 375, 392, 393, 394, 422, 447, 471, 505, 506, 521, 534, 545, 548, 564,
   566, 580, 588, 593, 608, 624, 625, 648, 667, 673,
 ]);
 
 export const N5_ADJ_NA_IDS = new Set<number>([
-  68, 74, 195, 198, 221, 225, 279, 298, 299, 309, 351, 352, 353, 463, 552, 559,
-  585, 635, 654,
+  68, 74, 195, 198, 221, 225, 279, 298, 299, 309, 351, 352, 353, 463, 528, 552,
+  559, 585, 635, 654,
 ]);
 
 // Godan verbs ending in -iru / -eru that learners often mistake for Ichidan.
@@ -390,6 +390,16 @@ export function conjugateVerb(
       ta: stem + "った",
     };
   }
+  // Special u-onbin Godan verbs (請う/問う/乞う/厭う): て形/た形 -> うて/うた (never って/った)
+  if (/(?:請う|問う|乞う|厭う)$/.test(dict) || /^(?:こう|とう|いとう)$/.test(kana)) {
+    const stem = dict.slice(0, -1);
+    return {
+      masu: stem + "います",
+      te: stem + "うて",
+      nai: stem + "わない",
+      ta: stem + "うた",
+    };
+  }
   // Special honorific Godan verbs (いらっしゃる/おっしゃる/くださる/なさる): ます形 -> います
   if (/^(?:いらっしゃる|おっしゃる|くださる|なさる)$/.test(dict)) {
     const stem = dict.slice(0, -1);
@@ -411,6 +421,67 @@ export function conjugateVerb(
   };
 }
 
+// Fixed negative expressions / verb negatives that must NEVER be auto-conjugated as adj-i (~なくない).
+const NON_ADJ_I_PHRASES = new Set<string>([
+  "違いない",
+  "いけない",
+  "たまらない",
+  "とんでもない",
+  "すまない",
+  "やむをえない",
+  "しょうがない",
+  "申し訳ない",
+  "思いがけない",
+]);
+
+// Nouns / の-adjectives that modify nouns with の rather than な (never generate ~な＋名).
+const NO_ADJ_MOD_WORDS = new Set<string>([
+  "永遠",
+  "永久",
+  "逆",
+  "共通",
+  "最高",
+  "最低",
+  "同一",
+  "秘密",
+  "不可",
+  "不足",
+  "不平",
+  "空っぽ",
+  "逆さ",
+  "逆さま",
+  "斜め",
+  "俄",
+  "謙遜",
+  "久しぶり",
+  "普通",
+  "別",
+]);
+
+const N4_EXCLUDED_ADJ_NA_IDS = new Set<number>([504, 522, 534]);
+const N3_EXCLUDED_ADJ_I_IDS = new Set<number>([59, 991, 1017, 1176]);
+const N3_PAIR_ADJ_IDS = new Set<number>(
+  N3_ADJ_PAIR_GROUPS.flatMap((g) => g.pairs.flatMap((p) => [p.left, p.right])),
+);
+const N3_EXCLUDED_ADJ_NA_IDS = new Set<number>(
+  [141, 142, 365, 366, 388, 524, 581, 585, 1118, 1345, 1366, 1380, 1394].filter(
+    (id) => !N3_PAIR_ADJ_IDS.has(id),
+  ),
+);
+const N2_EXCLUDED_ADJ_I_IDS = new Set<number>([201, 739, 844, 1639, 1681]);
+const N2_EXCLUDED_ADJ_NA_IDS = new Set<number>([323, 476, 584, 585, 1225, 1259]);
+
+function filterSet(src: ReadonlySet<number>, excluded: ReadonlySet<number>): ReadonlySet<number> {
+  if (!excluded.size) return src;
+  return new Set([...src].filter((id) => !excluded.has(id)));
+}
+
+const CLEAN_N4_ADJ_NA_IDS = filterSet(N4_ADJ_NA_IDS, N4_EXCLUDED_ADJ_NA_IDS);
+const CLEAN_N3_ADJ_I_IDS = filterSet(N3_ADJ_I_IDS, N3_EXCLUDED_ADJ_I_IDS);
+const CLEAN_N3_ADJ_NA_IDS = filterSet(N3_ADJ_NA_IDS, N3_EXCLUDED_ADJ_NA_IDS);
+const CLEAN_N2_ADJ_I_IDS = filterSet(N2_ADJ_I_IDS, N2_EXCLUDED_ADJ_I_IDS);
+const CLEAN_N2_ADJ_NA_IDS = filterSet(N2_ADJ_NA_IDS, N2_EXCLUDED_ADJ_NA_IDS);
+
 export function conjugateAdj(
   jp: string,
   kana: string,
@@ -420,7 +491,18 @@ export function conjugateAdj(
     return {
       neg: jp + "じゃない",
       past: jp + "だった",
-      mod: jp + "な＋名",
+      mod: NO_ADJ_MOD_WORDS.has(jp) ? jp + "の＋名" : jp + "な＋名",
+    };
+  }
+  if (NON_ADJ_I_PHRASES.has(jp)) {
+    const stem = jp.slice(0, -1);
+    return {
+      neg: "—",
+      past: stem + "かった",
+      mod:
+        jp === "思いがけない" || jp === "申し訳ない" || jp === "とんでもない"
+          ? jp + "＋名"
+          : "—",
     };
   }
   if (jp === "いい" || kana === "いい") {
@@ -457,7 +539,7 @@ export const VERB_SCENE_GROUPS: readonly WordGroupSpec[] = [
   {
     id: "study-talk",
     title: "学习、交流与感官",
-    desc: "课堂、社团和朋友聊天离不开的动词",
+    desc: "课堂、图书室和朋友聊天离不开的动词",
     ids: [604, 180, 504, 44, 645, 149, 107, 457, 129, 669, 668, 302, 239, 0, 584, 644],
   },
   {
@@ -550,6 +632,8 @@ export const ADJ_PAIR_GROUPS: readonly PairGroupSpec[] = [
       { left: 309, right: 195 }, // 好き ↔ 嫌い
       { left: 298, right: 552 }, // 上手 ↔ 下手
       { left: 279, right: 463 }, // 静か ↔ 賑やか
+      { left: 53, right: 528 }, // 忙しい ↔ 暇
+      { left: 83, right: 279 }, // 煩い ↔ 静か
     ],
   },
 ];
@@ -591,7 +675,7 @@ export function classifyN4Word(localId: number): WordClassification {
   if (N4_ADJ_I_IDS.has(localId)) {
     return { pos: "adj", sub: "adj-i", badge: "い形" };
   }
-  if (N4_ADJ_NA_IDS.has(localId)) {
+  if (CLEAN_N4_ADJ_NA_IDS.has(localId)) {
     return {
       pos: "adj",
       sub: "adj-na",
@@ -621,10 +705,10 @@ export function classifyN3Word(localId: number): WordClassification {
   if (N3_VERB_V3_IDS.has(localId)) {
     return { pos: "verb", sub: "v3", badge: "三类" };
   }
-  if (N3_ADJ_I_IDS.has(localId)) {
+  if (CLEAN_N3_ADJ_I_IDS.has(localId)) {
     return { pos: "adj", sub: "adj-i", badge: "い形" };
   }
-  if (N3_ADJ_NA_IDS.has(localId)) {
+  if (CLEAN_N3_ADJ_NA_IDS.has(localId)) {
     return {
       pos: "adj",
       sub: "adj-na",
@@ -654,10 +738,10 @@ export function classifyN2Word(localId: number): WordClassification {
   if (N2_VERB_V3_IDS.has(localId)) {
     return { pos: "verb", sub: "v3", badge: "三类" };
   }
-  if (N2_ADJ_I_IDS.has(localId)) {
+  if (CLEAN_N2_ADJ_I_IDS.has(localId)) {
     return { pos: "adj", sub: "adj-i", badge: "い形" };
   }
-  if (N2_ADJ_NA_IDS.has(localId)) {
+  if (CLEAN_N2_ADJ_NA_IDS.has(localId)) {
     return {
       pos: "adj",
       sub: "adj-na",
@@ -673,11 +757,24 @@ export function classifyWord(
   localId: number,
   word?: readonly [string, string, string],
 ): WordClassification {
-  if (stage === 0) return classifyN5Word(localId, word);
-  if (stage === 1) return classifyN4Word(localId);
-  if (stage === 2) return classifyN3Word(localId);
-  if (stage === 3) return classifyN2Word(localId);
-  return { pos: "other" };
+  const jp = word?.[0];
+  let cls: WordClassification;
+  if (stage === 0) cls = classifyN5Word(localId, word);
+  else if (stage === 1) cls = classifyN4Word(localId);
+  else if (stage === 2) cls = classifyN3Word(localId);
+  else if (stage === 3) cls = classifyN2Word(localId);
+  else return { pos: "other" };
+  if (jp) {
+    if (cls.sub === "adj-i" && NON_ADJ_I_PHRASES.has(jp)) return { pos: "other" };
+    if (
+      cls.sub === "adj-na" &&
+      NO_ADJ_MOD_WORDS.has(jp) &&
+      !(stage === 2 && N3_PAIR_ADJ_IDS.has(localId))
+    ) {
+      return { pos: "other" };
+    }
+  }
+  return cls;
 }
 
 export function hasWordGuide(stage: number): boolean {
@@ -702,8 +799,8 @@ export function getWordGuideData(stage: number): WordGuideData {
     return {
       stage: 3,
       levelLabel: "N2",
-      adjIIds: N2_ADJ_I_IDS,
-      adjNaIds: N2_ADJ_NA_IDS,
+      adjIIds: CLEAN_N2_ADJ_I_IDS,
+      adjNaIds: CLEAN_N2_ADJ_NA_IDS,
       verbSceneGroups: N2_VERB_SCENE_GROUPS,
       verbPairGroups: N2_VERB_PAIR_GROUPS,
       verbTrickyList: N2_VERB_TRICKY_LIST,
@@ -716,8 +813,8 @@ export function getWordGuideData(stage: number): WordGuideData {
     return {
       stage: 2,
       levelLabel: "N3",
-      adjIIds: N3_ADJ_I_IDS,
-      adjNaIds: N3_ADJ_NA_IDS,
+      adjIIds: CLEAN_N3_ADJ_I_IDS,
+      adjNaIds: CLEAN_N3_ADJ_NA_IDS,
       verbSceneGroups: N3_VERB_SCENE_GROUPS,
       verbPairGroups: N3_VERB_PAIR_GROUPS,
       verbTrickyList: N3_VERB_TRICKY_LIST,
@@ -731,7 +828,7 @@ export function getWordGuideData(stage: number): WordGuideData {
       stage: 1,
       levelLabel: "N4",
       adjIIds: N4_ADJ_I_IDS,
-      adjNaIds: N4_ADJ_NA_IDS,
+      adjNaIds: CLEAN_N4_ADJ_NA_IDS,
       verbSceneGroups: N4_VERB_SCENE_GROUPS,
       verbPairGroups: N4_VERB_PAIR_GROUPS,
       verbTrickyList: N4_VERB_TRICKY_LIST,

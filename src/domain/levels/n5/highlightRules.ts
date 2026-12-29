@@ -15,9 +15,13 @@ import {
 const EXCLUDE_WA = [
   "おはよう", "はじめまして", "こんにちは", "こんばんは",
   "はい", "はさみ", "はる", "はな", "はし", "はこ", "はく", "はたらく", "はいる", "はじまる", "はやい", "はれ",
+  "ごはん", "あさごはん", "ひるごはん", "ばんごはん", "はは", "ははは",
 ];
 const EXCLUDE_GA = [
   "ありがとう", "がっこう", "がいこく", "がんば", "がくせい", "がかり", "がわ", "がっかい",
+  "えいが", "いがく", "おんがく", "まんが", "てがみ", "めがね", "ねがい", "ちがい", "ちがう", "ちがっ", "ちがいま",
+  "ながい", "ながく", "さがす", "さがし", "あがる", "あがり", "あがっ", "まがる", "まがり", "まがっ",
+  "みがく", "みがき", "はがき", "かぎ", "つぎ", "いそがしい", "すがた",
 ];
 const EXCLUDE_NI = [
   "なに", "なにか", "なにも", "にちよう", "にほん", "にんき", "にぎやか", "にし", "にわ", "にもつ", "にく", "にがい",
@@ -27,11 +31,39 @@ const EXCLUDE_DE = [
   "です", "でした", "ですか", "ですね", "ですよ", "でも", "では", "でしょう", "できます", "できる", "できない", "できた", "でんしゃ", "でんき", "でんわ", "でかける", "でる", "でて", "あとで", "後で", "まで", "までに", "自分で", "一人で", "ひとりで",
 ];
 const EXCLUDE_NO = [
-  "この", "その", "あの", "どの", "ものの", "きのう", "のむ", "のみ", "のる", "のぼる", "のこる", "のに",
+  "この", "その", "あの", "どの", "ものの", "きのう", "のむ", "のみ", "のる", "のぼる", "のこる", "のに", "いのち",
 ];
 
 const KNOWN_TE_VERBS =
-  /(?:行っ|買っ|待っ|帰っ|会っ|取っ|立っ|乗っ|座っ|降っ|切っ|作っ|使っ|洗っ|歌っ|持っ|習っ|送っ|走っ|入っ|終わっ|始ま|払っ|もらっ|撮っ|折っ|降っ|売っ|閉ま|曇っ|上がっ|下がっ|書い|聞い|歩い|働い|急い|泳い|引い|脱い|脱ぎ|置い|付い|着い|吹い|鳴い|開い|叩い|磨い|弾い|話し|出し|押し|消し|貸し|直し|渡し|探し|落とし|なくし|読ん|飲ん|遊ん|死ん|飛ん|呼ん|並ん|運ん|食べ|見|起き|寝|来|し|浴び|降り|借り|止め|開け|閉め|付け|つけ|消え|教え|覚え|忘れ|並べ|集め|始め|辞め|やめ|疲れ|出|かけ|かぶっ|はいて|履いて|調べ|迎え|伝え|片付け|助かっ|曲がっ|渡っ|困っ|勝っ|負け|飾っ|決め|引っ越し|続け|答え|間違え|変え|考え|調べ|教え)(?:て|で)/;
+  /(?:行っ|買っ|待っ|帰っ|会っ|取っ|立っ|乗っ|座っ|降っ|切っ|作っ|使っ|洗っ|歌っ|持っ|習っ|送っ|走っ|入っ|終わっ|始ま|払っ|もらっ|撮っ|折っ|売っ|閉ま|曇っ|上がっ|下がっ|書い|聞い|歩い|働い|急い|泳い|引い|脱い|脱ぎ|置い|付い|着い|吹い|鳴い|開い|叩い|磨い|弾い|話し|出し|押し|消し|貸し|直し|渡し|探し|落とし|なくし|読ん|飲ん|遊ん|死ん|飛ん|呼ん|並ん|運ん|食べ|見|起き|寝|来|し|浴び|降り|借り|止め|開け|閉め|付け|つけ|消え|教え|覚え|忘れ|並べ|集め|始め|辞め|やめ|疲れ|出|かけ|かぶっ|はい|履い|調べ|迎え|伝え|片付け|助かっ|曲がっ|渡っ|困っ|勝っ|負け|飾っ|決め|引っ越し|続け|答え|間違え|変え|考え)(?:て|で)/;
+
+function matchAnchorWithClauseTail(
+  t: string,
+  anchorRe: RegExp,
+  tailRe: RegExp,
+  takeLast = false,
+  requireTail = false,
+): TextSpan[] {
+  const anchors = findAll(t, anchorRe);
+  if (!anchors.length) return [];
+  const out: TextSpan[] = [];
+  for (const a of anchors) {
+    const rest = t.slice(a.at + a.len);
+    const nextStop = rest.search(/[。？！]/);
+    const clause = nextStop >= 0 ? rest.slice(0, nextStop) : rest;
+    const tails = findAll(clause, tailRe).map((s) => ({
+      at: a.at + a.len + s.at,
+      len: s.len,
+    }));
+    if (tails.length) {
+      out.push(a);
+      out.push(takeLast ? tails[tails.length - 1] : tails[0]);
+    } else if (!requireTail) {
+      out.push(a);
+    }
+  }
+  return mergeSpans(out);
+}
 
 export const N5_HIGHLIGHT_RULES: Record<number, HighlightExtractor> = {
   // 00 〜は (topic / contrast)
@@ -71,19 +103,6 @@ export const N5_HIGHLIGHT_RULES: Record<number, HighlightExtractor> = {
       // Exclude contrastive clause-final が、/ ますが / ですが / ましたが / でしたが
       if (/[、。？！]/.test(next)) return false;
       if ((prev === "す" || prev === "た" || prev === "だ") && (next === "、" || next === " ")) return false;
-      // Exclude が inside common nouns/verbs (ながい / あがる / みがく / がんばる / えいが)
-      const ctx = t.slice(Math.max(0, s.at - 2), s.at + 3);
-      if (/えいが|いがく|おんがく|まんが|てがみ|めがね|ねがい|ちがい|ながい|さがす|あがる|まがる|みがく|はがき|かぎ|つぎ/.test(ctx)) {
-        // Wait: えいが / まんが / おんがく etc. contain が INSIDE the word, check exact index
-        if (/(?:えい|まん|おん|て|め|ね|ち|な|さ|あ|ま|み|は|い)が/.test(t.slice(Math.max(0, s.at - 2), s.at + 1))) {
-          if (t.slice(Math.max(0, s.at - 2), s.at + 1) === "てが" && next === "み") return false;
-          if (t.slice(Math.max(0, s.at - 2), s.at + 1) === "えいが") return false;
-          if (t.slice(Math.max(0, s.at - 2), s.at + 1) === "まんが") return false;
-          if (t.slice(Math.max(0, s.at - 2), s.at + 1) === "おんが" && next === "く") return false;
-          if (t.slice(Math.max(0, s.at - 1), s.at + 1) === "めが" && next === "ね") return false;
-          if (t.slice(Math.max(0, s.at - 1), s.at + 1) === "はが" && next === "き") return false;
-        }
-      }
       return true;
     }),
 
@@ -154,6 +173,15 @@ export const N5_HIGHLIGHT_RULES: Record<number, HighlightExtractor> = {
         "やっぱり",
         "やくそく",
         "やっと",
+        "へや",
+        "はやい",
+        "はやく",
+        "はやめ",
+        "おや",
+        "いや",
+        "みやげ",
+        "こや",
+        "もや",
       ]),
       ...findAll(t, /など/),
     ]),
@@ -161,23 +189,29 @@ export const N5_HIGHLIGHT_RULES: Record<number, HighlightExtractor> = {
   // 14 〜か (or — ONLY between two options, never word-initial or sentence-final question!)
   14: (t) => {
     const out: TextSpan[] = [];
+    const kaExcludes = [
+      "から", "かわいい", "かれ", "かのじょ", "かり", "かえ", "かい", "かう", "かく", "かぐ",
+      "かぜ", "かた", "かぞく", "かばん", "かべ", "かむ", "かよ", "かよう", "かさ",
+      "かな", "かね", "かの", "かぶ", "かかる", "わかる", "ちかい", "たかい", "わかい", "ふかい",
+      "みじかい", "あたたかい", "しずか", "にぎやか", "ほか", "なか", "おか", "しかし", "しか",
+      "ですか", "ますか", "ましたか", "でしたか", "ませんか", "ましょうか", "でしょうか",
+      "なにか", "だれか", "どこか", "いつか", "どれか", "だから", "だが",
+    ];
     for (let i = 1; i < t.length - 1; i++) {
       if (t[i] !== "か") continue;
       const prev = t[i - 1];
       const next = t[i + 1];
       if (/[、。？！「」『』（()\s]/.test(prev) || /[。？！、\s]/.test(next)) continue;
-      // Exclude question endings / words like ですか / ますか / でしたか / 何か / 誰か / どこか / これから / かりる / かわいい / から
-      if (/(?:す|た)$/.test(prev)) continue;
-      if (prev === "ん" && !/[一-龯々ァ-ヶーお茶う]/.test(next)) continue;
-      if (/(?:ら|わ|り|る|れ|ろ|え|お|い|ば|さ|し|せ|ぞ|ず|な|ね|の|ま|み|む|め|も|や|ゆ|よ|ぎ|ぐ|げ|ご)/.test(next)) {
-        // Still allow common nouns starting with those kana (e.g., かばん, お茶, かりんとう, パンかうどん, コーヒーか紅茶, りんごかみかん, 月曜か火曜)
-        if (/^(?:から|かわいい|かれ|かのじょ|かり|かえ|かお|かい|かう|かく|かぐ|かぜ|かた|かぞく|かばん|かべ|かみ|かむ|かよ|かよう|かさ|かな|かね|かの|かぶ)/.test(t.slice(i, i + 4))) continue;
-      }
-      // Require noun/katakana/kanji/pronoun-like boundary on both sides
+      const before3 = t.slice(Math.max(0, i - 3), i);
+      if (/(?:す|ました|でした|かった)$/.test(before3)) continue;
+      if (isInExcluded(t, i, kaExcludes)) continue;
+      // Exclude かお (顔) unless followed by 茶 (お茶), and かみ (紙/髪) unless みかん
+      if (next === "お" && t[i + 2] !== "茶" && t.slice(i, i + 3) !== "かおちゃ") continue;
+      if (next === "み" && t.slice(i + 1, i + 4) !== "みかん") continue;
+      if (prev === "ん" && !/[一-龯々ァ-ヶーお茶うみごあ]/.test(next)) continue;
       if (
-        /[一-龯々ァ-ヶーん茶水酒肉魚パン朝昼夜駅店家今昨明何誰]/.test(prev) &&
-        (/[一-龯々ァ-ヶーa-zA-Z0-9お茶う]/.test(next) ||
-          (prev === "ン" && next === "ご"))
+        /[一-龯々ァ-ヶーa-zA-Z0-9んごぎずねぬたま]/.test(prev) &&
+        (/[一-龯々ァ-ヶーa-zA-Z0-9お茶うみごあ]/.test(next))
       ) {
         out.push({ at: i, len: 1 });
       }
@@ -214,16 +248,23 @@ export const N5_HIGHLIGHT_RULES: Record<number, HighlightExtractor> = {
       return true;
     }),
 
-  // 17 〜から (starting point — time/place)
-  17: (t) => findAll(t, /から(?=[0-9０-９一-龯々]|まで|です|でし|始|はじ|開|あ[いくき])/g).length
-    ? findAll(t, /から/)
-    : findAll(t, /から/),
+  // 17 〜から (starting point — time/place, never falls back to reason/てから/これから!)
+  17: (t) =>
+    findGroupAll(
+      t,
+      /(?:[0-9０-９一二三四五六七八九十]+(?:時|分|日|月|年|歳|階|番)|時半|半|曜日|昨日|今日|明日|あした|きのう|きょう|今朝|今晩|今月|今週|今年|来週|先週|来月|先月|来年|去年|朝|昼|夜|夕方|春|夏|秋|冬|ここ|そこ|あそこ|どこ|駅|家|うち|学校|会社|部屋|公園|日本|東京|大阪|京都|空港|店|銀行|郵便局|病院|図書館|図書室|入り口|出口|前|後ろ|上|下|中|外|右|左|最初|初め|休み|夏休み|冬休み|春休み|授業|会議|仕事|テスト|友達|先生|母|父|姉|兄|弟|妹|さん|くん|ちゃん)(から)/,
+      1,
+    ),
 
   // 18 〜まで (ending point)
   18: (t) => findAll(t, /までに|まで/),
 
-  // 19 〜か (question particle at clause/sentence end)
-  19: (t) => findAll(t, /ですか|ませんか|ましょうか|ますか|ましたか|でしたか|でしょうか|(?<=[るたないだす])か(?=[。？！\s]|$)/),
+  // 19 〜か (question particle at clause/sentence end — excludes ですから / ますから!)
+  19: (t) =>
+    findAll(
+      t,
+      /(?:ですか|ませんか|ましょうか|ますか|ましたか|でしたか|でしょうか)(?!ら)|(?<=[るたないだす])か(?=[。？！\s]|$)/,
+    ),
 
   // 20 〜ね (confirmation / empathy)
   20: (t) => findAll(t, /ですね|ますね|ませんね|ましたね|でしたね|だね|ないね|いいよね|よね|(?<![あ-ん])ね(?=[。？！…\s]|$)|(?<=[いたなるだようえおさしすせそ])ね(?=[。？！…\s]|$)/)
@@ -243,7 +284,7 @@ export const N5_HIGHLIGHT_RULES: Record<number, HighlightExtractor> = {
   24: (t) => {
     const q = findAll(t, /どちらが|どっちが|どちら|どっち/);
     if (!q.length) return [];
-    const tos = findAll(t, /と(?=[^。？！、]{0,16}(?:と|どちら|どっち))/);
+    const tos = findAll(t, /と(?=[^。？！]{0,18}(?:と|どちら|どっち))/);
     return mergeSpans([...tos, ...q]);
   },
 
@@ -254,8 +295,15 @@ export const N5_HIGHLIGHT_RULES: Record<number, HighlightExtractor> = {
     ...findAll(t, /一番|いちばん/),
   ]),
 
-  // 26 〜です
-  26: (t) => findAll(t, /ではありませんでした|じゃありませんでした|ではありません|じゃありません|でした|ですか|ですね|ですよ|です/),
+  // 26 〜です (excludes ですから→ですか截断 and G28 ではありません/じゃありません)
+  26: (t) =>
+    findAll(
+      t,
+      /(?<!ではありませ|じゃありませ)(?:でした|ですか(?!ら)|ですね|ですよ|です)/,
+    ).filter((s) => {
+      const before = t.slice(Math.max(0, s.at - 6), s.at);
+      return !/(?:ではありません|じゃありません)$/.test(before);
+    }),
 
   // 27 〜だ (plain copula — excludes だれ / まだ / だめ / だいじょうぶ / だいがく / ただ!)
   27: (t) => findAll(t, /だと思う|だとおも|だから|だね|だよ|だが|だと|(?<![ま誰たれこただ])だ(?=[。？！、…\s]|$)/)
@@ -289,25 +337,31 @@ export const N5_HIGHLIGHT_RULES: Record<number, HighlightExtractor> = {
   // 33 〜ませんでした
   33: (t) => findAll(t, /ませんでした/),
 
-  // 34 〜ない (plain verb negative — excludes い形容词 negatives like くない, and 危ない/少ない/つまらない unless verb)
-  34: (t) => findAll(t, /(?:ない|なかった)(?![でくけ])/)
-    .filter((s) => {
-      const prev = t[s.at - 1] || "";
-      if (prev === "く" || prev === "ゃ" || prev === "は" || prev === "危" || prev === "少" || prev === "汚" || prev === "あぶ" || prev === "すく" || prev === "きた" || prev === "つまら") return false;
-      return true;
+  // 34 〜ない (plain verb negative — excludes い形容词 negatives like くない, and 危ない/少ない/汚い/つまらない)
+  34: (t) =>
+    findAll(t, /(?:ない|なかった)(?![でくけ])/).filter((s) => {
+      const before = t.slice(Math.max(0, s.at - 4), s.at);
+      return !/(?:く|ゃ|は|危|少|汚|あぶ|すく|きた|つまら)$/.test(before);
     }),
 
-  // 35 〜た (plain past — excludes polite ました/でした)
+  // 35 〜た (plain past — excludes polite ました/でした and words like あした/あたたかい/また)
   35: (t) => {
     const out: TextSpan[] = [];
-    for (const m of findAll(t, /(?:行っ|買っ|待っ|帰っ|会っ|取っ|立っ|乗っ|座っ|降っ|作っ|使っ|洗っ|歌っ|持っ|習っ|送っ|走っ|入っ|終わっ|始まっ|書い|聞い|歩い|働い|急い|泳い|話し|出し|押し|消し|貸し|直し|読ん|飲ん|遊ん|死ん|飛ん|呼ん|食べ|見|起き|寝|来|し|降り|借り|浴び|忘れ|覚え|教え|並べ|集め|始め|やめ|疲れ|調べ|決め|撮っ|くれ|あげ|もらっ)(?:た|だ)/)) {
+    for (const m of findAll(
+      t,
+      /(?:行っ|買っ|待っ|帰っ|会っ|取っ|立っ|乗っ|座っ|降っ|作っ|使っ|洗っ|歌っ|持っ|習っ|送っ|走っ|入っ|終わっ|始まっ|書い|聞い|歩い|働い|急い|泳い|話し|出し|押し|消し|貸し|直し|読ん|飲ん|遊ん|死ん|飛ん|呼ん|食べ|見|起き|寝|来|(?<![あま])し|降り|借り|浴び|忘れ|覚え|教え|並べ|集め|始め|やめ|疲れ|調べ|決め|撮っ|くれ|あげ|もらっ)(?:た|だ)/,
+    )) {
+      if (isInExcluded(t, m.at, ["あした", "あたたかい", "また", "わたし", "あなた", "でした", "ました"])) continue;
       out.push(m);
     }
     if (!out.length) {
-      out.push(...findAll(t, /(?<![ましかで])(?:た|だ)(?=[。？！よかとなと]|$)/).filter((s) => {
-        const before = t.slice(Math.max(0, s.at - 2), s.at);
-        return !before.endsWith("まし") && !before.endsWith("でし");
-      }));
+      out.push(
+        ...findAll(t, /(?<![ましかで])(?:た|だ)(?=[。？！よかとな]|$)/).filter((s) => {
+          if (isInExcluded(t, s.at, ["あした", "あたたかい", "また", "わたし", "あなた", "たかい", "きたない"])) return false;
+          const before = t.slice(Math.max(0, s.at - 2), s.at);
+          return !before.endsWith("まし") && !before.endsWith("でし");
+        }),
+      );
     }
     return mergeSpans(out);
   },
@@ -321,16 +375,30 @@ export const N5_HIGHLIGHT_RULES: Record<number, HighlightExtractor> = {
   // 38 〜ませんか
   38: (t) => findAll(t, /ませんか/),
 
-  // 39 〜たい (verb stem + たい — strictly excludes 冷たい/痛い/暖かい/みたい!)
-  39: (t) => findAll(t, /たくないです|たくない|たかったです|たかった|たくなかったです|たくなかった|たいです|たい/)
-    .filter((s) => {
-      const prev2 = t.slice(Math.max(0, s.at - 2), s.at);
+  // 39 〜たい (verb stem + たい — strictly excludes 冷たい/痛い/いたい/暖かい/たいへん/みたい!)
+  39: (t) =>
+    findAll(
+      t,
+      /たくないです|たくない|たかったです|たかった|たくなかったです|たくなかった|たいです|たい/,
+    ).filter((s) => {
+      if (s.at === 0) return false;
       const prev1 = t[s.at - 1] || "";
+      if (/[、。？！「」『』（()\s]/.test(prev1)) return false;
+      const prev4 = t.slice(Math.max(0, s.at - 4), s.at);
       const val = t.slice(s.at, s.at + s.len);
-      if (/(?:冷|痛|暖|温|重|硬|堅|固|平|眠|つめ|いた|あたた|あった|おも|かた|ねむ)$/.test(prev2) || /(?:冷|痛|暖|温|重|硬|堅|固|平|眠)$/.test(prev1)) {
+      if (
+        /(?:冷|痛|暖|温|重|硬|堅|固|平|眠|つめ|あたた|あった|おも|かた|ねむ)$/.test(prev4) ||
+        /(?:^|[、。？！「」『』（()\sはがをにもで])い$/.test(prev4)
+      ) {
         return false;
       }
-      if (prev1 === "み" && val === "たい" && !/(?:見|飲|読|休|書|聞|泳|走|住|立|持|待|撮|乗|降|遊|呼|死|飛|進|頼|選|並|運|届|続|集|始|止|起|寝|食|来|買|帰|会|取|使|洗|歌|習|送|終|払|行|言|思|作|出|押|消|貸|直|渡|探|落|話|働|急|引|脱|置|付|着|吹|鳴|開|叩|磨|弾)/.test(prev2)) {
+      if (
+        prev1 === "み" &&
+        val === "たい" &&
+        !/(?:見|飲|読|休|書|聞|泳|走|住|立|持|待|撮|乗|降|遊|呼|死|飛|進|頼|選|並|運|届|続|集|始|止|起|寝|食|来|買|帰|会|取|使|洗|歌|習|送|終|払|行|言|思|作|出|押|消|貸|直|渡|探|落|話|働|急|引|脱|置|付|着|吹|鳴|開|叩|磨|弾)/.test(
+          prev4,
+        )
+      ) {
         return false;
       }
       return true;
@@ -339,14 +407,16 @@ export const N5_HIGHLIGHT_RULES: Record<number, HighlightExtractor> = {
   // 40 〜がほしい (ALL occurrences!)
   40: (t) => findAll(t, /(?:が|は)?(?:ほしかったです|ほしかった|ほしくなかったです|ほしくなかった|ほしくないです|ほしくない|ほしいです|ほしい|欲しかったです|欲しかった|欲しくなかったです|欲しくなかった|欲しくないです|欲しくない|欲しいです|欲しい)/),
 
-  // 41 〜をください (includes を + counter + ください!)
+  // 41 〜をください (includes を + counter + ください, strictly excludes 〜てください/でください!)
   41: (t) => {
     const out: TextSpan[] = [];
-    for (const c of findAll(t, /ください/)) {
+    for (const c of findAll(t, /(?<![てで])ください/)) {
       out.push(c);
       const before = t.slice(Math.max(0, c.at - 10), c.at);
       const woIdx = before.lastIndexOf("を");
-      if (woIdx >= 0) out.push({ at: c.at - before.length + woIdx, len: 1 });
+      if (woIdx >= 0 && !/[てで]/.test(before.slice(woIdx + 1))) {
+        out.push({ at: c.at - before.length + woIdx, len: 1 });
+      }
     }
     return mergeSpans(out, true);
   },
@@ -375,8 +445,19 @@ export const N5_HIGHLIGHT_RULES: Record<number, HighlightExtractor> = {
   // 47 〜なくてもいい
   47: (t) => findAll(t, /なくてもいいです|なくてもいい|なくてもかまいません|なくても大丈夫です|なくても大丈夫/),
 
-  // 48 〜ている
-  48: (t) => findAll(t, /(?:て|で)(?:いますか(?!ら)|いました|いません|います|いない|いた|いる|ます|ました|ません|る)/),
+  // 48 〜ている (supports full ている/ています + verified contracted てる/てます, excludes すてます/でます/そだてます!)
+  48: (t) => {
+    const full = findAll(
+      t,
+      /(?:て|で)(?:いますか(?!ら)|いました|いません|います|いない|いた|いる)/,
+    );
+    const contracted = findGroupAll(
+      t,
+      /(?:っ|ん|食べ|見|起き|寝|来|浴び|降り|借り|止め|開け|閉め|付け|つけ|消え|教え|覚え|忘れ|並べ|集め|始め|辞め|やめ|疲れ|調べ|決め|書い|聞い|歩い|働い|急い|泳い|引い|脱い|置い|付い|着い|話し|出し|押し|消し|貸し|直し|渡し|探し|落とし)((?:て|で)(?:ます|ました|ません|る))(?![ぁ-ん])/,
+      1,
+    );
+    return mergeSpans([...full, ...contracted]);
+  },
 
   // 49 〜て (sequential verbs ONLY — excludes です/でした/てください/てから/てもいい/ています/てはいけない!)
   49: (t) => {
@@ -419,8 +500,12 @@ export const N5_HIGHLIGHT_RULES: Record<number, HighlightExtractor> = {
   // 55 〜ながら
   55: (t) => findAll(t, /ながら/),
 
-  // 56 〜に行く (supports にも!)
-  56: (t) => findAll(t, /に(?:も)?(?:行きませんか|行きましょう|行きます|行きました|行きたい|行く|行った|来ませんか|来ましょう|来ます|来ました|来る|来た|帰りませんか|帰りましょう|帰ります|帰りました|帰る|帰った|いきませんか|いきましょ|いきます|きます|かえります)/),
+  // 56 〜に行く (supports にも, excludes 一緒に行きませんか / time-point に!)
+  56: (t) =>
+    findAll(
+      t,
+      /(?<!一緒|いっしょ|[時分半日月年曜日])に(?:も)?(?:行きませんか|行きましょう|行きます|行きました|行きたい|行く|行った|来ませんか|来ましょう|来ます|来ました|来る|来た|帰りませんか|帰りましょう|帰ります|帰りました|帰る|帰った|いきませんか|いきましょ|いきます|きます|かえります)/,
+    ),
 
   // 57 〜が好き / 〜が嫌い
   57: (t) => findAll(t, /(?:が|は)?(?:大好きです|大好き|好きです|好き|嫌いです|嫌い|すきです|すき|きらいです|きらい)/),
@@ -428,9 +513,16 @@ export const N5_HIGHLIGHT_RULES: Record<number, HighlightExtractor> = {
   // 58 〜が上手 / 〜が下手
   58: (t) => findAll(t, /(?:が|は)?(?:上手です|上手|下手です|下手|得意です|得意|苦手です|苦手|じょうずです|じょうず|へたです|へた)/),
 
-  // 59 〜がある / 〜がいる (excludes 会います, allows counters between が and あります/います!)
+  // 59 〜がある / 〜がいる (excludes 会います / ございます / 〜ています / じゃありません / ではありません!)
   59: (t) => {
-    const verbs = findAll(t, /(?<![会あ])(?:ありませんでした|ありました|ありません|あります|いませんでした|いました|いません|います|ある|いる)/);
+    const verbs = findAll(
+      t,
+      /(?<![会あてで])(?:ありませんでした|ありました|ありません|あります|いませんでした|いました|いません|います|ある|いる)/,
+    ).filter((v) => {
+      const before = t.slice(Math.max(0, v.at - 3), v.at);
+      if (/(?:ござ|じゃ|では|く|て|で|会|あ)$/.test(before)) return false;
+      return true;
+    });
     const out: TextSpan[] = [];
     for (const v of verbs) {
       out.push(v);
@@ -443,11 +535,12 @@ export const N5_HIGHLIGHT_RULES: Record<number, HighlightExtractor> = {
     return mergeSpans(out, true);
   },
 
-  // 60 〜から (reason — prefers clause-ending から)
-  60: (t) => {
-    const reason = findAll(t, /(?<=(?:です|ます|ました|でした|ません|ませんでした|ない|なかった|たい|かった|だ|る|た|う|く|ぐ|す|つ|ぬ|ぶ|む))から/);
-    return reason.length ? reason : findAll(t, /から/);
-  },
+  // 60 〜から (reason — strictly requires predicate before から, NEVER falls back to starting-point から!)
+  60: (t) =>
+    findAll(
+      t,
+      /(?<=(?:です|ます|ました|でした|ません|ませんでした|ない|なかった|たい|かった|だ|る|た|う|く|ぐ|す|つ|ぬ|ぶ|む|い))から/,
+    ),
 
   // 61 〜が (contrastive — prefers ですが / ますが / が、)
   61: (t) => {
@@ -465,54 +558,45 @@ export const N5_HIGHLIGHT_RULES: Record<number, HighlightExtractor> = {
   // 64 〜にする
   64: (t) => findAll(t, /にしましょう|にします|にしました|にする|にした|にしよう/),
 
-  // 65 まだ〜ていない (anchor-gated on まだ!)
-  65: (t) => {
-    const anchors = findAll(t, /まだ/);
-    if (!anchors.length) return [];
-    const out: TextSpan[] = [...anchors];
-    for (const a of anchors) {
-      const rest = t.slice(a.at + a.len);
-      const nextStop = rest.search(/[。？！]/);
-      const clause = nextStop >= 0 ? rest.slice(0, nextStop) : rest;
-      const tails = findAll(clause, /ていません|ていない|でいません|でいない|です/).map((s) => ({
-        at: a.at + a.len + s.at,
-        len: s.len,
-      }));
-      if (tails.length) out.push(tails[tails.length - 1]);
-    }
-    return mergeSpans(out);
-  },
+  // 65 まだ〜ていない (anchor-gated on まだ, strictly within same sentence!)
+  65: (t) =>
+    matchAnchorWithClauseTail(
+      t,
+      /まだ/,
+      /ていません|ていない|でいません|でいない|です/,
+      true,
+      true,
+    ),
 
-  // 66 もう〜た (anchor-gated on もう, ALL occurrences!)
-  66: (t) => {
-    const anchors = findAll(t, /もう/);
-    if (!anchors.length) return [];
-    const out: TextSpan[] = [...anchors];
-    for (const a of anchors) {
-      const rest = t.slice(a.at + a.len);
-      const nextStop = rest.search(/[。？！]/);
-      const clause = nextStop >= 0 ? rest.slice(0, nextStop) : rest;
-      const m = /(?:ました|でした|た|だ)/.exec(clause);
-      if (m) out.push({ at: a.at + a.len + m.index, len: m[0].length });
-    }
-    return mergeSpans(out);
-  },
+  // 66 もう〜た (anchor-gated on completion もう, excludes もうすぐ/もう一度/もう少し!)
+  66: (t) =>
+    matchAnchorWithClauseTail(
+      t,
+      /もう(?!すぐ|一度|いちど|少|すこ|一回|いっかい|ちょっと)/,
+      /ました|でした|た|だ/,
+      false,
+      false,
+    ),
 
-  // 67 あまり〜ない (anchor-gated on あまり/あんまり!)
-  67: (t) => {
-    const anchors = findAll(t, /あまり|あんまり/);
-    if (!anchors.length) return [];
-    const negs = findAll(t, /ませんでした|ません|くありませんでした|くありません|くなかったです|くなかった|くないです|くない|じゃありませんでした|じゃありません|ではない|じゃない|ありません|ない|なかった/);
-    return mergeSpans([...anchors, ...negs]);
-  },
+  // 67 あまり〜ない (anchor-gated on あまり/あんまり, strictly within same sentence!)
+  67: (t) =>
+    matchAnchorWithClauseTail(
+      t,
+      /あまり|あんまり/,
+      /ませんでした|ません|くありませんでした|くありません|くなかったです|くなかった|くないです|くない|じゃありませんでした|じゃありません|ではない|じゃない|ありません|ない|なかった/,
+      false,
+      true,
+    ),
 
-  // 68 全然〜ない (anchor-gated on 全然/ぜんぜん!)
-  68: (t) => {
-    const anchors = findAll(t, /全然|ぜんぜん/);
-    if (!anchors.length) return [];
-    const negs = findAll(t, /ませんでした|ません|くありませんでした|くありません|くなかったです|くなかった|くないです|くない|じゃありませんでした|じゃありません|ではない|じゃない|ありません|ない|なかった/);
-    return mergeSpans([...anchors, ...negs]);
-  },
+  // 68 全然〜ない (anchor-gated on 全然/ぜんぜん, strictly within same sentence!)
+  68: (t) =>
+    matchAnchorWithClauseTail(
+      t,
+      /全然|ぜんぜん/,
+      /ませんでした|ません|くありませんでした|くありません|くなかったです|くなかった|くないです|くない|じゃありませんでした|じゃありません|ではない|じゃない|ありません|ない|なかった/,
+      false,
+      true,
+    ),
 
   // 69 〜だけ
   69: (t) => findAll(t, /だけ/),
@@ -523,13 +607,15 @@ export const N5_HIGHLIGHT_RULES: Record<number, HighlightExtractor> = {
   // 71 〜ごろ
   71: (t) => findAll(t, /ごろ/),
 
-  // 72 何も〜ない / 誰も〜ない (anchor-gated, excludes いつも!)
-  72: (t) => {
-    const anchors = findAll(t, /何も|なにも|誰も|だれも|誰にも|だれにも|誰とも|だれとも|どこへも|どこにも|どこも|どれも/);
-    if (!anchors.length) return [];
-    const negs = findAll(t, /ませんでした|ません|ていません|ていない|でいません|でいない|ない|なかった/);
-    return mergeSpans([...anchors, ...negs]);
-  },
+  // 72 何も〜ない / 誰も〜ない (anchor-gated, excludes いつも, strictly within same sentence!)
+  72: (t) =>
+    matchAnchorWithClauseTail(
+      t,
+      /何も|なにも|誰も|だれも|誰にも|だれにも|誰とも|だれとも|どこへも|どこにも|どこも|どれも/,
+      /ませんでした|ません|ていません|ていない|でいません|でいない|ない|なかった/,
+      false,
+      true,
+    ),
 
   // 73 何か / 誰か / どこか
   73: (t) => findAll(t, /何か|なにか|誰か|だれか|どこか|いつか|どれか/),
@@ -543,11 +629,20 @@ export const N5_HIGHLIGHT_RULES: Record<number, HighlightExtractor> = {
   // 76 ここ / そこ / あそこ / どこ
   76: (t) => findAll(t, /あそこ|ここ|そこ|どこ/),
 
-  // 77 〜くない / 〜かった / 〜くなかった (ALL occurrences!)
-  77: (t) => findAll(t, /くありませんでした|くありません|くなかったです|くなかった|くないです|くない|かったです|かった|よくなかった|よくない|よかった|よくて|いいです/),
+  // 77 〜くない / 〜かった / 〜くなかった (ALL occurrences, excludes bare いいです!)
+  77: (t) =>
+    findAll(
+      t,
+      /くありませんでした|くありません|くなかったです|くなかった|くないです|くない|かったです|かった|よくなかったです|よくなかった|よくないです|よくない|よかったです|よかった|よくて/,
+    ),
 
   // 78 〜な (na-adj modifier — strictly excludes どんな / みんな / そんな / こんな / あんな!)
-  78: (t) => findGroupAll(t, /(?:静か|元気|きれい|有名|親切|便利|不便|暇|ひま|にぎやか|好き|大好き|嫌い|上手|下手|大切|大事|簡単|大変|すてき|素敵|安全|危険|丁寧|真面目|丈夫|特別|変|へん|嫌|いや|楽|らく|自由|じゆう)(な)/, 1),
+  78: (t) =>
+    findGroupAll(
+      t,
+      /(?:静か|元気|きれい|有名|親切|便利|不便|暇|ひま|にぎやか|好き|大好き|嫌い|上手|下手|大切|大事|簡単|大変|すてき|素敵|安全|危険|丁寧|真面目|丈夫|特別|変|へん|嫌|いや|楽|らく|自由|じゆう|立派|りっぱ|大丈夫|結構|けっこう|まっすぐ|いろいろ|色々)(な)/,
+      1,
+    ),
 
   // 79 〜くて / 〜で (adj/noun connector — strictly excludes です/でした!)
   79: (t) => {

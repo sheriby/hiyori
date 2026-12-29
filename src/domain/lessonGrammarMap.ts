@@ -43,12 +43,15 @@ export function resolveHighlightRange(
 function dedupeSpans(raw: TextSpan[], maxLen: number): TextSpan[] {
   const sorted = [...raw].sort((a, b) => a.at - b.at || b.len - a.len);
   const out: TextSpan[] = [];
-  let cursor = -1;
   for (const sp of sorted) {
     if (sp.len <= 0 || sp.at < 0 || sp.at + sp.len > maxLen) continue;
-    if (sp.at < cursor) continue;
-    out.push(sp);
-    cursor = sp.at + sp.len;
+    const prev = out[out.length - 1];
+    if (prev && sp.at < prev.at + prev.len) {
+      const end = Math.max(prev.at + prev.len, sp.at + sp.len);
+      prev.len = end - prev.at;
+      continue;
+    }
+    out.push({ ...sp });
   }
   return out;
 }

@@ -657,7 +657,7 @@ export const CH3_ENTRIES: GrammarGuideEntry[] = [
     id: 71,
     chapter: "ch3-scope",
     meaning: "时刻后表示大约几点（左右）",
-    connection: ["时刻名词（几点/几月/星期几/几点半等）＋ ごろ（＋ に）"],
+    connection: ["时刻/月份/大致时段名词（几点/几点半/几月/昼/週末等）＋ ごろ（＋ に）"],
     nuance: [
       "ごろ 只接在具体的“时间点”后面，表示“……左右”，比如 7時ごろ、昼ごろ、3月ごろ。",
       "ごろ 后面的 に 可以保留，也可以省略。",
