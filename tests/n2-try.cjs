@@ -422,6 +422,31 @@ console.log(
   `N2 length balance OK: speak ${n2LenStats.speak.strictLongest}/${n2LenStats.speak.total} (${n2LenStats.speak.pct}%), read ${n2LenStats.read.strictLongest}/${n2LenStats.read.total} (${n2LenStats.read.pct}%), listen ${n2LenStats.listen.strictLongest}/${n2LenStats.listen.total} (${n2LenStats.listen.pct}%)`,
 );
 
+// 11. Wave 10A permanent N2 unit-review longest-option redline gate (5 reviews, strictly longest <= 40%)
+{
+  let revStrictLongest = 0;
+  let revTotal = 0;
+  for (const rv of pack.reviews) {
+    for (const q of rv.questions || []) {
+      const opts = q.options || [];
+      const ans = q.answer;
+      const lens = opts.map((o) => [...stripRuby(o).trim()].length);
+      const ansLen = lens[ans];
+      const maxOther = Math.max(...lens.filter((_, i) => i !== ans));
+      if (ansLen > maxOther) revStrictLongest++;
+      revTotal++;
+    }
+  }
+  const revRatio = revTotal > 0 ? revStrictLongest / revTotal : 0;
+  const revPct = Number((revRatio * 100).toFixed(1));
+  assert.ok(revTotal >= 60, `Expected >=60 N2 review questions, got ${revTotal}`);
+  assert.ok(
+    revRatio <= 0.4,
+    `N2 review longest-option bias ${revStrictLongest}/${revTotal} (${revPct}%) exceeds 40% redline`,
+  );
+  console.log(`N2 review length balance OK: ${revStrictLongest}/${revTotal} (${revPct}%)`);
+}
+
 console.log("N2 NEG_CASES OK:", NEG_CASES.length);
 console.log("N2 COURSE_PACKS[3] OK!");
 if (typeof grammarGuide.ensureLevelGuide === "function") {
