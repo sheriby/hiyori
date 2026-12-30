@@ -7,7 +7,11 @@ const { N2_LEVEL_GUIDE } = require("../src/domain/levels/n2/grammar/index.ts");
 const grammarGuide = require("../src/domain/grammarGuide/index.ts");
 const { getGrammarEntry, hasGrammarGuide } = grammarGuide;
 const { extractGrammarHighlights } = require("../src/domain/grammarHighlight.ts");
-const { validateTryPack, assertOptionLengthBalance } = require("./helpers/try-pack-validator.cjs");
+const {
+  validateTryPack,
+  assertOptionLengthBalance,
+  assertWhyDepthAndOrderBalance,
+} = require("./helpers/try-pack-validator.cjs");
 
 if (typeof grammarGuide.registerLevelGuide === "function") {
   grammarGuide.registerLevelGuide(3, N2_LEVEL_GUIDE);
@@ -445,6 +449,38 @@ console.log(
     `N2 review longest-option bias ${revStrictLongest}/${revTotal} (${revPct}%) exceeds 40% redline`,
   );
   console.log(`N2 review length balance OK: ${revStrictLongest}/${revTotal} (${revPct}%)`);
+}
+
+// 12. Wave 12B permanent N2 explanation-depth (shortWhy<26 === 0), 30 ★ ordering slot balance (6..9) & 90 MCQ balance (18..27)
+{
+  const n2Quality = assertWhyDepthAndOrderBalance("N2", LESSONS, pack, N2_LEVEL_GUIDE, {
+    minWhyLen: 26,
+    expectedOrderCount: 30,
+    minSlot: 6,
+    maxSlot: 9,
+  });
+  const mcqCounts = [0, 0, 0, 0];
+  let mcqTotal = 0;
+  for (const unit of LESSONS) {
+    for (const q of unit.summaryQuiz?.mcq || []) {
+      assert.ok(
+        Number.isInteger(q.ans) && q.ans >= 0 && q.ans < 4,
+        `N2 ${unit.code}.${q.id}: invalid MCQ ans ${q.ans}`,
+      );
+      mcqCounts[q.ans]++;
+      mcqTotal++;
+    }
+  }
+  assert.equal(mcqTotal, 90, `N2 expected 90 unit MCQs, got ${mcqTotal}`);
+  for (let opt = 0; opt < 4; opt++) {
+    assert.ok(
+      mcqCounts[opt] >= 18 && mcqCounts[opt] <= 27,
+      `N2 MCQ answer slot ${opt} count=${mcqCounts[opt]} outside [18, 27] (dist=${JSON.stringify(mcqCounts)})`,
+    );
+  }
+  console.log(
+    `N2 Wave 12B quality OK: shortWhy(<26)=${n2Quality.shortWhyCount}, ★ order slots=${JSON.stringify(n2Quality.slotCounts)} (${n2Quality.orderTotal} Qs), MCQ slots=${JSON.stringify(mcqCounts)} (${mcqTotal} Qs)`,
+  );
 }
 
 console.log("N2 NEG_CASES OK:", NEG_CASES.length);
