@@ -150,23 +150,40 @@ function loadPitchModule() {
   assert.ok(hitoAcc === 0 || hitoAcc === 2, `人|ひと expected 0 or 2, got ${hitoAcc}`);
   assert.equal(lookupPitch("", ""), null);
 
-  // 6. Course word coverage floor (N5 >= 99%, N4 >= 98%)
-  const n5Words = vm.runInNewContext(
-    fs.readFileSync(path.join(root, "data/words.js"), "utf8") + "\nN5_WORDS",
+  // 6. Full 4-level course word 100% pitch coverage redline (N5 + N4 + N3 + N2 = 4,741 words, 0 misses)
+  const courseCtx = {};
+  vm.runInNewContext(
+    fs.readFileSync(path.join(root, "data/words.js"), "utf8") +
+      "\n" +
+      fs.readFileSync(path.join(root, "data/n4.js"), "utf8") +
+      "\n" +
+      fs.readFileSync(path.join(root, "data/advanced.js"), "utf8") +
+      "\nthis.N5=N5_WORDS;this.N4=N4_WORDS;this.N3=N3_WORDS;this.N2=N2_WORDS;",
+    courseCtx,
   );
-  const n4Words = vm.runInNewContext(
-    fs.readFileSync(path.join(root, "data/n4.js"), "utf8") + "\nN4_WORDS",
-  );
-  const n5Hit = n5Words.filter(([w, k]) => lookupPitch(w, k) !== null).length;
-  const n4Hit = n4Words.filter(([w, k]) => lookupPitch(w, k) !== null).length;
-  assert.ok(
-    n5Hit / n5Words.length >= 0.99,
-    `N5 pitch coverage too low: ${n5Hit}/${n5Words.length}`,
-  );
-  assert.ok(
-    n4Hit / n4Words.length >= 0.98,
-    `N4 pitch coverage too low: ${n4Hit}/${n4Words.length}`,
-  );
+  const levelSummaries = [];
+  let totalCourseWords = 0;
+  let totalCourseHits = 0;
+  for (const [lvl, list] of [
+    ["N5", courseCtx.N5],
+    ["N4", courseCtx.N4],
+    ["N3", courseCtx.N3],
+    ["N2", courseCtx.N2],
+  ]) {
+    const misses = [];
+    for (const [w, k] of list) {
+      if (lookupPitch(w, k) === null) misses.push(`${w}|${k}`);
+    }
+    assert.equal(
+      misses.length,
+      0,
+      `${lvl} pitch coverage must be 100% (${list.length - misses.length}/${list.length}); missing: ${misses.slice(0, 20).join(", ")}`,
+    );
+    totalCourseWords += list.length;
+    totalCourseHits += list.length - misses.length;
+    levelSummaries.push(`${lvl} ${list.length}/${list.length}`);
+  }
+  assert.equal(totalCourseWords, 4741, `Expected 4,741 total N5-N2 course words, got ${totalCourseWords}`);
 
   // 7. Static guardrail: scripts/build-pitch.py must verify pyopenjtalk reading against target kana
   const buildPitchPy = fs.readFileSync(
@@ -180,6 +197,6 @@ function loadPitchModule() {
   );
 
   console.log(
-    `Pitch accent OK: ${keys.length} entries verified, N5 ${n5Hit}/${n5Words.length}, N4 ${n4Hit}/${n4Words.length}`,
+    `Pitch accent OK: ${keys.length} entries verified, ${totalCourseHits}/${totalCourseWords} (100%) across ${levelSummaries.join(", ")}`,
   );
 })();

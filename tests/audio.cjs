@@ -110,34 +110,70 @@ for (const [, key, avatar, clipId] of castEntries) {
   );
 }
 
-// Bounded-concurrency 240B alignment + MPEG sync + VOICEVOX 44-frame silent padding fingerprint check.
-const SILENT_PADDING = 44 * 240;
+// Wave 14 permanent pure-SBV2 binary integrity gate across ALL 3,390 assets/voices/*/*.mp3:
+//   - Exact 1:1 disk parity with assets/n5-audio.json (no rogue/unlisted MP3s)
+//   - Zero ID3 / Xing / Info dirty headers
+//   - Strict MPEG-2 Layer III 24kHz mono 80kbps frame sync across EVERY 240B frame (size >= 1440 && size % 240 === 0)
+//   - Zero legacy VOICEVOX 44-frame silent padding fingerprints
+const rootDir = path.resolve(__dirname, "..");
+const voicesRoot = path.join(rootDir, "assets/voices");
+const diskMp3s = [];
+for (const entry of fs.readdirSync(voicesRoot, { withFileTypes: true })) {
+  if (!entry.isDirectory()) continue;
+  for (const name of fs.readdirSync(path.join(voicesRoot, entry.name))) {
+    if (name.endsWith(".mp3")) diskMp3s.push(`assets/voices/${entry.name}/${name}`);
+  }
+}
+assert.equal(
+  diskMp3s.length,
+  clips.length,
+  `Disk assets/voices/*/*.mp3 count (${diskMp3s.length}) must match assets/n5-audio.json (${clips.length})`,
+);
+for (const rel of diskMp3s) {
+  assert.ok(clipSet.has(rel), `Unlisted MP3 file on disk outside assets/n5-audio.json: ${rel}`);
+}
+
+const ID3_TAG = Buffer.from("ID3");
+const XING_TAG = Buffer.from("Xing");
+const INFO_TAG = Buffer.from("Info");
+
 (async () => {
   const queue = clips.slice();
+  let totalFramesChecked = 0;
   async function worker() {
-    const headBuf = Buffer.allocUnsafe(SILENT_PADDING + 240);
     while (queue.length) {
       const file = queue.pop();
       const match = /^assets\/voices\/(\d+)\/(demo|sample|[wdg]\d+|[lkpsg]\d+-\d+)\.mp3$/.exec(file);
       assert.ok(match && styles.has(match[1]) && lookup(match[2]), file);
       assert.ok(javaAllowRe.test(file), `CourseAudio.java allowlist rejected bundled clip: ${file}`);
-      assert.ok(fs.existsSync(file), "Missing " + file);
-      const fh = await fs.promises.open(file, "r");
-      let size, bytesRead;
-      try {
-        size = (await fh.stat()).size;
-        ({ bytesRead } = await fh.read(headBuf, 0, Math.min(size, headBuf.length), 0));
-      } finally {
-        await fh.close();
+      const absPath = path.join(rootDir, file);
+      assert.ok(fs.existsSync(absPath), "Missing " + file);
+      const buf = await fs.promises.readFile(absPath);
+      const size = buf.length;
+      assert.ok(size >= 1440 && size % 240 === 0, `${file} bad size (${size}B; must be >= 1440 and 240B-aligned)`);
+      assert.ok(!buf.subarray(0, 3).equals(ID3_TAG), `${file} contains forbidden ID3 header`);
+      const firstFrame = buf.subarray(0, 240);
+      assert.ok(!firstFrame.includes(XING_TAG), `${file} contains forbidden Xing VBR header`);
+      assert.ok(!firstFrame.includes(INFO_TAG), `${file} contains forbidden Info VBR header`);
+      // Verify MPEG-2 Layer III 24kHz mono 80kbps leading frame header (0xFFF3, bitrate=80kbps/24kHz=0x94, mono=0xC0 mask)
+      assert.equal(buf.readUInt16BE(0), 0xfff3, `${file} invalid MPEG-2 Layer III sync header`);
+      assert.equal(buf[2] & 0xfc, 0x94, `${file} unexpected MPEG-2 bitrate/sample-rate byte 0x${buf[2].toString(16)} (expected 80kbps/24kHz)`);
+      assert.equal(buf[3] & 0xc0, 0xc0, `${file} expected mono channel mode (got 0x${buf[3].toString(16)})`);
+      // Verify EVERY 240-byte frame across the entire file begins with a valid MPEG-2 Layer III sync word
+      for (let off = 0; off < size; off += 240) {
+        assert.ok(
+          buf[off] === 0xff && (buf[off + 1] & 0xfe) === 0xf2,
+          `${file} corrupted MPEG-2 frame sync at offset ${off}`,
+        );
+        totalFramesChecked++;
       }
-      assert.ok(size > 1500 && size % 240 === 0, `${file} bad size (${size}B)`);
-      assert.equal(headBuf.readUInt16BE(0), 0xfff3, `${file} invalid MPEG header`);
-      const sampleSlice = headBuf.subarray(0, bytesRead);
-      assert.equal(speechBytes(sampleSlice), sampleSlice, `${file} contains legacy VOICEVOX silent padding`);
+      assert.equal(speechBytes(buf), buf, `${file} contains legacy VOICEVOX 44-frame silent padding`);
     }
   }
   await Promise.all(Array.from({ length: 24 }, worker));
-  console.log(clips.length, "bundled N5 clips, CourseAudio.java allowlist & VoiceDialog castSamples checked");
+  console.log(
+    `${clips.length} bundled pure-SBV2 clips (${totalFramesChecked} MPEG-2 240B frames, 0 ID3/Xing/Info, 0 VOICEVOX), CourseAudio.java allowlist & VoiceDialog castSamples checked`,
+  );
 })().catch((err) => {
   console.error(err);
   process.exit(1);
