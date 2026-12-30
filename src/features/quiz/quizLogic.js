@@ -4,6 +4,8 @@ import {
   getGrammarEntry,
   getGrammarGuideMap,
 } from "../../domain/grammarGuide/index.ts";
+import { getVocabPack } from "../../domain/vocabBook.ts";
+import { N4_DIALOGUE_WORD_IDS } from "../../domain/levels/n4/wordGuide.ts";
 import {
   esc,
   indexDay,
@@ -15,6 +17,7 @@ import {
   today,
 } from "../../utils/text.js";
 import {
+  allStageWords,
   CLOZE,
   courseGrammar,
   courseWords,
@@ -67,23 +70,68 @@ import {
   storyNames,
 } from "../../services/storyExamples.ts";
 import {
-  buildQuizResultActions,
+  buildQuizResultActions as poolBuildQuizResultActions,
   buildWeakTargetPlan,
   formatOptionHtml,
   formatQuizReading,
   pruneOldDailyPlans,
-  quizNames,
+  quizNames as poolQuizNames,
   quizNextLabel,
   quizProgressLabel,
   stageLeeches,
   stageMistakes,
   stageWeakSummary,
 } from "./quizPool.js";
+
+export const quizNames = {
+  ...poolQuizNames,
+  pack: "词包速测",
+};
+
+export function buildQuizResultActions(arg, part = "") {
+  if (arg === "pack") {
+    const emptyPack =
+      uiState.quiz?.type === "pack" && !(uiState.quiz.qs?.length > 0);
+    if (emptyPack) {
+      return [
+        {
+          type: "link",
+          label: "返回词汇书",
+          href: "vocab",
+          primary: true,
+        },
+      ];
+    }
+    const actions = [];
+    if (stageMistakes(stageRef.value).length) {
+      actions.push({
+        type: "button",
+        label: "重练错题",
+        do: "wrong",
+      });
+    }
+    if (part) {
+      actions.push({
+        type: "link",
+        label: "进入词卡背诵",
+        href: "flash/pack/" + part,
+        primary: true,
+      });
+    }
+    actions.push({
+      type: "link",
+      label: "返回词汇书",
+      href: "vocab",
+      primary: !part,
+    });
+    return actions;
+  }
+  return poolBuildQuizResultActions(arg, part);
+}
+
 export {
-  buildQuizResultActions,
   formatOptionHtml,
   formatQuizReading,
-  quizNames,
   quizNextLabel,
   quizProgressLabel,
   stageLeeches,
@@ -304,6 +352,74 @@ function guideCheckQuestion(gi, ci, r = Math.random) {
   };
 }
 
+function buildPackQuizQuestions(packId, stage = stageRef.value, r = Math.random) {
+  const s = stage >= 0 && stage <= 3 ? stage : 0;
+  const wOff = offsets[s]?.w || 0;
+  const allIds = allStageWords(s);
+  const coreSet =
+    s === 1
+      ? new Set([...N4_DIALOGUE_WORD_IDS].map((id) => id + wOff))
+      : new Set(inStage("w", s));
+  const pack = getVocabPack(
+    String(packId || ""),
+    allIds,
+    WORDS,
+    coreSet,
+    s,
+    wOff,
+  );
+  if (!pack || !pack.ids.length) return { pack: null, questions: [] };
+  const validPackIds = pack.ids.filter(
+    (id) => Array.isArray(WORDS[id]) && WORDS[id][0] && WORDS[id][2],
+  );
+  const picked = shuffled(validPackIds, r).slice(
+    0,
+    Math.min(10, validPackIds.length),
+  );
+  const stageValidIds = allIds.filter(
+    (id) => Array.isArray(WORDS[id]) && WORDS[id][0] && WORDS[id][2],
+  );
+  const questions = picked.map((wordId, idx) => {
+    const [jp, kanaStr, zh] = WORDS[wordId];
+    const hasKanji =
+      Boolean(kanaStr) && jp !== kanaStr && /\p{Script=Han}/u.test(jp);
+    const askReading = hasKanji && idx % 3 === 2;
+    const ans = askReading ? kanaStr : zh;
+    const optsSet = new Set([ans]);
+    const collectDistractors = (pool) => {
+      for (const otherId of shuffled(pool, r)) {
+        if (optsSet.size >= 4) break;
+        const row = WORDS[otherId];
+        if (!row || row[0] === jp) continue;
+        const val = askReading ? row[1] : row[2];
+        if (val && val !== ans) optsSet.add(val);
+      }
+    };
+    collectDistractors(validPackIds);
+    if (optsSet.size < 4) collectDistractors(stageValidIds);
+    return {
+      id: `pack-${pack.id}-${askReading ? "read" : "meaning"}-${wordId}`,
+      type: "word",
+      kind: pack.title,
+      i: wordId,
+      stem: askReading
+        ? `「${jp}」的正确读音是？`
+        : `「${jp}」是什么意思？`,
+      reading: askReading ? esc(zh) : "",
+      opts: shuffled([...optsSet], r),
+      ans,
+      why:
+        jp +
+        (jp === kanaStr ? "" : "（" + kanaStr + "）") +
+        "的词义是“" +
+        zh +
+        "”。",
+      media: null,
+    };
+  });
+  return { pack, questions };
+}
+
 export function startQuiz(type, specific) {
   const sizes = {
     kana: kana.flat().length,
@@ -315,7 +431,12 @@ export function startQuiz(type, specific) {
     point: GRAMMAR.length,
   };
   let qs = [];
-  if (type === "read" && specific !== "" && episodes(+specific).length) {
+  let packMeta = null;
+  if (type === "pack") {
+    const built = buildPackQuizQuestions(specific, stageRef.value);
+    packMeta = built.pack;
+    qs = built.questions;
+  } else if (type === "read" && specific !== "" && episodes(+specific).length) {
     qs = packQuestions(+specific, 4);
   } else if (type === "revisit") {
     qs = dueGrammar()
@@ -500,11 +621,19 @@ export function startQuiz(type, specific) {
     idx: 0,
     answers: [],
     date: type === "daily" ? dailyKey(stageRef.value) : today(),
+    ...(type === "pack"
+      ? { packId: String(specific || ""), packTitle: packMeta?.title || "" }
+      : {}),
   };
 }
 
 export function ensureQuizSession(arg = uiState.arg, part = uiState.part) {
-  if (!uiState.quiz) {
+  if (
+    !uiState.quiz ||
+    (arg === "pack" &&
+      (uiState.quiz.type !== "pack" ||
+        uiState.quiz.packId !== String(part || "")))
+  ) {
     if (
       arg === "read" &&
       part !== "" &&

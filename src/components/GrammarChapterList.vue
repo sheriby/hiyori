@@ -1,6 +1,11 @@
 <script setup>
 import AppIcon from "./AppIcon.vue";
 import { mixedText } from "../utils/text.js";
+import {
+  clockMinuteRef,
+  db,
+  progressVersion,
+} from "../stores/useAppStore.ts";
 
 defineProps({
   tabs: { type: Array, required: true },
@@ -9,6 +14,29 @@ defineProps({
 });
 
 const emit = defineEmits(["update:filter"]);
+
+function chapterMastered(ch) {
+  void progressVersion.value;
+  void clockMinuteRef.value;
+  const rev = db?.grammarReview;
+  const ids = Array.isArray(ch?.ids) ? ch.ids : [];
+  if (!rev || !ids.length) return ch?.done || 0;
+  const now = Date.now();
+  let count = 0;
+  for (const id of ids) {
+    const rec = rev[id];
+    if (rec && (rec.known || (Number.isFinite(rec.due) && rec.due > now))) {
+      count++;
+    }
+  }
+  return count;
+}
+
+function chapterPct(ch) {
+  const total = Number(ch?.total) || ch?.ids?.length || 0;
+  if (!total) return 0;
+  return Math.min(100, Math.round((chapterMastered(ch) / total) * 100));
+}
 </script>
 
 <template>
@@ -40,11 +68,28 @@ const emit = defineEmits(["update:filter"]);
       class="grammar-ch-sec"
     >
       <div class="grammar-ch-head" data-no-lookup>
-        <div>
-          <h2>第 {{ ch.num }} 章 · <span v-html="mixedText(ch.title)"></span></h2>
-          <small v-html="mixedText(ch.desc)"></small>
+        <div class="grammar-ch-head-row">
+          <div>
+            <h2>第 {{ ch.num }} 章 · <span v-html="mixedText(ch.title)"></span></h2>
+            <small v-html="mixedText(ch.desc)"></small>
+          </div>
+          <span class="ch-progress-meta">
+            已掌握 {{ chapterMastered(ch) }} / {{ ch.total }} 条
+          </span>
         </div>
-        <span class="grammar-ch-prog">{{ ch.done }} / {{ ch.total }}</span>
+        <div
+          class="ch-progress"
+          role="progressbar"
+          :aria-valuenow="chapterPct(ch)"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          :aria-label="`第 ${ch.num} 章已掌握 ${chapterMastered(ch)} / ${ch.total} 条`"
+        >
+          <div
+            class="ch-progress-fill"
+            :style="{ width: chapterPct(ch) + '%' }"
+          ></div>
+        </div>
       </div>
       <div class="catalog">
         <div class="catalog-page">
@@ -122,10 +167,8 @@ const emit = defineEmits(["update:filter"]);
 }
 
 .grammar-ch-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
+  display: grid;
+  gap: 8px;
   padding: 0 2px;
 
   h2 {
@@ -144,15 +187,37 @@ const emit = defineEmits(["update:filter"]);
   }
 }
 
-.grammar-ch-prog {
+.grammar-ch-head-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ch-progress-meta {
   flex: none;
   font-size: 12px;
   font-weight: 600;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
-  padding: 2px 8px;
+  padding: 2px 9px;
   border-radius: var(--radius-full);
   background: var(--control-track);
+  white-space: nowrap;
+}
+
+.ch-progress {
+  height: 3px;
+  border-radius: var(--radius-full);
+  background: var(--control-track);
+  overflow: hidden;
+}
+
+.ch-progress-fill {
+  height: 100%;
+  border-radius: var(--radius-full);
+  background: var(--positive);
+  transition: width var(--dur-base) var(--ease-standard);
 }
 
 .tile-conn {

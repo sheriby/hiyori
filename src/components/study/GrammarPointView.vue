@@ -6,8 +6,16 @@ import CompareTablesCard from "./CompareTablesCard.vue";
 import GrammarGuideBody from "./GrammarGuideBody.vue";
 import { GRAMMAR, isPreviewStage, offsets, packForStage } from "../../stores/courseStore.js";
 import { mixedText, plain } from "../../utils/text.js";
-import { db, progressVersion } from "../../stores/useAppStore.ts";
+import {
+  activity,
+  clockMinuteRef,
+  db,
+  progressVersion,
+  save,
+  schedule,
+} from "../../stores/useAppStore.ts";
 import { stopSound } from "../../stores/useAudioStore.ts";
+import { Review } from "../../domain/review.ts";
 import {
   getGrammarChapter,
   getGrammarEntry,
@@ -43,6 +51,69 @@ const isStarred = computed(() => {
   void progressVersion.value;
   return Boolean(db?.stars?.includes("g" + props.grammarId));
 });
+
+const masteryInfo = computed(() => {
+  void progressVersion.value;
+  void clockMinuteRef.value;
+  const rec = db?.grammarReview?.[props.grammarId];
+  if (!rec) {
+    return {
+      cls: "is-new",
+      label: "未学",
+      actionLabel: "标记已掌握",
+      isMastered: false,
+    };
+  }
+  const now = Date.now();
+  if (rec.known) {
+    return {
+      cls: "is-mastered",
+      label: "已掌握 · 已熟记",
+      actionLabel: "重设为待复习",
+      isMastered: true,
+    };
+  }
+  if (Number.isFinite(rec.due) && rec.due > now) {
+    return {
+      cls: "is-mastered",
+      label: `已掌握 · ${Review.clock(rec, now)}复习`,
+      actionLabel: "重设为待复习",
+      isMastered: true,
+    };
+  }
+  return {
+    cls: "is-due",
+    label: "待复习",
+    actionLabel: "标记已掌握",
+    isMastered: false,
+  };
+});
+
+function toggleMastery() {
+  if (!db) return;
+  if (masteryInfo.value.isMastered) {
+    const prev = db.grammarReview[props.grammarId];
+    const dueNow = Date.now() - 1000;
+    const next: Record<string, any> = {
+      level: 0,
+      due: dueNow,
+    };
+    if (prev?.card && typeof prev.card === "object") {
+      next.card = {
+        ...prev.card,
+        due: new Date(dueNow).toISOString(),
+      };
+    }
+    db.grammarReview[props.grammarId] = next;
+  } else {
+    if (!db.points.includes(props.grammarId)) {
+      db.points.push(props.grammarId);
+    }
+    schedule(db.grammarReview, props.grammarId, 4);
+  }
+  save();
+  activity();
+}
 
 const backTarget = computed(() => resolveBackTarget("/grammar", "语法手册"));
 
@@ -140,6 +211,19 @@ function neighborLabel(id: number | null): string {
     </div>
 
     <div class="gp-sheet">
+      <div class="gp-mastery-row" data-no-lookup>
+        <span class="gp-mastery-pill" :class="masteryInfo.cls">
+          {{ masteryInfo.label }}
+        </span>
+        <button
+          type="button"
+          class="gp-mastery-btn"
+          :aria-pressed="masteryInfo.isMastered"
+          @click="toggleMastery"
+        >
+          {{ masteryInfo.actionLabel }}
+        </button>
+      </div>
       <GrammarGuideBody
         :grammar-id="grammarId"
         :stage="stage"
@@ -243,6 +327,71 @@ function neighborLabel(id: number | null): string {
 
 .gp-sheet {
   min-width: 0;
+}
+
+.gp-mastery-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.gp-mastery-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: var(--radius-full);
+  font-size: 12px;
+  font-weight: 620;
+  font-variant-numeric: tabular-nums;
+
+  &.is-mastered {
+    background: var(--positive-soft);
+    color: var(--positive);
+  }
+
+  &.is-due {
+    background: var(--warm-soft);
+    color: var(--warm);
+  }
+
+  &.is-new {
+    background: var(--surface-raised);
+    color: var(--text-muted);
+  }
+}
+
+.gp-mastery-btn {
+  position: relative;
+  min-height: 32px;
+  padding: 4px 12px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border);
+  background: var(--surface-raised);
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition:
+    background-color var(--dur-fast) var(--ease-standard),
+    border-color var(--dur-fast) var(--ease-standard),
+    color var(--dur-fast) var(--ease-standard);
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -6px -4px;
+  }
+
+  &:hover {
+    background: var(--accent-soft);
+    border-color: var(--border-accent);
+    color: var(--accent-text);
+  }
 }
 
 @media (min-width: 760px) {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
 import AppIcon from "../components/AppIcon.vue";
 import { goBackOr } from "../router/navHistory";
@@ -13,13 +13,39 @@ import {
   VOCAB_BATCH_OPTIONS,
   vocabBatchRef,
 } from "../stores/useAppStore.ts";
-import { buildVocabPacks, type VocabPackGroup } from "../domain/vocabBook.ts";
+import {
+  buildVocabPacks,
+  dedupeVocabIds,
+  stageVocabStats,
+  type VocabPackGroup,
+} from "../domain/vocabBook.ts";
 import { N4_DIALOGUE_WORD_IDS } from "../domain/levels/n4/wordGuide.ts";
+import { openLexicon } from "../features/dictionary/dictionaryController.js";
 
+const MAX_SEARCH_RESULTS = 24;
 const router = useRouter();
+const searchInputRef = ref<HTMLInputElement | null>(null);
+const searchText = ref("");
+const searchQuery = ref("");
 
 function goBack() {
   goBackOr(router, "/words");
+}
+
+function onSearchInput(e: Event) {
+  const value = (e.target as HTMLInputElement).value;
+  searchText.value = value;
+  searchQuery.value = value.trim();
+}
+
+function clearSearch() {
+  searchText.value = "";
+  searchQuery.value = "";
+  searchInputRef.value?.focus();
+}
+
+function openPackQuiz(packId: string) {
+  router.push("/quiz/pack/" + packId);
 }
 
 const activeStage = computed<number>(() =>
@@ -48,22 +74,98 @@ const allPacks = computed(() => {
     activeStage.value,
     wordOffset.value,
   ).map((p) => {
-    const total = p.ids.length;
-    let learned = 0;
+    const stats = stageVocabStats(activeStage.value, reviewMap, p.ids);
     let due = 0;
     for (const id of p.ids) {
-      if (reviewMap[id]) learned++;
       if (dueSet.has(id)) due++;
     }
     return {
       ...p,
-      total,
-      learned,
+      total: stats.total,
+      learned: stats.learned,
+      mastered: stats.mastered,
       due,
-      pct: total ? Math.round((learned / total) * 100) : 0,
+      pct: stats.total ? Math.round((stats.learned / stats.total) * 100) : 0,
+      masteredPct: stats.total
+        ? Math.round((stats.mastered / stats.total) * 100)
+        : 0,
     };
   });
 });
+
+const wordPackTitleMap = computed<Map<number, string>>(() => {
+  const map = new Map<number, string>();
+  const ordered = [
+    ...allPacks.value.filter((p) => p.group !== "overview"),
+    ...allPacks.value.filter((p) => p.group === "overview"),
+  ];
+  for (const p of ordered) {
+    for (const id of p.ids) {
+      if (!map.has(id)) map.set(id, p.title);
+    }
+  }
+  return map;
+});
+
+interface SearchWordItem {
+  id: number;
+  jp: string;
+  kana: string;
+  zh: string;
+  packTitle: string;
+}
+
+const searchState = computed(() => {
+  const q = searchQuery.value.toLowerCase();
+  if (!q) {
+    return {
+      matchedIds: new Set<number>(),
+      totalCount: 0,
+      items: [] as SearchWordItem[],
+    };
+  }
+  const uniqueIds = dedupeVocabIds(allIds.value, activeStage.value);
+  const exact: SearchWordItem[] = [];
+  const partial: SearchWordItem[] = [];
+  const matchedIds = new Set<number>();
+  const packTitles = wordPackTitleMap.value;
+
+  for (const id of uniqueIds) {
+    const row = WORDS[id];
+    if (!row) continue;
+    const [jp = "", kana = "", zh = ""] = row;
+    const jpLow = jp.toLowerCase();
+    const kanaLow = kana.toLowerCase();
+    const zhLow = zh.toLowerCase();
+    if (!jpLow.includes(q) && !kanaLow.includes(q) && !zhLow.includes(q)) {
+      continue;
+    }
+    matchedIds.add(id);
+    const item: SearchWordItem = {
+      id,
+      jp,
+      kana,
+      zh,
+      packTitle: packTitles.get(id) || "",
+    };
+    if (jpLow === q || kanaLow === q || jpLow.startsWith(q) || kanaLow.startsWith(q)) {
+      exact.push(item);
+    } else {
+      partial.push(item);
+    }
+  }
+
+  const combined = [...exact, ...partial];
+  return {
+    matchedIds,
+    totalCount: combined.length,
+    items: combined.slice(0, MAX_SEARCH_RESULTS),
+  };
+});
+
+function openWordEntry(item: SearchWordItem) {
+  openLexicon(item.jp, undefined, item.kana || undefined);
+}
 
 const overview = computed(() => {
   void progressVersion.value;
@@ -71,22 +173,26 @@ const overview = computed(() => {
   const dueSet = new Set(
     dueCards().filter((id): id is number => typeof id === "number"),
   );
-  const total = allIds.value.length;
-  let learned = 0;
+  const stats = stageVocabStats(activeStage.value, reviewMap, allIds.value);
   let due = 0;
   for (const id of allIds.value) {
-    if (reviewMap[id]) learned++;
     if (dueSet.has(id)) due++;
   }
   return {
-    total,
-    learned,
+    total: stats.total,
+    learned: stats.learned,
+    mastered: stats.mastered,
     due,
-    pct: total ? Math.round((learned / total) * 100) : 0,
+    pct: stats.total ? Math.round((stats.learned / stats.total) * 100) : 0,
+    masteredPct: stats.total
+      ? Math.round((stats.mastered / stats.total) * 100)
+      : 0,
   };
 });
 
 const groupedSections = computed(() => {
+  const q = searchQuery.value.toLowerCase();
+  const hitIds = searchState.value.matchedIds;
   const specs: Array<{ key: VocabPackGroup; title: string; desc: string }> = [
     {
       key: "overview",
@@ -99,10 +205,22 @@ const groupedSections = computed(() => {
     { key: "pos", title: "词性专项", desc: "按一/二/三类动词与い/な形容词成组刷" },
     { key: "theme", title: "主题词包", desc: "其余名词、数量、副词与高频表达按场景归类" },
   ];
-  return specs.map((s) => ({
-    ...s,
-    packs: allPacks.value.filter((p) => p.group === s.key),
-  }));
+  return specs
+    .map((s) => {
+      const packs = allPacks.value.filter((p) => {
+        if (p.group !== s.key) return false;
+        if (!q) return true;
+        if (
+          p.title.toLowerCase().includes(q) ||
+          p.subtitle.toLowerCase().includes(q)
+        ) {
+          return true;
+        }
+        return p.ids.some((id) => hitIds.has(id));
+      });
+      return { ...s, packs };
+    })
+    .filter((s) => !q || s.packs.length > 0);
 });
 </script>
 
@@ -118,14 +236,81 @@ const groupedSections = computed(() => {
 
     <div class="vb-header">
       <h1>{{ levelLabel }} 独立词汇书</h1>
-      <p>释放全部 {{ overview.total }} 个 {{ levelLabel }} 词，按词包独立刷词，不受课文进度限制。</p>
+      <p>释放全部 {{ overview.total }} 个 {{ levelLabel }} 词，按词包独立刷词或速测，不受课文进度限制。</p>
     </div>
+
+    <div class="vb-search" role="search">
+      <AppIcon name="search" class="vb-search-icon" />
+      <input
+        ref="searchInputRef"
+        type="search"
+        class="vb-search-input"
+        :value="searchText"
+        :placeholder="`搜索 ${levelLabel} 汉字、假名或中文释义…`"
+        :aria-label="`搜索 ${levelLabel} 词汇`"
+        autocomplete="off"
+        spellcheck="false"
+        @input="onSearchInput"
+        @keydown.esc.stop.prevent="clearSearch"
+      />
+      <span v-if="searchQuery" class="vb-search-count" aria-live="polite">
+        {{ searchState.totalCount }} 词
+      </span>
+      <button
+        v-if="searchText"
+        type="button"
+        class="vb-search-clear"
+        aria-label="清除搜索"
+        @click="clearSearch"
+      >
+        <AppIcon name="close" />
+      </button>
+    </div>
+
+    <section v-if="searchQuery" class="vb-section vb-search-section">
+      <div class="vb-sec-head">
+        <h2>匹配词条</h2>
+        <small aria-live="polite">
+          共找到 {{ searchState.totalCount }} 词{{
+            searchState.totalCount > MAX_SEARCH_RESULTS
+              ? `（展示前 ${MAX_SEARCH_RESULTS} 条）`
+              : ""
+          }}，点选查词典详解
+        </small>
+      </div>
+      <div v-if="searchState.items.length" class="panel vb-search-results">
+        <button
+          v-for="item in searchState.items"
+          :key="item.id"
+          type="button"
+          class="vb-search-row"
+          @click="openWordEntry(item)"
+        >
+          <div class="vb-search-word">
+            <div class="vb-search-word-head">
+              <strong lang="ja">{{ item.jp }}</strong>
+              <span
+                v-if="item.kana && item.kana !== item.jp"
+                class="vb-search-kana"
+                lang="ja"
+              >{{ item.kana }}</span>
+            </div>
+            <span class="vb-search-gloss">{{ item.zh }}</span>
+          </div>
+          <span v-if="item.packTitle" class="vb-search-tag">{{ item.packTitle }}</span>
+        </button>
+      </div>
+      <div v-else class="panel vb-search-empty">
+        未找到匹配「{{ searchQuery }}」的词条
+      </div>
+    </section>
 
     <section class="panel vb-hero">
       <div class="vb-stats">
         <div class="vb-stat-main">
           <strong>{{ overview.learned }}</strong>
           <span>/ {{ overview.total }} 词已学</span>
+          <span class="vb-mastered-pill">已掌握 {{ overview.mastered }}</span>
         </div>
         <span v-if="overview.due" class="vb-due-pill">
           待复习 {{ overview.due }}
@@ -133,7 +318,8 @@ const groupedSections = computed(() => {
         <span v-else class="vb-pct">{{ overview.pct }}%</span>
       </div>
       <div class="vb-bar" aria-hidden="true">
-        <i :style="{ width: overview.pct + '%' }"></i>
+        <i class="is-learned" :style="{ width: overview.pct + '%' }"></i>
+        <i class="is-mastered" :style="{ width: overview.masteredPct + '%' }"></i>
       </div>
 
       <div class="vb-batch-row">
@@ -170,27 +356,38 @@ const groupedSections = computed(() => {
         <small>{{ sec.desc }}</small>
       </div>
       <div class="panel vb-list">
-        <a
-          v-for="p in sec.packs"
-          :key="p.id"
-          :href="'#flash/pack/' + p.id"
-          class="vb-pack"
-        >
-          <div class="vb-pack-main">
-            <div class="vb-pack-title">
-              <strong>{{ p.title }}</strong>
-              <span v-if="p.due" class="vb-pack-due">待复习 {{ p.due }}</span>
+        <div v-for="p in sec.packs" :key="p.id" class="vb-pack-row">
+          <a :href="'#flash/pack/' + p.id" class="vb-pack">
+            <div class="vb-pack-main">
+              <div class="vb-pack-title">
+                <strong>{{ p.title }}</strong>
+                <span v-if="p.due" class="vb-pack-due">待复习 {{ p.due }}</span>
+              </div>
+              <small>{{ p.subtitle }}</small>
+              <div class="vb-pack-bar" aria-hidden="true">
+                <i class="is-learned" :style="{ width: p.pct + '%' }"></i>
+                <i class="is-mastered" :style="{ width: p.masteredPct + '%' }"></i>
+              </div>
             </div>
-            <small>{{ p.subtitle }}</small>
-            <div class="vb-pack-bar" aria-hidden="true">
-              <i :style="{ width: p.pct + '%' }"></i>
+            <div class="vb-pack-meta">
+              <span class="vb-pack-count">
+                <span v-if="p.mastered > 0" class="vb-pack-mastered">已掌握 {{ p.mastered }} · </span>
+                {{ p.learned }} / {{ p.total }}
+              </span>
+              <AppIcon name="chev" class="vb-chev" />
             </div>
+          </a>
+          <div class="vb-pack-actions">
+            <button
+              type="button"
+              class="vb-pack-quiz"
+              :aria-label="`速测 ${p.title}`"
+              @click.stop="openPackQuiz(p.id)"
+            >
+              速测
+            </button>
           </div>
-          <div class="vb-pack-meta">
-            <span class="vb-pack-count">{{ p.learned }} / {{ p.total }}</span>
-            <AppIcon name="chev" class="vb-chev" />
-          </div>
-        </a>
+        </div>
       </div>
     </section>
   </div>
@@ -261,6 +458,161 @@ const groupedSections = computed(() => {
   }
 }
 
+.vb-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 8px 0 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--input-fill);
+  color: var(--text-muted);
+  transition:
+    background-color var(--dur-fast) var(--ease-standard),
+    border-color var(--dur-fast) var(--ease-standard),
+    box-shadow var(--dur-fast) var(--ease-standard);
+
+  &:focus-within {
+    background: var(--surface);
+    border-color: var(--accent);
+    box-shadow: var(--shadow-focus);
+  }
+}
+
+.vb-search-icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--text-muted);
+}
+
+.vb-search-input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  padding: 8px 0;
+  color: var(--text-primary);
+  font-size: var(--font-size-control);
+  line-height: 1.4;
+
+  &::placeholder {
+    color: var(--text-muted);
+  }
+
+  &::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+}
+
+.vb-search-count {
+  flex: none;
+  font-size: var(--font-size-caption);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.vb-search-clear {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--surface-muted);
+  color: var(--text-muted);
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -6px;
+  }
+
+  :deep(.icon) {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+.vb-search-results {
+  padding: 0 14px;
+}
+
+.vb-search-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  color: inherit;
+
+  &:last-child {
+    border-bottom: 0;
+  }
+}
+
+.vb-search-word {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.vb-search-word-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+
+  strong {
+    font-size: 16px;
+    font-weight: 650;
+    color: var(--text-primary);
+  }
+}
+
+.vb-search-kana {
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.vb-search-gloss {
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+.vb-search-tag {
+  flex: none;
+  max-width: 132px;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  background: var(--surface-raised);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 560;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vb-search-empty {
+  padding: 18px 16px;
+  text-align: center;
+  font-size: 13.5px;
+  color: var(--text-muted);
+}
+
 .vb-hero {
   display: grid;
   gap: 14px;
@@ -271,13 +623,15 @@ const groupedSections = computed(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 8px 12px;
 }
 
 .vb-stat-main {
   display: flex;
   align-items: baseline;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 6px 8px;
   font-variant-numeric: tabular-nums;
 
   strong {
@@ -291,6 +645,17 @@ const groupedSections = computed(() => {
     font-size: 14px;
     color: var(--text-muted);
   }
+}
+
+.vb-mastered-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  background: var(--positive-soft);
+  color: var(--positive);
+  font-size: 12px;
+  font-weight: 620;
 }
 
 .vb-due-pill {
@@ -314,17 +679,27 @@ const groupedSections = computed(() => {
 
 .vb-bar,
 .vb-pack-bar {
+  position: relative;
   height: 6px;
   border-radius: var(--radius-full);
   background: var(--control-track);
   overflow: hidden;
 
   i {
+    position: absolute;
+    inset: 0 auto 0 0;
     display: block;
     height: 100%;
     border-radius: var(--radius-full);
-    background: var(--primary-fill);
     transition: width var(--dur-base) var(--ease-standard);
+  }
+
+  i.is-learned {
+    background: var(--primary-fill);
+  }
+
+  i.is-mastered {
+    background: var(--positive);
   }
 }
 
@@ -414,19 +789,27 @@ const groupedSections = computed(() => {
   padding: 0 16px;
 }
 
-.vb-pack {
+.vb-pack-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 13px 0;
+  gap: 8px;
   border-bottom: 1px solid var(--border);
-  text-decoration: none;
-  color: inherit;
 
   &:last-child {
     border-bottom: 0;
   }
+}
+
+.vb-pack {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  padding: 13px 0;
+  text-decoration: none;
+  color: inherit;
 
   &:active {
     opacity: 0.72;
@@ -479,16 +862,50 @@ const groupedSections = computed(() => {
 }
 
 .vb-pack-count {
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 560;
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
+.vb-pack-mastered {
+  color: var(--positive);
+}
+
 .vb-chev {
   width: 15px;
   height: 15px;
   color: var(--disclosure);
+}
+
+.vb-pack-actions {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+
+.vb-pack-quiz {
+  position: relative;
+  min-height: 34px;
+  padding: 5px 11px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border-accent);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 12px;
+  font-weight: 620;
+  white-space: nowrap;
+  transition: background-color var(--dur-fast) var(--ease-standard);
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -4px;
+  }
+
+  &:hover {
+    background: var(--accent-tint);
+  }
 }
 </style>

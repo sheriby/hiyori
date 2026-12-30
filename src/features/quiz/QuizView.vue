@@ -95,9 +95,12 @@ const headingEn = computed(() => {
   return quiz.value?.qs?.length ? "RESULT" : "";
 });
 
-const emptyResultTitle = computed(() =>
-  uiState.arg === "revisit" ? "没有到期语法" : "当前没有待练习的错题",
-);
+const emptyResultTitle = computed(() => {
+  if (uiState.arg === "pack" || quiz.value?.type === "pack") {
+    return "未找到该词包或暂无可测词汇";
+  }
+  return uiState.arg === "revisit" ? "没有到期语法" : "当前没有待练习的错题";
+});
 
 const resultActions = computed(() => {
   void progressVersion.value;
@@ -110,6 +113,9 @@ function goLessons() {
 }
 
 const backFallback = computed(() => {
+  if (uiState.arg === "pack") {
+    return { path: "/vocab", label: "词汇书" };
+  }
   if (uiState.arg === "point" && uiState.part !== "") {
     return { path: "/point/" + uiState.part, label: "语法详情" };
   }
