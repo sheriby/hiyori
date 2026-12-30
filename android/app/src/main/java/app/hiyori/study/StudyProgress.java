@@ -46,7 +46,8 @@ public class StudyProgress extends Plugin {
         "hiyori-vocab-batch", "hiyori-theme", "hiyori-level",
         "hiyori-voices", "hiyori-auto", "hiyori-reading",
         "hiyori-keyboard", "hiyori-desk", "hiyori-lan-host",
-        "hiyori-daily-time", "hiyori-system-keyboard"
+        "hiyori-daily-time", "hiyori-system-keyboard",
+        "hiyori-shadow-gap", "hiyori-dojo-stats"
     };
 
     private final ExecutorService syncWorker = Executors.newSingleThreadExecutor();

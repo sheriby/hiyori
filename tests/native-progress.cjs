@@ -14,6 +14,13 @@ function parseJavaKeys() {
   return [...block[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
 }
 
+function parseMobileAuxKeys() {
+  const src = fs.readFileSync(path.join(__dirname, "../mobile/main.js"), "utf8");
+  const block = src.match(/AUX_KNOWN_KEYS\s*=\s*\[([\s\S]*?)\];/);
+  assert.ok(block, "mobile/main.js must define AUX_KNOWN_KEYS");
+  return [...block[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+}
+
 function parseAppProgressKey() {
   const src = fs.readFileSync(
     path.join(__dirname, "../src/stores/useAppStore.ts"),
@@ -100,6 +107,7 @@ function createJavaSharedPrefsBridge(prefs, keys) {
   // Guard: Android StudyProgress.java must cover all 4 slots of active progressKey
   // and retain v2 keys so v0.2.0 users migrate cleanly on upgrade.
   const javaKeys = parseJavaKeys();
+  const mobileAuxKeys = parseMobileAuxKeys();
   for (const suffix of ["", "-previous", "-manual", "-damaged"]) {
     assert.ok(
       javaKeys.includes(key + suffix),
@@ -108,6 +116,24 @@ function createJavaSharedPrefsBridge(prefs, keys) {
     assert.ok(
       javaKeys.includes("hiyori-progress-2" + suffix),
       `StudyProgress.java KEYS must retain hiyori-progress-2${suffix} for migration`,
+    );
+  }
+  // Wave 8A: Both StudyProgress.java KEYS and mobile/main.js AUX_KNOWN_KEYS must whitelist
+  // all Wave 8 auxiliary persistence keys and stay strictly in sync.
+  for (const requiredAux of ["hiyori-shadow-gap", "hiyori-dojo-stats"]) {
+    assert.ok(
+      javaKeys.includes(requiredAux),
+      `StudyProgress.java KEYS missing "${requiredAux}"`,
+    );
+    assert.ok(
+      mobileAuxKeys.includes(requiredAux),
+      `mobile/main.js AUX_KNOWN_KEYS missing "${requiredAux}"`,
+    );
+  }
+  for (const auxKey of mobileAuxKeys) {
+    assert.ok(
+      javaKeys.includes(auxKey),
+      `StudyProgress.java KEYS missing mobile/main.js AUX_KNOWN_KEYS entry "${auxKey}"`,
     );
   }
 

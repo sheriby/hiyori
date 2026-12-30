@@ -1,7 +1,7 @@
 // Explicit allow list: never bundle the Mac synthesis engine or personal caches.
 const fs = require("node:fs");
 const path = require("node:path");
-const { execFileSync } = require("node:child_process");
+const { execFileSync, spawnSync } = require("node:child_process");
 const esbuild = require("esbuild");
 const meta = require("../data/course-meta.js");
 
@@ -102,7 +102,7 @@ fs.copyFileSync(
 
 // 4. Bundle only released stages' offline Style-Bert-VITS2 audio clips
 const { speechBytes } = require("./audio-bytes.cjs");
-const { copyAndroidAudio } = require("./android-audio.cjs");
+const { copyAndroidAudio, hasFfmpeg } = require("./android-audio.cjs");
 const releasedStages = meta.releasedStages || ["N5"];
 const bundled = [
   ...new Set(
@@ -112,6 +112,82 @@ const bundled = [
     }),
   ),
 ];
+
+function generateAndroidArt() {
+  if (spawnSync("java", ["-version"], { stdio: "ignore" }).status === 0) {
+    execFileSync("java", ["-Djava.awt.headless=true", "scripts/AndroidArt.java"], {
+      cwd: root,
+      stdio: "inherit",
+    });
+    return;
+  }
+  if (!hasFfmpeg()) {
+    throw new Error(
+      "需要安装 JDK 21 或 ffmpeg 才能生成 Android 单课封面与首页头图（scripts/AndroidArt.java）",
+    );
+  }
+  console.warn(
+    "[mobile-build] java runtime not found; using ffmpeg fallback for Android cover & hero art.",
+  );
+  const assetsOut = path.join(out, "assets");
+  fs.mkdirSync(assetsOut, { recursive: true });
+
+  // Mirror scripts/AndroidArt.java geometry: 2:1 focal crop at 84%, maxWidth 1200.
+  execFileSync("ffmpeg", [
+    "-v", "error", "-y",
+    "-i", path.join(root, "assets/coast.jpg"),
+    "-vf", "crop=2*ih:ih:round((iw-2*ih)*0.84):0,scale='min(1200,iw)':-2",
+    "-frames:v", "1", "-q:v", "5",
+    path.join(assetsOut, "coast-phone.jpg"),
+  ]);
+
+  const appCoast = path.join(out, "app/coast.jpg");
+  if (fs.existsSync(appCoast)) {
+    execFileSync("ffmpeg", [
+      "-v", "error", "-y",
+      "-i", path.join(root, "assets/coast.jpg"),
+      "-vf", "scale='min(1280,iw)':-2",
+      "-frames:v", "1", "-q:v", "5",
+      appCoast,
+    ]);
+  }
+  const appStudy = path.join(out, "app/study.jpg");
+  if (fs.existsSync(appStudy)) {
+    execFileSync("ffmpeg", [
+      "-v", "error", "-y",
+      "-i", path.join(root, "assets/study.jpg"),
+      "-vf", "scale='min(640,iw)':-2",
+      "-frames:v", "1", "-q:v", "5",
+      appStudy,
+    ]);
+  }
+
+  let lesson = 0;
+  for (const name of ["n5-v3-01-09", "n5-v3-10-18", "n5-v3-19-27"]) {
+    const filters = [
+      "[0:v]split=9" + Array.from({ length: 9 }, (_, i) => `[s${i}]`).join(""),
+    ];
+    const outputs = [];
+    for (let i = 0; i < 9; i++) {
+      const col = i % 3;
+      const row = Math.floor(i / 3);
+      filters.push(
+        `[s${i}]crop=floor(iw/3):floor(iw/3):${col}*floor(iw/3):${row}*floor(iw/3)[o${i}]`,
+      );
+      outputs.push(
+        "-map", `[o${i}]`,
+        "-frames:v", "1", "-q:v", "5",
+        path.join(assetsOut, `cover-${lesson++}.jpg`),
+      );
+    }
+    execFileSync("ffmpeg", [
+      "-v", "error", "-y",
+      "-i", path.join(root, `assets/${name}.jpg`),
+      "-filter_complex", filters.join(";"),
+      ...outputs,
+    ]);
+  }
+}
 
 async function finalize() {
   if (android) {
@@ -152,10 +228,7 @@ async function finalize() {
     );
 
   if (android) {
-    execFileSync("java", ["-Djava.awt.headless=true", "scripts/AndroidArt.java"], {
-      cwd: root,
-      stdio: "inherit",
-    });
+    generateAndroidArt();
     const androidCss =
       `
 @media (max-width: 432px) {
