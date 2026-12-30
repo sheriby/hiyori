@@ -355,5 +355,51 @@ async function checkPlan() {
   assert.equal(search("吃").items[0]?.word, "食べる", 'Chinese search("吃") top hit must remain 食べる');
   assert.equal(search("看").items[0]?.word, "見る", 'Chinese search("看") top hit must remain 見る');
   console.log("Wave 10A single-kanji search quality gate OK");
+
+  // Wave 12A: Deinflection ranking & false-positive regression gates.
+  for (const [q, expectedTop, forbiddenWords = []] of [
+    ["nomaserareta", "飲む", ["乗る", "載る"]],
+    ["のませられた", "飲む", ["乗る", "載る"]],
+    ["yomaserareta", "読む", ["寄る"]],
+    ["saserareta", "する", ["差す"]],
+    ["shitewaikenai", "する", ["知る", "刷る"]],
+    ["shitewaikemasen", "する", ["知る", "刷る"]],
+    ["tabetewaikenai", "食べる", []],
+    ["nondewaikenai", "飲む", []],
+    ["行ってわいけない", "行く", []],
+  ]) {
+    const items = search(q).items;
+    assert.equal(
+      items[0]?.word,
+      expectedTop,
+      `Wave 12: Expected #1 hit for "${q}" to be "${expectedTop}", got ${JSON.stringify(items.slice(0, 4).map((x) => [x.word, x.kana, x.hint]))}`,
+    );
+    for (const bad of forbiddenWords) {
+      assert.ok(
+        !items.some((x) => x.word === bad),
+        `Wave 12: "${q}" must not pollute with "${bad}", got ${JSON.stringify(items.slice(0, 6).map((x) => [x.word, x.hint]))}`,
+      );
+    }
+  }
+  for (const [q, expectedTop] of [
+    ["ikanakutewaikenai", "行く"],
+    ["tabenakutewaikemasen", "食べる"],
+  ]) {
+    const items = search(q).items;
+    assert.equal(
+      items[0]?.word,
+      expectedTop,
+      `Wave 12: Expected #1 hit for "${q}" to be "${expectedTop}", got ${JSON.stringify(items.slice(0, 4).map((x) => [x.word, x.kana, x.hint]))}`,
+    );
+    assert.ok(
+      String(items[0]?.hint || "").includes("必须"),
+      `Wave 12: Expected "${q}" hint to include "必须", got: ${items[0]?.hint}`,
+    );
+    assert.ok(
+      !String(items[0]?.hint || "").includes("禁止"),
+      `Wave 12: Expected "${q}" hint NOT to include "禁止", got: ${items[0]?.hint}`,
+    );
+  }
+  console.log("Wave 12A deinflection ranking & prohibition/obligation gates OK");
 }
 checkPlan();

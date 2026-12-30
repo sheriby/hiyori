@@ -227,6 +227,14 @@ const TE_AUX = [
   ["てはならない", "てはならない · 书面禁止"],
   ["てはだめです", "てはだめ · 礼貌禁止"],
   ["てはだめ", "てはだめ · 口语禁止"],
+  ["てわいけませんでした", "てはいけません · 礼貌过去禁止"],
+  ["てわいけなかった", "てはいけない · 过去禁止"],
+  ["てわいけません", "てはいけません · 礼貌禁止"],
+  ["てわいけない", "てはいけない · 禁止做……"],
+  ["てわなりません", "てはならない · 书面礼貌禁止"],
+  ["てわならない", "てはならない · 书面禁止"],
+  ["てわだめです", "てはだめ · 礼貌禁止"],
+  ["てわだめ", "てはだめ · 口语禁止"],
   ["ちゃいけませんでした", "てはいけませんでした · 口语礼貌过去禁止"],
   ["ちゃいけなかった", "てはいけなかった · 口语过去禁止"],
   ["ちゃいけません", "てはいけません · 口语礼貌禁止"],
@@ -332,7 +340,7 @@ function addLiteraryNegBase(root, label, push) {
 }
 
 function stepDeinflect(state) {
-  const { term: q, mask } = state;
+  const { term: q, mask, depth = 0 } = state;
   const next = [];
   const push = (term, nextMask, note) => {
     if (!term || term === q) return;
@@ -360,6 +368,14 @@ function stepDeinflect(state) {
       ["なくてはいけなかった", "なくてはいけない · 过去必须"],
       ["なくてはいけません", "なくてはいけない · 必须"],
       ["なくてはいけない", "なくてはいけない · 必须"],
+      ["なくてわなりませんでした", "なくてはならない · 礼貌过去必须"],
+      ["なくてわならなかった", "なくてはならない · 过去必须"],
+      ["なくてわなりません", "なくてはならない · 必须"],
+      ["なくてわならない", "なくてはならない · 必须"],
+      ["なくてわいけませんでした", "なくてはいけない · 礼貌过去必须"],
+      ["なくてわいけなかった", "なくてはいけない · 过去必须"],
+      ["なくてわいけません", "なくてはいけない · 必须"],
+      ["なくてわいけない", "なくてはいけない · 必须"],
       ["なければ", "なければ · 否定条件（如果不）"],
       ["なくてもかまいませんでした", "なくてもかまわない · 礼貌过去（不做也无妨）"],
       ["なくてもかまいません", "なくてもかまわない · 礼貌（不做也无妨）"],
@@ -406,8 +422,11 @@ function stepDeinflect(state) {
     for (const [end, note] of TE_AUX) {
       if (q.endsWith(end) && q.length > end.length) {
         const root = q.slice(0, -end.length);
-        // Never misclassify negative obligation (〜なくては〜 / 〜なくちゃ〜) as prohibition (〜てはいけない).
-        if ((end.startsWith("ては") || end.startsWith("ちゃ")) && root.endsWith("なく")) {
+        // Never misclassify negative obligation (〜なくては〜 / 〜なくてわ〜 / 〜なくちゃ〜) as prohibition (〜てはいけない).
+        if (
+          (end.startsWith("ては") || end.startsWith("てわ") || end.startsWith("ちゃ")) &&
+          root.endsWith("なく")
+        ) {
           continue;
         }
         push(root + "て", ANY_V, note);
@@ -423,11 +442,15 @@ function stepDeinflect(state) {
     }
   }
 
-  // 3. Polite ます endings
-  if (mask & ANY_V) {
+  // 3. Polite ます endings (outermost surface inflection only: polite ます never
+  //    conjugates into Godan potential 〜ませる or sits inside inner verb inflections).
+  if (depth === 0 && (mask & ANY_V)) {
     for (const [end, note] of [
       ["ませんでした", "礼貌过去否定"],
+      ["ましたら", "礼貌条件（如果……之后）"],
+      ["ましたり", "礼貌列举（……等等）"],
       ["ました", "礼貌过去"],
+      ["まして", "礼貌连接（……并且）"],
       ["ません", "礼貌否定"],
       ["ましょうか", "礼貌提议（ましょうか）"],
       ["ましょう", "礼貌劝诱（ましょう）"],
@@ -663,8 +686,15 @@ function stepDeinflect(state) {
         addMasuStemBase(stem, "〜きる · 可能形（彻底做完）", push);
       }
     }
-    // Godan potential form (え段 + る, e.g. 書ける -> 書く, 飲める -> 飲む, 行ける -> 行く)
-    if (q.endsWith("る") && q.length >= 2) {
+    // Godan potential form (え段 + る, e.g. 書ける -> 書く, 飲める -> 飲む, 行ける -> 行く).
+    // Potential verbs cannot take passive/potential られる (blocks false chains like させられる -> 差す).
+    const outerNote = state.reasons?.[0] || "";
+    if (
+      q.endsWith("る") &&
+      q.length >= 2 &&
+      outerNote !== "可能或被动" &&
+      outerNote !== "被动"
+    ) {
       const stem = q.slice(0, -1);
       const k = GODAN_E.indexOf(stem.at(-1));
       if (k >= 0 && stem.length >= 2) {
@@ -716,6 +746,8 @@ function candidates(q) {
     const prev = best.get(word);
     if (!prev || depth < prev.depth) {
       best.set(word, { hint, depth, mask });
+    } else if (depth === prev.depth) {
+      prev.mask |= mask;
     }
   };
   if (slang[q]) setBest(slang[q][0], slang[q][1], 0, ANY);
@@ -751,7 +783,20 @@ function posCompatible(senses, hint, mask, isSlang) {
   const tags = senses.map((x) => x[1] || "").join(" ");
   if (mask === ADJNA) return /形容|名词|副词/.test(tags);
   if (mask === ADJI) return /形容词/.test(tags);
-  if (mask & ANY_V) return /动词/.test(tags);
+  if (mask & ANY_V) {
+    if (!/动词/.test(tags)) return false;
+    // Enforce V1/V5/VS/VK when the dictionary entry explicitly specifies a verb class
+    // (blocks 五段 知る from matching 一段 して/しない, and 一段 いる from matching いって).
+    if (mask !== ANY && (mask & ANY_V) !== ANY_V) {
+      let entryMask = 0;
+      if (tags.includes("一段动词")) entryMask |= V1;
+      if (tags.includes("五段动词")) entryMask |= V5;
+      if (tags.includes("サ变动词")) entryMask |= VS;
+      if (tags.includes("カ变动词")) entryMask |= VK;
+      if (entryMask !== 0 && (entryMask & mask) === 0) return false;
+    }
+    return true;
+  }
   return /动词|形容词/.test(tags);
 }
 
@@ -1027,7 +1072,7 @@ function* searchPlan(raw) {
       const ra = a.r.rank ?? 999999;
       const rb = b.r.rank ?? 999999;
       if (ra !== rb) return ra - rb;
-      return b.m.depth - a.m.depth;
+      return a.m.depth - b.m.depth;
     });
     for (const { r, m } of deinflectedRows) {
       insert([r], m.hint, m.mask, m.depth);
