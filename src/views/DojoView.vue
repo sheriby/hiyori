@@ -4,9 +4,16 @@ import { useRoute, useRouter } from "vue-router";
 import AppIcon from "../components/AppIcon.vue";
 import {
   ADJ_FORM_SPECS,
+  ALL_ADJ_FORMS,
+  ALL_VERB_FORMS,
+  DOJO_STATS_STORAGE_KEY,
   VERB_FORM_SPECS,
   checkDojoAnswer,
   generateDojoSession,
+  pickWeakForms,
+  recordDojoResult,
+  sanitizeDojoStats,
+  summarizeDojoMastery,
 } from "../domain/conjugationDojo.ts";
 import { pickCompletionNote } from "../domain/studyCelebration.ts";
 import { bindRomajiInput } from "../utils/romajiInput.ts";
@@ -81,6 +88,63 @@ const CATEGORY_OPTIONS = [
 
 const showVerbForms = computed(() => category.value !== "adj");
 const showAdjForms = computed(() => category.value !== "verb");
+
+// ── Per-Form Mastery Persistence (hiyori-dojo-stats) ────────
+const VERB_ONLY_SET = new Set(ALL_VERB_FORMS.filter((k) => !ALL_ADJ_FORMS.includes(k)));
+const ADJ_ONLY_SET = new Set(ALL_ADJ_FORMS.filter((k) => !ALL_VERB_FORMS.includes(k)));
+
+function loadDojoStats() {
+  if (typeof localStorage === "undefined") return {};
+  try {
+    const raw = localStorage.getItem(DOJO_STATS_STORAGE_KEY);
+    return raw ? sanitizeDojoStats(JSON.parse(raw)) : {};
+  } catch {
+    return {};
+  }
+}
+
+const dojoStats = ref(loadDojoStats());
+
+function saveDojoStats(next) {
+  const cleanStats = sanitizeDojoStats(next);
+  dojoStats.value = cleanStats;
+  if (typeof localStorage === "undefined") return;
+  try {
+    if (!Object.keys(cleanStats).length) localStorage.removeItem(DOJO_STATS_STORAGE_KEY);
+    else localStorage.setItem(DOJO_STATS_STORAGE_KEY, JSON.stringify(cleanStats));
+  } catch {}
+}
+
+function onStorageSync(e) {
+  if (e.key === DOJO_STATS_STORAGE_KEY || e.key === null) dojoStats.value = loadDojoStats();
+}
+
+const masteryList = computed(() => summarizeDojoMastery(dojoStats.value));
+const masteryByKey = computed(() => Object.fromEntries(masteryList.value.map((m) => [m.key, m])));
+const hasAnyStats = computed(() => masteryList.value.some((m) => m.total > 0));
+const weakForms = computed(() => pickWeakForms(dojoStats.value));
+
+function startWeakPreset() {
+  const targets = weakForms.value;
+  if (!targets.length) return;
+  const hasVerbOnly = targets.some((k) => VERB_ONLY_SET.has(k));
+  const hasAdjOnly = targets.some((k) => ADJ_ONLY_SET.has(k));
+  const hasSharedTe = targets.includes("te");
+  category.value =
+    hasVerbOnly && !hasAdjOnly && !hasSharedTe
+      ? "verb"
+      : hasAdjOnly && !hasVerbOnly && !hasSharedTe
+        ? "adj"
+        : "all";
+  trapOnly.value = false;
+  selectedForms.value = [...targets];
+  startSession();
+}
+
+function resetDojoStats() {
+  saveDojoStats({});
+  toast("已重置活用统计");
+}
 
 function toggleForm(key) {
   const set = new Set(selectedForms.value);
@@ -346,6 +410,11 @@ function finalizeAnswer(shownInput, result) {
   } else {
     streak.value = 0;
   }
+  if (currentQ.value?.form) {
+    saveDojoStats(
+      recordDojoResult(dojoStats.value, currentQ.value.form, Boolean(result.ok)),
+    );
+  }
   records.value.push({
     question: currentQ.value,
     input: shownInput,
@@ -392,11 +461,13 @@ function onGlobalKeydown(e) {
 
 onMounted(() => {
   document.addEventListener("keydown", onGlobalKeydown);
+  window.addEventListener("storage", onStorageSync);
   syncActiveInput();
 });
 
 onBeforeUnmount(() => {
   document.removeEventListener("keydown", onGlobalKeydown);
+  window.removeEventListener("storage", onStorageSync);
   offStageLoaded?.();
   cleanupInputBindings();
 });
@@ -452,6 +523,14 @@ onBeforeUnmount(() => {
 
     <!-- ── 1. Setup Surface ─────────────────────────────────── -->
     <section v-if="phase === 'setup'" class="panel dojo-setup">
+      <div v-if="weakForms.length > 0 || hasAnyStats" class="dojo-weak-bar">
+        <button v-if="weakForms.length > 0" type="button" class="dojo-weak-preset" @click="startWeakPreset">
+          专攻薄弱变形 · {{ weakForms.length }} 项
+        </button>
+        <span v-else class="dojo-weak-status">已记录练习正确率，当前暂无薄弱变形</span>
+        <button type="button" class="dojo-reset-stats" @click="resetDojoStats">重置统计</button>
+      </div>
+
       <div class="dojo-group">
         <div class="dojo-group-head">
           <h2>练习词类</h2>
@@ -490,7 +569,8 @@ onBeforeUnmount(() => {
             :aria-pressed="String(selectedForms.includes(spec.key))"
             @click="toggleForm(spec.key)"
           >
-            {{ spec.label }}
+            <span>{{ spec.label }}</span>
+            <span v-if="masteryByKey[spec.key]?.total >= 3 && masteryByKey[spec.key]?.rate !== null" class="dojo-form-acc" :class="{ 'is-weak': masteryByKey[spec.key].isWeak }">{{ Math.round(masteryByKey[spec.key].rate * 100) }}%</span>
           </button>
         </div>
       </div>
@@ -510,7 +590,8 @@ onBeforeUnmount(() => {
             :aria-pressed="String(selectedForms.includes(spec.key))"
             @click="toggleForm(spec.key)"
           >
-            {{ spec.label }}
+            <span>{{ spec.label }}</span>
+            <span v-if="masteryByKey[spec.key]?.total >= 3 && masteryByKey[spec.key]?.rate !== null" class="dojo-form-acc" :class="{ 'is-weak': masteryByKey[spec.key].isWeak }">{{ Math.round(masteryByKey[spec.key].rate * 100) }}%</span>
           </button>
         </div>
       </div>
@@ -781,7 +862,7 @@ onBeforeUnmount(() => {
 }
 .dojo-chips { display: flex; flex-wrap: wrap; gap: var(--gap-sm); }
 .dojo-chip {
-  display: inline-flex; align-items: center; justify-content: center;
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--gap-xs);
   min-height: 40px; padding: 0 var(--gap-md);
   border: 1px solid var(--border); border-radius: var(--radius-full);
   background: var(--surface-raised); color: var(--text-secondary);
@@ -790,6 +871,29 @@ onBeforeUnmount(() => {
     border-color var(--dur-fast) var(--ease-standard),
     color var(--dur-fast) var(--ease-standard);
   &.active { border-color: var(--border-accent); background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
+}
+.dojo-form-acc {
+  padding: 1px 6px; border-radius: var(--radius-full);
+  background: var(--surface-subtle); color: var(--text-muted);
+  font-size: var(--font-size-caption); font-weight: 600; font-variant-numeric: tabular-nums;
+  &.is-weak { background: var(--warm-soft); color: var(--warm); }
+}
+.dojo-weak-bar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: var(--gap-sm); padding-bottom: var(--gap-sm); border-bottom: 1px solid var(--border-subtle);
+}
+.dojo-weak-preset {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 40px; padding: 0 var(--gap-md);
+  border: 1px solid var(--warm-border); border-radius: var(--radius-full);
+  background: var(--warm-soft); color: var(--warm);
+  font-size: var(--font-size-sm); font-weight: 600;
+}
+.dojo-weak-status { font-size: var(--font-size-caption); color: var(--text-muted); }
+.dojo-reset-stats {
+  min-height: 40px; padding: 0 var(--gap-sm); border-radius: var(--radius-md);
+  background: transparent; color: var(--text-muted);
+  font-size: var(--font-size-caption); font-weight: 500;
 }
 .dojo-options-row {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;

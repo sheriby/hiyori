@@ -325,6 +325,30 @@ if (typeof dojo.conjugateVerbAll === "function") {
   assert.equal(dojo.conjugateVerbAll("いらっしゃる", "いらっしゃる", "v1").masu.answer, "いらっしゃいます");
   assert.equal(dojo.conjugateVerbAll("乞う", "こう", "v1").te.answer, "乞うて");
   assert.equal(dojo.conjugateVerbAll("厭う", "いとう", "v1").te.answer, "厭うて");
+
+  // Wave 9B Blind-Review A P0-1 / P1-2 guards:
+  // 1-kanji suru verbs use せよ/し得る (never ×しろ/×できる); 2-kanji 勉強する keeps 勉強できる/勉強しろ
+  for (const [dict, kana, stem] of [
+    ["関する", "かんする", "関"],
+    ["達する", "たっする", "達"],
+    ["恋する", "こいする", "恋"],
+  ]) {
+    const out = dojo.conjugateVerbAll(dict, kana, "v3");
+    assert.equal(out.imperative.answer, stem + "せよ", `${dict} imperative must be ${stem}せよ`);
+    assert.notEqual(out.imperative.answer, stem + "しろ");
+    assert.equal(out.potential.answer, stem + "し得る", `${dict} potential must be ${stem}し得る`);
+    assert.notEqual(out.potential.answer, stem + "できる");
+  }
+  {
+    const benkyo = dojo.conjugateVerbAll("勉強する", "べんきょうする", "v3");
+    assert.equal(benkyo.potential.answer, "勉強できる");
+    assert.equal(benkyo.imperative.answer, "勉強しろ");
+  }
+  // Compound keigo godan & 〜てくれる vs ひねくれる
+  assert.equal(dojo.conjugateVerbAll("でござる", "でござる", "v1").masu.answer, "でございます");
+  assert.equal(dojo.conjugateVerbAll("ご覧なさる", "ごらんなさる", "v1").masu.answer, "ご覧なさいます");
+  assert.equal(dojo.conjugateVerbAll("出してくれる", "だしてくれる", "v2").imperative.answer, "出してくれ");
+  assert.equal(dojo.conjugateVerbAll("ひねくれる", "ひねくれる", "v2").imperative.answer, "ひねくれろ");
 }
 if (typeof dojo.conjugateAdjAll === "function") {
   for (const [dict, kana, sub] of [
@@ -345,6 +369,10 @@ if (typeof dojo.conjugateAdjAll === "function") {
       );
     }
   }
+  // Wave 9B Blind-Review A P1-1 compound 〜いい vs かわいい guard
+  assert.equal(dojo.conjugateAdjAll("居心地いい", "いごこちいい", "adj-i").negative.answer, "居心地よくない");
+  assert.equal(dojo.conjugateAdjAll("ダサかっこいい", "ダサかっこいい", "adj-i").negative.answer, "ダサかっこよくない");
+  assert.equal(dojo.conjugateAdjAll("かわいい", "かわいい", "adj-i").negative.answer, "かわいくない");
 }
 
 // Verify romaji grading & structured errorKind diagnosis
@@ -403,3 +431,87 @@ for (const [badDict, badForm, forbidden] of [
 console.log(
   `Conjugation Dojo OK: 10 verb forms + 5 adj forms, ${verifiedVerbs.size} verb & ${verifiedAdjs.size} adj oracle checks, trapOnly & forbidden forms verified`,
 );
+
+// ── Wave 8A: Per-form Dojo mastery persistence & weak-form analytics ──
+const {
+  DOJO_STATS_STORAGE_KEY,
+  ALL_DOJO_FORMS,
+  sanitizeDojoStats,
+  recordDojoResult,
+  summarizeDojoMastery,
+  pickWeakForms,
+} = dojo;
+
+assert.equal(DOJO_STATS_STORAGE_KEY, "hiyori-dojo-stats");
+assert.ok(Array.isArray(ALL_DOJO_FORMS) && ALL_DOJO_FORMS.length === 14);
+for (const f of [...ALL_VERB_FORMS, ...ALL_ADJ_FORMS]) {
+  assert.ok(ALL_DOJO_FORMS.includes(f), `ALL_DOJO_FORMS missing "${f}"`);
+}
+
+// 1. sanitizeDojoStats: prototype pollution, non-objects, arrays, null, ok > total, >99999 clamping, non-positive total
+assert.deepEqual(sanitizeDojoStats(null), {});
+assert.deepEqual(sanitizeDojoStats(undefined), {});
+assert.deepEqual(sanitizeDojoStats([]), {});
+assert.deepEqual(sanitizeDojoStats("bad"), {});
+assert.deepEqual(sanitizeDojoStats(42), {});
+
+const malicious = JSON.parse(
+  '{"__proto__":{"ok":5,"total":5},"constructor":{"ok":2,"total":2},"prototype":{"ok":1,"total":1},"unknownForm":{"ok":3,"total":4},"te":{"ok":9,"total":5},"nai":{"ok":200000,"total":150000},"ta":{"ok":-4,"total":3.9},"masu":{"ok":0,"total":0},"past":{"ok":1,"total":-2},"adverb":[1,2]}',
+);
+const sanitized = sanitizeDojoStats(malicious);
+assert.equal(({}).ok, undefined, "sanitizeDojoStats must never pollute Object.prototype");
+assert.equal(Object.prototype.hasOwnProperty.call(sanitized, "__proto__"), false);
+assert.equal(Object.prototype.hasOwnProperty.call(sanitized, "constructor"), false);
+assert.equal(Object.prototype.hasOwnProperty.call(sanitized, "prototype"), false);
+assert.deepEqual(sanitized, {
+  te: { ok: 5, total: 5 },
+  nai: { ok: 99999, total: 99999 },
+  ta: { ok: 0, total: 3 },
+});
+
+// 2. recordDojoResult: strict immutability + clamping + ignoring invalid/forbidden keys
+const origStats = Object.freeze({ te: Object.freeze({ ok: 2, total: 3 }) });
+const afterPass = recordDojoResult(origStats, "te", true);
+assert.deepEqual(origStats, { te: { ok: 2, total: 3 } }, "recordDojoResult must not mutate input");
+assert.deepEqual(afterPass, { te: { ok: 3, total: 4 } });
+
+const afterFail = recordDojoResult(afterPass, "nai", false);
+assert.deepEqual(afterFail, { te: { ok: 3, total: 4 }, nai: { ok: 0, total: 1 } });
+
+assert.deepEqual(recordDojoResult(afterFail, "__proto__", true), afterFail);
+assert.deepEqual(recordDojoResult(afterFail, "not-a-form", true), afterFail);
+
+const capped = recordDojoResult({ te: { ok: 99999, total: 99999 } }, "te", true);
+assert.deepEqual(capped, { te: { ok: 99999, total: 99999 } });
+
+// 3. summarizeDojoMastery: strict < 0.75 weak boundary & min-3 attempts rule
+const masteryStats = {
+  masu: { ok: 3, total: 4 }, // 0.75 exactly -> NOT weak (strict < 0.75)
+  te: { ok: 2, total: 3 }, // 0.6667 -> weak
+  nai: { ok: 0, total: 2 }, // < 3 attempts -> NOT weak
+  ta: { ok: 74, total: 100 }, // 0.74 -> weak
+};
+const summary = summarizeDojoMastery(masteryStats);
+assert.equal(summary.length, ALL_DOJO_FORMS.length);
+const sumByKey = Object.fromEntries(summary.map((s) => [s.key, s]));
+assert.equal(sumByKey.masu.rate, 0.75);
+assert.equal(sumByKey.masu.isWeak, false, "Exact 0.75 accuracy must NOT be flagged weak");
+assert.equal(sumByKey.te.isWeak, true, "2/3 (< 0.75, total >= 3) must be flagged weak");
+assert.equal(sumByKey.nai.isWeak, false, "total < 3 must NOT be flagged weak");
+assert.equal(sumByKey.ta.isWeak, true, "74/100 (< 0.75) must be flagged weak");
+assert.equal(sumByKey.potential.rate, null);
+assert.equal(sumByKey.potential.isWeak, false);
+
+// 4. pickWeakForms: ascending accuracy, then descending attempts on tie, then ALL_DOJO_FORMS order
+const weakOrder = pickWeakForms({
+  masu: { ok: 4, total: 5 }, // 0.80 -> excluded (strict < 0.80)
+  te: { ok: 2, total: 4 }, // 0.50, total 4
+  nai: { ok: 5, total: 10 }, // 0.50, total 10 (beats te on higher attempts!)
+  ta: { ok: 1, total: 5 }, // 0.20 (lowest accuracy -> first!)
+  potential: { ok: 3, total: 4 }, // 0.75 -> included under default maxRate 0.8
+  passive: { ok: 0, total: 2 }, // total < 3 -> excluded
+  adverb: { ok: 2, total: 4 }, // 0.50, total 4 (ties te -> after te by ALL_DOJO_FORMS order)
+});
+assert.deepEqual(weakOrder, ["ta", "nai", "te", "adverb", "potential"]);
+assert.deepEqual(pickWeakForms({}), []);
+console.log("Wave 8A Dojo mastery stats & weak-form analytics OK");

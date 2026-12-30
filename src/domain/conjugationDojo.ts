@@ -48,6 +48,23 @@ export const ADJ_FORM_SPECS: readonly DojoFormSpec<AdjFormKey>[] = [
 
 export const ALL_VERB_FORMS: readonly VerbFormKey[] = VERB_FORM_SPECS.map((s) => s.key);
 export const ALL_ADJ_FORMS: readonly AdjFormKey[] = ADJ_FORM_SPECS.map((s) => s.key);
+export const ALL_DOJO_FORMS: readonly DojoFormKey[] = [
+  ...new Set<DojoFormKey>([...ALL_VERB_FORMS, ...ALL_ADJ_FORMS]),
+];
+
+export interface DojoFormStat {
+  ok: number;
+  total: number;
+}
+export type DojoFormStats = Record<string, DojoFormStat>;
+export interface DojoFormMastery {
+  key: DojoFormKey;
+  ok: number;
+  total: number;
+  rate: number | null;
+  isWeak: boolean;
+}
+export const DOJO_STATS_STORAGE_KEY = "hiyori-dojo-stats";
 
 const VERB_FORM_LABEL = Object.fromEntries(
   VERB_FORM_SPECS.map((s) => [s.key, s.label]),
@@ -153,9 +170,11 @@ const TRICKY_NA_ADJ_SET = new Set<string>(
 
 const U_ONBIN_RE = /(?:請う|問う|乞う|厭う)$/;
 const U_ONBIN_KANA_RE = /^(?:こう|とう|いとう)$/;
-const KEIGO_GODAN_RE = /^(?:いらっしゃる|おっしゃる|くださる|なさる|ござる|下さる|為さる)$/;
+const KEIGO_GODAN_RE = /(?:いらっしゃる|おっしゃる|くださる|なさる|ござる|下さる|為さる)$/;
+const KEIGO_GODAN_KANA_RE = /(?:いらっしゃる|おっしゃる|くださる|なさる|ござる)$/;
+const KURERU_VERB_RE = /(?:^|[てで])(?:くれる|呉れる)$/;
 const TRUE_II_ADJ_RE =
-  /^(?:いい|良い|よい|(?:かっこ|格好|気持ち|きもち|心地|ここち)(?:いい|良い|よい)|.+が(?:いい|良い|よい))$/;
+  /(?:^|が)(?:いい|良い|よい)$|(?:かっこ|格好|気持ち|きもち|心地|ここち|居心地|いごこち|頭|あたま|仲|なか|都合|つごう|具合|ぐあい|調子|ちょうし)(?:いい|良い|よい)$/;
 const TRUE_IKU_VERB_RE = /(?:^行く$|行く$|^いく$|[てで]いく$)/;
 
 function uniqNonEmpty(items: readonly string[]): string[] {
@@ -265,17 +284,28 @@ export function conjugateVerbAll(
   if (sub === "v3" && dict.endsWith("する")) {
     const stem = dict.slice(0, -2);
     const kStem = dictKana.endsWith("する") ? dictKana.slice(0, -2) : dictKana;
+    const isOneKanjiSuru =
+      stem.length === 1 && /^[\u4e00-\u9fff]$/.test(stem) && kStem.length > 0;
     return {
       masu: makeEntry(stem + "します", kStem + "します", "三类サ变动词「する」ます形 → します。"),
       te: makeEntry(stem + "して", kStem + "して", "三类サ变动词「する」て形 → して。"),
       nai: makeEntry(stem + "しない", kStem + "しない", "三类サ变动词「する」ない形 → しない。"),
       ta: makeEntry(stem + "した", kStem + "した", "三类サ变动词「する」た形 → した。"),
-      potential: makeEntry(stem + "できる", kStem + "できる", "三类サ变动词「する」可能形直接变为「できる」。", [stem + "出来る"]),
+      potential: isOneKanjiSuru
+        ? makeEntry(
+            stem + "し得る",
+            kStem + "しうる",
+            `一字汉字サ变动词「${dict}」可能形写作「${stem}し得る」（不可作${stem}できる）。`,
+            [stem + "しうる", stem + "しえる", kStem + "しえる"],
+          )
+        : makeEntry(stem + "できる", kStem + "できる", "三类サ变动词「する」可能形直接变为「できる」。", [stem + "出来る"]),
       volitional: makeEntry(stem + "しよう", kStem + "しよう", "三类サ变动词「する」意向形 → しよう。"),
       passive: makeEntry(stem + "される", kStem + "される", "三类サ变动词「する」被动形 → される。"),
       causative: makeEntry(stem + "させる", kStem + "させる", "三类サ变动词「する」使役形 → させる。"),
       conditional: makeEntry(stem + "すれば", kStem + "すれば", "三类サ变动词「する」ば形 → すれば。"),
-      imperative: makeEntry(stem + "しろ", kStem + "しろ", "三类サ变动词「する」命令形为「しろ」（书面亦可作「せよ」）。", [stem + "せよ", kStem + "せよ"]),
+      imperative: isOneKanjiSuru
+        ? makeEntry(stem + "せよ", kStem + "せよ", `一字汉字サ变动词「${dict}」命令形为「${stem}せよ」（不可作${stem}しろ）。`)
+        : makeEntry(stem + "しろ", kStem + "しろ", "三类サ变动词「する」命令形为「しろ」（书面亦可作「せよ」）。", [stem + "せよ", kStem + "せよ"]),
     };
   }
 
@@ -301,7 +331,7 @@ export function conjugateVerbAll(
   if (sub === "v2") {
     const stem = dict.slice(0, -1);
     const kStem = dictKana.slice(0, -1);
-    const isKureru = dict === "くれる" || dict === "呉れる";
+    const isKureru = KURERU_VERB_RE.test(dict) || KURERU_VERB_RE.test(dictKana);
     return {
       masu: makeEntry(stem + "ます", kStem + "ます", "二类一段动词直接去掉词尾る，加ます。"),
       te: makeEntry(stem + "て", kStem + "て", "二类一段动词直接去掉词尾る，加て。"),
@@ -313,7 +343,7 @@ export function conjugateVerbAll(
       causative: makeEntry(stem + "させる", kStem + "させる", "二类一段动词去掉る，加させる。"),
       conditional: makeEntry(stem + "れば", kStem + "れば", "二类一段动词去掉る，加れば。"),
       imperative: isKureru
-        ? makeEntry(stem, kStem, "二类特例「くれる」的命令形为「くれ」（不可作くれろ）。")
+        ? makeEntry(stem, kStem, `二类特例「${dict}」的命令形为「${stem}」（不可作${stem}ろ）。`)
         : makeEntry(stem + "ろ", kStem + "ろ", "二类一段动词去掉る，加ろ（书面亦可用よ）。", [stem + "よ", kStem + "よ"]),
     };
   }
@@ -328,7 +358,7 @@ export function conjugateVerbAll(
   const isAru = dict === "ある" || dict === "有る" || dict === "在る" || dictKana === "ある";
   const isIku = TRUE_IKU_VERB_RE.test(dict) || TRUE_IKU_VERB_RE.test(dictKana);
   const isUOnbin = U_ONBIN_RE.test(dict) || U_ONBIN_KANA_RE.test(dictKana);
-  const isKeigo = KEIGO_GODAN_RE.test(dict);
+  const isKeigo = KEIGO_GODAN_RE.test(dict) || KEIGO_GODAN_KANA_RE.test(dictKana);
   const pre = isTrickyGodanVerb(dict, "v1") ? `「${dict}」虽以る结尾但属于特殊一类五段动词，` : "";
 
   return {
@@ -569,7 +599,8 @@ function collectStageSeeds(
         const dictKana = verbKanaDictForm(dict, row[1], sub);
         const isIrreg =
           dict === "来る" || dict.endsWith("来る") || dict === "行く" || dict.endsWith("行く") ||
-          dict === "ある" || dict === "する" || dict === "くれる" || KEIGO_GODAN_RE.test(dict);
+          dict === "ある" || dict === "する" || KURERU_VERB_RE.test(dict) ||
+          KEIGO_GODAN_RE.test(dict) || KEIGO_GODAN_KANA_RE.test(dictKana);
         const tricky =
           cls.tricky ||
           (U_ONBIN_RE.test(dict)
@@ -616,8 +647,8 @@ function isUnnaturalVerbFormCombo(dict: string, form: VerbFormKey): boolean {
     (dict === "ある" || dict === "有る" || dict === "在る") &&
     (form === "passive" || form === "causative" || form === "imperative" || form === "volitional")
   ) return true;
-  if (dict === "ござる" && form !== "masu" && form !== "te" && form !== "nai" && form !== "ta") return true;
-  if (KEIGO_GODAN_RE.test(dict) && (form === "passive" || form === "causative")) return true;
+  if (dict.endsWith("ござる") && form !== "masu" && form !== "te" && form !== "nai" && form !== "ta") return true;
+  if ((KEIGO_GODAN_RE.test(dict) || KEIGO_GODAN_KANA_RE.test(dict)) && (form === "passive" || form === "causative")) return true;
   return false;
 }
 
@@ -779,7 +810,7 @@ function diagnoseMistake(
         };
       }
     }
-    if (KEIGO_GODAN_RE.test(q.dict) && (vf === "masu" || vf === "imperative")) {
+    if ((KEIGO_GODAN_RE.test(q.dict) || KEIGO_GODAN_KANA_RE.test(q.reading)) && (vf === "masu" || vf === "imperative")) {
       const suf = vf === "masu" ? "ります" : "れ";
       if (got === clean(q.dict.slice(0, -1) + suf) || got === clean(q.reading.slice(0, -1) + suf)) {
         return {
@@ -797,8 +828,8 @@ function diagnoseMistake(
     if (q.dict === "ある" && vf === "nai") {
       return { errorKind: "irregular-aru", explanation: "「ある」的否定形为特例「ない」（不可作「あらない」）。" };
     }
-    if ((q.dict === "くれる" || q.dict === "呉れる") && vf === "imperative") {
-      return { errorKind: "irregular-kureru", explanation: "二类特例「くれる」的命令形为「くれ」（不可作「くれろ」）。" };
+    if ((KURERU_VERB_RE.test(q.dict) || KURERU_VERB_RE.test(q.reading)) && vf === "imperative") {
+      return { errorKind: "irregular-kureru", explanation: `二类特例「${q.dict}」的命令形为「${q.answer}」（不可作「${q.answer}ろ」）。` };
     }
     if (sub === "v3" && q.dict.endsWith("する")) {
       return { errorKind: "irregular-suru", explanation: `三类サ变动词「${q.dict}」${q.formLabel}应为 ${ansDisp}。${q.ruleHint}` };
@@ -871,11 +902,73 @@ export function checkDojoAnswer(question: DojoQuestion, rawInput: string): DojoC
   };
 }
 
+const FORBIDDEN_STAT_KEYS = new Set<string>(["__proto__", "constructor", "prototype"]);
+const VALID_DOJO_FORM_SET = new Set<string>(ALL_DOJO_FORMS);
+const MAX_DOJO_STAT_COUNT = 99999;
+
+/** Sanitize untrusted per-form Dojo mastery stats against prototype pollution & invalid bounds. */
+export function sanitizeDojoStats(raw: unknown): DojoFormStats {
+  const out: DojoFormStats = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+  const src = raw as Record<string, unknown>;
+  for (const key of Object.keys(src)) {
+    if (FORBIDDEN_STAT_KEYS.has(key) || !VALID_DOJO_FORM_SET.has(key)) continue;
+    const entry = src[key];
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
+    const rec = entry as Record<string, unknown>;
+    const rawTotal = Number(rec.total);
+    const total = Number.isFinite(rawTotal) ? Math.min(MAX_DOJO_STAT_COUNT, Math.max(0, Math.floor(rawTotal))) : 0;
+    if (total <= 0) continue;
+    const rawOk = Number(rec.ok);
+    const ok = Number.isFinite(rawOk) ? Math.min(total, Math.max(0, Math.floor(rawOk))) : 0;
+    out[key] = { ok, total };
+  }
+  return out;
+}
+
+/** Immutably record a single Dojo grading outcome for a valid form key. */
+export function recordDojoResult(stats: DojoFormStats, formKey: string, ok: boolean): DojoFormStats {
+  const base = sanitizeDojoStats(stats);
+  if (typeof formKey !== "string" || FORBIDDEN_STAT_KEYS.has(formKey) || !VALID_DOJO_FORM_SET.has(formKey)) return base;
+  const prev = base[formKey] || { ok: 0, total: 0 };
+  const total = Math.min(MAX_DOJO_STAT_COUNT, prev.total + 1);
+  return { ...base, [formKey]: { ok: Math.min(total, prev.ok + (ok ? 1 : 0)), total } };
+}
+
+/** Produce per-form mastery summaries across all valid Dojo form keys. */
+export function summarizeDojoMastery(stats: DojoFormStats): DojoFormMastery[] {
+  const cleanStats = sanitizeDojoStats(stats);
+  return ALL_DOJO_FORMS.map((key) => {
+    const rec = cleanStats[key];
+    const total = rec ? rec.total : 0;
+    const ok = rec ? rec.ok : 0;
+    const rate = total > 0 ? ok / total : null;
+    return { key, ok, total, rate, isWeak: total >= 3 && rate !== null && rate < 0.75 };
+  });
+}
+
+/** Return weak Dojo form keys sorted by lowest accuracy first, then higher attempts first. */
+export function pickWeakForms(stats: DojoFormStats, minAttempts = 3, maxRate = 0.8): string[] {
+  const cleanStats = sanitizeDojoStats(stats);
+  const minReq = typeof minAttempts === "number" && Number.isFinite(minAttempts) ? Math.max(1, Math.floor(minAttempts)) : 3;
+  const rateCap = typeof maxRate === "number" && Number.isFinite(maxRate) ? Math.min(1, Math.max(0, maxRate)) : 0.8;
+  return ALL_DOJO_FORMS.map((key, idx) => {
+    const rec = cleanStats[key];
+    const total = rec ? rec.total : 0;
+    return { key, idx, total, rate: total > 0 ? rec.ok / total : 1 };
+  })
+    .filter((item) => item.total >= minReq && item.rate < rateCap)
+    .sort((a, b) => a.rate - b.rate || b.total - a.total || a.idx - b.idx)
+    .map((item) => item.key);
+}
+
 export const ConjugationDojo = {
   VERB_FORM_SPECS,
   ADJ_FORM_SPECS,
   ALL_VERB_FORMS,
   ALL_ADJ_FORMS,
+  ALL_DOJO_FORMS,
+  DOJO_STATS_STORAGE_KEY,
   isTrickyGodanVerb,
   isTrickyNaAdj,
   conjugateVerbAll,
@@ -884,4 +977,8 @@ export const ConjugationDojo = {
   conjugateAdjForm,
   generateDojoSession,
   checkDojoAnswer,
+  sanitizeDojoStats,
+  recordDojoResult,
+  summarizeDojoMastery,
+  pickWeakForms,
 };
