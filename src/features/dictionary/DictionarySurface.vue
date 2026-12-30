@@ -3,6 +3,7 @@ import { computed, nextTick, ref, watch } from "vue";
 import AppIcon from "../../components/AppIcon.vue";
 import PitchAccent from "../../components/PitchAccent.vue";
 import { Review } from "../../domain/review.ts";
+import { convertRomaji } from "../../domain/romaji.ts";
 import { aud, esc, mixedText, passageText, wordLabel } from "../../utils/text.js";
 import { db, progressVersion, save, toast, uiState } from "../../stores/useAppStore.ts";
 import { isPreviewClip } from "../../stores/useAudioStore.ts";
@@ -22,6 +23,7 @@ import {
   resolveEntryPitch,
   SAMPLES,
 } from "./dictionaryApi.js";
+import { buildDictionaryConjugations } from "./dictionaryConjugation.ts";
 import {
   addEntryToReview,
   entryContextKey,
@@ -60,6 +62,22 @@ const entryCardKey = computed(() => (entry.value ? cardKey(entry.value, courseWo
 const entryAudioClip = computed(() => (entry.value ? audioClipKey(entry.value, courseWordId.value) : ""));
 const entryLevelLabel = computed(() => (entry.value ? entryLevel(entry.value, courseWordId.value) : ""));
 const entryPitch = computed(() => (entry.value ? resolveEntryPitch(entry.value, courseWordId.value) : null));
+const conjugationTable = computed(() => buildDictionaryConjugations(entry.value));
+const romajiPreview = computed(() => {
+  const raw = String(props.surface.inputValue.value || "").trim();
+  if (raw.length < 2 || !/^[a-zāūēīō'’-]+(?:\s+[a-zāūēīō'’-]+)*$/i.test(raw)) return "";
+  const normalized = raw
+    .toLowerCase()
+    .replaceAll("’", "'")
+    .replaceAll("ō", "ou")
+    .replaceAll("ū", "uu")
+    .replaceAll("ā", "aa")
+    .replaceAll("ī", "ii")
+    .replaceAll("ē", "ee")
+    .replace(/\s+/g, "");
+  const kana = convertRomaji(normalized, false, false);
+  return /[ぁ-ヿ]/.test(kana) && kana !== normalized ? kana : "";
+});
 const courseLoc = computed(() => courseLocation(courseWordId.value));
 const exampleList = computed(() => (entry.value ? courseExamples(entry.value, courseWordId.value) : []));
 const searchStatusText = computed(() => {
@@ -302,6 +320,10 @@ function onSurfaceClick(e) {
       <small v-else aria-live="polite">{{ pageCountLabel }}</small>
     </div>
 
+    <div v-if="romajiPreview" class="lex-romaji-hint" aria-live="polite">
+      罗马音 → <span lang="ja">{{ romajiPreview }}</span>
+    </div>
+
     <div class="lex-sr-only" role="status" aria-live="polite" aria-atomic="true">
       {{ searchStatusText }}
     </div>
@@ -310,8 +332,14 @@ function onSurfaceClick(e) {
       <div ref="listRef" class="lex-list" role="region" :aria-label="listAriaLabel" @keydown="onListKeydown">
         <template v-if="!surface.searchedQuery.value">
           <div class="lex-label">
-            最近查过
-            <button v-if="history.length" type="button" data-lex="clear" @click="surface.clearRecentHistory()">清空</button>
+            <span>最近查过{{ history.length ? ` · ${history.length}` : "" }}</span>
+            <button
+              v-if="history.length"
+              type="button"
+              data-lex="clear"
+              aria-label="清空最近查过记录"
+              @click="surface.clearRecentHistory()"
+            >清空</button>
           </div>
           <template v-if="history.length">
             <button
@@ -319,6 +347,7 @@ function onSurfaceClick(e) {
               :key="x.id"
               type="button"
               class="lex-row"
+              :aria-label="`${x.word}（${x.kana}），查过 ${safeCount(x.count)} 次`"
               :data-lookup="x.word"
               :data-entry="x.id"
               @click.stop="onPickRecent(x.word, x.id)"
@@ -327,7 +356,7 @@ function onSurfaceClick(e) {
               <small v-html="historyMetaHtml(x)"></small>
             </button>
           </template>
-          <p v-else class="lex-muted">暂无记录</p>
+          <p v-else class="lex-muted" role="status">暂无记录</p>
         </template>
         <template v-else-if="compact && surface.searchError.value">{{ surface.searchError.value }}</template>
         <template v-else-if="surface.results.value.length">
@@ -443,6 +472,16 @@ function onSurfaceClick(e) {
           <ol>
             <li v-for="([zh, pos], index) in entry.senses" :key="index" v-html="senseHtml(zh, pos)"></li>
           </ol>
+
+          <details v-if="conjugationTable" :key="'conj-' + entry.id" class="lex-conj" data-no-lookup>
+            <summary class="lex-conj-sum">活用速查 · {{ conjugationTable.kindLabel }}</summary>
+            <div class="lex-conj-grid">
+              <div v-for="r in conjugationTable.rows" :key="r.key" class="lex-conj-row">
+                <span class="lex-conj-form">{{ r.label }}</span>
+                <span class="lex-conj-val" lang="ja">{{ r.form }}</span>
+              </div>
+            </div>
+          </details>
 
           <section v-if="contrastHtml" v-html="contrastHtml"></section>
           <section v-if="examplesHtml" v-html="examplesHtml"></section>

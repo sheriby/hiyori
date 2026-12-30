@@ -853,6 +853,16 @@ function* searchPlan(raw) {
       });
     }
   }
+  // Omitted trailing long vowel in Romaji (e.g. ohayo -> おはよう, arigato -> ありがとう, honto -> ほんとう).
+  const hasRomajiLongTail =
+    isRomaji &&
+    q.length >= 2 &&
+    /[おこそとのほもよろをごぞどぼぽょ]$/.test(q) &&
+    requests.length < MAX_BATCH;
+  if (hasRomajiLongTail) {
+    const longQ = q + "う";
+    requests.push(["exact", longQ, 0, longQ]);
+  }
   requests.push(["exact", rawClean, 1, rawClean]);
 
   const [[contrast], ...results] = yield requests;
@@ -872,6 +882,7 @@ function* searchPlan(raw) {
     }
   }
 
+  const romajiLongTailRows = hasRomajiLongTail ? results.shift() || [] : [];
   const cnRowsRaw = results.shift() || [];
 
   // Process CN (kind=1) matches with runtime bracket-tag pollution filter & tier ranking.
@@ -930,17 +941,29 @@ function* searchPlan(raw) {
     insert(cnScored.map((x) => x.r));
     insert(weakExact);
   } else {
+    const promoteLongTail =
+      hasRomajiLongTail &&
+      romajiLongTailRows.some((r) => LEVEL_RANK[r.level] > 0) &&
+      !flatExact.some((r) => LEVEL_RANK[r.level] > 0);
+    if (promoteLongTail) {
+      const rankedLong = [...romajiLongTailRows].sort((a, b) => {
+        const la = LEVEL_RANK[a.level] || 0;
+        const lb = LEVEL_RANK[b.level] || 0;
+        if (lb !== la) return lb - la;
+        return (a.rank ?? 999999) - (b.rank ?? 999999);
+      });
+      insert(rankedLong);
+    }
     insert(flatExact);
   }
 
   // Insert deinflected results ranked so primary headwords & true dictionary roots
   // (headword match + higher JLPT + better frequency rank) beat rare kanji variants (e.g. 行る->やる)
-  // and unranked derived potential entries (e.g. 食べられなかった -> 食べる[N5] before 食べられる[-]).
+  // and unranked derived/kana homographs (e.g. mattemasu -> 待つ[N5] before まう[-]).
   if (deinflectedRows.length) {
     const headScore = (r, term) => {
-      if (r.word === term) return 2;
-      if (!/\p{Script=Han}/u.test(term) && r.kana === term) return 1;
-      return 0;
+      if (/\p{Script=Han}/u.test(term)) return r.word === term ? 2 : 0;
+      return r.word === term || r.kana === term ? 2 : 0;
     };
     const verbFit = (r, m) => {
       if (!m.root) return 2;
