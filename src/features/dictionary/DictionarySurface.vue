@@ -1,8 +1,7 @@
 <script setup>
-import { computed } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
 import AppIcon from "../../components/AppIcon.vue";
 import PitchAccent from "../../components/PitchAccent.vue";
-import { lookupPitch } from "../../utils/pitch.ts";
 import { Review } from "../../domain/review.ts";
 import { aud, esc, mixedText, passageText, wordLabel } from "../../utils/text.js";
 import { db, progressVersion, save, toast, uiState } from "../../stores/useAppStore.ts";
@@ -20,6 +19,7 @@ import {
   courseLocation,
   entryLevel,
   isCompactLexicon,
+  resolveEntryPitch,
   SAMPLES,
 } from "./dictionaryApi.js";
 import {
@@ -43,6 +43,7 @@ const emit = defineEmits(["close", "expand"]);
 const bindInput = (el) => (props.surface.inputRef.value = el);
 const bindGrid = (el) => (props.surface.gridRef.value = el);
 const bindDetail = (el) => (props.surface.detailRef.value = el);
+const listRef = ref(null);
 
 const compact = computed(() => {
   void uiState.renderTick;
@@ -58,8 +59,43 @@ const courseWordId = computed(() => (entry.value ? courseId(entry.value) : -1));
 const entryCardKey = computed(() => (entry.value ? cardKey(entry.value, courseWordId.value) : ""));
 const entryAudioClip = computed(() => (entry.value ? audioClipKey(entry.value, courseWordId.value) : ""));
 const entryLevelLabel = computed(() => (entry.value ? entryLevel(entry.value, courseWordId.value) : ""));
+const entryPitch = computed(() => (entry.value ? resolveEntryPitch(entry.value, courseWordId.value) : null));
 const courseLoc = computed(() => courseLocation(courseWordId.value));
 const exampleList = computed(() => (entry.value ? courseExamples(entry.value, courseWordId.value) : []));
+const searchStatusText = computed(() => {
+  if (props.surface.searchError.value) return props.surface.searchError.value;
+  const q = props.surface.searchedQuery.value;
+  if (!q) return "";
+  if (props.surface.notFound.value) return `未找到与「${q}」匹配的词条`;
+  const count = props.surface.results.value.length;
+  return count ? `找到 ${count} 条关于「${q}」的词条` : "";
+});
+const pageCountLabel = computed(() => {
+  const q = props.surface.searchedQuery.value;
+  const count = props.surface.results.value.length;
+  return q && count ? `找到 ${count} 条` : "日中词典";
+});
+const listAriaLabel = computed(() =>
+  props.surface.searchedQuery.value
+    ? `搜索结果列表（共 ${props.surface.results.value.length} 条）`
+    : "最近查过列表",
+);
+
+watch(
+  () => props.surface.selectedId.value,
+  (id) => {
+    if (id == null || compact.value) return;
+    nextTick(() => {
+      const box = listRef.value;
+      if (!box) return;
+      const targetId = String(id);
+      const activeRow = Array.from(box.querySelectorAll(".lex-row[data-id]")).find(
+        (el) => el.dataset.id === targetId,
+      );
+      activeRow?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    });
+  },
+);
 const entryCtxKey = computed(() => (entry.value ? entryContextKey(entry.value, courseWordId.value) : ""));
 const liveContext = computed(() => {
   const shared = lookupContextRef.value;
@@ -163,19 +199,35 @@ function onInput(e) {
   props.surface.onInput(e.target.value, e.isComposing);
 }
 function onKeydown(e) {
-  if (e.key === "Escape" && props.mode === "dialog" && !e.isComposing) {
+  const composing = e.isComposing || e.keyCode === 229;
+  if (e.key === "Escape" && props.mode === "dialog" && !composing) {
     e.preventDefault();
     emit("close");
     return;
   }
-  if (!compact.value && !e.isComposing && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+  if (!compact.value && !composing && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
     e.preventDefault();
     props.surface.moveSelection?.(e.key === "ArrowDown" ? 1 : -1);
     return;
   }
-  if (e.key === "Enter" && !e.isComposing) {
+  if (e.key === "Enter" && !composing) {
     clearLookupContext();
     props.surface.onEnter(false);
+  }
+}
+function onListKeydown(e) {
+  if (compact.value || e.isComposing || e.keyCode === 229) return;
+  const list = props.surface.results.value;
+  if (!list.length) return;
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    props.surface.moveSelection?.(e.key === "ArrowDown" ? 1 : -1);
+  } else if (e.key === "Home") {
+    e.preventDefault();
+    props.surface.selectEntry(list[0].id);
+  } else if (e.key === "End") {
+    e.preventDefault();
+    props.surface.selectEntry(list[list.length - 1].id);
   }
 }
 function onPickRecent(word, id) {
@@ -247,11 +299,15 @@ function onSurfaceClick(e) {
           <AppIcon name="close" />
         </button>
       </template>
-      <small v-else>日中词典</small>
+      <small v-else aria-live="polite">{{ pageCountLabel }}</small>
+    </div>
+
+    <div class="lex-sr-only" role="status" aria-live="polite" aria-atomic="true">
+      {{ searchStatusText }}
     </div>
 
     <div class="lex-grid" :ref="bindGrid">
-      <div class="lex-list">
+      <div ref="listRef" class="lex-list" role="region" :aria-label="listAriaLabel" @keydown="onListKeydown">
         <template v-if="!surface.searchedQuery.value">
           <div class="lex-label">
             最近查过
@@ -281,6 +337,7 @@ function onSurfaceClick(e) {
             type="button"
             class="lex-row"
             :class="{ selected: surface.selectedId.value === x.id }"
+            :aria-current="surface.selectedId.value === x.id ? 'true' : undefined"
             data-lex="entry"
             :data-id="x.id"
             @click="surface.selectEntry(x.id)"
@@ -346,7 +403,7 @@ function onSurfaceClick(e) {
           </div>
 
           <div class="lex-reading">
-            <PitchAccent v-if="lookupPitch(entry.word, entry.kana) != null" :word="entry.word" :reading="entry.kana" />
+            <PitchAccent v-if="entryPitch" :word="entryPitch.word" :reading="entryPitch.reading" />
             <span v-else v-html="wordLabel(entry.kana, entry.word, entry.kana, entry.id)"></span>
           </div>
 
@@ -400,6 +457,18 @@ function onSurfaceClick(e) {
 </template>
 
 <style scoped lang="scss">
+.lex-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .mining-quote {
   margin: 10px 0 12px;
   padding: 8px 12px;

@@ -1,6 +1,7 @@
 // Dictionary Lookup Transport & Course Cross-Reference Helpers.
 import { platformAdapter } from "../../platform/adapter.ts";
 import { Hiyori } from "../../domain/study.ts";
+import { lookupPitch } from "../../utils/pitch.ts";
 import {
   isPreviewStage,
   levelOf,
@@ -63,6 +64,35 @@ export function audioClipKey(x, w = courseId(x)) {
 
 export function entryLevel(x, w = courseId(x)) {
   return w >= 0 ? levelOf("w", w) : x.level;
+}
+
+// Resolve canonical headword/reading for pitch accent contour rendering.
+// Prioritizes the dictionary entry's standard word/kana (so deinflected queries
+// like 食べさせられた resolve pitch from 食べる/たべる), then falls back to the
+// matched course word or JMdict variants when the headword uses a rare spelling.
+export function resolveEntryPitch(x, w = courseId(x)) {
+  if (!x) return null;
+  const word = String(x.word || "").trim();
+  const kana = String(x.kana || word).trim();
+  if (!word && !kana) return null;
+  if (lookupPitch(word, kana) != null) {
+    return { word, reading: kana };
+  }
+  if (w >= 0 && WORDS[w]) {
+    const [cw, ck] = WORDS[w];
+    if (lookupPitch(cw, ck) != null) {
+      return { word: cw, reading: ck };
+    }
+  }
+  if (Array.isArray(x.variants)) {
+    for (const v of x.variants) {
+      const cand = String(v || "").trim();
+      if (cand && cand !== word && lookupPitch(cand, kana) != null) {
+        return { word: cand, reading: kana };
+      }
+    }
+  }
+  return null;
 }
 
 export function courseExamples(x, w = courseId(x)) {

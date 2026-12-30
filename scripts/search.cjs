@@ -219,8 +219,22 @@ const TE_AUX = [
   ["てください", "てください · 请做……"],
   ["てほしい", "てほしい · 希望对方做……"],
   ["てもいい", "てもいい · 可以做……"],
-  ["てはいけない", "てはいけない · 禁止做……"],
+  ["てはいけませんでした", "てはいけません · 礼貌过去禁止"],
+  ["てはいけなかった", "てはいけない · 过去禁止"],
   ["てはいけません", "てはいけません · 礼貌禁止"],
+  ["てはいけない", "てはいけない · 禁止做……"],
+  ["てはなりません", "てはならない · 书面礼貌禁止"],
+  ["てはならない", "てはならない · 书面禁止"],
+  ["てはだめです", "てはだめ · 礼貌禁止"],
+  ["てはだめ", "てはだめ · 口语禁止"],
+  ["ちゃいけませんでした", "てはいけませんでした · 口语礼貌过去禁止"],
+  ["ちゃいけなかった", "てはいけなかった · 口语过去禁止"],
+  ["ちゃいけません", "てはいけません · 口语礼貌禁止"],
+  ["ちゃいけない", "てはいけない · 口语禁止"],
+  ["ちゃなりません", "てはなりません · 口语礼貌禁止"],
+  ["ちゃならない", "てはならない · 口语禁止"],
+  ["ちゃだめです", "てはだめ · 口语礼貌禁止"],
+  ["ちゃだめ", "てはだめ · 口语禁止"],
   ["てもらいたい", "てもらう · 愿望（想请人帮忙做）"],
   ["てもらいました", "てもらう · 礼貌过去（请人为自己做）"],
   ["てもらいます", "てもらう · 礼貌形（请人为自己做）"],
@@ -308,6 +322,15 @@ function addNaiStemBase(root, label, push) {
   push(root + "る", V1, label);
 }
 
+function addLiteraryNegBase(root, label, push) {
+  if (!root) return;
+  addNaiStemBase(root, label, push);
+  if (root === "せ") push("する", VS, label);
+  else if (root.endsWith("せ") && root.length > 1) {
+    push(root.slice(0, -1) + "する", VS, label);
+  }
+}
+
 function stepDeinflect(state) {
   const { term: q, mask } = state;
   const next = [];
@@ -316,11 +339,77 @@ function stepDeinflect(state) {
     next.push({ term, mask: nextMask, note });
   };
 
-  // 1. Auxiliary chains on て / で form (deinflect to stem + て/で for next step)
+  // 1. Obligation / negative-te / negative-conditional wrappers -> ない form
+  //    Evaluated BEFORE TE_AUX so obligation forms (〜なくてはいけなかった / 〜なくちゃいけません)
+  //    always resolve to 必须 at depth=1 and are never hijacked by prohibition (〜てはいけない).
+  if (mask & (ANY_V | ADJI)) {
+    for (const [end, note] of [
+      ["なければなりませんでした", "なければならない · 礼貌过去必须"],
+      ["なければならなかった", "なければならない · 过去必须"],
+      ["なければなりません", "なければならない · 必须"],
+      ["なければならない", "なければならない · 必须"],
+      ["なければいけませんでした", "なければいけない · 礼貌过去必须"],
+      ["なければいけなかった", "なければいけない · 过去必须"],
+      ["なければいけません", "なければいけない · 必须"],
+      ["なければいけない", "なければいけない · 必须"],
+      ["なくてはなりませんでした", "なくてはならない · 礼貌过去必须"],
+      ["なくてはならなかった", "なくてはならない · 过去必须"],
+      ["なくてはなりません", "なくてはならない · 必须"],
+      ["なくてはならない", "なくてはならない · 必须"],
+      ["なくてはいけませんでした", "なくてはいけない · 礼貌过去必须"],
+      ["なくてはいけなかった", "なくてはいけない · 过去必须"],
+      ["なくてはいけません", "なくてはいけない · 必须"],
+      ["なくてはいけない", "なくてはいけない · 必须"],
+      ["なければ", "なければ · 否定条件（如果不）"],
+      ["なくてもかまいませんでした", "なくてもかまわない · 礼貌过去（不做也无妨）"],
+      ["なくてもかまいません", "なくてもかまわない · 礼貌（不做也无妨）"],
+      ["なくてもかまわなかった", "なくてもかまわない · 过去（不做也无妨）"],
+      ["なくてもかまわない", "なくてもかまわない · 不做也无妨"],
+      ["なくてもいいです", "なくてもいい · 礼貌（可以不做）"],
+      ["なくてもいい", "なくてもいい · 可以不做"],
+      ["なくてもよい", "なくてもよい · 可以不做"],
+      ["ないでください", "ないでください · 请不要"],
+      ["ないで", "ないで · 不做……而"],
+    ]) {
+      if (q.endsWith(end) && q.length > end.length) {
+        push(q.slice(0, -end.length) + "ない", ANY_V | ADJI, note);
+      }
+    }
+    for (const [end, note] of [
+      ["なくちゃいけませんでした", "なくてはいけない · 口语礼貌过去必须"],
+      ["なくちゃいけなかった", "なくてはいけない · 口语过去必须"],
+      ["なくちゃいけません", "なくてはいけない · 口语礼貌必须"],
+      ["なくちゃいけない", "なくてはいけない · 口语必须"],
+      ["なくちゃなりませんでした", "なくてはならない · 口语礼貌过去必须"],
+      ["なくちゃならなかった", "なくてはならない · 口语过去必须"],
+      ["なくちゃなりません", "なくてはならない · 口语礼貌必须"],
+      ["なくちゃならない", "なくてはならない · 口语必须"],
+      ["なくちゃ", "なくてはいけない · 口语必须"],
+      ["なきゃいけませんでした", "なければいけない · 口语礼貌过去必须"],
+      ["なきゃいけなかった", "なければいけない · 口语过去必须"],
+      ["なきゃいけません", "なければいけない · 口语礼貌必须"],
+      ["なきゃいけない", "なければいけない · 口语必须"],
+      ["なきゃなりませんでした", "なければならない · 口语礼貌过去必须"],
+      ["なきゃならなかった", "なければならない · 口语过去必须"],
+      ["なきゃなりません", "なければならない · 口语礼貌必须"],
+      ["なきゃならない", "なければならない · 口语必须"],
+      ["なきゃ", "なければならない · 口语必须"],
+    ]) {
+      if (q.endsWith(end) && q.length > end.length) {
+        push(q.slice(0, -end.length) + "ない", ANY_V | ADJI, note);
+      }
+    }
+  }
+
+  // 2. Auxiliary chains on て / で form (deinflect to stem + て/で for next step)
   if (mask & ANY_V) {
     for (const [end, note] of TE_AUX) {
       if (q.endsWith(end) && q.length > end.length) {
         const root = q.slice(0, -end.length);
+        // Never misclassify negative obligation (〜なくては〜 / 〜なくちゃ〜) as prohibition (〜てはいけない).
+        if ((end.startsWith("ては") || end.startsWith("ちゃ")) && root.endsWith("なく")) {
+          continue;
+        }
         push(root + "て", ANY_V, note);
       }
       const voicedEnd = end
@@ -330,32 +419,6 @@ function stepDeinflect(state) {
       if (voicedEnd !== end && q.endsWith(voicedEnd) && q.length > voicedEnd.length) {
         const root = q.slice(0, -voicedEnd.length);
         push(root + "で", V5, note);
-      }
-    }
-  }
-
-  // 2. Obligation / negative-te / negative-conditional wrappers -> ない form
-  if (mask & (ANY_V | ADJI)) {
-    for (const [end, note] of [
-      ["なければなりません", "なければならない · 必须"],
-      ["なければならない", "なければならない · 必须"],
-      ["なければいけません", "なければいけない · 必须"],
-      ["なければいけない", "なければいけない · 必须"],
-      ["なければ", "なければ · 否定条件（如果不）"],
-      ["なくてもいい", "なくてもいい · 可以不做"],
-      ["ないでください", "ないでください · 请不要"],
-      ["ないで", "ないで · 不做……而"],
-    ]) {
-      if (q.endsWith(end) && q.length > end.length) {
-        push(q.slice(0, -end.length) + "ない", ANY_V | ADJI, note);
-      }
-    }
-    for (const [end, note] of [
-      ["なきゃ", "なければならない · 口语（必须）"],
-      ["なくちゃ", "なくてはいけない · 口语（必须）"],
-    ]) {
-      if (q.endsWith(end) && q.length > end.length) {
-        push(q.slice(0, -end.length) + "ない", ANY_V, note);
       }
     }
   }
@@ -410,7 +473,7 @@ function stepDeinflect(state) {
     }
   }
 
-  // 6. Negative ない / なかった / なくて / ず
+  // 6. Negative ない / なかった / なくて & literary negation (ざるを得ない / ずに / ぬ)
   if (mask & ANY_V) {
     for (const [end, note] of [
       ["なかった", "过去否定"],
@@ -420,6 +483,77 @@ function stepDeinflect(state) {
       if (q.endsWith(end) && q.length > end.length) {
         addNaiStemBase(q.slice(0, -end.length), note, push);
       }
+    }
+    for (const [end, note] of [
+      ["ざるを得ませんでした", "ざるを得ない · 礼貌过去（不得不）"],
+      ["ざるをえませんでした", "ざるを得ない · 礼貌过去（不得不）"],
+      ["ざるを得ません", "ざるを得ない · 礼貌（不得不）"],
+      ["ざるをえません", "ざるを得ない · 礼貌（不得不）"],
+      ["ざるを得なかった", "ざるを得ない · 过去（不得不）"],
+      ["ざるをえなかった", "ざるを得ない · 过去（不得不）"],
+      ["ざるを得ない", "ざるを得ない · 不得不"],
+      ["ざるをえない", "ざるを得ない · 不得不"],
+      ["ざる", "ざる · 书面否定连体形"],
+      ["ずにはいられなかった", "ずにはいられない · 过去（禁不住）"],
+      ["ずにはいられない", "ずにはいられない · 禁不住"],
+      ["ずにはおかない", "ずにはおかない · 必定……"],
+      ["ずに", "ずに · 不做……而（书面）"],
+      ["ず", "ず · 书面否定"],
+      ["ぬ", "ぬ · 书面/古语否定"],
+    ]) {
+      if (q.endsWith(end) && q.length > end.length) {
+        const root = q.slice(0, -end.length);
+        // Protect basic kana nouns (ちず/かず/まず/きず/くず/きぬ) from false single-kana ず/ぬ deinflection.
+        if (
+          (end === "ず" || end === "ぬ") &&
+          !(root.length >= 2 || root === "せ" || root === "こ" || /\p{Script=Han}/u.test(root))
+        ) {
+          continue;
+        }
+        addLiteraryNegBase(root, note, push);
+      }
+    }
+    // N3-N2 progressive / impossibility / apprehension (つつある / っこない / かねない / かねる)
+    for (const [end, note] of [
+      ["つつありました", "つつある · 礼貌过去（当时正在逐渐）"],
+      ["つつあります", "つつある · 礼貌（正在逐渐）"],
+      ["つつあった", "つつある · 过去（当时正在逐渐）"],
+      ["つつある", "つつある · 正在逐渐……"],
+      ["つつ", "つつ · 一边……一边 / 尽管……"],
+      ["っこありませんでした", "っこない · 礼貌过去（绝不可能）"],
+      ["っこありません", "っこない · 礼貌（绝不可能）"],
+      ["っこなかった", "っこない · 过去（绝不可能）"],
+      ["っこない", "っこない · 绝不可能"],
+      ["かねませんでした", "かねない · 礼貌过去（很可能造成不良后果）"],
+      ["かねません", "かねない · 礼貌（很可能造成不良后果）"],
+      ["かねなかった", "かねない · 过去（差点/很可能）"],
+      ["かねない", "かねない · 很可能（造成不良后果）"],
+      ["かねました", "かねる · 礼貌过去（难以做到）"],
+      ["かねます", "かねる · 礼貌（难以做到）"],
+      ["かねた", "かねる · 过去（难以做到）"],
+      ["かねる", "かねる · 难以做到"],
+    ]) {
+      if (q.endsWith(end) && q.length > end.length) {
+        addMasuStemBase(q.slice(0, -end.length), note, push);
+      }
+    }
+    // N2 negative volition / conjecture (〜まい)
+    if (q.endsWith("まい") && q.length > 2) {
+      const root = q.slice(0, -2);
+      const note = "まい · 否定意志/推量（绝不/恐怕不）";
+      if (root.length >= 2 && GODAN_U.includes(root.at(-1))) {
+        push(root, ANY_V, note);
+      }
+      if (root.length >= 2 || /\p{Script=Han}/u.test(root)) {
+        push(root + "る", V1, note);
+      }
+      if (root === "す" || root === "し") {
+        push("する", VS, note);
+      } else if (root.length >= 3 && (root.endsWith("す") || root.endsWith("し"))) {
+        push(root.slice(0, -1) + "する", VS, note);
+      }
+      if (root === "こ" || root === "き") push("くる", VK, note);
+      if (root === "来") push("来る", VK, note);
     }
   }
 
@@ -470,7 +604,9 @@ function stepDeinflect(state) {
 
   // 9. Causative-passive / passive / potential / causative (recurse back to V1/V5/VK/VS!)
   if (mask & V1) {
-    if (q.endsWith("させられる") && q.length > 5) {
+    if (q === "させられる") {
+      push("する", VS, "使役被动");
+    } else if (q.endsWith("させられる") && q.length > 5) {
       const stem = q.slice(0, -5);
       if (stem === "こ") push("くる", VK, "使役被动");
       else if (stem === "来") push("来る", VK, "使役被动");
@@ -479,10 +615,18 @@ function stepDeinflect(state) {
         push(stem + "する", VS, "使役被动");
       }
     }
-    if (q.endsWith("される") && q.length > 3) {
+    if (q.endsWith("せられる") && q.length > 4) {
+      const stem = q.slice(0, -4);
+      const k = GODAN_A.indexOf(stem.at(-1));
+      if (k >= 0) push(stem.slice(0, -1) + GODAN_U[k], V5, "使役被动");
+    }
+    if (q === "される") {
+      push("する", VS, "被动");
+    } else if (q.endsWith("される") && q.length > 3) {
       const stem = q.slice(0, -3);
       const k = GODAN_A.indexOf(stem.at(-1));
       if (k >= 0) push(stem.slice(0, -1) + GODAN_U[k], V5, "使役被动");
+      push(stem + "する", VS, "被动");
     }
     if (q.endsWith("られる") && q.length > 3) {
       const stem = q.slice(0, -3);
@@ -495,7 +639,9 @@ function stepDeinflect(state) {
       const k = GODAN_A.indexOf(stem.at(-1));
       if (k >= 0) push(stem.slice(0, -1) + GODAN_U[k], V5, "被动");
     }
-    if (q.endsWith("させる") && q.length > 3) {
+    if (q === "させる") {
+      push("する", VS, "使役");
+    } else if (q.endsWith("させる") && q.length > 3) {
       const stem = q.slice(0, -3);
       if (stem === "こ") push("くる", VK, "使役");
       else if (stem === "来") push("来る", VK, "使役");
@@ -508,6 +654,14 @@ function stepDeinflect(state) {
       const stem = q.slice(0, -2);
       const k = GODAN_A.indexOf(stem.at(-1));
       if (k >= 0) push(stem.slice(0, -1) + GODAN_U[k], V5, "使役");
+    }
+    // Kana compound auxiliary verb 〜きれる (e.g. 持ちきれる / 持ちきれっこない -> 持ち切る / 持つ)
+    if (q.endsWith("きれる") && q.length > 3) {
+      const stem = q.slice(0, -3);
+      if (stem.length >= 2 || /\p{Script=Han}/u.test(stem)) {
+        push(stem + "切る", V5, "〜切る · 可能形（彻底做完）");
+        addMasuStemBase(stem, "〜きる · 可能形（彻底做完）", push);
+      }
     }
     // Godan potential form (え段 + る, e.g. 書ける -> 書く, 飲める -> 飲む, 行ける -> 行く)
     if (q.endsWith("る") && q.length >= 2) {
@@ -593,7 +747,7 @@ function candidates(q) {
 
 function posCompatible(senses, hint, mask, isSlang) {
   if (!hint || isSlang) return true;
-  if (hint.startsWith("副词") || hint.startsWith("する")) return true;
+  if (hint.startsWith("副词")) return true;
   const tags = senses.map((x) => x[1] || "").join(" ");
   if (mask === ADJNA) return /形容|名词|副词/.test(tags);
   if (mask === ADJI) return /形容词/.test(tags);
@@ -687,7 +841,7 @@ function* searchPlan(raw) {
     const matchWord = term === q ? rawClean : term;
     requests.push(["exact", term, 0, matchWord]);
     matches.push({ term, hint: meta.hint, mask: meta.mask, depth: meta.depth, root: false });
-    if (term.length > 2 && term.endsWith("する") && requests.length < MAX_BATCH) {
+    if (term.length >= 4 && term.endsWith("する") && requests.length < MAX_BATCH) {
       const root = term.slice(0, -2);
       requests.push(["exact", root, 0, root]);
       matches.push({
@@ -788,10 +942,17 @@ function* searchPlan(raw) {
       if (!/\p{Script=Han}/u.test(term) && r.kana === term) return 1;
       return 0;
     };
+    const verbFit = (r, m) => {
+      if (!m.root) return 2;
+      return /动词/.test(r.senses) ? 1 : 0;
+    };
     deinflectedRows.sort((a, b) => {
       const ha = headScore(a.r, a.m.term);
       const hb = headScore(b.r, b.m.term);
       if (hb !== ha) return hb - ha;
+      const va = verbFit(a.r, a.m);
+      const vb = verbFit(b.r, b.m);
+      if (vb !== va) return vb - va;
       const la = LEVEL_RANK[a.r.level] || 0;
       const lb = LEVEL_RANK[b.r.level] || 0;
       if (lb !== la) return lb - la;

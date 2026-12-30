@@ -31,16 +31,47 @@ function loadPitchSyncInNode(): PitchTable | null {
     if (typeof getBuiltin === "function") {
       const fs = getBuiltin("node:fs");
       const path = getBuiltin("node:path");
+      const urlMod = getBuiltin("node:url");
+      const metaUrl = typeof import.meta?.url === "string" ? import.meta.url : "";
       if (fs && path) {
-        const file = path.resolve(proc.cwd(), "src/data/pitch.json");
-        if (fs.existsSync(file)) {
-          return JSON.parse(fs.readFileSync(file, "utf8")) as PitchTable;
+        const candidates: string[] = [];
+        // 1. Primary: resolve ../data/pitch.json relative to this module's import.meta.url.
+        if (metaUrl.startsWith("file:") && typeof urlMod?.fileURLToPath === "function") {
+          candidates.push(path.resolve(path.dirname(urlMod.fileURLToPath(metaUrl)), "../data/pitch.json"));
+        }
+        // 2. CJS-bundled vm fallback (e.g. tests/pitch.cjs invoked from /tmp where esbuild empties import.meta):
+        //    walk upward from the executing script path to locate the repository root.
+        const entryArg = typeof proc.argv?.[1] === "string" ? proc.argv[1] : "";
+        if (entryArg) {
+          let dir = path.dirname(path.resolve(entryArg));
+          for (let depth = 0; depth < 6; depth++) {
+            candidates.push(path.resolve(dir, "src/data/pitch.json"));
+            const parent = path.dirname(dir);
+            if (parent === dir) break;
+            dir = parent;
+          }
+        }
+        // 3. Final fallback: current working directory.
+        if (typeof proc.cwd === "function") {
+          candidates.push(path.resolve(proc.cwd(), "src/data/pitch.json"));
+        }
+        for (const file of candidates) {
+          if (fs.existsSync(file)) {
+            return JSON.parse(fs.readFileSync(file, "utf8")) as PitchTable;
+          }
         }
       }
       const mod = getBuiltin("node:module");
-      if (mod?.createRequire && typeof path?.resolve === "function") {
-        const req = mod.createRequire(path.resolve(proc.cwd(), "src/utils/pitch.ts"));
-        return req("../data/pitch.json") as PitchTable;
+      if (mod?.createRequire) {
+        const base = metaUrl.startsWith("file:")
+          ? metaUrl
+          : typeof path?.resolve === "function" && typeof proc.cwd === "function"
+            ? path.resolve(proc.cwd(), "src/utils/pitch.ts")
+            : "";
+        if (base) {
+          const req = mod.createRequire(base);
+          return req("../data/pitch.json") as PitchTable;
+        }
       }
     }
   } catch {
