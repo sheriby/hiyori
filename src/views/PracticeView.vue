@@ -3,6 +3,11 @@ import { computed, onUnmounted, ref } from "vue";
 import AppIcon from "../components/AppIcon.vue";
 import { Drills } from "../domain/drills.ts";
 import {
+  DOJO_STATS_STORAGE_KEY,
+  pickWeakForms,
+  sanitizeDojoStats,
+} from "../domain/conjugationDojo.ts";
+import {
   dailyReviewSummary,
   db,
   dueGrammar,
@@ -32,9 +37,76 @@ const offStageLoaded =
         stagePackTick.value++;
       })
     : null;
+
+function loadDojoStats() {
+  if (typeof localStorage === "undefined") return {};
+  try {
+    const raw = localStorage.getItem(DOJO_STATS_STORAGE_KEY);
+    return raw ? sanitizeDojoStats(JSON.parse(raw)) : {};
+  } catch {
+    return {};
+  }
+}
+
+const dojoStats = ref(loadDojoStats());
+function onDojoStorage(e) {
+  if (e.key === DOJO_STATS_STORAGE_KEY || e.key === null) {
+    dojoStats.value = loadDojoStats();
+  }
+}
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", onDojoStorage);
+}
+
 onUnmounted(() => {
   offStageLoaded?.();
+  if (typeof window !== "undefined") {
+    window.removeEventListener("storage", onDojoStorage);
+  }
 });
+
+const dojoWeakCount = computed(() => pickWeakForms(dojoStats.value).length);
+
+const savedWordIds = computed(() => {
+  void progressVersion.value;
+  void uiState.renderTick;
+  void stagePackTick.value;
+  const seen = new Set();
+  const ids = [];
+  for (const key of db?.stars || []) {
+    if (typeof key !== "string") continue;
+    if (/^w\d+$/.test(key)) {
+      const id = Number(key.slice(1));
+      if (!seen.has(id)) {
+        seen.add(id);
+        ids.push(id);
+      }
+    } else if (/^x\d+$/.test(key)) {
+      if (!seen.has(key)) {
+        seen.add(key);
+        ids.push(key);
+      }
+    }
+  }
+  for (const key of Object.keys(db?.lexicon?.queue || {})) {
+    if (/^\d+$/.test(key)) {
+      const xKey = "x" + key;
+      if (!seen.has(xKey)) {
+        seen.add(xKey);
+        ids.push(xKey);
+      }
+    }
+  }
+  return ids;
+});
+
+const savedWordCount = computed(() => savedWordIds.value.length);
+
+function onOpenSavedReview() {
+  if (savedWordIds.value.length > 0) {
+    uiState.customFlashIds = [...savedWordIds.value];
+  }
+}
 
 const isMobile = computed(() => {
   void uiState.renderTick;
@@ -200,7 +272,28 @@ const practiceGroups = computed(() => {
     </div>
     <div class="actions">
       <a class="btn" href="#dojo">
-        <AppIcon name="grammar" />活用特训台<AppIcon v-if="!isMobile" name="chev" />
+        <AppIcon name="grammar" />活用特训台<span v-if="dojoWeakCount > 0" class="cockpit-badge is-warn">{{ dojoWeakCount }} 项薄弱</span><AppIcon v-if="!isMobile" name="chev" />
+      </a>
+      <a class="btn cockpit-row" href="#kana-lab">
+        <AppIcon name="headphones" />
+        <span class="cockpit-copy">
+          <span class="cockpit-title">五十音与音调诊所</span>
+          <small class="cockpit-sub">形近假名 · 最小对立 · 高低音调</small>
+        </span>
+        <AppIcon v-if="!isMobile" name="chev" />
+      </a>
+      <a
+        class="btn cockpit-row"
+        :href="savedWordCount > 0 ? '#flash/custom' : '#saved'"
+        @click="onOpenSavedReview"
+      >
+        <AppIcon name="bookmark" />
+        <span class="cockpit-copy">
+          <span class="cockpit-title">语料库收藏复习</span>
+          <small class="cockpit-sub">{{ savedWordCount > 0 ? "收藏词汇与采词原句混排" : "先收藏词汇或查词采句" }}</small>
+        </span>
+        <span v-if="savedWordCount > 0" class="cockpit-badge">{{ savedWordCount }} 词</span>
+        <AppIcon v-if="!isMobile" name="chev" />
       </a>
       <a class="btn" href="#quiz/weak-target">
         <AppIcon name="bookmark" />薄弱速清<span v-if="drillData.weakCount" class="action-badge">{{ drillData.weakCount }}</span><AppIcon v-if="!isMobile" name="chev" />
@@ -262,5 +355,31 @@ const practiceGroups = computed(() => {
   font-weight: 600;
   line-height: 1.4;
   font-variant-numeric: tabular-nums;
+}
+.cockpit-row {
+  min-height: 54px;
+}
+.cockpit-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+  text-align: left;
+}
+.cockpit-title {
+  line-height: 1.25;
+}
+.cockpit-sub {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--font-size-caption);
+  font-weight: 400;
+  line-height: 1.25;
+  color: var(--muted);
 }
 </style>

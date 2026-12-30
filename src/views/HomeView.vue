@@ -1,51 +1,20 @@
 <script setup>
-import { computed, ref } from "vue";
+import { computed, onUnmounted, ref } from "vue";
 import AppIcon from "../components/AppIcon.vue";
 import WelcomeSheet from "../components/WelcomeSheet.vue";
 import { Insights } from "../domain/insights.ts";
 import { Review } from "../domain/review.ts";
-import {
-  day,
-  indexDay,
-  mixedText,
-  passageText,
-  plain,
-  range,
-  wordLabel,
-} from "../utils/text.js";
+import { day, indexDay, mixedText, passageText, plain, range, wordLabel } from "../utils/text.js";
 import { dailyKey, stageMistakes } from "../features/quiz/quizLogic.js";
 import {
-  ACTIVE_STAGES,
-  allStageWords,
-  chapters,
-  GRAMMAR,
-  inStage,
-  isPreviewStage,
-  LESSONS,
-  localId,
-  owners,
-  sections,
-  STAGES,
-  unitName,
-  WORDS,
+  ACTIVE_STAGES, allStageWords, chapters, GRAMMAR, inStage, isPreviewStage,
+  LESSONS, localId, owners, sections, STAGES, unitName, WORDS,
 } from "../stores/courseStore.js";
 import {
-  clockMinuteRef,
-  dailyReviewSummary,
-  db,
-  dueGrammar,
-  finished,
-  nextGroup,
-  nextStep,
-  nextUnit,
-  passed,
-  platform,
-  progressVersion,
-  selectStage,
-  stageLoadingRef,
-  stageRef,
-  studyTimes,
-  uiState,
+  clockMinuteRef, dailyGoalKey, dailyReviewSummary, db, dueGrammar, finished,
+  nextGroup, nextStep, nextUnit, passed, platform, progressVersion,
+  reviewDoneKey, selectStage, setDailyGoal, stageLoadingRef, stageRef,
+  studyTimes, uiState,
 } from "../stores/useAppStore.ts";
 import { applicationTitle, flowLabels, stepUrl } from "../services/studyFlow.js";
 import { skillsDue } from "../services/drills.js";
@@ -260,6 +229,41 @@ const reviewTasks = computed(() => {
       url: "quiz/daily",
     },
   ];
+});
+
+const RING_CIRC = +(2 * Math.PI * 11).toFixed(2);
+const goalSyncTick = ref(0);
+
+function onGoalStorage(e) {
+  if (e.key === dailyGoalKey && e.newValue != null) {
+    setDailyGoal(Number(e.newValue));
+  }
+  if (e.key === dailyGoalKey || e.key === reviewDoneKey || e.key === null) {
+    goalSyncTick.value++;
+  }
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", onGoalStorage);
+}
+onUnmounted(() => {
+  if (typeof window !== "undefined") {
+    window.removeEventListener("storage", onGoalStorage);
+  }
+});
+
+const goalRing = computed(() => {
+  void progressVersion.value;
+  void uiState.renderTick;
+  void clockMinuteRef.value;
+  void goalSyncTick.value;
+  const review = dailyReviewSummary(stageRef.value);
+  const dailyGoal = Math.max(1, review.goal || 20);
+  const doneToday = Math.max(0, review.doneToday || 0);
+  const goalReached = doneToday >= dailyGoal;
+  const ratio = Math.min(1, doneToday / dailyGoal);
+  const ringOffset = +(RING_CIRC * (1 - ratio)).toFixed(2);
+  return { doneToday, dailyGoal, goalReached, ringOffset };
 });
 
 const dailyAllDone = computed(() => {
@@ -519,7 +523,45 @@ const weakItems = computed(() => {
 
       <section class="panel home-review">
         <div class="home-heading">
-          <h2>今日复习</h2>
+          <div class="home-review-title">
+            <h2>今日复习</h2>
+            <div
+              class="goal-ring-wrap"
+              :class="{ 'goal-ring-done': goalRing.goalReached }"
+              :title="`今日复习目标：已完成 ${goalRing.doneToday} / ${goalRing.dailyGoal} 词`"
+            >
+              <svg
+                class="goal-ring"
+                :class="{ 'goal-ring-done': goalRing.goalReached }"
+                viewBox="0 0 28 28"
+                role="img"
+                :aria-label="`今日复习目标进度 ${goalRing.doneToday} / ${goalRing.dailyGoal} 词`"
+              >
+                <circle class="goal-ring-track" cx="14" cy="14" r="11" />
+                <circle
+                  class="goal-ring-arc"
+                  cx="14"
+                  cy="14"
+                  r="11"
+                  :stroke-dasharray="RING_CIRC"
+                  :stroke-dashoffset="goalRing.ringOffset"
+                  :style="goalRing.doneToday === 0 ? { opacity: 0 } : undefined"
+                />
+                <path
+                  v-if="goalRing.goalReached"
+                  d="M9.5 14.3l2.9 2.9 6.1-6.4"
+                  fill="none"
+                  stroke-width="2.2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+              <span
+                class="goal-ring-text"
+                :class="{ 'goal-ring-done': goalRing.goalReached }"
+              >{{ goalRing.doneToday }}/{{ goalRing.dailyGoal }}</span>
+            </div>
+          </div>
           <a class="section-link" href="#practice">
             全部练习<AppIcon name="chev" />
           </a>
@@ -694,6 +736,13 @@ const weakItems = computed(() => {
 </template>
 
 <style scoped lang="scss">
+.home-review-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gap-sm);
+  min-width: 0;
+}
+
 .activity-summary,
 .meter-key,
 .heat-key,
@@ -780,41 +829,20 @@ const weakItems = computed(() => {
   border-radius: var(--radius-2xs);
 }
 
-[data-heat="0"] {
-  background: var(--surface-raised);
-}
-
-[data-heat="1"] {
-  background: var(--accent-soft);
-}
-
-[data-heat="2"] {
-  background: color-mix(in srgb, var(--accent) 45%, var(--surface));
-}
-
-[data-heat="3"] {
-  background: color-mix(in srgb, var(--accent) 72%, var(--surface));
-}
-
-[data-heat="4"] {
-  background: var(--accent);
-}
+[data-heat="0"] { background: var(--surface-raised); }
+[data-heat="1"] { background: var(--accent-soft); }
+[data-heat="2"] { background: color-mix(in srgb, var(--accent) 45%, var(--surface)); }
+[data-heat="3"] { background: color-mix(in srgb, var(--accent) 72%, var(--surface)); }
+[data-heat="4"] { background: var(--accent); }
 
 .heat-key {
   margin-top: 7px;
   justify-content: flex-end;
   gap: var(--gap-xs);
-
-  i {
-    width: 11px;
-    border-radius: 3px;
-  }
+  i { width: 11px; border-radius: 3px; }
 }
 
-.home-progress {
-  display: flex;
-  flex-direction: column;
-}
+.home-progress { display: flex; flex-direction: column; }
 
 .stage-row {
   display: grid;
@@ -868,27 +896,16 @@ const weakItems = computed(() => {
 }
 
 .stage-meter i:first-child,
-.meter-key span:first-child:before {
-  background: var(--accent);
-}
-
+.meter-key span:first-child:before { background: var(--accent); }
 .stage-meter i:nth-child(2),
-.meter-key span:nth-child(2):before {
-  background: var(--positive);
-}
-
+.meter-key span:nth-child(2):before { background: var(--positive); }
 .stage-meter i:last-child,
-.meter-key span:last-child:before {
-  background: var(--accent-soft);
-}
+.meter-key span:last-child:before { background: var(--accent-soft); }
 
 .home-weak {
   flex-wrap: wrap;
   gap: var(--gap-md);
-
-  h2 {
-    margin-right: 6px;
-  }
+  h2 { margin-right: 6px; }
 }
 
 .weak-link {
@@ -896,38 +913,17 @@ const weakItems = computed(() => {
   gap: 10px;
   padding: 7px 12px;
   border-radius: 10px;
-
-  &:hover {
-    background: var(--accent-soft);
-  }
-
-  small {
-    font-size: var(--font-size-caption);
-    color: var(--muted);
-  }
-
-  :deep(.icon) {
-    width: 14px;
-  }
+  &:hover { background: var(--accent-soft); }
+  small { font-size: var(--font-size-caption); color: var(--muted); }
+  :deep(.icon) { width: 14px; }
 }
 
 @media (max-width: 1050px) {
-  .heatmap {
-    gap: 3px;
-
-    i {
-      border-radius: 2px;
-    }
-  }
+  .heatmap { gap: 3px; i { border-radius: 2px; } }
 }
 
 @media (min-width: 831px) and (max-height: 830px) {
-  .heat-block {
-    max-width: 315px;
-  }
-
-  .activity-summary {
-    padding-top: 0;
-  }
+  .heat-block { max-width: 315px; }
+  .activity-summary { padding-top: 0; }
 }
 </style>
