@@ -45,6 +45,15 @@ const LEVEL_GUIDES: Record<number, LevelGrammarGuide> = {
 const INDEX_CACHE: Record<number, IndexedGuide> = {};
 const PENDING_LOADS = new Map<number, Promise<LevelGrammarGuide | null>>();
 
+export type StageGuideLoader = (stage: number) => Promise<void> | void;
+let stageGuideLoader: StageGuideLoader | null = null;
+
+export function registerStageGuideLoader(
+  loader: StageGuideLoader | null,
+): void {
+  stageGuideLoader = typeof loader === "function" ? loader : null;
+}
+
 export function registerLevelGuide(
   stage: number,
   guide: LevelGrammarGuide,
@@ -101,30 +110,21 @@ export async function ensureLevelGuide(
   const existing = PENDING_LOADS.get(stage);
   if (existing) return existing;
 
-  let load: (() => Promise<LevelGrammarGuide>) | null = null;
-  if (stage === 1) {
-    load = () =>
-      import("../levels/n4/grammar/index.ts").then((m) => m.N4_LEVEL_GUIDE);
-  } else if (stage === 2) {
-    load = () =>
-      import("../levels/n3/grammar/index.ts").then((m) => m.N3_LEVEL_GUIDE);
-  } else if (stage === 3) {
-    load = () =>
-      import("../levels/n2/grammar/index.ts").then((m) => m.N2_LEVEL_GUIDE);
-  }
-  if (!load) return null;
+  if (stage !== 1 && stage !== 2 && stage !== 3) return null;
 
-  const task = load()
-    .then((guide) => {
-      if (guide) registerLevelGuide(stage, guide);
-      return guide || null;
-    })
-    .catch((err) => {
-      PENDING_LOADS.delete(stage);
-      throw err;
-    });
-  PENDING_LOADS.set(stage, task);
-  return task;
+  const loader = stageGuideLoader;
+  if (loader) {
+    const task = Promise.resolve()
+      .then(() => loader(stage))
+      .then(() => LEVEL_GUIDES[stage] || tryLoadGuideSyncInNode(stage) || null)
+      .finally(() => {
+        PENDING_LOADS.delete(stage);
+      });
+    PENDING_LOADS.set(stage, task);
+    return task;
+  }
+
+  return tryLoadGuideSyncInNode(stage);
 }
 
 function getIndexed(stage = 0): IndexedGuide | null {

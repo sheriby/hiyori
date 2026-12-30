@@ -3,10 +3,7 @@
 // while preserving exact synchronous global ID offsets and progress bounds via stageMeta.ts.
 import { bindVocabLookup, pad, range } from "../utils/text.js";
 import { STAGE_PACK_META } from "../domain/levels/stageMeta.ts";
-import {
-  ensureLevelGuide,
-  registerLevelGuide,
-} from "../domain/grammarGuide/index.ts";
+import { registerStageGuideLoader } from "../domain/grammarGuide/index.ts";
 
 let mountedPacksCache = null;
 
@@ -264,40 +261,71 @@ function mapPackToGlobal(s, pack, replaceLen) {
   }
 }
 
-// Reserve exact PLAN slots for lazily loaded stages synchronously so offsets,
-// section counts, and progressLimits remain invariant before chunks load.
-for (const s of deferredPlanStages) {
-  const off = offsets[s];
-  const meta = STAGE_PACK_META[s];
-  const level = (typeof levelData !== "undefined" ? levelData : [])[s - 1];
-  const oldLen = level?.lines?.length || 0;
-  const placeholderPlan = Array.from({ length: meta.lessonCount }, () =>
-    Array.from({ length: meta.sectionCountPerLesson }, () => [[], []]),
-  );
-  PLAN.splice(off.l, oldLen, ...placeholderPlan);
-  const delta = placeholderPlan.length - oldLen;
-  if (delta !== 0) {
-    for (const rows of [
-      typeof FOCUS !== "undefined" ? FOCUS : null,
-      typeof PAIRS !== "undefined" ? PAIRS : null,
-      typeof RECALL !== "undefined" ? RECALL : null,
-    ]) {
-      if (rows)
-        rows.splice(off.l, oldLen, ...Array(placeholderPlan.length).fill(null));
+// When any upper stage (>= 1) is authored or lazily declared via STAGE_PACK_META / COURSE_PACKS,
+// data/levels.js has empty legacy `lines` ([]) while data/plan.js still retains 54 stale legacy
+// tail lessons beyond N5. Reconcile PLAN/FOCUS/PAIRS/RECALL in ascending stage order so every
+// lesson-indexed table has exact length === owners.l.length at cold start and after every lazy
+// mountStagePack(), eliminating stale tail lessons >= owners.l.length (fixes R6-QA-P0-01).
+const hasAuthoredUpperStage =
+  deferredPlanStages.size > 0 || [...packMounted].some((s) => s > 0);
+
+if (hasAuthoredUpperStage) {
+  const n5Count = N5_LESSONS.length;
+  const legacyLevels = typeof levelData !== "undefined" ? levelData : [];
+  const auxTables = [
+    typeof FOCUS !== "undefined" ? FOCUS : null,
+    typeof PAIRS !== "undefined" ? PAIRS : null,
+    typeof RECALL !== "undefined" ? RECALL : null,
+  ];
+  const legacySlices = new Map();
+  let legacyCursor = n5Count;
+  for (let s = 1; s < offsets.length; s++) {
+    const oldLen = legacyLevels[s - 1]?.lines?.length || 0;
+    if (!packMounted.has(s) && !deferredPlanStages.has(s) && oldLen > 0) {
+      legacySlices.set(s, {
+        plan: PLAN.slice(legacyCursor, legacyCursor + oldLen),
+        aux: auxTables.map((t) =>
+          t ? t.slice(legacyCursor, legacyCursor + oldLen) : null,
+        ),
+      });
     }
-    if (typeof RECALL !== "undefined") {
-      for (const row of RECALL) {
-        if (row && row[0] >= off.l + oldLen) row[0] += delta;
+    legacyCursor += oldLen;
+  }
+
+  if (PLAN.length > n5Count) PLAN.length = n5Count;
+  for (const rows of auxTables) {
+    if (rows && rows.length > n5Count) rows.length = n5Count;
+  }
+
+  for (let s = 1; s < offsets.length; s++) {
+    const off = offsets[s];
+    if (packMounted.has(s)) {
+      mapPackToGlobal(s, packForStage(s), 0);
+    } else if (deferredPlanStages.has(s)) {
+      const meta = STAGE_PACK_META[s];
+      if (
+        Number.isInteger(meta.maxWordSlot) &&
+        meta.maxWordSlot >= packExtraBase(s) &&
+        meta.maxWordSlot < packExtraBase(s) + PACK_EXTRA_STRIDE &&
+        tables.w.length <= meta.maxWordSlot
+      ) {
+        tables.w.length = meta.maxWordSlot + 1;
       }
+      const placeholderPlan = Array.from({ length: meta.lessonCount }, () =>
+        Array.from({ length: meta.sectionCountPerLesson }, () => [[], []]),
+      );
+      PLAN.splice(off.l, 0, ...placeholderPlan);
+      for (const rows of auxTables) {
+        if (rows) rows.splice(off.l, 0, ...Array(placeholderPlan.length).fill(null));
+      }
+    } else if (legacySlices.has(s)) {
+      const slice = legacySlices.get(s);
+      PLAN.splice(off.l, 0, ...slice.plan);
+      auxTables.forEach((rows, idx) => {
+        if (rows && slice.aux[idx]) rows.splice(off.l, 0, ...slice.aux[idx]);
+      });
     }
   }
-}
-
-for (const s of packMounted) {
-  const pack = packForStage(s);
-  const level = (typeof levelData !== "undefined" ? levelData : [])[s - 1];
-  const oldLen = level?.lines?.length || 0;
-  mapPackToGlobal(s, pack, oldLen);
 }
 
 const coursePlan = PLAN;
@@ -358,10 +386,24 @@ export const chapters = [
   ],
 ];
 
-export const localId = (k, i) => i - offsets[owners[k][i]][k];
-export const levelOf = (k, i) => STAGES[owners[k][i]];
-export const unitName = (i) =>
-  levelOf("l", i) + " · 第 " + pad(localId("l", i) + 1) + " 课";
+export const localId = (k, i) => {
+  const s = owners[k]?.[i];
+  if (s == null || !offsets[s]) return -1;
+  return i - offsets[s][k];
+};
+export const levelOf = (k, i) => {
+  const s = owners[k]?.[i];
+  return s == null ? "" : STAGES[s] || "";
+};
+export const unitName = (i) => {
+  if (!Number.isInteger(i) || i < 0 || i >= owners.l.length || owners.l[i] == null) {
+    return "";
+  }
+  const lvl = levelOf("l", i);
+  const loc = localId("l", i);
+  if (!lvl || loc < 0) return "";
+  return lvl + " · 第 " + pad(loc + 1) + " 课";
+};
 
 export const kindOf = {
   word: "w",
@@ -449,9 +491,9 @@ function buildLessonSections(groups, i) {
 
 export const sections = PLAN.map((groups, i) => buildLessonSections(groups, i));
 
-export const courseWords = (i) => PLAN[i].flatMap((row) => row[0]);
+export const courseWords = (i) => (PLAN[i] || []).flatMap((row) => row[0]);
 export const courseGrammar = (i) => [
-  ...new Set(PLAN[i].flatMap((row) => row[1])),
+  ...new Set((PLAN[i] || []).flatMap((row) => row[1])),
 ];
 
 export const stagePassageBase = [0];
@@ -462,6 +504,7 @@ for (let s = 1; s < STAGES.length; s++) {
 }
 export const passageId = (i, n) => {
   const s = owners.l[i];
+  if (s == null) return -1;
   const groups = [4, 4, 6, 7][s];
   return stagePassageBase[s] + localId("l", i) * groups + n;
 };
@@ -491,11 +534,30 @@ let sectionIndex;
 export function wordSection(id) {
   if (!sectionIndex) {
     sectionIndex = [];
-    PLAN.forEach((groups, i) =>
-      groups.forEach(([ws], n) => ws.forEach((w) => (sectionIndex[w] = [i, n]))),
-    );
+    const limit = Math.min(PLAN.length, owners.l.length);
+    for (let i = 0; i < limit; i++) {
+      if (owners.l[i] == null) continue;
+      const groups = PLAN[i];
+      if (!Array.isArray(groups)) continue;
+      groups.forEach(([ws], n) =>
+        ws.forEach((w) => {
+          if (sectionIndex[w] === undefined) sectionIndex[w] = [i, n];
+        }),
+      );
+    }
   }
-  return sectionIndex[id];
+  const hit = sectionIndex[id];
+  if (!hit) return undefined;
+  const lessonIndex = hit[0];
+  if (
+    !Number.isInteger(lessonIndex) ||
+    lessonIndex < 0 ||
+    lessonIndex >= owners.l.length ||
+    owners.l[lessonIndex] == null
+  ) {
+    return undefined;
+  }
+  return hit;
 }
 
 let storyIndex;
@@ -611,28 +673,19 @@ function mountStagePack(s, pack) {
 export async function ensureStageLoaded(stage) {
   const s = Number(stage);
   if (!Number.isInteger(s) || s <= 0 || !STAGE_PACK_META[s]) return;
-  if (packMounted.has(s)) {
-    await ensureLevelGuide(s);
-    return;
-  }
+  if (packMounted.has(s)) return;
   if (pendingStageLoads.has(s)) return pendingStageLoads.get(s);
 
   const task = (async () => {
     if (s === 1) {
-      const [packMod, guideMod] = await Promise.all([
-        import("../domain/levels/n4/pack.ts"),
-        import("../domain/levels/n4/grammar/index.ts"),
-      ]);
-      if (guideMod?.N4_LEVEL_GUIDE) registerLevelGuide(1, guideMod.N4_LEVEL_GUIDE);
+      const packMod = await import("../domain/levels/n4/pack.ts");
       mountStagePack(1, packMod.buildN4CoursePack());
     } else if (s === 2) {
       const packMod = await import("../domain/levels/n3/pack.ts");
       mountStagePack(2, packMod.buildN3CoursePack());
-      await ensureLevelGuide(2);
     } else if (s === 3) {
       const packMod = await import("../domain/levels/n2/pack.ts");
       mountStagePack(3, packMod.buildN2CoursePack());
-      await ensureLevelGuide(3);
     }
   })().catch((err) => {
     pendingStageLoads.delete(s);
@@ -641,6 +694,10 @@ export async function ensureStageLoaded(stage) {
 
   pendingStageLoads.set(s, task);
   return task;
+}
+
+if (typeof registerStageGuideLoader === "function") {
+  registerStageGuideLoader(ensureStageLoaded);
 }
 
 export const n5Art = (typeof HIYORI_META !== "undefined" ? HIYORI_META : undefined)?.n5Covers?.lessons || [];

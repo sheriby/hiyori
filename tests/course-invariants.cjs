@@ -112,11 +112,84 @@ function checkCleanText(level, where, text) {
 
   const studyFlow = await import(pathToFileURL(path.join(root, "src/services/studyFlow.js")).href);
   const courseStore = await import(pathToFileURL(path.join(root, "src/stores/useCourseStore.ts")).href);
+  const dictApi = await import(pathToFileURL(path.join(root, "src/features/dictionary/dictionaryApi.js")).href);
+
+  // 1b. Permanent P0 guard (G6-05 4,109-word dictionary crash):
+  // PLAN.length MUST equal owners.l.length (63) and EVERY word's wordSection / courseLocation / unitName
+  // must stay strictly in bounds with 0 crashes & 0 undefined offsets BOTH on N5 cold start AND after all 4 stages load.
+  function assertPlanAndWordLocations(phase) {
+    assert.equal(
+      courseStore.PLAN.length,
+      courseStore.owners.l.length,
+      `[${phase}] PLAN.length (${courseStore.PLAN.length}) must equal owners.l.length (${courseStore.owners.l.length})`,
+    );
+    assert.equal(
+      courseStore.owners.l.length,
+      63,
+      `[${phase}] Expected 63 total lessons in owners.l, got ${courseStore.owners.l.length}`,
+    );
+    let checkedLocations = 0;
+    for (let w = 0; w < courseStore.spellings.length; w++) {
+      const loc = courseStore.wordSection(w);
+      if (loc) {
+        const [lessonIdx, groupIdx] = loc;
+        assert.ok(
+          Number.isInteger(lessonIdx) && lessonIdx >= 0 && lessonIdx < courseStore.owners.l.length,
+          `[${phase}] wordSection(${w} ${courseStore.spellings[w]}) returned out-of-bounds lessonIdx=${lessonIdx} (owners.l.length=${courseStore.owners.l.length})`,
+        );
+        assert.ok(
+          courseStore.owners.l[lessonIdx] != null,
+          `[${phase}] owners.l[${lessonIdx}] is null/undefined for w=${w} (${courseStore.spellings[w]})`,
+        );
+        assert.ok(
+          Number.isInteger(groupIdx) && groupIdx >= 0,
+          `[${phase}] invalid groupIdx=${groupIdx} for w=${w} (${courseStore.spellings[w]})`,
+        );
+        const title = courseStore.unitName(lessonIdx);
+        assert.ok(
+          typeof title === "string" && title.length > 0 && !title.includes("undefined") && !title.includes("NaN"),
+          `[${phase}] unitName(${lessonIdx}) invalid: ${title}`,
+        );
+        checkedLocations++;
+      }
+      const cl = dictApi.courseLocation(w);
+      if (cl) {
+        assert.ok(
+          courseStore.owners.l[cl.lessonIndex] != null,
+          `[${phase}] courseLocation(${w} ${courseStore.spellings[w]}) points to invalid lessonIndex=${cl.lessonIndex}`,
+        );
+        assert.ok(
+          typeof cl.label === "string" && cl.label.length > 0 && !cl.label.includes("undefined") && !cl.label.includes("NaN"),
+          `[${phase}] courseLocation(${w}) invalid label: ${cl.label}`,
+        );
+      }
+    }
+    return checkedLocations;
+  }
+
+  // Check Phase A: N5 cold-start placeholder state (before N4/N3/N2 lazy chunks load)
+  const coldLocCount = assertPlanAndWordLocations("cold-start-N5");
+  assert.ok(coldLocCount >= 500, `[cold-start-N5] Expected >=500 N5 wordSection entries, got ${coldLocCount}`);
 
   // Ensure all 4 levels (N5, N4, N3, N2) are mounted into coursePacks / LESSONS / PLAN
   for (const stage of [1, 2, 3]) {
     courseStore.loadLevel(stage);
     await courseStore.ensureStageLoaded(stage);
+  }
+
+  // Check Phase B: All 4 stages loaded — verify full 4-level wordSection/courseLocation/unitName and sentinel "約束"
+  const fullLocCount = assertPlanAndWordLocations("all-stages-loaded");
+  assert.ok(fullLocCount >= 2000 && fullLocCount > coldLocCount, `[all-stages-loaded] Expected >=2000 wordSection entries after loading N4-N2 (${fullLocCount} vs ${coldLocCount})`);
+  const yakIds = courseStore.spellings
+    .map((sp, idx) => (sp === "約束" ? idx : -1))
+    .filter((idx) => idx >= 0);
+  assert.ok(yakIds.length >= 1, "Expected 約束 in courseStore.spellings");
+  for (const wid of yakIds) {
+    const cl = dictApi.courseLocation(wid);
+    if (cl) {
+      assert.ok(courseStore.owners.l[cl.lessonIndex] != null, `約束 (w=${wid}) courseLocation out of bounds`);
+      assert.ok(!cl.label.includes("undefined"), `約束 (w=${wid}) invalid label: ${cl.label}`);
+    }
   }
 
   // 2. Verify packQuestions invariants across ALL 4 active levels (63 lessons: N5=24, N4=12, N3=12, N2=15)

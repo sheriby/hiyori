@@ -1,12 +1,16 @@
-// Enforce cold-start JS bundle size budget (< 1.8 MB main entry) and mandatory async code-splitting chunks
-// (level-n4, level-n3, level-n2, pitch-data) whenever dist-web/ or dist/ build outputs exist.
-// Pass --require in post-build CI to fail if neither build directory is present.
+// Enforce cold-start JS bundle size budget (< 1.8 MB main entry), mandatory async code-splitting chunks
+// (level-n4, level-n3, level-n2, pitch-data), and optional zero-warning Vite build check (--check-warnings).
+// Pass --require in post-build CI to fail if neither dist-web/app nor dist/app is present.
+// Pass --check-warnings to run isolated temp-dir Vite web & mobile builds and assert 0 [INEFFECTIVE_DYNAMIC_IMPORT] warnings.
 const assert = require("node:assert/strict");
+const { spawnSync } = require("node:child_process");
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 
 const root = path.resolve(__dirname, "..");
 const requireBuild = process.argv.includes("--require");
+const checkWarnings = process.argv.includes("--check-warnings");
 const MAX_ENTRY_BYTES = 1.8 * 1024 * 1024; // 1.8 MB uncompressed budget
 const REQUIRED_CHUNKS = ["level-n4", "level-n3", "level-n2", "pitch-data"];
 
@@ -20,7 +24,7 @@ if (targets.length === 0) {
     assert.fail("bundle-budget --require: neither dist-web/app nor dist/app exists");
   }
   console.log("Bundle budget skipped (no dist-web/app or dist/app built yet; pass --require after build)");
-  process.exit(0);
+  if (!checkWarnings) process.exit(0);
 }
 
 const issues = [];
@@ -57,6 +61,38 @@ for (const { label, dir } of targets) {
     }
   }
   summary.push(`${label}: ${entryName} ${entryMB}MB [<1.80MB] (${chunkReport.join(", ")})`);
+}
+
+if (checkWarnings) {
+  const viteCli = path.join(root, "node_modules", "vite", "bin", "vite.js");
+  const tmpBase = fs.mkdtempSync(path.join(os.tmpdir(), "hiyori-vite-warn-"));
+  try {
+    for (const [label, extraArgs] of [
+      ["vite-web", []],
+      ["vite-mobile", ["--mode", "mobile"]],
+    ]) {
+      const outDir = path.join(tmpBase, label);
+      const res = spawnSync(
+        process.execPath,
+        [viteCli, "build", ...extraArgs, "--outDir", outDir, "--emptyOutDir"],
+        { cwd: root, encoding: "utf8" },
+      );
+      const combined = `${res.stdout || ""}\n${res.stderr || ""}`;
+      if (res.status !== 0) {
+        issues.push(`${label}: Vite build exited ${res.status}: ${combined.slice(0, 400)}`);
+        continue;
+      }
+      const badWarnings = combined
+        .split(/\r?\n/)
+        .filter((line) => /INEFFECTIVE_DYNAMIC_IMPORT|dynamically imported by .* but also statically imported/i.test(line));
+      if (badWarnings.length > 0) {
+        issues.push(`${label}: found ${badWarnings.length} Vite dynamic-import warning(s):\n  ${badWarnings.join("\n  ")}`);
+      }
+    }
+    summary.push("warnings=0 [INEFFECTIVE_DYNAMIC_IMPORT]");
+  } finally {
+    fs.rmSync(tmpBase, { recursive: true, force: true });
+  }
 }
 
 assert.equal(issues.length, 0, "Bundle budget check failed:\n" + issues.join("\n"));

@@ -48,6 +48,10 @@ export default defineConfig(({ mode }) => {
       emptyOutDir: true,
       target: "chrome105",
       assetsInlineLimit: 0,
+      // Lazy N4/N3/N2 course packs and pitch dataset are intentionally split into
+      // offline async chunks (~0.8–2.2 MB each); cold-start entry budget (< 1.8 MB)
+      // is strictly enforced by tests/bundle-budget.cjs.
+      chunkSizeWarningLimit: 2400,
       modulePreload: isMobile ? { polyfill: false } : true,
       rollupOptions: {
         input: path.resolve(__dirname, "index.html"),

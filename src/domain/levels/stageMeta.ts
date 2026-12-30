@@ -10,6 +10,15 @@ export interface StagePackMeta {
   readonly units: readonly string[];
   readonly lessonCount: number;
   readonly baseWordCount: number;
+  /**
+   * Highest persisted extra-word slot ID used by this lazy pack (`null` when `extraWords` is empty).
+   * Architectural invariant (Security Round 4 P2-4):
+   *   Stage extra word slots occupy disjoint bands: N4 = 11000..11999, N3 = 12000..12999, N2 = 13000..13999.
+   *   Whenever any `extraWords` entry is added to a lazy stage pack, update `maxWordSlot` to the maximum
+   *   assigned slot ID so `courseStore.js` reserves `WORDS.length >= maxWordSlot + 1` synchronously before
+   *   `initProgress()` computes `progressLimits.w` on N5 cold start.
+   */
+  readonly maxWordSlot: number | null;
   readonly sectionCountPerLesson: number;
   readonly dialogueGroupsPerLesson: number;
   readonly catalogLineLengths: readonly number[];
@@ -32,6 +41,7 @@ export const STAGE_PACK_META: Readonly<Record<number, StagePackMeta>> = {
     ],
     lessonCount: 12,
     baseWordCount: 630,
+    maxWordSlot: null,
     sectionCountPerLesson: 5,
     dialogueGroupsPerLesson: 3,
     catalogLineLengths: [12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12],
@@ -63,6 +73,7 @@ export const STAGE_PACK_META: Readonly<Record<number, StagePackMeta>> = {
     ],
     lessonCount: 12,
     baseWordCount: 1659,
+    maxWordSlot: null,
     sectionCountPerLesson: 5,
     dialogueGroupsPerLesson: 3,
     catalogLineLengths: [12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12],
@@ -95,6 +106,7 @@ export const STAGE_PACK_META: Readonly<Record<number, StagePackMeta>> = {
     ],
     lessonCount: 15,
     baseWordCount: 1778,
+    maxWordSlot: null,
     sectionCountPerLesson: 5,
     dialogueGroupsPerLesson: 3,
     catalogLineLengths: [12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12],
