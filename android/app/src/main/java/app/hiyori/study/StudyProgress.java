@@ -34,7 +34,7 @@ import org.json.JSONObject;
 public class StudyProgress extends Plugin {
     private static final int MAX_SYNC_BYTES = 4 * 1024 * 1024;
     private static final Pattern KEY_PATTERN = Pattern.compile("^hiyori-[a-z0-9-]{1,48}$");
-    private static final Pattern EXPORT_NAME = Pattern.compile("^[A-Za-z0-9._-]{1,80}\\.json$");
+    private static final Pattern EXPORT_NAME = Pattern.compile("^[A-Za-z0-9._-]{1,80}\\.(json|tsv|md)$");
     // Core progress slots retained for schema guards and legacy migration.
     private static final String[] KEYS = {
         "hiyori-progress-2", "hiyori-progress-2-previous",
@@ -47,7 +47,8 @@ public class StudyProgress extends Plugin {
         "hiyori-voices", "hiyori-auto", "hiyori-reading",
         "hiyori-keyboard", "hiyori-desk", "hiyori-lan-host",
         "hiyori-daily-time", "hiyori-system-keyboard",
-        "hiyori-shadow-gap", "hiyori-dojo-stats"
+        "hiyori-shadow-gap", "hiyori-dojo-stats",
+        "hiyori-kana-lab-stats"
     };
 
     private final ExecutorService syncWorker = Executors.newSingleThreadExecutor();
@@ -96,11 +97,15 @@ public class StudyProgress extends Plugin {
     }
 
     @PluginMethod public void exportFile(PluginCall call) {
-        String rawName = call.getString("filename", "hiyori-progress.json").trim();
-        String filename = EXPORT_NAME.matcher(rawName).matches() ? rawName : "hiyori-progress.json";
+        String rawInput = call.getString("filename", "hiyori-progress.json");
+        String rawName = rawInput != null ? rawInput.trim() : "";
+        boolean validName = !rawName.contains("..")
+            && !rawName.startsWith(".")
+            && EXPORT_NAME.matcher(rawName).matches();
+        String filename = validName ? rawName : "hiyori-progress.json";
         String content = call.getString("content", "");
-        if (content.isEmpty()) {
-            call.reject("没有可导出的学习进度");
+        if (content == null || content.isEmpty()) {
+            call.reject("没有可导出的内容");
             return;
         }
         byte[] bytes = content.getBytes(StandardCharsets.UTF_8);
@@ -140,13 +145,25 @@ public class StudyProgress extends Plugin {
             call.reject("无法生成分享文件地址");
             return;
         }
+        String mimeType;
+        String chooserTitle;
+        if (filename.endsWith(".tsv")) {
+            mimeType = "text/tab-separated-values";
+            chooserTitle = "导出生词卡片";
+        } else if (filename.endsWith(".md")) {
+            mimeType = "text/markdown";
+            chooserTitle = "导出学习笔记";
+        } else {
+            mimeType = "application/json";
+            chooserTitle = "导出学习进度";
+        }
         Intent share = new Intent(Intent.ACTION_SEND);
-        share.setType("application/json");
+        share.setType(mimeType);
         share.putExtra(Intent.EXTRA_STREAM, uri);
         share.putExtra(Intent.EXTRA_SUBJECT, filename);
         share.setClipData(ClipData.newRawUri(filename, uri));
         share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        Intent chooser = Intent.createChooser(share, "导出学习进度");
+        Intent chooser = Intent.createChooser(share, chooserTitle);
         activity.runOnUiThread(() -> {
             try {
                 activity.startActivity(chooser);

@@ -118,9 +118,9 @@ function createJavaSharedPrefsBridge(prefs, keys) {
       `StudyProgress.java KEYS must retain hiyori-progress-2${suffix} for migration`,
     );
   }
-  // Wave 8A: Both StudyProgress.java KEYS and mobile/main.js AUX_KNOWN_KEYS must whitelist
-  // all Wave 8 auxiliary persistence keys and stay strictly in sync.
-  for (const requiredAux of ["hiyori-shadow-gap", "hiyori-dojo-stats"]) {
+  // Wave 8A + 11B: Both StudyProgress.java KEYS and mobile/main.js AUX_KNOWN_KEYS must whitelist
+  // all auxiliary persistence keys and stay strictly in sync.
+  for (const requiredAux of ["hiyori-shadow-gap", "hiyori-dojo-stats", "hiyori-kana-lab-stats"]) {
     assert.ok(
       javaKeys.includes(requiredAux),
       `StudyProgress.java KEYS missing "${requiredAux}"`,
@@ -135,6 +135,48 @@ function createJavaSharedPrefsBridge(prefs, keys) {
       javaKeys.includes(auxKey),
       `StudyProgress.java KEYS missing mobile/main.js AUX_KNOWN_KEYS entry "${auxKey}"`,
     );
+  }
+
+  // Wave 11B: StudyProgress.java EXPORT_NAME must allow .json/.tsv/.md and reject "..", leading "." & dangerous extensions.
+  const javaSrc = fs.readFileSync(
+    path.join(__dirname, "../android/app/src/main/java/app/hiyori/study/StudyProgress.java"),
+    "utf8",
+  );
+  const exportReMatch = javaSrc.match(/EXPORT_NAME\s*=\s*Pattern\.compile\(\s*"([^"]+)"\s*\)/);
+  assert.ok(exportReMatch, "StudyProgress.java must define EXPORT_NAME Pattern");
+  assert.ok(
+    javaSrc.includes('!rawName.contains("..")') && javaSrc.includes('!rawName.startsWith(".")'),
+    "StudyProgress.java must reject '..' and leading '.' before matching EXPORT_NAME",
+  );
+  const exportRe = new RegExp(exportReMatch[1].replaceAll("\\\\", "\\"));
+  const isAllowedExport = (name) =>
+    typeof name === "string" &&
+    !name.includes("..") &&
+    !name.startsWith(".") &&
+    exportRe.test(name);
+  for (const okName of [
+    "hiyori-progress.json",
+    "hiyori-saved-2026-12-30.tsv",
+    "hiyori-saved-2026-12-30.md",
+    "backup_v1.2.json",
+  ]) {
+    assert.equal(isAllowedExport(okName), true, `EXPORT_NAME must accept "${okName}"`);
+  }
+  for (const badName of [
+    "../evil.json",
+    "a..b.tsv",
+    ".hidden.md",
+    ".env.json",
+    "payload.html",
+    "script.sh",
+    "evil.apk",
+    "dir/file.json",
+    "dir\\file.tsv",
+    "has space.md",
+    "",
+    "a".repeat(81) + ".json",
+  ]) {
+    assert.equal(isAllowedExport(badName), false, `EXPORT_NAME must reject "${badName}"`);
   }
 
   // End-to-end offline force-close & restart simulation through StudyProgress.java KEYS

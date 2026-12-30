@@ -26,6 +26,7 @@ const AUX_KNOWN_KEYS = [
   "hiyori-system-keyboard",
   "hiyori-shadow-gap",
   "hiyori-dojo-stats",
+  "hiyori-kana-lab-stats",
 ];
 
 let backBound = false;
@@ -307,8 +308,11 @@ export async function initMobilePreMount() {
         return res.body;
       },
       async exportFile(filename, content) {
-        const res = await progressPlugin.exportFile({ filename, content });
-        return { saved: Boolean(res?.saved ?? true) };
+        const res = await progressPlugin.exportFile({
+          filename: String(filename || "hiyori-progress.json"),
+          content: String(content ?? ""),
+        });
+        return { saved: Boolean(res?.saved ?? true), filename: res?.filename };
       },
     };
     try {
