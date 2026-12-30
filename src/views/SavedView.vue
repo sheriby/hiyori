@@ -419,21 +419,31 @@ async function copyTextWithFallback(text) {
   return copied;
 }
 
+const exporting = ref(false);
+
 async function copySavedMarkdown() {
+  if (exporting.value) return;
   const items = visibleRows.value.map((row) => row.exportItem);
   if (!items.length) return;
-  const md = formatSavedMarkdown(items);
-  const ok = await copyTextWithFallback(md);
-  toast(
-    ok
-      ? `已复制 ${items.length} 条 Markdown 复习表`
-      : "复制失败，请检查剪贴板权限",
-  );
+  exporting.value = true;
+  try {
+    const md = formatSavedMarkdown(items);
+    const ok = await copyTextWithFallback(md);
+    toast(
+      ok
+        ? `已复制 ${items.length} 条 Markdown 复习表`
+        : "复制失败，请检查剪贴板权限",
+    );
+  } finally {
+    exporting.value = false;
+  }
 }
 
 async function exportSavedTsv() {
+  if (exporting.value) return;
   const items = visibleRows.value.map((row) => row.exportItem);
   if (!items.length) return;
+  exporting.value = true;
   const filename = savedExportFilename("tsv");
   const tsv = formatSavedTsv(items);
   try {
@@ -469,6 +479,8 @@ async function exportSavedTsv() {
     toast(`已导出 ${items.length} 条 TSV 复习表`);
   } catch (err) {
     toast(err?.message || "导出 TSV 失败");
+  } finally {
+    exporting.value = false;
   }
 }
 </script>
@@ -554,6 +566,7 @@ async function exportSavedTsv() {
             type="button"
             class="saved-export-btn"
             data-export="md"
+            :disabled="exporting"
             @click="copySavedMarkdown"
           >
             复制 Markdown
@@ -562,6 +575,7 @@ async function exportSavedTsv() {
             type="button"
             class="saved-export-btn"
             data-export="tsv"
+            :disabled="exporting"
             @click="exportSavedTsv"
           >
             导出 TSV

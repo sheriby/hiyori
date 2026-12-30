@@ -21,6 +21,11 @@ for (const [input, expected] of [
   ["\u3000+SUM(A1)", "'\u3000+SUM(A1)"],
   ["\u00A0@CMD", "'\u00A0@CMD"],
   [" \u3000 -2*3", "' \u3000 -2*3"],
+  ["\uFEFF=CMD()", "'=CMD()"],
+  ["\u0000=1+1", "'\u0000=1+1"],
+  ["\u0001\u0007+2", "'\u0001\u0007+2"],
+  ["\u007f@SUM(A1)", "'\u007f@SUM(A1)"],
+  ["  \uFEFF-2+3", "'  -2+3"],
   ["食べる", "食べる"],
   ["天气；晴天", "天气；晴天"],
   ["100%", "100%"],
@@ -99,6 +104,42 @@ assert.deepEqual(row2, [
   "'=SUM(A1)",
   "'-cmd",
 ]);
+
+for (const bypassPayload of [
+  "\uFEFF=CMD()",
+  "\u0000=1+1",
+  "\u0001\u0007+2",
+  "\u007f@SUM(A1)",
+  "  \uFEFF-2+3",
+]) {
+  const out = neutralizeSpreadsheetFormula(bypassPayload);
+  assert.ok(out.startsWith("'"), `Bypass payload ${JSON.stringify(bypassPayload)} must be prefixed with '`);
+  assert.ok(!out.includes("\uFEFF"), `Bypass payload ${JSON.stringify(bypassPayload)} must strip BOM (\\uFEFF)`);
+}
+
+// End-to-end TSV export must also neutralize BOM/NUL/control-char bypass payloads cleanly
+{
+  const evilTsv = formatSavedTsv([
+    {
+      word: "\uFEFF=CMD()",
+      reading: "\u0000=1+1",
+      meaning: "\u0001\u0007+2",
+      level: "\u007f@SUM(A1)",
+      quote: "  \uFEFF-2+3",
+      quoteZh: "\uFEFF正常译文",
+    },
+  ]);
+  assert.ok(!evilTsv.includes("\uFEFF"), "formatSavedTsv output must never contain BOM (\\uFEFF)");
+  const cols = evilTsv.split("\n")[1].split("\t");
+  assert.deepEqual(cols, [
+    "'=CMD()",
+    "'\u0000=1+1",
+    "'\u0001\u0007+2",
+    "'\u007f@SUM(A1)",
+    "'-2+3",
+    "正常译文",
+  ]);
+}
 
 // 4. savedExportFilename: deterministic date formatting & safe extension fallback
 assert.equal(savedExportFilename("md", new Date(2026, 0, 5)), "hiyori-saved-2026-01-05.md");

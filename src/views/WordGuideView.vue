@@ -13,6 +13,21 @@ import {
   conjugateVerb,
   getWordGuideData,
 } from "../domain/wordGuide.ts";
+import { convertRomaji } from "../domain/romaji.ts";
+
+const ROMAJI_QUERY_RE = /^[a-z'’-]+$/i;
+function buildSearchKeys(raw) {
+  const q = String(raw || "").trim().toLowerCase();
+  if (!q) return [];
+  const keys = [q];
+  if (q.length >= 2 && ROMAJI_QUERY_RE.test(q)) {
+    const hira = convertRomaji(q, false, false);
+    const kata = convertRomaji(q, true, false);
+    if (hira && hira !== q && !keys.includes(hira)) keys.push(hira);
+    if (kata && kata !== q && !keys.includes(kata)) keys.push(kata);
+  }
+  return keys;
+}
 
 const route = useRoute();
 const router = useRouter();
@@ -70,31 +85,28 @@ function clearSearch() {
   searchInputRef.value?.focus();
 }
 
-function matchesItem(item, q) {
-  if (!q) return true;
+const searchKeys = computed(() => buildSearchKeys(searchQuery.value));
+
+function matchesItem(item, keys) {
+  if (!keys.length) return true;
+  const hay = `${item.jp || ""} ${item.kana || ""} ${item.gloss || ""}`.toLowerCase();
+  return keys.some((k) => hay.includes(k));
+}
+
+function matchesPairRow(row, keys) {
+  if (!keys.length) return true;
+  const note = (row.note || "").toLowerCase();
   return (
-    (item.jp || "").toLowerCase().includes(q) ||
-    (item.kana || "").toLowerCase().includes(q) ||
-    (item.gloss || "").toLowerCase().includes(q)
+    matchesItem(row.left, keys) ||
+    matchesItem(row.right, keys) ||
+    keys.some((k) => note.includes(k))
   );
 }
 
-function matchesPairRow(row, q) {
-  if (!q) return true;
-  return (
-    matchesItem(row.left, q) ||
-    matchesItem(row.right, q) ||
-    (row.note || "").toLowerCase().includes(q)
-  );
-}
-
-function matchesSuru([jp, kana, zh], q) {
-  if (!q) return true;
-  return (
-    (jp || "").toLowerCase().includes(q) ||
-    (kana || "").toLowerCase().includes(q) ||
-    (zh || "").toLowerCase().includes(q)
-  );
+function matchesSuru([jp, kana, zh], keys) {
+  if (!keys.length) return true;
+  const hay = `${jp || ""} ${kana || ""} ${zh || ""}`.toLowerCase();
+  return keys.some((k) => hay.includes(k));
 }
 
 function buildWordItem(localId) {
@@ -135,26 +147,26 @@ function buildWordItem(localId) {
 
 const verbSceneSections = computed(() => {
   void progressVersion.value;
-  const q = searchQuery.value;
+  const keys = searchKeys.value;
   return guideData.value.verbSceneGroups
     .map((g) => ({
       ...g,
-      items: g.ids.map(buildWordItem).filter((item) => matchesItem(item, q)),
+      items: g.ids.map(buildWordItem).filter((item) => matchesItem(item, keys)),
     }))
     .filter((sec) => sec.items.length > 0);
 });
 
 const verbTrickyItems = computed(() => {
   void progressVersion.value;
-  const q = searchQuery.value;
+  const keys = searchKeys.value;
   return guideData.value.verbTrickyList
     .map(buildWordItem)
-    .filter((item) => matchesItem(item, q));
+    .filter((item) => matchesItem(item, keys));
 });
 
 const activePairSections = computed(() => {
   void progressVersion.value;
-  const q = searchQuery.value;
+  const keys = searchKeys.value;
   const groups =
     kind.value === "verbs"
       ? guideData.value.verbPairGroups
@@ -168,38 +180,38 @@ const activePairSections = computed(() => {
           right: buildWordItem(p.right),
           note: p.note || "",
         }))
-        .filter((row) => matchesPairRow(row, q)),
+        .filter((row) => matchesPairRow(row, keys)),
     }))
     .filter((sec) => sec.rows.length > 0);
 });
 
 const adjIItems = computed(() => {
   void progressVersion.value;
-  const q = searchQuery.value;
+  const keys = searchKeys.value;
   return [...guideData.value.adjIIds]
     .map(buildWordItem)
-    .filter((item) => matchesItem(item, q));
+    .filter((item) => matchesItem(item, keys));
 });
 
 const adjNaItems = computed(() => {
   void progressVersion.value;
-  const q = searchQuery.value;
+  const keys = searchKeys.value;
   return [...guideData.value.adjNaIds]
     .map(buildWordItem)
-    .filter((item) => matchesItem(item, q));
+    .filter((item) => matchesItem(item, keys));
 });
 
 const adjTrickyItems = computed(() => {
   void progressVersion.value;
-  const q = searchQuery.value;
+  const keys = searchKeys.value;
   return guideData.value.adjTrickyNaList
     .map(buildWordItem)
-    .filter((item) => matchesItem(item, q));
+    .filter((item) => matchesItem(item, keys));
 });
 
 const commonSuruNouns = computed(() => {
-  const q = searchQuery.value;
-  return guideData.value.commonSuruNouns.filter((row) => matchesSuru(row, q));
+  const keys = searchKeys.value;
+  return guideData.value.commonSuruNouns.filter((row) => matchesSuru(row, keys));
 });
 
 const currentMatchCount = computed(() => {
@@ -278,7 +290,7 @@ const godanTeRules = [
         type="search"
         class="wg-search-input"
         :value="searchText"
-        placeholder="搜索动词 / 形容词、假名或中文…"
+        placeholder="搜索动词 / 形容词、假名、罗马音或中文…"
         aria-label="搜索动词或形容词"
         autocomplete="off"
         spellcheck="false"

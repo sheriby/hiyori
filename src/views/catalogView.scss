@@ -1,0 +1,111 @@
+.kanagrid.compound {
+  grid-template-columns: repeat(3, minmax(60px, 1fr));
+}
+.kana-bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.kana-mastery-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: var(--radius-full);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.kana-ex-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: var(--radius-full);
+  background: var(--surface-raised);
+  border: 1px solid var(--line-dark);
+  padding: 2px 4px 2px 12px;
+  min-height: 40px;
+}
+
+.kana-ex-word {
+  font-size: 14px;
+  font-weight: 560;
+  color: var(--ink);
+}
+
+.kana-ex-aud {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--accent-text);
+  padding: 0;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -4px -4px -4px 0;
+  }
+
+  &.playing {
+    border-radius: 50%;
+  }
+
+  :deep(.icon) {
+    width: 17px;
+    height: 17px;
+  }
+}
+
+.unitgroup h3 {
+  .unit-title {
+    min-width: 0;
+    line-height: 1.35;
+  }
+
+  .unit-review {
+    flex: none;
+    white-space: nowrap;
+  }
+}
+
+.unit-review {
+  margin-left: auto;
+  font-size: var(--font-size-caption);
+  font-weight: 500;
+}
+
+@media (max-width: 380px) {
+  .unit-review {
+    font-size: 11px;
+  }
+}
+
+.tile-conn {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.load-more-sentinel {
+  min-height: 44px;
+}
+
+.load-more-btn {
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 13px;
+  box-shadow: none;
+}

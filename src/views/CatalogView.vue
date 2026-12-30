@@ -17,6 +17,24 @@ import { classifyWord, conjugateAdj, conjugateVerb, hasWordGuide, verbDictForm }
 import { N4_DIALOGUE_WORD_IDS } from "../domain/levels/n4/wordGuide.ts";
 import { getGrammarChapters, getGrammarEntry, hasGrammarGuide } from "../domain/grammarGuide/index.ts";
 import { countMasteredKana, KANA_TOTAL } from "../domain/kanaLab.ts";
+import { convertRomaji } from "../domain/romaji.ts";
+
+const ROMAJI_QUERY_RE = /^[a-z'’-]+$/i;
+function buildSearchKeys(raw) {
+  const q = String(raw || "").trim().toLowerCase();
+  if (!q) return [];
+  const keys = [q];
+  if (q.length >= 2 && ROMAJI_QUERY_RE.test(q)) {
+    const hira = convertRomaji(q, false, false);
+    const kata = convertRomaji(q, true, false);
+    if (hira && hira !== q && !keys.includes(hira)) keys.push(hira);
+    if (kata && kata !== q && !keys.includes(kata)) keys.push(kata);
+  }
+  return keys;
+}
+function rubyToKana(str) {
+  return String(str || "").replace(/\{[^|}]+\|([^}]+)\}/g, "$1");
+}
 
 const tabs = computed(() => {
   const s = stageRef.value;
@@ -45,12 +63,13 @@ let loadMoreObserver = null;
 const searchInputRef = ref(null);
 const searchText = ref(uiState.query || "");
 const showCatalogSearch = computed(() => ["lessons", "words", "grammar"].includes(uiState.route));
+const searchKeys = computed(() => buildSearchKeys(uiState.query));
 const searchPlaceholder = computed(() =>
   uiState.route === "lessons"
     ? "搜索课文、标题或对白…"
     : uiState.route === "words"
-      ? "搜索词汇、假名或释义…"
-      : "搜索语法、接续或释义…",
+      ? "搜索词汇、假名或罗马音…"
+      : "搜索语法、罗马音或释义…",
 );
 watch(() => uiState.query, (val) => {
   if ((val || "") !== searchText.value.trim()) searchText.value = val || "";
@@ -120,9 +139,9 @@ const lessonUnits = computed(() => {
   void uiState.renderTick;
   if (uiState.route !== "lessons") return [];
   const s = stageRef.value;
-  const q = uiState.query.toLowerCase();
+  const keys = searchKeys.value;
   let ids = inStage("l", s);
-  if (q) {
+  if (keys.length) {
     ids = ids.filter((i) => {
       const [title, titleJa, , lines] = LESSONS[i];
       return [
@@ -136,7 +155,10 @@ const lessonUnits = computed(() => {
               ...scene.lines.flatMap(([jp, zh]) => [jp, zh]),
             ])
           : []),
-      ].some((line) => plain(line).toLowerCase().includes(q) || String(line || "").toLowerCase().includes(q));
+      ].some((line) => {
+        const hay = `${plain(line)} ${line || ""} ${rubyToKana(line)}`.toLowerCase();
+        return keys.some((k) => hay.includes(k));
+      });
     });
   }
   const visible = new Set(ids);
@@ -263,33 +285,20 @@ const wordSubTabs = computed(() => {
   return [];
 });
 
-function setWordScope(scope) {
-  wordScope.value = scope === "all" ? "all" : "core";
+function resetWordPaging() {
   visibleLimit.value = PAGE_SIZE;
   activePage.value = 0;
   pageHeights.value = {};
 }
-
-function setWordPos(key) {
-  wordPosFilter.value = key;
-  wordSubFilter.value = "all";
-  visibleLimit.value = PAGE_SIZE;
-  activePage.value = 0;
-  pageHeights.value = {};
-}
-
-function setWordSub(key) {
-  wordSubFilter.value = key;
-  visibleLimit.value = PAGE_SIZE;
-  activePage.value = 0;
-  pageHeights.value = {};
-}
+function setWordScope(scope) { wordScope.value = scope === "all" ? "all" : "core"; resetWordPaging(); }
+function setWordPos(key) { wordPosFilter.value = key; wordSubFilter.value = "all"; resetWordPaging(); }
+function setWordSub(key) { wordSubFilter.value = key; resetWordPaging(); }
 
 const filteredWordIds = computed(() => {
   void uiState.renderTick;
   if (uiState.route !== "words") return [];
   const s = stageRef.value;
-  const q = uiState.query.toLowerCase();
+  const keys = searchKeys.value;
   let ids = hasWordGuide(s) ? activeWordIds.value : inStage("w", s);
   if (hasWordGuide(s) && wordPosFilter.value !== "all") {
     const posTarget = wordPosFilter.value;
@@ -301,7 +310,11 @@ const filteredWordIds = computed(() => {
       return true;
     });
   }
-  return q ? ids.filter((i) => WORDS[i].join("").toLowerCase().includes(q)) : ids;
+  if (!keys.length) return ids;
+  return ids.filter((i) => {
+    const hay = WORDS[i].join(" ").toLowerCase();
+    return keys.some((k) => hay.includes(k));
+  });
 });
 
 const wordPages = computed(() => {
@@ -377,16 +390,25 @@ const grammarChapterTabs = computed(() =>
 const filteredGrammarIds = computed(() => {
   void uiState.renderTick;
   if (uiState.route !== "grammar") return [];
-  const s = stageRef.value, q = uiState.query.toLowerCase();
+  const s = stageRef.value;
+  const keys = searchKeys.value;
   let ids = inStage("g", s);
-  if (hasGrammarGuide(s) && !q) {
+  if (hasGrammarGuide(s) && !keys.length) {
     const ch = grammarChapterFilter.value !== "all" && stageGrammarChapters.value.find((c) => c.id === grammarChapterFilter.value);
     return ch ? [...ch.ids] : stageGrammarChapters.value.flatMap((c) => [...c.ids]);
   }
-  return q ? ids.filter((i) => {
+  if (!keys.length) return ids;
+  return ids.filter((i) => {
     const e = getGrammarEntry(localId("g", i), s);
-    return (GRAMMAR[i].join("") + (e ? e.meaning + e.connection.join(" ") : "")).toLowerCase().includes(q);
-  }) : ids;
+    const raw =
+      GRAMMAR[i].join(" ") +
+      (e
+        ? " " +
+          [e.meaning, ...(e.connection || []), ...(e.nuance || [])].join(" ")
+        : "");
+    const hay = `${raw} ${plain(raw)} ${rubyToKana(raw)}`.toLowerCase();
+    return keys.some((k) => hay.includes(k));
+  });
 });
 
 const grammarDisplayOrder = computed(() =>
@@ -457,23 +479,19 @@ const searchHitCount = computed(() =>
       : filteredGrammarIds.value.length,
 );
 
-const hasMore = computed(() => {
-  if (uiState.route === "words")
-    return visibleLimit.value < filteredWordIds.value.length;
-  if (uiState.route === "grammar")
-    return visibleLimit.value < filteredGrammarIds.value.length;
-  return false;
-});
+const hasMore = computed(() =>
+  uiState.route === "words"
+    ? visibleLimit.value < filteredWordIds.value.length
+    : uiState.route === "grammar" && visibleLimit.value < filteredGrammarIds.value.length,
+);
 
 const kanaCells = computed(() => {
   void progressVersion.value;
   void uiState.renderTick;
   if (uiState.route !== "kana") return [];
-  const kGroup = uiState.kGroup;
-  const kType = uiState.kType;
+  const { kGroup, kType } = uiState;
   return kana[kGroup].map((k, j) => {
-    const column =
-      kGroup === 0 ? { 35: 1, 36: 3, 37: 5, 43: 1, 44: 5, 45: 1 }[j] : null;
+    const column = kGroup === 0 ? { 35: 1, 36: 3, 37: 5, 43: 1, 44: 5, 45: 1 }[j] : null;
     return {
       ...k,
       style: column ? { gridColumn: column } : undefined,
@@ -484,45 +502,27 @@ const kanaCells = computed(() => {
 });
 
 const kanaMasteredCount = computed(() => (void progressVersion.value, countMasteredKana(db?.heard)));
-const kanaGroups = computed(() =>
-  typeof KANA_GROUPS !== "undefined" ? KANA_GROUPS : [],
-);
+const kanaGroups = computed(() => (typeof KANA_GROUPS !== "undefined" ? KANA_GROUPS : []));
 const kanaExternalHtml = computed(() =>
   ext(
     "日本国际交流基金 · 假名书写与发音",
-    "https://a1.marugotoweb.jp/en/" +
-      (uiState.kType ? "katakana" : "hiragana") +
-      ".php",
+    `https://a1.marugotoweb.jp/en/${uiState.kType ? "katakana" : "hiragana"}.php`,
   ),
 );
-const longSoundHintHtml = mixedText(
-  "长音多占一拍。おばさん 是阿姨，おばあさん 是奶奶。片假名常用「ー」拉长，如 コーヒー。",
-);
-const sokuonHintHtml = mixedText(
-  "小写的「っ」表示促音，先停一拍再发下一个音。切手（きって）读作 ki、停一拍、te。",
-);
+const longSoundHintHtml = mixedText("长音多占一拍。おばさん 是阿姨，おばあさん 是奶奶。片假名常用「ー」拉长，如 コーヒー。");
+const sokuonHintHtml = mixedText("小写的「っ」表示促音，先停一拍再发下一个音。切手（きって）读作 ki、停一拍、te。");
 const kanaBeginnerGuide = [
-  mixedText(
-    "平假名（あいうえお）圆圆弯弯，负责标读音和串起语法，相当于日语的“拼音”；比如番剧里常听到的 ありがとう（谢谢）就是平假名。",
-  ),
-  mixedText(
-    "片假名（アイウエオ）方方正正，主要写外来词和拟声词，比如 アニメ（动画）、コーヒー（咖啡）。先混个眼熟就行，不必一口气死背完。",
-  ),
-  mixedText(
-    "清音是基础 46 音；浊音是在右上角加两点或小圈（如 か→が、は→ば／ぱ）；拗音是大假名配小 ゃ・ゅ・ょ 合念成 1 拍（如 き＋ょ→きょ）。直接点下方任意格子就能听标准读音！",
-  ),
-];
+  "平假名（あいうえお）圆圆弯弯，负责标读音和串起语法，相当于日语的“拼音”；比如番剧里常听到的 ありがとう（谢谢）就是平假名。",
+  "片假名（アイウエオ）方方正正，主要写外来词和拟声词，比如 アニメ（动画）、コーヒー（咖啡）。先混个眼熟就行，不必一口气死背完。",
+  "清音是基础 46 音；浊音是在右上角加两点或小圈（如 か→が、は→ば／ぱ）；拗音是大假名配小 ゃ・ゅ・ょ 合念成 1 拍（如 き＋ょ→きょ）。直接点下方任意格子就能听标准读音！",
+].map(mixedText);
 
 function setupLoadMoreObserver() {
   loadMoreObserver?.disconnect();
   loadMoreObserver = null;
   if (!hasMore.value || !loadMoreRef.value || typeof IntersectionObserver === "undefined") return;
   loadMoreObserver = new IntersectionObserver(
-    (entries) => {
-      if (entries.some((e) => e.isIntersecting) && hasMore.value) {
-        loadMore();
-      }
-    },
+    (entries) => { if (entries.some((e) => e.isIntersecting) && hasMore.value) loadMore(); },
     { rootMargin: "400px 0px" },
   );
   loadMoreObserver.observe(loadMoreRef.value);
@@ -533,11 +533,7 @@ function loadMore() {
   const nextPageIdx = Math.floor(visibleLimit.value / PAGE_SIZE);
   visibleLimit.value += PAGE_SIZE;
   activePage.value = nextPageIdx;
-  nextTick(() => {
-    measureMountedPages();
-    updatePlayback();
-    setupLoadMoreObserver();
-  });
+  nextTick(() => { measureMountedPages(); updatePlayback(); setupLoadMoreObserver(); });
 }
 
 function setupPageObserver() {
@@ -579,22 +575,14 @@ watch(
 watch(
   () => [uiState.route, stageRef.value, uiState.query],
   () => {
-    visibleLimit.value = PAGE_SIZE;
-    activePage.value = 0;
-    pageHeights.value = {};
-    nextTick(() => {
-      updatePlayback();
-      setupPageObserver();
-      setupLoadMoreObserver();
-    });
+    resetWordPaging();
+    nextTick(() => { updatePlayback(); setupPageObserver(); setupLoadMoreObserver(); });
   },
 );
 
 watch(
   () => [hasMore.value, wordScope.value, wordPosFilter.value, wordSubFilter.value, grammarChapterFilter.value],
-  () => {
-    nextTick(setupLoadMoreObserver);
-  },
+  () => { nextTick(setupLoadMoreObserver); },
 );
 
 onMounted(() => {
@@ -875,116 +863,4 @@ onBeforeUnmount(() => {
   </div>
 </template>
 
-<style scoped lang="scss">
-.kanagrid.compound {
-  grid-template-columns: repeat(3, minmax(60px, 1fr));
-}
-.kana-bar-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-.kana-mastery-badge {
-  display: inline-flex;
-  align-items: center;
-  min-height: 30px;
-  padding: 0 10px;
-  border-radius: var(--radius-full);
-  background: var(--accent-soft);
-  color: var(--accent-text);
-  font-size: 12px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.kana-ex-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  border-radius: var(--radius-full);
-  background: var(--surface-raised);
-  border: 1px solid var(--line-dark);
-  padding: 2px 4px 2px 12px;
-  min-height: 40px;
-}
-
-.kana-ex-word {
-  font-size: 14px;
-  font-weight: 560;
-  color: var(--ink);
-}
-
-.kana-ex-aud {
-  position: relative;
-  display: inline-grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--accent-text);
-  padding: 0;
-
-  &::after {
-    content: "";
-    position: absolute;
-    inset: -4px -4px -4px 0;
-  }
-
-  &.playing {
-    border-radius: 50%;
-  }
-
-  :deep(.icon) {
-    width: 17px;
-    height: 17px;
-  }
-}
-
-.unitgroup h3 {
-  .unit-title {
-    min-width: 0;
-    line-height: 1.35;
-  }
-
-  .unit-review {
-    flex: none;
-    white-space: nowrap;
-  }
-}
-
-.unit-review {
-  margin-left: auto;
-  font-size: var(--font-size-caption);
-  font-weight: 500;
-}
-
-@media (max-width: 380px) {
-  .unit-review {
-    font-size: 11px;
-  }
-}
-
-.tile-conn {
-  display: block;
-  margin-top: 6px;
-  font-size: 12px;
-  color: var(--text-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.load-more-sentinel {
-  min-height: 44px;
-}
-
-.load-more-btn {
-  border-color: transparent;
-  background: transparent;
-  color: var(--text-muted);
-  font-size: 13px;
-  box-shadow: none;
-}
-</style>
+<style scoped lang="scss" src="./catalogView.scss"></style>

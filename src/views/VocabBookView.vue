@@ -20,9 +20,24 @@ import {
   type VocabPackGroup,
 } from "../domain/vocabBook.ts";
 import { N4_DIALOGUE_WORD_IDS } from "../domain/levels/n4/wordGuide.ts";
+import { convertRomaji } from "../domain/romaji.ts";
 import { openLexicon } from "../features/dictionary/dictionaryController.js";
 
 const MAX_SEARCH_RESULTS = 24;
+const ROMAJI_QUERY_RE = /^[a-z'’-]+$/i;
+
+function buildSearchKeys(raw: string): string[] {
+  const q = raw.trim().toLowerCase();
+  if (!q) return [];
+  const keys = [q];
+  if (q.length >= 2 && ROMAJI_QUERY_RE.test(q)) {
+    const hira = convertRomaji(q, false, false);
+    const kata = convertRomaji(q, true, false);
+    if (hira && hira !== q && !keys.includes(hira)) keys.push(hira);
+    if (kata && kata !== q && !keys.includes(kata)) keys.push(kata);
+  }
+  return keys;
+}
 const router = useRouter();
 const searchInputRef = ref<HTMLInputElement | null>(null);
 const searchText = ref("");
@@ -116,8 +131,8 @@ interface SearchWordItem {
 }
 
 const searchState = computed(() => {
-  const q = searchQuery.value.toLowerCase();
-  if (!q) {
+  const keys = buildSearchKeys(searchQuery.value);
+  if (!keys.length) {
     return {
       matchedIds: new Set<number>(),
       totalCount: 0,
@@ -137,7 +152,7 @@ const searchState = computed(() => {
     const jpLow = jp.toLowerCase();
     const kanaLow = kana.toLowerCase();
     const zhLow = zh.toLowerCase();
-    if (!jpLow.includes(q) && !kanaLow.includes(q) && !zhLow.includes(q)) {
+    if (!keys.some((k) => jpLow.includes(k) || kanaLow.includes(k) || zhLow.includes(k))) {
       continue;
     }
     matchedIds.add(id);
@@ -148,7 +163,7 @@ const searchState = computed(() => {
       zh,
       packTitle: packTitles.get(id) || "",
     };
-    if (jpLow === q || kanaLow === q || jpLow.startsWith(q) || kanaLow.startsWith(q)) {
+    if (keys.some((k) => jpLow === k || kanaLow === k || jpLow.startsWith(k) || kanaLow.startsWith(k))) {
       exact.push(item);
     } else {
       partial.push(item);
@@ -191,7 +206,7 @@ const overview = computed(() => {
 });
 
 const groupedSections = computed(() => {
-  const q = searchQuery.value.toLowerCase();
+  const keys = buildSearchKeys(searchQuery.value);
   const hitIds = searchState.value.matchedIds;
   const specs: Array<{ key: VocabPackGroup; title: string; desc: string }> = [
     {
@@ -209,18 +224,14 @@ const groupedSections = computed(() => {
     .map((s) => {
       const packs = allPacks.value.filter((p) => {
         if (p.group !== s.key) return false;
-        if (!q) return true;
-        if (
-          p.title.toLowerCase().includes(q) ||
-          p.subtitle.toLowerCase().includes(q)
-        ) {
-          return true;
-        }
-        return p.ids.some((id) => hitIds.has(id));
+        if (!keys.length) return true;
+        const t = p.title.toLowerCase();
+        const sub = p.subtitle.toLowerCase();
+        return keys.some((k) => t.includes(k) || sub.includes(k)) || p.ids.some((id) => hitIds.has(id));
       });
       return { ...s, packs };
     })
-    .filter((s) => !q || s.packs.length > 0);
+    .filter((s) => !keys.length || s.packs.length > 0);
 });
 </script>
 
@@ -246,7 +257,7 @@ const groupedSections = computed(() => {
         type="search"
         class="vb-search-input"
         :value="searchText"
-        :placeholder="`搜索 ${levelLabel} 汉字、假名或中文释义…`"
+        :placeholder="`搜索 ${levelLabel} 汉字、假名、罗马音或释义…`"
         :aria-label="`搜索 ${levelLabel} 词汇`"
         autocomplete="off"
         spellcheck="false"
@@ -401,12 +412,7 @@ const groupedSections = computed(() => {
   gap: 16px;
   padding-bottom: 96px;
 }
-
-@media (min-width: 961px) {
-  .vb-view {
-    padding-top: 20px;
-  }
-}
+@media (min-width: 961px) { .vb-view { padding-top: 20px; } }
 
 .vb-topbar {
   display: flex;
@@ -414,7 +420,6 @@ const groupedSections = computed(() => {
   justify-content: space-between;
   gap: 12px;
 }
-
 .vb-back {
   display: inline-flex;
   align-items: center;
@@ -425,37 +430,14 @@ const groupedSections = computed(() => {
   font-size: 15px;
   font-weight: 560;
 }
-
-.vb-back-icon {
-  width: 16px;
-  height: 16px;
-  transform: rotate(180deg);
-}
-
-.vb-link {
-  font-size: 14px;
-  font-weight: 560;
-  color: var(--accent-text);
-}
+.vb-back-icon { width: 16px; height: 16px; transform: rotate(180deg); }
+.vb-link { font-size: 14px; font-weight: 560; color: var(--accent-text); }
 
 .vb-header {
   display: grid;
   gap: 6px;
-
-  h1 {
-    margin: 0;
-    font-size: 24px;
-    font-weight: 700;
-    color: var(--text-primary);
-    letter-spacing: -0.02em;
-  }
-
-  p {
-    margin: 0;
-    font-size: 14px;
-    line-height: 1.5;
-    color: var(--text-muted);
-  }
+  h1 { margin: 0; font-size: 24px; font-weight: 700; color: var(--text-primary); letter-spacing: -0.02em; }
+  p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--text-muted); }
 }
 
 .vb-search {
@@ -468,25 +450,10 @@ const groupedSections = computed(() => {
   border: 1px solid var(--border-subtle);
   background: var(--input-fill);
   color: var(--text-muted);
-  transition:
-    background-color var(--dur-fast) var(--ease-standard),
-    border-color var(--dur-fast) var(--ease-standard),
-    box-shadow var(--dur-fast) var(--ease-standard);
-
-  &:focus-within {
-    background: var(--surface);
-    border-color: var(--accent);
-    box-shadow: var(--shadow-focus);
-  }
+  transition: background-color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard), box-shadow var(--dur-fast) var(--ease-standard);
+  &:focus-within { background: var(--surface); border-color: var(--accent); box-shadow: var(--shadow-focus); }
 }
-
-.vb-search-icon {
-  width: 16px;
-  height: 16px;
-  flex: none;
-  color: var(--text-muted);
-}
-
+.vb-search-icon { width: 16px; height: 16px; flex: none; color: var(--text-muted); }
 .vb-search-input {
   flex: 1;
   min-width: 0;
@@ -497,25 +464,10 @@ const groupedSections = computed(() => {
   color: var(--text-primary);
   font-size: var(--font-size-control);
   line-height: 1.4;
-
-  &::placeholder {
-    color: var(--text-muted);
-  }
-
-  &::-webkit-search-cancel-button {
-    -webkit-appearance: none;
-    appearance: none;
-  }
+  &::placeholder { color: var(--text-muted); }
+  &::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
 }
-
-.vb-search-count {
-  flex: none;
-  font-size: var(--font-size-caption);
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
+.vb-search-count { flex: none; font-size: var(--font-size-caption); color: var(--text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .vb-search-clear {
   position: relative;
   display: inline-grid;
@@ -527,23 +479,10 @@ const groupedSections = computed(() => {
   border-radius: 50%;
   background: var(--surface-muted);
   color: var(--text-muted);
-
-  &::after {
-    content: "";
-    position: absolute;
-    inset: -6px;
-  }
-
-  :deep(.icon) {
-    width: 14px;
-    height: 14px;
-  }
+  &::after { content: ""; position: absolute; inset: -6px; }
+  :deep(.icon) { width: 14px; height: 14px; }
 }
-
-.vb-search-results {
-  padding: 0 14px;
-}
-
+.vb-search-results { padding: 0 14px; }
 .vb-search-row {
   display: flex;
   align-items: center;
@@ -555,43 +494,18 @@ const groupedSections = computed(() => {
   border-bottom: 1px solid var(--border);
   text-align: left;
   color: inherit;
-
-  &:last-child {
-    border-bottom: 0;
-  }
+  &:last-child { border-bottom: 0; }
 }
-
-.vb-search-word {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-  flex: 1;
-}
-
+.vb-search-word { display: grid; gap: 2px; min-width: 0; flex: 1; }
 .vb-search-word-head {
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
   gap: 6px;
-
-  strong {
-    font-size: 16px;
-    font-weight: 650;
-    color: var(--text-primary);
-  }
+  strong { font-size: 16px; font-weight: 650; color: var(--text-primary); }
 }
-
-.vb-search-kana {
-  font-size: 12.5px;
-  color: var(--text-muted);
-}
-
-.vb-search-gloss {
-  font-size: 13px;
-  color: var(--text-secondary);
-  line-height: 1.4;
-}
-
+.vb-search-kana { font-size: 12.5px; color: var(--text-muted); }
+.vb-search-gloss { font-size: 13px; color: var(--text-secondary); line-height: 1.4; }
 .vb-search-tag {
   flex: none;
   max-width: 132px;
@@ -605,46 +519,18 @@ const groupedSections = computed(() => {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.vb-search-empty { padding: 18px 16px; text-align: center; font-size: 13.5px; color: var(--text-muted); }
 
-.vb-search-empty {
-  padding: 18px 16px;
-  text-align: center;
-  font-size: 13.5px;
-  color: var(--text-muted);
-}
-
-.vb-hero {
-  display: grid;
-  gap: 14px;
-  padding: 18px;
-}
-
-.vb-stats {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-}
-
+.vb-hero { display: grid; gap: 14px; padding: 18px; }
+.vb-stats { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; }
 .vb-stat-main {
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
   gap: 6px 8px;
   font-variant-numeric: tabular-nums;
-
-  strong {
-    font-size: 28px;
-    font-weight: 720;
-    line-height: 1;
-    color: var(--text-primary);
-  }
-
-  span {
-    font-size: 14px;
-    color: var(--text-muted);
-  }
+  strong { font-size: 28px; font-weight: 720; line-height: 1; color: var(--text-primary); }
+  span { font-size: 14px; color: var(--text-muted); }
 }
 
 .vb-mastered-pill {

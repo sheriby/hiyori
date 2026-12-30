@@ -13,17 +13,21 @@ export interface SavedMarkdownOptions {
 }
 
 const FORMULA_LEAD_RE = /^[=+\-@\t\r]/;
+const LEADING_IGNORED_RE = /^[\s\u0000-\u001f\u007f\uFEFF]+/;
 
 /**
  * Neutralize spreadsheet formula injection (CSV/TSV/Excel/Google Sheets).
- * If the text (or the text after stripping leading spaces) starts with
- * '=', '+', '-', '@', '\t', or '\r', prefix a single quote "'".
+ * Strips BOM (\uFEFF) and checks both raw start and text after stripping
+ * leading whitespace/control characters ([\s\u0000-\u001f\u007f\uFEFF]+).
+ * If either starts with '=', '+', '-', '@', '\t', or '\r', prefixes "'".
  */
 export function neutralizeSpreadsheetFormula(cell: string): string {
-  const text = String(cell ?? "");
+  const raw = String(cell ?? "");
+  if (!raw) return "";
+  const text = raw.replace(/\uFEFF/g, "");
   if (!text) return "";
-  const trimmedSpaces = text.replace(/^[ \u00A0\u3000]+/, "");
-  if (FORMULA_LEAD_RE.test(text) || FORMULA_LEAD_RE.test(trimmedSpaces)) {
+  const stripped = text.replace(LEADING_IGNORED_RE, "");
+  if (FORMULA_LEAD_RE.test(text) || FORMULA_LEAD_RE.test(stripped)) {
     return "'" + text;
   }
   return text;
@@ -48,6 +52,7 @@ export function savedExportFilename(
 
 function escapeMarkdownCell(value?: string): string {
   return String(value ?? "")
+    .replace(/\uFEFF/g, "")
     .replace(/\r\n|\r|\n/g, " ")
     .replace(/\|/g, "\\|")
     .trim();
@@ -81,6 +86,7 @@ export function formatSavedMarkdown(
 
 function sanitizeTsvCell(value?: string): string {
   const cleaned = String(value ?? "")
+    .replace(/\uFEFF/g, "")
     .replace(/[\t\r\n]+/g, " ")
     .trim();
   return neutralizeSpreadsheetFormula(cleaned);
