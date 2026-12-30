@@ -7,7 +7,7 @@ const { N2_LEVEL_GUIDE } = require("../src/domain/levels/n2/grammar/index.ts");
 const grammarGuide = require("../src/domain/grammarGuide/index.ts");
 const { getGrammarEntry, hasGrammarGuide } = grammarGuide;
 const { extractGrammarHighlights } = require("../src/domain/grammarHighlight.ts");
-const { validateTryPack } = require("./helpers/try-pack-validator.cjs");
+const { validateTryPack, assertOptionLengthBalance } = require("./helpers/try-pack-validator.cjs");
 
 if (typeof grammarGuide.registerLevelGuide === "function") {
   grammarGuide.registerLevelGuide(3, N2_LEVEL_GUIDE);
@@ -414,6 +414,12 @@ assert.equal(
   bareKanjiViolations.length,
   0,
   "N2 bare-kanji redline exceeded:\n" + bareKanjiViolations.join("\n"),
+);
+
+// 10. Wave 8A permanent longest-option bias redline gate (speak <= 42%, read <= 40%, listen <= 40%)
+const n2LenStats = assertOptionLengthBalance("N2", LESSONS);
+console.log(
+  `N2 length balance OK: speak ${n2LenStats.speak.strictLongest}/${n2LenStats.speak.total} (${n2LenStats.speak.pct}%), read ${n2LenStats.read.strictLongest}/${n2LenStats.read.total} (${n2LenStats.read.pct}%), listen ${n2LenStats.listen.strictLongest}/${n2LenStats.listen.total} (${n2LenStats.listen.pct}%)`,
 );
 
 console.log("N2 NEG_CASES OK:", NEG_CASES.length);
