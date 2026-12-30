@@ -94,16 +94,30 @@ for (const q of trapQs) {
   }
 }
 
-// 3. Multi-stage support (N5/N4/N3/N2)
+// 3. Multi-stage support (N5/N4/N3/N2) + anti-spoiler guard (meaning must never leak conjugation via → or ->)
 for (const stage of [0, 1, 2, 3]) {
   const vQs = extractQuestions(
-    generateDojoSession({ stage, category: "verb", forms: ALL_VERB_FORMS, count: 10 }),
+    generateDojoSession({ stage, category: "verb", forms: ALL_VERB_FORMS, count: 40 }),
   );
   assert.ok(vQs.length > 0, `Stage ${stage} must generate verb dojo questions`);
+  for (const q of vQs) {
+    const meaning = String(q.meaning || "");
+    assert.ok(
+      !meaning.includes("→") && !meaning.includes("->"),
+      `Stage ${stage} verb "${getDict(q)}" meaning leaks spoiler arrow: "${meaning}"`,
+    );
+  }
   const aQs = extractQuestions(
-    generateDojoSession({ stage, category: "adj", forms: ALL_ADJ_FORMS, count: 8 }),
+    generateDojoSession({ stage, category: "adj", forms: ALL_ADJ_FORMS, count: 30 }),
   );
   assert.ok(aQs.length > 0, `Stage ${stage} must generate adj dojo questions`);
+  for (const q of aQs) {
+    const meaning = String(q.meaning || "");
+    assert.ok(
+      !meaning.includes("→") && !meaning.includes("->"),
+      `Stage ${stage} adj "${getDict(q)}" meaning leaks spoiler arrow: "${meaning}"`,
+    );
+  }
 }
 
 // 4. Exhaustive linguistic accuracy oracle across irregulars, u-onbin, godan traps, ichidan, i-adj & na-adj

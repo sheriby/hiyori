@@ -442,7 +442,17 @@ const NON_ADJ_I_PHRASES = new Set<string>([
   "思いがけない",
 ]);
 
-// Nouns / の-adjectives that modify nouns with の rather than な (never generate ~な＋名).
+// Nouns & の-adjectives whose standard pre-nominal form takes の rather than な
+// (prevents conjugateAdj & Conjugation Dojo from generating ungrammatical 〜な＋名).
+// Dual-use boundary note (P2-R4-02):
+// - Pure の-adjectives / nouns (永遠/最高/最低/本当/専用/偶然/一般/無限 etc.) strictly take 〜の＋名.
+// - "必死" is listed here (and excluded via N3_EXCLUDED_ADJ_NA_IDS #1333) because the current N3
+//   glossary entry #1333 defines it as the noun sense「必死；必然的死亡」(必死の思い).
+//   In modern Japanese, when used in the sense「拼命的」, both 必死の思い and 必死な姿 are
+//   grammatical; if N3#1333 is expanded to the "desperate/frantic" sense in a future glossary pass,
+//   re-evaluate admitting it to adj-na as a dual の/な modifier.
+// - By contrast, true dual-use words whose primary textbook sense is な-adj (e.g. 特別・同様) remain
+//   in adj-na so learners practice their standard 〜な＋名 conjugation.
 const NO_ADJ_MOD_WORDS = new Set<string>([
   "永遠",
   "永久",
@@ -463,7 +473,7 @@ const NO_ADJ_MOD_WORDS = new Set<string>([
   "俄",
   "謙遜",
   "久しぶり",
-  "必死",
+  "必死", // N3#1333 current glossary sense is noun-oriented; dual の/な when meaning "desperate" (see note above)
   "普通",
   "別",
   "本当",
@@ -481,8 +491,10 @@ const N3_EXCLUDED_ADJ_I_IDS = new Set<number>([59, 991, 1017, 1176]);
 const N3_PAIR_ADJ_IDS = new Set<number>(
   N3_ADJ_PAIR_GROUPS.flatMap((g) => g.pairs.flatMap((p) => [p.left, p.right])),
 );
+// Keep N3#1333 (必死) aligned with NO_ADJ_MOD_WORDS so classifyWord(2, id) and classifyWord(2, id, row)
+// return identical classifications across all 5,006 N5-N2 entries.
 const N3_EXCLUDED_ADJ_NA_IDS = new Set<number>(
-  [141, 142, 365, 366, 388, 416, 524, 581, 585, 1118, 1345, 1366, 1380, 1394].filter(
+  [141, 142, 365, 366, 388, 416, 524, 581, 585, 1118, 1333, 1345, 1366, 1380, 1394].filter(
     (id) => !N3_PAIR_ADJ_IDS.has(id),
   ),
 );

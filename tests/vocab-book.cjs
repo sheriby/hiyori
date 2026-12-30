@@ -116,6 +116,7 @@ const vm = require("node:vm");
   console.log(
     `N5 vocab book OK: ${allN5Ids.length} words (${core.ids.length} core + ${extra.ids.length} extra), themes ${JSON.stringify(themeCounts)}`,
   );
+  const allStageThemeIndex = [{ label: "N5", packs, wordsMap: store.WORDS }];
 
   // 5. N4 vocab book invariants (630 words: 499 dialogue + 131 decoupled).
   const { N4_DIALOGUE_WORD_IDS } = await import("../src/domain/levels/n4/wordGuide.ts");
@@ -172,6 +173,7 @@ const vm = require("node:vm");
   console.log(
     `N4 vocab book OK: ${allN4Ids.length} words (${n4Core.ids.length} dialogue + ${n4Extra.ids.length} decoupled), themes ${JSON.stringify(n4ThemeCounts)}`,
   );
+  allStageThemeIndex.push({ label: "N4", packs: n4Packs, wordsMap: n4WordsMap });
 
   // 6. N3 (1659 words: 540 lesson + 1119 contextual) & N2 (1778 words: 675 lesson + 1103 contextual) vocab books.
   const advCtx = {};
@@ -226,5 +228,51 @@ const vm = require("node:vm");
     console.log(
       `${label} vocab book OK: ${expectedTotal} words (${coreP.ids.length} core + ${extraP.ids.length} extra), themes ${JSON.stringify(tCounts)}`,
     );
+    allStageThemeIndex.push({ label, packs: lvPacks, wordsMap });
   }
+
+  // 7. Wave 5C blind-review A/B theme-bucket regression gate across all 4 levels.
+  const expectedBuckets = {
+    "school-work": [
+      "プログラム", "代名詞", "ポスター", "長方形", "平仮名", "科目", "学部", "奨学金", "部首",
+    ],
+    "place-move": [
+      "私鉄", "南米", "乗換", "別荘", "遊園地", "回り道", "名所", "県", "国境", "都会",
+    ],
+    "food-daily": [
+      "乾電池", "電池", "日用品", "お昼", "昼食", "昼寝", "庖丁", "梯子", "空気", "茶", "飯", "鍋", "餅", "枕",
+    ],
+    "people-life": [
+      "代表", "代理", "大統領", "首相", "助手", "人物", "サラリーマン", "孫", "姪", "坊さん",
+    ],
+    "expr-gram": [
+      "流石", "そういえば", "さて", "どんなに", "そこで", "そのうち", "一体", "元々", "一通り",
+    ],
+    "time-num": ["リットル"],
+  };
+  let checkedBucketWords = 0;
+  for (const [wantBucket, wordList] of Object.entries(expectedBuckets)) {
+    for (const word of wordList) {
+      let matched = 0;
+      for (const { label, packs: stPacks, wordsMap } of allStageThemeIndex) {
+        for (const tid of themeIds) {
+          const pack = stPacks.find((p) => p.id === tid);
+          if (!pack) continue;
+          for (const id of pack.ids) {
+            if (wordsMap[id]?.[0] === word) {
+              matched++;
+              assert.equal(
+                tid,
+                wantBucket,
+                `[${label}] "${word}" (${wordsMap[id]?.[2]}) placed in "${tid}", expected "${wantBucket}"`,
+              );
+            }
+          }
+        }
+      }
+      assert.ok(matched >= 1, `Expected "${word}" to appear in at least one level theme pack`);
+      checkedBucketWords += matched;
+    }
+  }
+  console.log(`Wave 5C theme-bucket regressions OK: ${checkedBucketWords} word occurrences verified`);
 })();
