@@ -4,6 +4,14 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { plan } from "../../scripts/search.cjs";
 import { runAsync } from "../../scripts/lookup.cjs";
+import {
+  readerSettings,
+  rememberReading,
+  rubyCycle,
+  rubyModes,
+  toast,
+  uiState,
+} from "../stores/useAppStore.ts";
 import type { DesktopLanSyncStatus, LanSyncMergeRequest } from "./types.ts";
 
 interface DesktopConfig {
@@ -64,13 +72,11 @@ function closeOpenDialogs(exceptId?: string): void {
 function navigateToHashRoute(hashRoute: string): void {
   const normalized = hashRoute.startsWith("#") ? hashRoute : `#${hashRoute}`;
   closeOpenDialogs();
-  void import("../stores/useAppStore.ts").then(({ uiState }) => {
-    uiState.studyDialog = null;
-    uiState.stageDialogOpen = false;
-    uiState.themeDialogOpen = false;
-    uiState.backupDialogOpen = false;
-    uiState.indexDialog = null;
-  });
+  uiState.studyDialog = null;
+  uiState.stageDialogOpen = false;
+  uiState.themeDialogOpen = false;
+  uiState.backupDialogOpen = false;
+  uiState.indexDialog = null;
   if (window.location.hash !== normalized) {
     window.location.hash = normalized;
   }
@@ -101,17 +107,13 @@ function handleDesktopMenuAction(action: string): void {
     if (isVisibleControl(btn)) {
       btn.click();
     } else {
-      void import("../stores/useAppStore.ts").then(({ uiState }) => {
-        uiState.backupDialogOpen = true;
-      });
+      uiState.backupDialogOpen = true;
     }
     return;
   }
   if (action === "keys") {
     closeOpenDialogs("study-dialog");
-    void import("../stores/useAppStore.ts").then(({ uiState }) => {
-      uiState.studyDialog = { tool: "keys" };
-    });
+    uiState.studyDialog = { tool: "keys" };
     return;
   }
   if (action === "toggle-ruby") {
@@ -122,19 +124,15 @@ function handleDesktopMenuAction(action: string): void {
         return;
       }
     }
-    void import("../stores/useAppStore.ts").then(
-      ({ readerSettings, rememberReading, rubyCycle, rubyModes, toast, uiState }) => {
-        const nextIdx = rubyCycle.indexOf(readerSettings.mode) + 1;
-        const nextMode = rubyCycle[nextIdx % rubyCycle.length] ?? 0;
-        readerSettings.mode = nextMode;
-        rememberReading();
-        uiState.showRuby = nextMode !== 3;
-        uiState.renderTick++;
-        const label =
-          rubyModes[nextMode] || (uiState.showRuby ? "显示假名" : "隐藏假名");
-        toast(`假名注音：${label}`);
-      },
-    );
+    const nextIdx = rubyCycle.indexOf(readerSettings.mode) + 1;
+    const nextMode = rubyCycle[nextIdx % rubyCycle.length] ?? 0;
+    readerSettings.mode = nextMode;
+    rememberReading();
+    uiState.showRuby = nextMode !== 3;
+    uiState.renderTick++;
+    const label =
+      rubyModes[nextMode] || (uiState.showRuby ? "显示假名" : "隐藏假名");
+    toast(`假名注音：${label}`);
   }
 }
 

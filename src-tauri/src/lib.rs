@@ -284,6 +284,23 @@ impl WindowStateDebouncer {
         cvar.notify_one();
     }
 
+    /// If a debounced resize/move state is pending, accelerate its deadline to now
+    /// so the background saver persists it promptly without blocking the UI thread.
+    fn flush_pending_async(&self) {
+        let (lock, cvar) = &*self.shared;
+        let mut guard = match lock.lock() {
+            Ok(g) => g,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        if guard.shutdown {
+            return;
+        }
+        if let Some(pending) = guard.pending.as_mut() {
+            pending.deadline = Instant::now();
+            cvar.notify_one();
+        }
+    }
+
     fn flush_now(&self, state_override: Option<WindowState>) {
         let _write_guard = match self.write_lock.lock() {
             Ok(g) => g,
@@ -833,6 +850,11 @@ pub fn run() {
                             }
                         }
                     }
+                    WindowEvent::Focused(false) => {
+                        if let Some(ref debouncer) = win_debouncer {
+                            debouncer.flush_pending_async();
+                        }
+                    }
                     WindowEvent::CloseRequested { api, .. } => {
                         if let Some(ref debouncer) = win_debouncer {
                             debouncer.flush_now(capture_window_state(&win_handle));
@@ -1137,6 +1159,45 @@ mod tests {
         };
         debouncer.flush_now(Some(s3.clone()));
         assert_eq!(load_window_state(&path), Some(s3));
+
+        debouncer.shutdown();
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn window_state_debouncer_flushes_pending_promptly_on_focus_loss() {
+        let base = std::env::temp_dir().join(format!(
+            "hiyori-winstate-focus-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&base);
+        fs::create_dir_all(&base).unwrap();
+        let path = base.join("window-state.json");
+
+        // Long debounce window (10s) proves flush_pending_async accelerates persistence
+        let debouncer = WindowStateDebouncer::new(path.clone(), Duration::from_secs(10));
+
+        // Focus loss with nothing pending must remain a no-op (no file created)
+        debouncer.flush_pending_async();
+        thread::sleep(Duration::from_millis(30));
+        assert!(load_window_state(&path).is_none());
+
+        let moved = WindowState {
+            width: 1320,
+            height: 840,
+            x: 160,
+            y: 72,
+            maximized: false,
+        };
+        debouncer.schedule(moved.clone());
+        assert!(load_window_state(&path).is_none());
+
+        debouncer.flush_pending_async();
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while load_window_state(&path).as_ref() != Some(&moved) && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(15));
+        }
+        assert_eq!(load_window_state(&path), Some(moved));
 
         debouncer.shutdown();
         let _ = fs::remove_dir_all(&base);
