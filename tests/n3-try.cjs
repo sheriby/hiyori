@@ -7,7 +7,7 @@ const { N3_LEVEL_GUIDE } = require("../src/domain/levels/n3/grammar/index.ts");
 const grammarGuide = require("../src/domain/grammarGuide/index.ts");
 const { getGrammarEntry, hasGrammarGuide } = grammarGuide;
 const { extractGrammarHighlights } = require("../src/domain/grammarHighlight.ts");
-const { validateTryPack } = require("./helpers/try-pack-validator.cjs");
+const { validateTryPack, assertOptionLengthBalance } = require("./helpers/try-pack-validator.cjs");
 
 if (typeof grammarGuide.registerLevelGuide === "function") {
   grammarGuide.registerLevelGuide(2, N3_LEVEL_GUIDE);
@@ -384,7 +384,7 @@ for (const rv of pack.reviews) {
 }
 assert.equal(missingAvatars.size, 0, "N3 missing avatars: " + [...missingAvatars].join(", "));
 
-// 8. Unified 9-gate zero-defect validator
+// 8. Unified 10-gate zero-defect validator
 validateTryPack({
   level: "N3",
   lessons: LESSONS,
@@ -392,6 +392,12 @@ validateTryPack({
   levelGuide: N3_LEVEL_GUIDE,
   storyDocRel: "docs/n3/story.md",
 });
+
+// 9. Wave 8A permanent longest-option bias redline gate (speak <= 42%, read <= 40%, listen <= 40%)
+const n3LenStats = assertOptionLengthBalance("N3", LESSONS);
+console.log(
+  `N3 length balance OK: speak ${n3LenStats.speak.strictLongest}/${n3LenStats.speak.total} (${n3LenStats.speak.pct}%), read ${n3LenStats.read.strictLongest}/${n3LenStats.read.total} (${n3LenStats.read.pct}%), listen ${n3LenStats.listen.strictLongest}/${n3LenStats.listen.total} (${n3LenStats.listen.pct}%)`,
+);
 
 console.log("N3 COURSE_PACKS[2] OK!");
 if (typeof grammarGuide.ensureLevelGuide === "function") {
