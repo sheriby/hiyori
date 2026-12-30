@@ -11,12 +11,12 @@ import { stageFromLevelName } from "../domain/levels/stageMeta.ts";
 import { stageRef } from "../stores/useAppStore.ts";
 import HomeView from "../views/HomeView.vue";
 import CatalogView from "../views/CatalogView.vue";
-import PracticeView from "../views/PracticeView.vue";
-import FlashcardView from "../features/flashcards/FlashcardView.vue";
-import DrillView from "../features/drills/DrillView.vue";
-import QuizView from "../features/quiz/QuizView.vue";
 import StudyLessonView from "../views/StudyLessonView.vue";
 
+const PracticeView = () => import("../views/PracticeView.vue");
+const FlashcardView = () => import("../features/flashcards/FlashcardView.vue");
+const DrillView = () => import("../features/drills/DrillView.vue");
+const QuizView = () => import("../features/quiz/QuizView.vue");
 const SavedView = () => import("../views/SavedView.vue");
 const DictionaryView = () => import("../features/dictionary/DictionaryView.vue");
 const SourcesView = () => import("../views/SourcesView.vue");
@@ -72,7 +72,7 @@ const routes: RouteRecordRaw[] = [
   { path: "/quiz/:arg?/:part?", name: "quiz", component: QuizView, meta: { route: "quiz", surface: "study" } },
   { path: "/train/:arg?/:part?", name: "train", component: DrillView, meta: { route: "train", surface: "study" } },
   { path: "/dojo/:arg?", name: "dojo", component: DojoView, meta: { route: "dojo", surface: "study" } },
-  { path: "/kana-lab/:arg?", name: "kana-lab", component: KanaLabView, meta: { route: "kana-lab", surface: "study" } },
+  { path: "/kana-lab/:arg?/:part?", name: "kana-lab", component: KanaLabView, meta: { route: "kana-lab", surface: "study" } },
   { path: "/topic/:arg?/:part?", name: "topic", component: TopicView, meta: { route: "topic", surface: "study" } },
   { path: "/guide/:arg?", name: "guide", component: WordGuideView, meta: { route: "guide", surface: "browse" } },
   { path: "/vocab", name: "vocab", component: VocabBookView, meta: { route: "vocab", surface: "browse" } },
