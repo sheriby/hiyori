@@ -11,7 +11,7 @@ use std::fs;
 use std::net::Ipv6Addr;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -470,9 +470,12 @@ fn unique_export_path(dir: &Path, filename: &str) -> PathBuf {
     dir.join(format!("{}-{}{}", stem, std::process::id(), ext))
 }
 
+static EXPORT_TMP_SEQ: AtomicU64 = AtomicU64::new(1);
+
 fn export_temp_path(target: &Path) -> PathBuf {
+    let seq = EXPORT_TMP_SEQ.fetch_add(1, Ordering::Relaxed);
     let mut tmp_os = target.as_os_str().to_os_string();
-    tmp_os.push(format!(".{}.tmp", std::process::id()));
+    tmp_os.push(format!(".{}-{}.tmp", std::process::id(), seq));
     PathBuf::from(tmp_os)
 }
 
@@ -1060,12 +1063,17 @@ mod tests {
             Some("hiyori-saved-2026-12-30-1.md")
         );
 
-        // Atomic temp path preserves full stem+ext and stays in the same directory
-        let tmp_tsv = export_temp_path(&t0);
-        assert_eq!(tmp_tsv.parent(), Some(base.as_path()));
-        let tmp_name = tmp_tsv.file_name().and_then(|s| s.to_str()).unwrap();
-        assert!(tmp_name.starts_with("hiyori-saved-2026-12-30.tsv."));
-        assert!(tmp_name.ends_with(".tmp"));
+        // Atomic temp path preserves full stem+ext, stays in the same directory, and never collides
+        let tmp_tsv_1 = export_temp_path(&t0);
+        let tmp_tsv_2 = export_temp_path(&t0);
+        assert_ne!(tmp_tsv_1, tmp_tsv_2);
+        let pid_prefix = format!("hiyori-saved-2026-12-30.tsv.{}-", std::process::id());
+        for tmp_tsv in [&tmp_tsv_1, &tmp_tsv_2] {
+            assert_eq!(tmp_tsv.parent(), Some(base.as_path()));
+            let tmp_name = tmp_tsv.file_name().and_then(|s| s.to_str()).unwrap();
+            assert!(tmp_name.starts_with(&pid_prefix));
+            assert!(tmp_name.ends_with(".tmp"));
+        }
 
         let _ = fs::remove_dir_all(&base);
     }
