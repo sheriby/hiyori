@@ -449,10 +449,16 @@ function onInputEnter(e) {
 
 function onGlobalKeydown(e) {
   if (phase.value !== "active") return;
-  if (e.code !== "Enter" || e.repeat) return;
+  if (e.repeat) return;
   if (e.isComposing || e.keyCode === 229 || composing.value) return;
   if (e.altKey || e.ctrlKey || e.metaKey) return;
   if (document.querySelector("dialog[open]")) return;
+  if (e.code === "Escape") {
+    e.preventDefault();
+    openSetup();
+    return;
+  }
+  if (e.code !== "Enter") return;
   if (e.target === inputRef.value) return;
   if (e.target?.closest?.("a,button")) return;
   e.preventDefault();
@@ -460,13 +466,13 @@ function onGlobalKeydown(e) {
 }
 
 onMounted(() => {
-  document.addEventListener("keydown", onGlobalKeydown);
+  document.addEventListener("keydown", onGlobalKeydown, true);
   window.addEventListener("storage", onStorageSync);
   syncActiveInput();
 });
 
 onBeforeUnmount(() => {
-  document.removeEventListener("keydown", onGlobalKeydown);
+  document.removeEventListener("keydown", onGlobalKeydown, true);
   window.removeEventListener("storage", onStorageSync);
   offStageLoaded?.();
   cleanupInputBindings();
@@ -723,6 +729,9 @@ onBeforeUnmount(() => {
             </button>
           </template>
         </div>
+        <p v-if="!isMobile" class="dojo-kbd-hint" aria-hidden="true">
+          <kbd>Enter</kbd> 提交 / 下一题 · <kbd>Esc</kbd> 返回配置
+        </p>
       </form>
 
       <div v-if="isMobile" class="actions center practice-actions">
@@ -810,9 +819,10 @@ onBeforeUnmount(() => {
           v-if="missedItems.length"
           type="button"
           class="btn primary"
+          data-dojo-retry-mistakes=""
           @click="retryMissed"
         >
-          重练错题 · {{ missedItems.length }}
+          仅重练答错变形（{{ missedItems.length }} 题）
         </button>
         <button
           type="button"
@@ -829,138 +839,4 @@ onBeforeUnmount(() => {
   </div>
 </template>
 
-<style scoped lang="scss">
-.dojo-stage { min-width: 0; }
-.dojo-mobile-bar {
-  grid-template-columns: 56px 1fr 56px !important;
-  align-items: center;
-}
-.dojo-bar-btn {
-  justify-self: end; min-height: 40px; padding: 0 var(--gap-sm);
-  white-space: nowrap; flex-shrink: 0;
-  border-radius: var(--radius-full); background: transparent;
-  color: var(--accent-text); font-size: var(--font-size-control); font-weight: 600;
-}
-.dojo-config-btn { margin-left: auto; min-height: 40px; }
-.dojo-setup { display: grid; gap: var(--gap-xl); }
-.dojo-group { display: grid; gap: var(--gap-sm); }
-.dojo-group-head {
-  display: flex; align-items: baseline; justify-content: space-between; gap: var(--gap-sm);
-  h2 { margin: 0; font-size: var(--font-size-md); font-weight: 600; color: var(--text-primary); }
-}
-.dojo-hint { font-size: var(--font-size-caption); color: var(--text-muted); }
-.dojo-seg {
-  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--gap-xs); padding: var(--gap-xs);
-  border-radius: var(--radius-md); background: var(--control-track);
-}
-.dojo-seg-btn {
-  min-height: 40px; border-radius: var(--radius-sm); background: transparent;
-  color: var(--text-secondary); font-size: var(--font-size-control); font-weight: 600;
-  transition: background var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard);
-  &.active { background: var(--control-thumb); color: var(--text-primary); box-shadow: var(--shadow-pill); }
-}
-.dojo-chips { display: flex; flex-wrap: wrap; gap: var(--gap-sm); }
-.dojo-chip {
-  display: inline-flex; align-items: center; justify-content: center; gap: var(--gap-xs);
-  min-height: 40px; padding: 0 var(--gap-md);
-  border: 1px solid var(--border); border-radius: var(--radius-full);
-  background: var(--surface-raised); color: var(--text-secondary);
-  font-size: var(--font-size-sm); font-weight: 500;
-  transition: background var(--dur-fast) var(--ease-standard),
-    border-color var(--dur-fast) var(--ease-standard),
-    color var(--dur-fast) var(--ease-standard);
-  &.active { border-color: var(--border-accent); background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
-}
-.dojo-form-acc {
-  padding: 1px 6px; border-radius: var(--radius-full);
-  background: var(--surface-subtle); color: var(--text-muted);
-  font-size: var(--font-size-caption); font-weight: 600; font-variant-numeric: tabular-nums;
-  &.is-weak { background: var(--warm-soft); color: var(--warm); }
-}
-.dojo-weak-bar {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-  gap: var(--gap-sm); padding-bottom: var(--gap-sm); border-bottom: 1px solid var(--border-subtle);
-}
-.dojo-weak-preset {
-  display: inline-flex; align-items: center; justify-content: center;
-  min-height: 40px; padding: 0 var(--gap-md);
-  border: 1px solid var(--warm-border); border-radius: var(--radius-full);
-  background: var(--warm-soft); color: var(--warm);
-  font-size: var(--font-size-sm); font-weight: 600;
-}
-.dojo-weak-status { font-size: var(--font-size-caption); color: var(--text-muted); }
-.dojo-reset-stats {
-  min-height: 40px; padding: 0 var(--gap-sm); border-radius: var(--radius-md);
-  background: transparent; color: var(--text-muted);
-  font-size: var(--font-size-caption); font-weight: 500;
-}
-.dojo-options-row {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-  gap: var(--gap-md); padding-top: var(--gap-xs); border-top: 1px solid var(--border-subtle);
-}
-.dojo-count-group {
-  display: inline-flex; gap: var(--gap-xs); padding: var(--gap-xs);
-  border-radius: var(--radius-md); background: var(--control-track);
-}
-.dojo-count-btn {
-  min-height: 36px; min-width: 56px; padding: 0 var(--gap-sm);
-  border-radius: var(--radius-sm); background: transparent;
-  color: var(--text-secondary); font-size: var(--font-size-sm); font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  &.active { background: var(--control-thumb); color: var(--text-primary); box-shadow: var(--shadow-pill); }
-}
-.dojo-start-row { margin-top: var(--gap-xs); }
-.dojo-progress-meta { display: inline-flex; align-items: center; gap: var(--gap-sm); }
-.dojo-streak {
-  padding: 1px 8px; border-radius: var(--radius-full);
-  background: var(--positive-soft); color: var(--positive);
-  font-size: var(--font-size-caption); font-weight: 600; font-variant-numeric: tabular-nums;
-}
-.dojo-badges {
-  display: flex; align-items: center; justify-content: center;
-  gap: var(--gap-sm); margin-bottom: var(--gap-md);
-}
-.dojo-badge {
-  display: inline-flex; align-items: center; padding: 3px 10px;
-  border-radius: var(--radius-full); background: var(--surface-raised);
-  color: var(--text-secondary); font-size: var(--font-size-caption); font-weight: 600;
-  &.target { background: var(--accent-soft); color: var(--accent-text); }
-}
-.dojo-arrow { color: var(--text-muted); font-size: var(--font-size-sm); }
-.dojo-word {
-  margin: 0; text-align: center; font-family: var(--sans-ja);
-  font-size: clamp(26px, 6vw, 34px); font-weight: 700; color: var(--text-primary); line-height: 1.3;
-}
-.dojo-meaning {
-  display: flex; flex-wrap: wrap; justify-content: center; gap: var(--gap-xs);
-  margin: var(--gap-sm) 0 var(--gap-lg); color: var(--text-muted);
-  font-size: var(--font-size-control); text-align: center;
-}
-.dojo-result-head {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--gap-sm);
-}
-.dojo-result-kana { font-weight: 500; color: var(--text-secondary); }
-.dojo-trap-tag {
-  padding: 2px 8px; border-radius: var(--radius-full);
-  background: var(--warm-soft); color: var(--warm);
-  font-size: var(--font-size-caption); font-weight: 600;
-}
-.dojo-best-streak { margin: var(--gap-xs) 0 0; font-size: var(--font-size-caption); color: var(--positive); font-weight: 600; }
-.celebration-note {
-  display: flex; align-items: center; gap: var(--gap-md); max-width: 460px;
-  margin: var(--gap-md) auto var(--gap-xs); padding: var(--gap-xs);
-  text-align: left; background: transparent;
-}
-.celebration-avatar {
-  width: 36px; height: 36px; flex: none;
-  border-radius: var(--radius-full); object-fit: cover; border: 1px solid var(--border);
-}
-.celebration-copy { min-width: 0; }
-.celebration-jp { margin: 0; font-family: var(--sans-ja); font-size: var(--font-size-control); color: var(--text-primary); line-height: 1.55; }
-.celebration-zh {
-  margin: 2px 0 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--gap-xs);
-  font-size: var(--font-size-caption); color: var(--text-muted); line-height: 1.45;
-}
-.celebration-speaker { font-weight: 600; color: var(--text-secondary); }
-</style>
+<style scoped lang="scss" src="./dojoView.scss"></style>

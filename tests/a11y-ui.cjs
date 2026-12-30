@@ -246,6 +246,23 @@ const { chromium } = require("playwright");
     assert.equal(await vbInput.evaluate((el) => document.activeElement === el), true);
     await vbInput.fill("");
 
+    // Wave 11B: WordGuide route (#guide/verbs) "/" focus -> .wg-search input
+    await page.evaluate(() => {
+      location.hash = "guide/verbs";
+    });
+    const wgSearchInput = page.locator(".wg-search input").first();
+    await wgSearchInput.waitFor({ state: "visible" });
+    await page.evaluate(() => {
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    });
+    await page.keyboard.press("/");
+    assert.equal(
+      await wgSearchInput.evaluate((el) => document.activeElement === el),
+      true,
+      'Pressing "/" on #guide/verbs must focus .wg-search input',
+    );
+    assert.equal(await wgSearchInput.inputValue(), "", '"/" shortcut on #guide/verbs must preventDefault');
+
     // Catalog route (#words) "/" focus + open <dialog> non-steal guard
     await page.evaluate(() => {
       location.hash = "words";

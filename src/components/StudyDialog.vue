@@ -56,9 +56,9 @@ const shortcutGroups = computed(() => [
   {
     heading: "查词与导航",
     items: [
-      { keys: ["/"], label: "聚焦当前页搜索框（目录 / 词汇书 / 收藏 / 词典）" },
+      { keys: ["/"], label: "聚焦当前页搜索框（目录 / 词汇书 / 词性指南 / 收藏 / 词典）" },
       { keys: [modKey, "K"], label: "打开日中查词（选中文本直查）" },
-      { keys: ["Esc"], label: "关闭弹窗、收起拆句或返回" },
+      { keys: ["Esc"], label: "关闭弹窗、收起拆句、返回活用配置或返回" },
       { keys: ["?"], label: "打开快捷键一览" },
       ...(isTauri
         ? [

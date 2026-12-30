@@ -70,7 +70,7 @@ import { checkpoint, go, render } from "./renderer.js";
 
 const OBSERVER_SKIP_SELECTOR = "#toast, .toast, .dictate, .pitch-accent";
 const SEARCH_INPUT_SELECTOR =
-  ".catalog-search input, .vb-search-input, .saved-search input, .lex-top input";
+  ".catalog-search input, .vb-search-input, .saved-search input, .lex-top input, .wg-search input";
 let eventsBound = false;
 
 function isVisibleEl(el) {
