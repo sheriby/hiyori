@@ -592,6 +592,90 @@ function assertOptionLengthBalance(
   return { speak, read, listen };
 }
 
+/**
+ * Permanent explanation-depth & ★ ordering-slot balance gate (Wave 11 W11-10).
+ *   - Enforces shortWhy (< minWhyLen, default 26) === 0 across ALL unit exercises,
+ *     review questions, and grammar guide checks.
+ *   - Enforces 24 ★ ordering questions have balanced answer slots (`minSlot <= count <= maxSlot`, default 4..8).
+ */
+function assertWhyDepthAndOrderBalance(
+  level,
+  lessons,
+  pack,
+  levelGuide,
+  { minWhyLen = 26, expectedOrderCount = 24, minSlot = 4, maxSlot = 8 } = {},
+) {
+  const shortWhy = [];
+  const checkWhyLen = (where, why) => {
+    const s = String(why || "").trim();
+    if (s.length < minWhyLen) {
+      shortWhy.push(`${where} (${s.length} < ${minWhyLen}): ${s}`);
+    }
+  };
+
+  for (const entry of levelGuide?.entries || []) {
+    for (const [ci, ch] of (entry.checks || []).entries()) {
+      checkWhyLen(`${level} G${entry.id}.check[${ci}]`, ch.why);
+    }
+  }
+
+  const slotCounts = [0, 0, 0, 0];
+  let orderTotal = 0;
+  for (const u of lessons) {
+    for (const b of u.reading?.cloze?.blanks || []) {
+      checkWhyLen(`${level} ${u.code}.cloze.b${b.num}`, b.why);
+    }
+    for (const p of u.reading?.passages || []) {
+      for (const [qi, q] of (p.questions || []).entries()) {
+        checkWhyLen(`${level} ${u.code}.${p.id}.q${qi}`, q.why);
+      }
+    }
+    for (const q of u.summaryQuiz?.mcq || []) {
+      checkWhyLen(`${level} ${u.code}.${q.id}`, q.why);
+    }
+    for (const q of u.summaryQuiz?.order || []) {
+      checkWhyLen(`${level} ${u.code}.${q.id}`, q.why);
+      const ansSlot = q.order?.[q.starIndex];
+      assert.ok(
+        Number.isInteger(ansSlot) && ansSlot >= 0 && ansSlot < 4,
+        `${level} ${u.code}.${q.id}: invalid ★ answer slot ${ansSlot}`,
+      );
+      slotCounts[ansSlot]++;
+      orderTotal++;
+    }
+    for (const q of u.summaryQuiz?.listen || []) {
+      checkWhyLen(`${level} ${u.code}.${q.id}`, q.why);
+    }
+    for (const q of u.summaryQuiz?.speak || []) {
+      checkWhyLen(`${level} ${u.code}.${q.id}`, q.why);
+    }
+  }
+  for (const [ri, rv] of (pack?.reviews || []).entries()) {
+    for (const [qi, q] of (rv.questions || []).entries()) {
+      checkWhyLen(`${level} review[${ri}].Q${qi + 1}`, q.why);
+    }
+  }
+
+  assert.equal(
+    shortWhy.length,
+    0,
+    `${level} shortWhy(<${minWhyLen}) gate failed (${shortWhy.length}):\n${shortWhy.slice(0, 20).join("\n")}`,
+  );
+  assert.equal(
+    orderTotal,
+    expectedOrderCount,
+    `${level} expected ${expectedOrderCount} ★ ordering questions, got ${orderTotal}`,
+  );
+  for (let slot = 0; slot < 4; slot++) {
+    assert.ok(
+      slotCounts[slot] >= minSlot && slotCounts[slot] <= maxSlot,
+      `${level} ★ ordering slot ${slot} count=${slotCounts[slot]} outside [${minSlot}, ${maxSlot}] (dist=${JSON.stringify(slotCounts)})`,
+    );
+  }
+
+  return { shortWhyCount: 0, orderTotal, slotCounts };
+}
+
 module.exports = {
   BANNED_USER_TEXT,
   VALID_CHUNK_ROLES,
@@ -599,4 +683,5 @@ module.exports = {
   stripRuby,
   validateTryPack,
   assertOptionLengthBalance,
+  assertWhyDepthAndOrderBalance,
 };
