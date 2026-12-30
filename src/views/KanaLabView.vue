@@ -2,6 +2,8 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import AppIcon from "../components/AppIcon.vue";
+import PitchAccent from "../components/PitchAccent.vue";
+import PitchClinicTab from "../components/study/PitchClinicTab.vue";
 import { goBackOr } from "../router/navHistory";
 import { activity, db, progressVersion, uiState } from "../stores/useAppStore.ts";
 import { audioState, stopSound, toggleAudio } from "../stores/useAudioStore.ts";
@@ -17,8 +19,14 @@ import {
   type KanaScript,
   type MinimalPairCategory,
 } from "../domain/kanaLab.ts";
+import {
+  buildPitchClinicQuiz,
+  type PitchClinicQuestion,
+} from "../domain/pitchClinic.ts";
 
-type LabTab = "confusable" | "pairs" | "quiz";
+type LabTab = "confusable" | "pairs" | "pitch" | "quiz";
+type ActiveQuizMode = KanaLabQuizMode | "pitch";
+type LabQuestion = KanaLabQuestion | PitchClinicQuestion;
 
 const route = useRoute();
 const router = useRouter();
@@ -26,33 +34,48 @@ const router = useRouter();
 const LAB_TABS: readonly { key: LabTab; label: string }[] = [
   { key: "confusable", label: "形近诊所" },
   { key: "pairs", label: "听辨对立" },
-  { key: "quiz", label: "平↔片互认测" },
+  { key: "pitch", label: "音调诊所" },
+  { key: "quiz", label: "平↔片互认" },
 ];
 
-const QUIZ_MODES: readonly { key: KanaLabQuizMode; label: string }[] = [
+const QUIZ_MODES: readonly { key: ActiveQuizMode; label: string }[] = [
   { key: "cross-script", label: "平↔片互认" },
   { key: "confusable", label: "形近辨认" },
   { key: "minimal-pair", label: "听辨对立" },
+  { key: "pitch", label: "音调听辨" },
 ];
 
 function resolveInitialTab(rawArg: unknown): LabTab {
   const s = String(rawArg || "").toLowerCase();
   if (s === "pairs" || s === "minimal-pair") return "pairs";
-  if (s === "quiz" || s === "cross-script") return "quiz";
+  if (s === "pitch") return "pitch";
+  if (s === "quiz" || s === "cross-script" || s === "pitch-quiz" || s === "confusable-quiz") return "quiz";
   return "confusable";
 }
 
-const activeTab = ref<LabTab>(resolveInitialTab(route.params.arg || uiState.arg));
+function resolveInitialQuizMode(rawArg: unknown): ActiveQuizMode {
+  const s = String(rawArg || "").toLowerCase();
+  if (s === "pitch-quiz") return "pitch";
+  if (s === "confusable-quiz") return "confusable";
+  if (s === "minimal-pair") return "minimal-pair";
+  return "cross-script";
+}
+
+const initialArg = route.params.arg || uiState.arg;
+const initialQuizMode = resolveInitialQuizMode(initialArg);
+const activeTab = ref<LabTab>(resolveInitialTab(initialArg));
 const scriptFilter = ref<"all" | KanaScript>("all");
 const pairCategory = ref<"all" | MinimalPairCategory>("all");
 
-const quizMode = ref<KanaLabQuizMode>("cross-script");
-const quizQuestions = ref<KanaLabQuestion[]>(buildKanaLabQuiz("cross-script", 10));
+const quizMode = ref<ActiveQuizMode>(initialQuizMode);
+const quizQuestions = ref<LabQuestion[]>(
+  initialQuizMode === "pitch" ? buildPitchClinicQuiz(10) : buildKanaLabQuiz(initialQuizMode, 10),
+);
 const quizIndex = ref(0);
 const selectedIndex = ref<number | null>(null);
 const quizCorrect = ref(0);
 const quizFinished = ref(false);
-const missedRecords = ref<Array<{ question: KanaLabQuestion; chosen: string }>>([]);
+const missedRecords = ref<Array<{ question: LabQuestion; chosen: string }>>([]);
 
 const masteredCount = computed(() => {
   void progressVersion.value;
@@ -77,9 +100,13 @@ const activePairMeta = computed(() =>
     : MINIMAL_PAIR_CATEGORIES.find((c) => c.key === pairCategory.value) || null,
 );
 
-const currentQuestion = computed<KanaLabQuestion | null>(
+const currentQuestion = computed<LabQuestion | null>(
   () => quizQuestions.value[quizIndex.value] || null,
 );
+const currentPitchInfo = computed(() => {
+  const q = currentQuestion.value;
+  return q && "pitchInfo" in q ? q.pitchInfo : null;
+});
 const answered = computed(() => selectedIndex.value !== null);
 const isAnswerCorrect = computed(
   () => answered.value && currentQuestion.value !== null && selectedIndex.value === currentQuestion.value.answerIndex,
@@ -99,6 +126,8 @@ watch(
     const raw = String(val || "").toLowerCase();
     if (!raw) return;
     if (raw === "pairs") activeTab.value = "pairs";
+    else if (raw === "pitch") activeTab.value = "pitch";
+    else if (raw === "pitch-quiz") launchQuizTab("pitch");
     else if (raw === "quiz" || raw === "cross-script") launchQuizTab("cross-script");
     else if (raw === "minimal-pair") launchQuizTab("minimal-pair");
     else if (raw === "confusable-quiz") launchQuizTab("confusable");
@@ -128,21 +157,25 @@ function playClip(clip?: string, script?: KanaScript): void {
   toggleAudio([clip]);
 }
 
-function startQuiz(mode: KanaLabQuizMode, customQuestions?: KanaLabQuestion[]): void {
+function startQuiz(mode: ActiveQuizMode, customQuestions?: LabQuestion[]): void {
   stopSound();
   quizMode.value = mode;
-  quizQuestions.value = customQuestions?.length ? customQuestions : buildKanaLabQuiz(mode, 10);
+  quizQuestions.value = customQuestions?.length
+    ? customQuestions
+    : mode === "pitch"
+      ? buildPitchClinicQuiz(10)
+      : buildKanaLabQuiz(mode, 10);
   quizIndex.value = 0;
   selectedIndex.value = null;
   quizCorrect.value = 0;
   quizFinished.value = false;
   missedRecords.value = [];
-  if (mode === "minimal-pair" && quizQuestions.value[0]?.audioClip) {
+  if (quizQuestions.value[0]?.audioOnly && quizQuestions.value[0]?.audioClip) {
     playClip(quizQuestions.value[0].audioClip);
   }
 }
 
-function launchQuizTab(mode: KanaLabQuizMode): void {
+function launchQuizTab(mode: ActiveQuizMode): void {
   activeTab.value = "quiz";
   startQuiz(mode);
 }
@@ -219,7 +252,7 @@ onBeforeUnmount(() => {
 
     <div class="lab-header">
       <h1>五十音实验室</h1>
-      <p>形近假名笔顺对比 · 音拍最小对立听辨 · 平↔片高频互认</p>
+      <p>形近假名笔顺 · 音拍听辨对立 · 东京音调诊所 · 平↔片互认</p>
     </div>
 
     <div class="lab-tabs" role="tablist" aria-label="五十音实验室板块">
@@ -360,7 +393,17 @@ onBeforeUnmount(() => {
       </div>
     </section>
 
-    <!-- Tab 3: 平↔片互认测 & 自测台 -->
+    <!-- Tab 3: 音调诊所 -->
+    <PitchClinicTab
+      v-else-if="activeTab === 'pitch'"
+      :active-clip="audioState.activeClip"
+      :active-audio="audioState.activeAudio"
+      :active-preview="audioState.activePreview"
+      @play="playClip"
+      @start-quiz="launchQuizTab('pitch')"
+    />
+
+    <!-- Tab 4: 平↔片互认 & 靶向自测台 -->
     <section v-else class="lab-section" aria-label="五十音靶向自测">
       <div class="lab-filter-row">
         <button
@@ -400,6 +443,7 @@ onBeforeUnmount(() => {
               <span>{{ isPlaying(currentQuestion.audioClip) ? "正在朗读…" : "点击听辨发音" }}</span>
             </button>
             <span class="quiz-cue-sub" lang="ja">{{ currentQuestion.cue }}</span>
+            <span v-if="currentQuestion.cueSub" class="quiz-cue-sub">{{ currentQuestion.cueSub }}</span>
           </template>
           <template v-else>
             <div class="quiz-cue-main" lang="ja">{{ currentQuestion.cue }}</div>
@@ -419,7 +463,13 @@ onBeforeUnmount(() => {
           </template>
         </div>
 
-        <div class="quiz-options" :class="{ pair: currentQuestion.options.length === 2 }">
+        <div
+          class="quiz-options"
+          :class="{
+            pair: currentQuestion.options.length === 2,
+            stack: currentQuestion.options.length === 3,
+          }"
+        >
           <button
             v-for="(opt, idx) in currentQuestion.options"
             :key="opt + '-' + idx"
@@ -452,7 +502,14 @@ onBeforeUnmount(() => {
         >
           <div class="feedback-head">
             <strong>{{ isAnswerCorrect ? "答对了" : "再辨认一次，记住关键差别" }}</strong>
-            <span class="feedback-ans" lang="ja">正确：{{ currentQuestion.answer }}</span>
+            <span class="feedback-ans" lang="ja">
+              正确：{{ currentQuestion.answer }}
+              <PitchAccent
+                v-if="currentPitchInfo"
+                :word="currentPitchInfo.word"
+                :reading="currentPitchInfo.kana"
+              />
+            </span>
           </div>
           <p class="feedback-exp">{{ currentQuestion.explanation }}</p>
           <div v-if="currentQuestion.compareClips?.length" class="feedback-clips">
@@ -575,7 +632,7 @@ onBeforeUnmount(() => {
 }
 .lab-tabs {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 4px;
   padding: 3px;
   border-radius: var(--radius-lg);
@@ -594,6 +651,9 @@ onBeforeUnmount(() => {
   cursor: pointer;
   transition: background var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard);
   &.active { background: var(--surface); color: var(--accent-text); box-shadow: var(--shadow-pill); }
+}
+@media (max-width: 420px) {
+  .lab-tab { font-size: 12px; padding: 8px 4px; }
 }
 .lab-section { display: grid; gap: 14px; min-width: 0; }
 .lab-filter-row { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -732,6 +792,7 @@ onBeforeUnmount(() => {
 }
 .quiz-replay-btn { min-height: 40px; padding: 0 12px; font-size: 13px; }
 .quiz-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.quiz-options.stack { grid-template-columns: 1fr; }
 @media (max-width: 420px) {
   .quiz-options.pair { grid-template-columns: 1fr; }
 }
