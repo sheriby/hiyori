@@ -5,15 +5,14 @@ import {
   registerShadowingScope,
   setPlaybackRate,
   setShadowingEnabled,
-  setShadowingMultiplier,
+  setShadowingGap,
   SHADOWING_MULTIPLIERS,
   shadowingState,
   skipShadowingGap,
+  speeds,
   toggleLoopSingleClip,
   toggleShadowingPause,
 } from "../../stores/useAudioStore.ts";
-
-const ONE_HAND_SPEEDS = [0.75, 0.9, 1, 1.15];
 
 const props = defineProps({
   clips: { type: Array, default: () => [] },
@@ -79,12 +78,17 @@ const gapRemainLabel = computed(
   () => (Math.max(0, shadowingState.gapRemainMs) / 1000).toFixed(1) + "s",
 );
 
+const gapLiveAnnouncement = computed(() => {
+  if (!isGapActive.value) return "";
+  return shadowingState.paused ? "跟读留白已暂停" : "轮到你跟读，可轻点跳过";
+});
+
 function onToggleShadowing() {
   setShadowingEnabled(!shadowingState.enabled);
 }
 
 function onSelectMultiplier(mult) {
-  setShadowingMultiplier(mult);
+  setShadowingGap(mult);
   if (!shadowingState.enabled) setShadowingEnabled(true);
 }
 
@@ -94,15 +98,23 @@ function onToggleLoop() {
 
 function onCycleSpeed() {
   const cur = liveSpeed.value;
-  const idx = ONE_HAND_SPEEDS.indexOf(cur);
-  const next = ONE_HAND_SPEEDS[idx >= 0 ? (idx + 1) % ONE_HAND_SPEEDS.length : 2];
-  setPlaybackRate(next);
+  const idx = speeds.indexOf(cur);
+  const next = speeds[idx >= 0 ? (idx + 1) % speeds.length : speeds.indexOf(1)];
+  setPlaybackRate(next, true);
   emit("speed-change", next);
 }
 </script>
 
 <template>
-  <div class="shadow-bar" :class="{ compact }" data-no-lookup data-vue-managed="1">
+  <div
+    class="shadow-bar"
+    :class="{ compact }"
+    role="toolbar"
+    aria-label="影读与语速控制"
+    data-no-lookup
+    data-vue-managed="1"
+  >
+    <span class="sr-only" role="status" aria-live="polite" aria-atomic="true">{{ gapLiveAnnouncement }}</span>
     <div class="shadow-bar-row">
       <div class="shadow-bar-pills">
         <button
@@ -112,6 +124,7 @@ function onCycleSpeed() {
           data-shortcut="shadow-toggle"
           data-vue-managed="1"
           :aria-pressed="String(shadowingState.enabled)"
+          :aria-label="shadowingState.enabled ? '关闭影读留白（快捷键 G）' : '开启影读留白（快捷键 G）'"
           @click.stop="onToggleShadowing"
         >影读</button>
         <button
@@ -121,6 +134,7 @@ function onCycleSpeed() {
           data-shortcut="loop-toggle"
           data-vue-managed="1"
           :aria-pressed="String(audioState.loopSingleClip)"
+          :aria-label="audioState.loopSingleClip ? '关闭单句复读（快捷键 L）' : '开启单句复读（快捷键 L）'"
           @click.stop="onToggleLoop"
         >单句复读</button>
         <button
@@ -129,7 +143,7 @@ function onCycleSpeed() {
           data-do="speed-cycle"
           data-vue-managed="1"
           :aria-pressed="String(liveSpeed !== 1)"
-          :aria-label="'切换语速，当前 ' + formatSpeed(liveSpeed)"
+          :aria-label="'切换播放语速，当前 ' + formatSpeed(liveSpeed)"
           @click.stop="onCycleSpeed"
         >语速 {{ formatSpeed(liveSpeed) }}</button>
       </div>
@@ -147,6 +161,7 @@ function onCycleSpeed() {
           class="shadow-seg-btn"
           :data-gap-mult="m"
           :aria-pressed="String(shadowingState.gapMultiplier === m)"
+          :aria-label="'影读留白倍率 ' + formatSpeed(m)"
           @click.stop="onSelectMultiplier(m)"
         >{{ formatSpeed(m) }}</button>
       </div>
@@ -156,12 +171,13 @@ function onCycleSpeed() {
       v-if="isGapActive"
       class="shadow-gap-cue"
       role="status"
-      aria-live="polite"
+      aria-live="off"
     >
       <div class="shadow-gap-main">
         <button
           type="button"
           class="shadow-skip-trigger"
+          :aria-label="'跳过跟读留白，剩余 ' + gapRemainLabel"
           @click.stop="skipShadowingGap"
         >
           <i class="shadow-dot" :class="{ paused: shadowingState.paused }" aria-hidden="true"></i>
@@ -172,7 +188,8 @@ function onCycleSpeed() {
         <button
           type="button"
           class="shadow-pause-btn"
-          :aria-label="shadowingState.paused ? '继续留白倒计时' : '暂停留白倒计时'"
+          :aria-pressed="String(shadowingState.paused)"
+          :aria-label="shadowingState.paused ? '继续跟读留白倒计时' : '暂停跟读留白倒计时'"
           @click.stop="toggleShadowingPause"
         >{{ shadowingState.paused ? "继续" : "暂停" }}</button>
       </div>
@@ -184,6 +201,18 @@ function onCycleSpeed() {
 </template>
 
 <style scoped lang="scss">
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .shadow-bar {
   flex: none;
   display: grid;

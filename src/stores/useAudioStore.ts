@@ -44,9 +44,11 @@ import {
 } from "./useCourseStore.ts";
 import * as sh from "./audioShadowing.ts";
 export {
-  computeShadowingGapMs, pauseShadowingGap, resumeShadowingGap, setMediaSessionHandlers,
-  setShadowingMultiplier, SHADOWING_MAX_GAP_MS, SHADOWING_MIN_GAP_MS,
-  SHADOWING_MULTIPLIERS, shadowingState, skipShadowingGap, speeds, toggleShadowingPause,
+  bindShadowGapStorageSync, computeShadowingGapMs, DEFAULT_SHADOW_GAP, normalizeShadowGap,
+  pauseShadowingGap, readSavedShadowGap, resumeShadowingGap, setMediaSessionHandlers,
+  setShadowingGap, setShadowingMultiplier, SHADOW_GAP_STORAGE_KEY, SHADOWING_MAX_GAP_MS,
+  SHADOWING_MIN_GAP_MS, SHADOWING_MULTIPLIERS, shadowingState, skipShadowingGap, speeds,
+  toggleShadowingPause,
 } from "./audioShadowing.ts";
 export type {
   MediaSessionHandlers, ShadowingGapMultiplier, ShadowingPhase, ShadowingState,
@@ -175,7 +177,17 @@ export function isClipInShadowingScope(clipId: string): boolean {
   return false;
 }
 
-export const setShadowingGap = sh.setShadowingMultiplier;
+function persistAudioPref(key: string, value: string): void {
+  try {
+    if (typeof localStorage !== "undefined") localStorage.setItem(key, value);
+  } catch {}
+  try {
+    const store = platformAdapter.getStudyStorage();
+    if (store && (typeof localStorage === "undefined" || store !== localStorage)) {
+      store.setItem?.(key, value);
+    }
+  } catch {}
+}
 
 export function setShadowingEnabled(enabled: boolean): void {
   const next = Boolean(enabled);
@@ -205,6 +217,17 @@ sh.connectShadowingRuntime({
   stopAll: () => stopSound(),
   getListeningState: () => uiState.listening,
   getVoiceDefaults: () => voiceDefaults,
+  readShadowGap: (key) => {
+    try { return platformAdapter.getStudyStorage().getItem(key); } catch { return null; }
+  },
+  persistShadowGap: (key, value) => {
+    try {
+      const store = platformAdapter.getStudyStorage();
+      if (store && (typeof localStorage === "undefined" || store !== localStorage)) {
+        store.setItem?.(key, value);
+      }
+    } catch {}
+  },
 });
 
 export function resetLastSpeak(): void {
@@ -512,9 +535,7 @@ export function setPlaybackRate(rate: number, persist = false): void {
   if (persist) {
     setVoices({ ...voices, speed: next });
     audioState.preferredRate = next;
-    if (typeof localStorage !== "undefined") {
-      try { localStorage.setItem("hiyori-voices", JSON.stringify(voices)); } catch {}
-    }
+    persistAudioPref("hiyori-voices", JSON.stringify(voices));
   }
   if (audioState.activeAudio || audioState.activeClip) {
     audioState.activeRate = next;
@@ -842,11 +863,13 @@ export function closeVoiceDialog(): void {
 
 let storageSyncBound = false;
 export function bindVoiceStorageSync(): void {
+  sh.bindShadowGapStorageSync();
   if (storageSyncBound || typeof window === "undefined") return;
   storageSyncBound = true;
   window.addEventListener("storage", (event: StorageEvent) => {
     if (event.key !== "hiyori-voices" || voiceDialogState.open) return;
     setVoices(preferences());
+    audioState.preferredRate = voices.speed;
     audio.volume = voices.volume / 100;
     prepareChapter();
   });
@@ -870,7 +893,10 @@ export const useAudioStore = defineStore("audio", () => ({
   computeShadowingGapMs: sh.computeShadowingGapMs,
   setShadowingEnabled,
   setShadowingMultiplier: sh.setShadowingMultiplier,
-  setShadowingGap,
+  setShadowingGap: sh.setShadowingGap,
+  normalizeShadowGap: sh.normalizeShadowGap,
+  readSavedShadowGap: sh.readSavedShadowGap,
+  bindShadowGapStorageSync: sh.bindShadowGapStorageSync,
   registerShadowingScope,
   isClipInShadowingScope,
   pauseShadowingGap: sh.pauseShadowingGap,

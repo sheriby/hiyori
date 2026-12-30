@@ -28,6 +28,8 @@ export interface ShadowingRuntimeBridge {
   stopAll(): void;
   getListeningState(): { ids?: string[]; lines?: Array<readonly unknown[] | Record<string, unknown>> } | null;
   getVoiceDefaults(): Record<"reader" | "a" | "b", number>;
+  readShadowGap?(key: string): string | null;
+  persistShadowGap?(key: string, value: string): void;
 }
 
 export const speeds: readonly number[] = [0.75, 0.9, 1, 1.15, 1.25];
@@ -36,9 +38,38 @@ export const SHADOWING_MULTIPLIERS: readonly ShadowingGapMultiplier[] = [
   1.0, 1.2, 1.5,
 ];
 
+export const SHADOW_GAP_STORAGE_KEY = "hiyori-shadow-gap";
+export const DEFAULT_SHADOW_GAP: ShadowingGapMultiplier = 1.2;
+
 export const SHADOWING_MIN_GAP_MS = 1200;
 export const SHADOWING_MAX_GAP_MS = 9000;
 const DEFAULT_CLIP_DURATION_SEC = 2.2;
+
+export function normalizeShadowGap(raw: unknown): ShadowingGapMultiplier {
+  const num =
+    typeof raw === "string"
+      ? Number(raw.trim())
+      : typeof raw === "number"
+        ? raw
+        : NaN;
+  if (num === 1 || num === 1.2 || num === 1.5) return num;
+  return DEFAULT_SHADOW_GAP;
+}
+
+export function readSavedShadowGap(): ShadowingGapMultiplier {
+  try {
+    const fromRuntime = runtime.readShadowGap?.(SHADOW_GAP_STORAGE_KEY);
+    if (fromRuntime != null) return normalizeShadowGap(fromRuntime);
+  } catch {}
+  try {
+    const fromLocal =
+      typeof localStorage !== "undefined"
+        ? localStorage.getItem(SHADOW_GAP_STORAGE_KEY)
+        : null;
+    if (fromLocal != null) return normalizeShadowGap(fromLocal);
+  } catch {}
+  return DEFAULT_SHADOW_GAP;
+}
 
 export function normalizeSavedSpeed(candidate: unknown): number | null {
   if (typeof candidate !== "number" || !Number.isFinite(candidate)) return null;
@@ -75,15 +106,6 @@ export function computeShadowingGapMs(
   );
 }
 
-export const shadowingState: ShadowingState = reactive<ShadowingState>({
-  enabled: false,
-  gapMultiplier: 1.2,
-  phase: "idle",
-  gapTotalMs: 0,
-  gapRemainMs: 0,
-  paused: false,
-});
-
 let runtime: ShadowingRuntimeBridge = {
   getPlayToken: () => 0,
   hasActiveClip: () => false,
@@ -95,9 +117,45 @@ let runtime: ShadowingRuntimeBridge = {
   getVoiceDefaults: () => ({ reader: 2, a: 8, b: 10 }),
 };
 
+export const shadowingState: ShadowingState = reactive<ShadowingState>({
+  enabled: false,
+  gapMultiplier: readSavedShadowGap(),
+  phase: "idle",
+  gapTotalMs: 0,
+  gapRemainMs: 0,
+  paused: false,
+});
+
 export function connectShadowingRuntime(bridge: ShadowingRuntimeBridge): void {
   runtime = bridge;
+  try {
+    const saved = bridge.readShadowGap?.(SHADOW_GAP_STORAGE_KEY);
+    if (saved != null) {
+      shadowingState.gapMultiplier = normalizeShadowGap(saved);
+    }
+  } catch {}
 }
+
+let shadowGapSyncBound = false;
+export function bindShadowGapStorageSync(): void {
+  if (
+    shadowGapSyncBound ||
+    typeof window === "undefined" ||
+    typeof window.addEventListener !== "function"
+  ) {
+    return;
+  }
+  shadowGapSyncBound = true;
+  window.addEventListener("storage", (event: StorageEvent) => {
+    if (event.key === null) {
+      shadowingState.gapMultiplier = DEFAULT_SHADOW_GAP;
+      return;
+    }
+    if (event.key !== SHADOW_GAP_STORAGE_KEY) return;
+    shadowingState.gapMultiplier = normalizeShadowGap(event.newValue);
+  });
+}
+bindShadowGapStorageSync();
 
 let gapTimer: ReturnType<typeof setTimeout> | undefined;
 let gapTickTimer: ReturnType<typeof setInterval> | undefined;
@@ -157,11 +215,23 @@ export function setShadowingEnabled(enabled: boolean): void {
   }
 }
 
-export function setShadowingMultiplier(multiplier: ShadowingGapMultiplier): void {
-  if (SHADOWING_MULTIPLIERS.includes(multiplier)) {
-    shadowingState.gapMultiplier = multiplier;
-  }
+export function setShadowingMultiplier(
+  multiplier: ShadowingGapMultiplier | number | string,
+): ShadowingGapMultiplier {
+  const valid = normalizeShadowGap(multiplier);
+  shadowingState.gapMultiplier = valid;
+  try {
+    if (typeof localStorage !== "undefined") {
+      localStorage.setItem(SHADOW_GAP_STORAGE_KEY, String(valid));
+    }
+  } catch {}
+  try {
+    runtime.persistShadowGap?.(SHADOW_GAP_STORAGE_KEY, String(valid));
+  } catch {}
+  return valid;
 }
+
+export const setShadowingGap = setShadowingMultiplier;
 
 export function pauseShadowingGap(): void {
   if (shadowingState.phase !== "gap" || shadowingState.paused) return;
