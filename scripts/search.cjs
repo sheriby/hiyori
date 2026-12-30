@@ -791,6 +791,7 @@ function* searchPlan(raw) {
 
   const isRomaji = isRomajiInput(rawClean);
   const pureHan = /^[\p{Script=Han}]+$/u.test(rawClean);
+  const singleHan = /^\p{Script=Han}$/u.test(rawClean);
   const hasKana = /[ぁ-ヿ]/.test(rawClean);
 
   const items = new Map();
@@ -864,6 +865,10 @@ function* searchPlan(raw) {
     requests.push(["exact", longQ, 0, longQ]);
   }
   requests.push(["exact", rawClean, 1, rawClean]);
+  const hasSingleHanPrefix = singleHan && requests.length < MAX_BATCH;
+  if (hasSingleHanPrefix) {
+    requests.push(["prefix", q, q + "\u{10ffff}"]);
+  }
 
   const [[contrast], ...results] = yield requests;
   if (priority.has(q)) insert(results.shift());
@@ -884,6 +889,7 @@ function* searchPlan(raw) {
 
   const romajiLongTailRows = hasRomajiLongTail ? results.shift() || [] : [];
   const cnRowsRaw = results.shift() || [];
+  const singleHanPrefixRows = hasSingleHanPrefix ? results.shift() || [] : [];
 
   // Process CN (kind=1) matches with runtime bracket-tag pollution filter & tier ranking.
   const cnScored = [];
@@ -902,6 +908,36 @@ function* searchPlan(raw) {
   });
 
   const flatExact = exactBuckets.flat();
+  const singleHanStandalone = [];
+  const singleHanCompounds = [];
+  if (singleHan) {
+    const seenKanjiIds = new Set();
+    const kanjiCandidates = [
+      ...flatExact,
+      ...singleHanPrefixRows,
+      ...courseEntries.filter((row) => row.word.includes(rawClean)),
+    ];
+    for (const r of kanjiCandidates) {
+      if (!r || seenKanjiIds.has(r.id) || !r.word?.includes(rawClean)) continue;
+      seenKanjiIds.add(r.id);
+      if (r.word === rawClean) singleHanStandalone.push(r);
+      else singleHanCompounds.push(r);
+    }
+    const rankKanjiRow = (a, b) => {
+      const la = LEVEL_RANK[a.level] || 0;
+      const lb = LEVEL_RANK[b.level] || 0;
+      if (lb !== la) return lb - la;
+      const sa = a.word.startsWith(rawClean) ? 1 : 0;
+      const sb = b.word.startsWith(rawClean) ? 1 : 0;
+      if (sb !== sa) return sb - sa;
+      return (a.rank ?? 999999) - (b.rank ?? 999999);
+    };
+    singleHanStandalone.sort(rankKanjiRow);
+    singleHanCompounds.sort(rankKanjiRow);
+  }
+  const hasSingleHanCompounds =
+    singleHan && (singleHanStandalone.length > 0 || singleHanCompounds.length > 0);
+
   if (contrast) {
     // When a curated Chinese-to-Japanese contrast group matches (e.g. 便宜->安い, 安静->静か, 走->歩く),
     // present the curated contrast entries first so false-friend N1/unranked Japanese homographs
@@ -919,8 +955,17 @@ function* searchPlan(raw) {
       })
       .map((x) => x.r);
     insert(contrastRows);
+    if (hasSingleHanCompounds) {
+      insert(singleHanStandalone);
+      insert(singleHanCompounds);
+    }
     insert(flatExact);
     insert(related.slice(ids.length).flat());
+  } else if (hasSingleHanCompounds) {
+    insert(singleHanStandalone);
+    insert(singleHanCompounds);
+    insert(flatExact);
+    insert(cnScored.map((x) => x.r));
   } else if (pureHan && cnScored.length) {
     const topCn = cnScored[0];
     const topCnLevel = LEVEL_RANK[topCn.r.level] || 0;
@@ -1001,7 +1046,9 @@ function* searchPlan(raw) {
         matchesCourse(row).some((term) => term.startsWith(q)),
       ),
     );
-    const [rows] = yield [["prefix", q, q + "\u{10ffff}"]];
+    const rows = hasSingleHanPrefix
+      ? singleHanPrefixRows
+      : (yield [["prefix", q, q + "\u{10ffff}"]])[0];
     if (pureHan) {
       insert(
         rows.filter(

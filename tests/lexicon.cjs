@@ -328,5 +328,32 @@ async function checkPlan() {
   }
 
   console.log("Wave 8A+9B romaji ranking & dictionaryConjugation (6 POS + 217k-corpus P0/P1 guards) OK");
+
+  // Wave 10A: Single-kanji compound search quality regression gate (preserve Chinese exact-sense top hits).
+  for (const [kanji, mustInclude] of [
+    ["新", ["新聞", "新しい"]],
+    ["食", ["食べ物", "食べる"]],
+    ["学", ["学校", "学生"]],
+  ]) {
+    const words = search(kanji).items.map((x) => x.word);
+    for (const target of mustInclude) {
+      assert.ok(
+        words.includes(target),
+        `Single-kanji search("${kanji}") must include "${target}", got ${JSON.stringify(words.slice(0, 12))}`,
+      );
+    }
+  }
+  {
+    const denTop3 = search("電").items.slice(0, 3).map((x) => x.word);
+    for (const target of ["電話", "電気", "電車"]) {
+      assert.ok(
+        denTop3.includes(target),
+        `Single-kanji search("電") top 3 must include "${target}", got ${JSON.stringify(denTop3)}`,
+      );
+    }
+  }
+  assert.equal(search("吃").items[0]?.word, "食べる", 'Chinese search("吃") top hit must remain 食べる');
+  assert.equal(search("看").items[0]?.word, "見る", 'Chinese search("看") top hit must remain 見る');
+  console.log("Wave 10A single-kanji search quality gate OK");
 }
 checkPlan();

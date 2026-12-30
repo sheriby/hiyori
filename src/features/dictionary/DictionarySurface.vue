@@ -195,16 +195,46 @@ const variantsHtml = computed(() => {
   return "<h3>写法与读音</h3>" + x.variants.map((t) => wordLabel(t, x.word, x.kana, x.id)).join("　");
 });
 
-const kanjiHtml = computed(() => {
-  const x = entry.value;
-  if (!x?.kanji?.length) return "";
-  const rows = x.kanji
-    .map(
-      ([c, on, kun, count]) =>
-        `<div class="lex-kanji"><b>${wordLabel(c)}</b><div>${esc(count || "")} 画　音　${on?.map((t) => wordLabel(t, c)).join("、") || "—"}<br>训　${kun?.map((t) => wordLabel(t, c)).join("、") || "—"}</div></div>`,
-    )
-    .join("");
-  return `<h3>汉字</h3>${rows}`;
+function parseKunReading(raw) {
+  const cleaned = String(raw || "")
+    .trim()
+    .replace(/^-+|-+$/g, "");
+  if (!cleaned) return null;
+  const dot = cleaned.indexOf(".");
+  if (dot > 0) {
+    return {
+      stem: cleaned.slice(0, dot),
+      okuri: cleaned.slice(dot + 1).replace(/\./g, ""),
+    };
+  }
+  return { stem: cleaned.replace(/\./g, ""), okuri: "" };
+}
+
+const kanjiCards = computed(() => {
+  const list = entry.value?.kanji;
+  if (!Array.isArray(list) || !list.length) return [];
+  return list
+    .map(([literal, on, kun, strokes]) => {
+      const ch = String(literal || "").trim();
+      if (!ch) return null;
+      const onList = Array.isArray(on)
+        ? on
+            .map((t) => String(t || "").trim().replace(/^-+|-+$/g, ""))
+            .filter(Boolean)
+            .slice(0, 5)
+        : [];
+      const kunList = Array.isArray(kun)
+        ? kun.map(parseKunReading).filter(Boolean).slice(0, 5)
+        : [];
+      const count = Number(strokes);
+      return {
+        literal: ch,
+        strokes: Number.isFinite(count) && count > 0 ? Math.floor(count) : 0,
+        on: onList,
+        kun: kunList,
+      };
+    })
+    .filter(Boolean);
 });
 
 const safeCount = (n) => Math.max(0, Math.floor(Number(n) || 0));
@@ -255,6 +285,11 @@ function onPickRecent(word, id) {
 function onPickSample(term) {
   clearLookupContext();
   props.surface.openQuery(term);
+}
+function lookupKanjiCompounds(literal) {
+  if (!literal) return;
+  clearLookupContext();
+  props.surface.openQuery(literal);
 }
 function onBeforeStar() {
   if (!entry.value) return;
@@ -487,7 +522,45 @@ function onSurfaceClick(e) {
           <section v-if="examplesHtml" v-html="examplesHtml"></section>
           <section v-if="notesHtml" v-html="notesHtml"></section>
           <section v-if="variantsHtml" v-html="variantsHtml"></section>
-          <section v-if="kanjiHtml" v-html="kanjiHtml"></section>
+          <section v-if="kanjiCards.length" class="lex-kanji-section" data-no-lookup>
+            <h3>汉字</h3>
+            <div class="lex-kanji-list">
+              <div v-for="k in kanjiCards" :key="k.literal" class="lex-kanji-card">
+                <div class="lex-kanji-glyph-box">
+                  <span class="lex-kanji-glyph" lang="ja">{{ k.literal }}</span>
+                  <span v-if="k.strokes > 0" class="lex-kanji-strokes">{{ k.strokes }} 画</span>
+                </div>
+                <div class="lex-kanji-readings">
+                  <div v-if="k.on.length" class="lex-kanji-row">
+                    <span class="lex-kanji-tag">音</span>
+                    <span
+                      v-for="(r, ri) in k.on"
+                      :key="'on-' + ri"
+                      class="lex-kanji-chip"
+                      lang="ja"
+                    >{{ r }}</span>
+                  </div>
+                  <div v-if="k.kun.length" class="lex-kanji-row">
+                    <span class="lex-kanji-tag">训</span>
+                    <span
+                      v-for="(r, ri) in k.kun"
+                      :key="'kun-' + ri"
+                      class="lex-kanji-chip"
+                      lang="ja"
+                    >{{ r.stem }}<span v-if="r.okuri" class="lex-kanji-okuri">{{ r.okuri }}</span></span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  class="lex-kanji-search"
+                  :aria-label="`查找包含「${k.literal}」的词条`"
+                  @click.stop="lookupKanjiCompounds(k.literal)"
+                >
+                  含此字词 →
+                </button>
+              </div>
+            </div>
+          </section>
           <a class="lex-credit" href="#sources">Tomoshi · JMdict · CC BY-SA 4.0 ↗</a>
         </template>
       </article>
