@@ -3092,7 +3092,7 @@ export const N2_U15: TryUnit = {
     {
       "id": "cmp-concede-solve",
       "title": "③ 让步・列举・化解：たとえ〜ても / 〜やら〜やら / 〜ずに済む / 〜ようによっては",
-      "leftLabel": "典型句型",
+      "leftLabel": "接续结构",
       "rightLabel": "语义重心与辨析",
       "rows": [
         {

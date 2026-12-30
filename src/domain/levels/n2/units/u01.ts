@@ -2974,8 +2974,8 @@ export const N2_U01: TryUnit = {
     {
       "id": "cmp-basis",
       "title": "① 正式节点与依据：〜に際して / 〜に応じて / 〜に基づいて",
-      "leftLabel": "句型",
-      "rightLabel": "核心功能与接续红线",
+      "leftLabel": "核心功能",
+      "rightLabel": "接续与用法红线",
       "rows": [
         {
           "aspect": "〜に際して",

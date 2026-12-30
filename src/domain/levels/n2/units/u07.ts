@@ -1289,7 +1289,7 @@ export const N2_U07: TryUnit = {
     {
       id: "cmp-trend-left",
       title: "③ 趋势演进与放任持续：〜つつある vs 〜一方だ / 〜っぱなし vs 〜たまま",
-      leftLabel: "对比组",
+      leftLabel: "接续对比",
       rightLabel: "语义与感情色彩",
       rows: [
         {
