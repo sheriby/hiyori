@@ -1,0 +1,118 @@
+@use "../mixins" as *;
+
+/* ── 1. Apple HIG 100/100: Final 6 secondary >=40px touch targets ── */
+#app .grammar-ch-bar {
+  padding: 4px 2px;
+}
+#app .grammar-ch-pill {
+  min-height: 40px;
+}
+#app .dojo-count-btn {
+  min-height: 40px;
+}
+#app .guide-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+}
+#app :is(.grammar-ch-pill, .guide-tab):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+#app .daily-copy a.quotejp {
+  display: inline-block;
+  @include touch-expand(-4px 0);
+}
+#app :is(.cmp-head, details.lex-conj > summary.lex-conj-sum, details.cmp-block > summary.cmp-summary) {
+  min-height: 40px;
+}
+#app :is(.lex-detail, .role-play, .session-result, .feedback, .quiz-media, .studybox, .rule-column)
+  details:not(.cmp-block):not(.lex-conj) > summary {
+  min-height: 40px;
+  padding-block: 8px;
+  line-height: 1.5;
+}
+#lex-dialog .lex-top a[data-lex="expand"],
+.lex-top a[data-lex="expand"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  min-width: 40px;
+  padding: 0 8px;
+  white-space: nowrap;
+  border-radius: var(--radius-sm);
+}
+
+/* ── 2. Ultra-Compact 320x568 Zero-Overflow Guardrails ── */
+@media (max-width: 340px) {
+  .welcome-card { padding: 11px; }
+  .welcome-group { gap: 4px; }
+  .welcome-group .welcome-pill { min-width: 32px; padding: 4px 6px; font-size: 11px; }
+  .welcome-goals { gap: 4px; }
+  .welcome-tail .welcome-pill { padding: 4px 7px; font-size: 11.5px; }
+  .welcome-go { padding: 5px 12px; font-size: 12px; }
+  .rate4-bar { gap: 4px; }
+  .rate4-bar button { padding: 6px 2px; min-height: 50px; font-size: 13px; }
+  .rate4-bar button small,
+  .rate4-bar .rate-iv { font-size: 10.5px; }
+  .lex-romaji-hint { margin: 0 12px 6px; }
+  .lex-conj-grid { grid-template-columns: minmax(0, 1fr); }
+  #app .dojo-chip { padding: 0 10px; font-size: 12px; }
+  #app .dojo-count-btn { min-width: 48px; padding: 0 6px; }
+  #app .lab-tab { font-size: 11.5px; padding: 8px 3px; }
+  #app .clinic-items,
+  #app .pair-ab { gap: 7px; }
+  #app .glyph-tile,
+  #app .pair-side { padding: 9px; }
+  #app .shadow-bar-pills { gap: 4px; }
+  #app .shadow-pill { padding: 6px 4px; font-size: 11.5px; }
+  #app .shadow-seg-btn { min-width: 0; padding: 4px; }
+  #app .cmp-table { font-size: 12px; }
+  #app .cmp-table :is(th, td) { padding: 7px 5px; }
+}
+
+/* ── 3. iPad Portrait (768x1024) & Landscape (1024x768) Polish ── */
+@media (min-width: 600px) and (max-width: 830px) {
+  .forecast-bars {
+    max-width: 420px;
+  }
+}
+@media (min-width: 761px) and (max-width: 900px) {
+  header .bar { gap: 8px; }
+  .brand .logo { width: 34px; height: 34px; }
+  .brand .wordmark { width: 3.3em; }
+  nav .navlink { padding: 0 9px; font-size: 13px; white-space: nowrap; }
+  .account { gap: 6px; }
+  .lex-detail { padding: 20px 24px; }
+}
+@media (min-width: 761px) and (max-width: 960px) {
+  .study > .wide-study > .reading-desk {
+    grid-template-columns: minmax(0, 1fr) clamp(248px, 34vw, 310px);
+  }
+  .study > .wide-study.grammar-desk:last-child:not(.panel) {
+    grid-template-columns: minmax(280px, 42%) minmax(0, 1fr);
+  }
+  #app .lesson-sheet .sheet-body:has(> .sheet-reference, > .sheet-task, > .turn-context) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    align-content: start;
+  }
+  .lesson-sheet .sheet-body > :is(.sheet-reference, .sheet-task, .turn-context) {
+    background: var(--surface);
+    border: 1px solid var(--sheet-line);
+    border-radius: 18px;
+    padding: 18px 20px;
+    margin: 0;
+    min-width: 0;
+  }
+  .lesson-sheet .sheet-sources .source-note:first-child { margin-top: 0; }
+  .lesson-sheet .sheet-sources .source-note:last-child { margin-bottom: 0; }
+}
+@media (min-width: 761px) and (max-width: 1050px) {
+  #lex-dialog {
+    width: min(460px, 90vw);
+  }
+}

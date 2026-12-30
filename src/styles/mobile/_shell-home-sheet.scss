@@ -94,6 +94,9 @@
   text-align: left;
 }
 #app .daily-copy .quotejp {
+  display: inline-block;
+  min-height: 40px;
+  align-content: center;
   font-size: 18px;
   font-weight: 560;
   line-height: 1.75;

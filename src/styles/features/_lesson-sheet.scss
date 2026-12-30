@@ -64,7 +64,7 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  min-height: 36px;
+  min-height: 40px;
   color: var(--sheet-blue);
   font-size: var(--font-size-control);
   font-weight: 600;
@@ -284,6 +284,10 @@
 }
 
 .sheet-ref:not([open]) + .sheet-sources { display: none; }
+@media (min-width: 761px) {
+  .lesson-sheet .sheet-ref { display: none; }
+  .lesson-sheet .sheet-reference .sheet-sources { display: block; }
+}
 @media (min-width: 961px) {
   #app.study .lesson-tools .groupbar button { flex: 0 0 auto; }
   #app.study > .lesson-sheet {
@@ -316,8 +320,6 @@
     background: var(--control-track);
   }
   .lesson-sheet .rule-slider button { padding: 7px 14px; }
-  .lesson-sheet .sheet-ref { display: none; }
-  .lesson-sheet .sheet-reference .sheet-sources { display: block; }
   .lesson-sheet .sheet-body > :is(.sheet-reference,.sheet-task,.turn-context,.source-note),
   .lesson-sheet .rule-main, .lesson-sheet .rule-examples {
     background: var(--surface);

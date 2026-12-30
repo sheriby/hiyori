@@ -283,6 +283,9 @@ body #app:not(.study) {
   margin: 0;
   font-size: 13px;
 }
+#app .hero .lesson-completion > span {
+  white-space: nowrap;
+}
 #app .hero .progressbar {
   height: 4px;
   width: 100%;
@@ -331,4 +334,28 @@ body #app:not(.study) {
 #app .hero .softplay .icon {
   width: 18px;
   height: 18px;
+}
+@media (max-width: 340px) {
+  header .bar.wrap {
+    width: calc(100% - 24px);
+    gap: 6px;
+  }
+  header .bar .brand .logo {
+    width: 28px;
+    height: 28px;
+  }
+  header .bar .brand .wordmark {
+    width: 46px;
+  }
+  body #app:not(.study) {
+    padding-inline: max(12px, var(--safe-left)) max(12px, var(--safe-right));
+  }
+  #app.study {
+    padding-inline: max(12px, var(--safe-left)) max(12px, var(--safe-right));
+  }
+  #app .hero .lesson-completion {
+    width: calc(100% - 58px);
+    font-size: 12px;
+    letter-spacing: -0.02em;
+  }
 }

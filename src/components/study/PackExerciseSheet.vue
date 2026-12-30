@@ -797,7 +797,7 @@ function onDone() {
 </template>
 
 <style scoped lang="scss">
-@media (min-width: 961px) {
+@media (min-width: 761px) {
   .sheet-ref-head {
     display: flex;
     align-items: center;
@@ -812,13 +812,20 @@ function onDone() {
   }
 
   .ref-ruby-btn {
-    min-height: 28px;
-    padding: 4px 10px;
+    position: relative;
+    min-height: 30px;
+    padding: 4px 12px;
     border-radius: var(--radius-full);
     background: var(--sheet-neutral, var(--surface-raised));
     color: var(--accent-text);
     font-size: 12px;
     font-weight: 600;
+
+    &::after {
+      content: "";
+      position: absolute;
+      inset: -5px -4px;
+    }
 
     &:hover {
       background: var(--sheet-note, var(--accent-soft));
@@ -839,12 +846,13 @@ function onDone() {
 
   .reading-dots {
     display: flex;
-    gap: 6px;
+    gap: 8px;
   }
 
   .reading-dot {
-    width: 28px;
-    height: 28px;
+    position: relative;
+    width: 30px;
+    height: 30px;
     min-height: 0;
     min-width: 0;
     padding: 0;
@@ -854,6 +862,12 @@ function onDone() {
     color: var(--text-secondary);
     font-size: 12.5px;
     font-weight: 600;
+
+    &::after {
+      content: "";
+      position: absolute;
+      inset: -5px;
+    }
 
     &.is-done {
       border-color: var(--border-accent);

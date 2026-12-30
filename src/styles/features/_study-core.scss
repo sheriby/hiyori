@@ -296,7 +296,7 @@ rt {
 }
 .phonetics {
   margin: 14px 0;
-  padding: 12px 14px;
+  padding: 2px 14px;
   border-radius: 14px;
   background: var(--surface);
   border: 1px solid var(--line-dark);
@@ -304,12 +304,17 @@ rt {
   font-size: var(--font-size-control);
   line-height: 1.65;
 }
+.phonetics[open] {
+  padding-bottom: 12px;
+}
 .phonetics summary {
   list-style: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  min-height: 40px;
+  padding: 8px 0;
   cursor: pointer;
   font-weight: 600;
   color: var(--accent-text);
@@ -317,7 +322,7 @@ rt {
   text-wrap: balance;
 }
 @media (max-width: 374px) {
-  .phonetics { padding: 11px 12px; }
+  .phonetics { padding-inline: 12px; }
   .phonetics summary { font-size: 13px; }
 }
 .phonetics summary::-webkit-details-marker {

@@ -454,8 +454,224 @@ const { chromium } = require("playwright");
       assert.deepEqual(consoleErrors, [], `Main session consoleErrors: ${consoleErrors.join("; ")}`);
       assert.deepEqual(failedResponses, [], `Main session failedResponses: ${failedResponses.join("; ")}`);
 
+      // ── Wave 8A-1: Offline dictionary live romaji preview + mattemasu -> 待つ + 10-form conjugation table ──
+      await page.evaluate(() => {
+        location.hash = "home";
+      });
+      if (mobile) {
+        await page.waitForFunction(() => typeof window.offlineLookup === "function");
+      }
+      await page.locator(".dict-link").first().waitFor({ state: "visible" });
+      await page.locator(".dict-link").first().click();
+      await page.locator("#lex-dialog[open]").waitFor({ state: "visible" });
+      const lexInput = page.locator("#lex-dialog input").first();
+      await lexInput.waitFor({ state: "visible" });
+      await lexInput.fill("mattemasu");
+
+      const romajiHint = page.locator("#lex-dialog .lex-romaji-hint").first();
+      await romajiHint.waitFor({ state: "visible" });
+      assert.match(await romajiHint.innerText(), /まってます/, "Dictionary romaji preview must show まってます");
+
+      const firstLexRow = page.locator("#lex-dialog .lex-row[data-id]").first();
+      await firstLexRow.waitFor({ state: "visible" });
+      assert.match(await firstLexRow.innerText(), /待つ/, "mattemasu top dictionary hit must be 待つ");
+      if (mobile) {
+        await firstLexRow.click();
+      }
+      const conjDetails = page.locator("#lex-dialog details.lex-conj").first();
+      await conjDetails.waitFor({ state: "visible" });
+      await conjDetails.locator("summary").click();
+      await page.waitForFunction(() => document.querySelector("#lex-dialog details.lex-conj")?.open === true);
+      const conjRowCount = await conjDetails.locator(".lex-conj-row").count();
+      assert.equal(conjRowCount, 10, `Expected 10 verb conjugation rows for 待つ, got ${conjRowCount}`);
+      const conjText = await conjDetails.innerText();
+      assert.match(conjText, /待って/, "Conjugation table must include 待って");
+      assert.match(conjText, /待たない/, "Conjugation table must include 待たない");
+      await page.keyboard.press("Escape");
+      await page.waitForFunction(() => !document.querySelector("#lex-dialog")?.open);
+
+      // ── Wave 8A-2: VocabBook (#vocab) live search -> dictionary modal + pack quiz (#quiz/pack/:id) ──
+      await page.evaluate(() => {
+        location.hash = "vocab";
+      });
+      const vbSearch = page.locator(".vb-search-input").first();
+      await vbSearch.waitFor({ state: "visible" });
+      await vbSearch.fill("天気");
+      const vbHit = page.locator(".vb-search-row").first();
+      await vbHit.waitFor({ state: "visible" });
+      await vbHit.click();
+      await page.locator("#lex-dialog[open]").waitFor({ state: "visible" });
+      await page.keyboard.press("Escape");
+      await page.waitForFunction(() => !document.querySelector("#lex-dialog")?.open);
+
+      const vbClear = page.locator(".vb-search-clear").first();
+      if ((await vbClear.count()) > 0 && (await vbClear.isVisible())) {
+        await vbClear.click();
+      } else {
+        await vbSearch.fill("");
+      }
+      const packQuizBtn = page.locator(".vb-pack-quiz").first();
+      await packQuizBtn.waitFor({ state: "visible" });
+      await packQuizBtn.click();
+      await page.waitForFunction(() => /^#quiz\/pack\//.test(location.hash));
+      await page.locator('.options [data-do^="answer:"]').first().waitFor({ state: "visible" });
+      assert.equal(
+        await page.locator('.options [data-do^="answer:"]').count(),
+        4,
+        "#quiz/pack/:id must render a valid 4-option multiple-choice question",
+      );
+
+      // ── Wave 8A-3: Grammar point mastery toggle (#point/0) + reload persistence + #grammar chapter progress ──
+      await page.evaluate(() => {
+        location.hash = "point/0";
+      });
+      const masteryBtn = page.locator("button.gp-mastery-btn").first();
+      await masteryBtn.waitFor({ state: "visible" });
+      if ((await masteryBtn.getAttribute("aria-pressed")) !== "true") {
+        await masteryBtn.click();
+      }
+      await page.locator(".gp-mastery-pill.is-mastered").first().waitFor({ state: "visible" });
+      await page.reload();
+      if (mobile) {
+        await page.waitForFunction(() => typeof window.offlineLookup === "function");
+      }
+      await page.locator(".gp-mastery-pill.is-mastered").first().waitFor({ state: "visible" });
+
+      await page.evaluate(() => {
+        location.hash = "grammar";
+      });
+      // G0 belongs to Chapter 2 (ch2-particles, 12 items); verify Chapter 2 progress updates to 1 / 12 & width > 0%.
+      const ch2Sec = page.locator('.grammar-ch-sec', { has: page.locator('a[href="#point/0"]') }).first();
+      await ch2Sec.waitFor({ state: "visible" });
+      const chMetaText = (await ch2Sec.locator(".ch-progress-meta").innerText()).trim();
+      assert.equal(
+        chMetaText,
+        "已掌握 1 / 12 条",
+        `Expected Chapter 2 (containing G0) progress to be "已掌握 1 / 12 条", got: "${chMetaText}"`,
+      );
+      const chFillWidth = await ch2Sec.locator(".ch-progress-fill").evaluate((el) => el.style.width);
+      assert.ok(
+        parseFloat(chFillWidth) > 0,
+        `Expected Chapter 2 .ch-progress-fill width > 0%, got "${chFillWidth}"`,
+      );
+
+      // ── Wave 8A-4: ShadowingBar gap multiplier persistence (hiyori-shadow-gap) across reload ──
+      await page.evaluate(() => {
+        location.hash = "listen/0";
+      });
+      const w8ShadowToggle = page.locator('[data-shortcut="shadow-toggle"]').first();
+      await w8ShadowToggle.waitFor({ state: "visible" });
+      if ((await w8ShadowToggle.getAttribute("aria-pressed")) !== "true") {
+        await w8ShadowToggle.click();
+      }
+      const gap15Btn = page.locator('.shadow-seg-btn[data-gap-mult="1.5"]').first();
+      await gap15Btn.waitFor({ state: "visible" });
+      await gap15Btn.click();
+      assert.equal(await gap15Btn.getAttribute("aria-pressed"), "true");
+      assert.equal(
+        await page.evaluate(() => localStorage.getItem("hiyori-shadow-gap")),
+        "1.5",
+        "hiyori-shadow-gap must persist 1.5",
+      );
+      await page.reload();
+      if (mobile) {
+        await page.waitForFunction(() => typeof window.offlineLookup === "function");
+      }
+      await page.locator('[data-shortcut="shadow-toggle"]').first().waitFor({ state: "visible" });
+      assert.equal(
+        await page.evaluate(() => localStorage.getItem("hiyori-shadow-gap")),
+        "1.5",
+        "hiyori-shadow-gap must survive page reload",
+      );
+      if ((await page.locator('[data-shortcut="shadow-toggle"]').first().getAttribute("aria-pressed")) !== "true") {
+        await page.locator('[data-shortcut="shadow-toggle"]').first().click();
+      }
+      await page.locator('.shadow-seg-btn[data-gap-mult="1.5"]').first().waitFor({ state: "visible" });
+      assert.equal(
+        await page.locator('.shadow-seg-btn[data-gap-mult="1.5"]').first().getAttribute("aria-pressed"),
+        "true",
+        "Reloaded ShadowingBar must restore 1.5× gap multiplier",
+      );
+
+      // ── Wave 8A-5: DojoView mastery persistence (hiyori-dojo-stats) + .dojo-weak-preset one-tap start ──
+      await page.evaluate(() => {
+        localStorage.removeItem("hiyori-dojo-stats");
+        location.hash = "dojo/verbs";
+      });
+      const w8DojoInput = page.locator(".dojo-stage input").first();
+      await w8DojoInput.waitFor({ state: "visible" });
+      await w8DojoInput.fill("たべて");
+      await page.locator('[data-do="dojo-check"]').first().click();
+      await page.locator(".dojo-stage .drill-result").first().waitFor({ state: "visible" });
+      const savedDojoRaw = await page.evaluate(() => localStorage.getItem("hiyori-dojo-stats"));
+      assert.ok(savedDojoRaw && Object.keys(JSON.parse(savedDojoRaw)).length >= 1, "Dojo answer must persist hiyori-dojo-stats");
+
+      await page.reload();
+      if (mobile) {
+        await page.waitForFunction(() => typeof window.offlineLookup === "function");
+      }
+      await page.locator(".dojo-stage").first().waitFor({ state: "visible" });
+      const reloadedDojoRaw = await page.evaluate(() => localStorage.getItem("hiyori-dojo-stats"));
+      assert.equal(reloadedDojoRaw, savedDojoRaw, "hiyori-dojo-stats must persist across reload");
+
+      // Inject weak-form stats and verify .dojo-weak-preset appears on #dojo setup after cold reload and starts active drill
+      await page.evaluate(() => {
+        localStorage.setItem(
+          "hiyori-dojo-stats",
+          JSON.stringify({ te: { ok: 1, total: 5 }, nai: { ok: 0, total: 4 } }),
+        );
+        location.hash = "dojo";
+      });
+      await page.waitForFunction(() => location.hash === "#dojo");
+      await page.reload();
+      if (mobile) {
+        await page.waitForFunction(() => typeof window.offlineLookup === "function");
+      }
+      const weakPresetBtn = page.locator(".dojo-weak-preset").first();
+      await weakPresetBtn.waitFor({ state: "visible" });
+      assert.match(await weakPresetBtn.innerText(), /专攻薄弱变形/, ".dojo-weak-preset label mismatch");
+      await weakPresetBtn.click();
+      await page.locator(".dojo-stage .dojo-card").first().waitFor({ state: "visible" });
+      await page.locator(".dojo-stage input").first().waitFor({ state: "visible" });
+
+      // ── Wave 8A-6: Multi-device zero horizontal overflow sweep (iPad 768x1024 & 1024x768 / Mobile 320x568) ──
+      const responsiveViewports = mobile
+        ? [{ label: "320x568", width: 320, height: 568 }]
+        : [
+            { label: "768x1024", width: 768, height: 1024 },
+            { label: "1024x768", width: 1024, height: 768 },
+          ];
+      const overflowRoutes = [
+        ["home", "#course"],
+        ["vocab", ".vb-view"],
+        ["dojo", ".dojo-stage"],
+        ["kana-lab", ".kana-lab"],
+      ];
+      for (const vp of responsiveViewports) {
+        await page.setViewportSize({ width: vp.width, height: vp.height });
+        for (const [route, readySel] of overflowRoutes) {
+          await page.evaluate((r) => {
+            location.hash = r;
+          }, route);
+          await page.locator(readySel).first().waitFor({ state: "visible" });
+          await page.waitForTimeout(60);
+          const metrics = await page.evaluate(() => ({
+            sw: document.scrollingElement.scrollWidth,
+            cw: document.scrollingElement.clientWidth,
+          }));
+          assert.ok(
+            metrics.sw <= metrics.cw + 1,
+            `Horizontal overflow on ${mobile ? "mobile" : "desktop"} ${vp.label} #${route}: scrollWidth=${metrics.sw} > clientWidth=${metrics.cw}`,
+          );
+        }
+      }
+
+      assert.deepEqual(pageErrors, [], `Wave 8 session pageErrors: ${pageErrors.join("; ")}`);
+      assert.deepEqual(consoleErrors, [], `Wave 8 session consoleErrors: ${consoleErrors.join("; ")}`);
+      assert.deepEqual(failedResponses, [], `Wave 8 session failedResponses: ${failedResponses.join("; ")}`);
+
       console.log(
-        `Flagship Wave 4 E2E OK (${mobile ? "mobile" : "desktop"}): M1 FSRS 4-grade/7d-forecast/leech, M2 N4-N2 drills, M3 Dojo, M4 ShadowingBar, M5 KanaLab, M6 Mining/Saved->Custom, M7 Closure, M8 WelcomeSheet`,
+        `Flagship Wave 4+8 E2E OK (${mobile ? "mobile" : "desktop"}): M1-M8, Lexicon Romaji+10-form Conj, VocabBook Search+PackQuiz, Grammar Mastery+Progress, ShadowGap, DojoStats+WeakPreset & ${responsiveViewports.map((v) => v.label).join("/")} 0-overflow`,
       );
     } finally {
       await context.close();

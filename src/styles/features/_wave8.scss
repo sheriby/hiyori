@@ -1,0 +1,379 @@
+@use "../mixins" as *;
+
+/* ── 1. W8-01: Dictionary Romaji Preview & Inline Conjugation Table ── */
+.lex-romaji-hint {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 0 18px 8px;
+  padding: 6px 12px;
+  border-radius: var(--radius-md);
+  background: var(--surface-tint);
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: 1.45;
+  min-width: 0;
+}
+.lex-romaji-hint :is(strong, b, [lang="ja"]) {
+  color: var(--accent);
+  font-weight: 650;
+}
+details.lex-conj {
+  margin-top: 12px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border-subtle);
+  min-width: 0;
+}
+.lex-conj-sum {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 40px;
+  padding: 6px 2px;
+  list-style: none;
+  cursor: pointer;
+  font-size: var(--font-size-control);
+  font-weight: 640;
+  color: var(--text-primary);
+  border-radius: var(--radius-sm);
+}
+.lex-conj-sum::-webkit-details-marker {
+  display: none;
+}
+.lex-conj-sum:not(:has(svg))::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border: solid var(--text-muted);
+  border-width: 1.8px 1.8px 0 0;
+  transform: rotate(45deg);
+  transition: transform var(--dur-fast) var(--ease-standard);
+}
+details.lex-conj[open] > .lex-conj-sum:not(:has(svg))::after {
+  transform: rotate(135deg);
+}
+.lex-conj-sum:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.lex-conj-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 10px;
+  padding: 6px 0 8px;
+}
+.lex-conj-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
+  min-width: 0;
+}
+.lex-conj-form {
+  flex: none;
+  font-size: var(--font-size-caption);
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.lex-conj-val {
+  min-width: 0;
+  font-family: var(--sans-ja);
+  font-size: var(--font-size-md);
+  font-weight: 600;
+  color: var(--text-primary);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+/* ── 2. W8-02: Vocab Book Search, Quick Quiz & Grammar Mastery ── */
+.vb-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 8px 0 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--input-fill);
+  color: var(--text-muted);
+  transition:
+    background-color var(--dur-fast) var(--ease-standard),
+    border-color var(--dur-fast) var(--ease-standard),
+    box-shadow var(--dur-fast) var(--ease-standard);
+}
+@include hover-only {
+  .vb-search:hover {
+    border-color: var(--border);
+  }
+}
+.vb-search:focus-within {
+  background: var(--surface);
+  border-color: var(--accent);
+  box-shadow: var(--shadow-focus);
+}
+.vb-search > :is(.icon, svg) {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--text-muted);
+}
+.vb-search-input {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: 0;
+  outline: none;
+  padding: 8px 0;
+  color: var(--text-primary);
+  font-size: var(--font-size-control);
+  line-height: 1.4;
+}
+.vb-search-input:focus,
+.vb-search-input:focus-visible {
+  outline: none;
+}
+.vb-search-input::placeholder {
+  color: var(--text-muted);
+}
+.vb-search-input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+.vb-search-clear {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--text-primary) 10%, transparent);
+  color: var(--text-muted);
+  line-height: 0;
+  @include touch-expand(-6px);
+}
+.vb-search-clear :is(.icon, svg) {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.4;
+  pointer-events: none;
+}
+.vb-search-results {
+  display: grid;
+  margin-top: 8px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+.vb-search-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  text-align: left;
+  transition: background-color var(--dur-fast) var(--ease-standard);
+}
+.vb-search-row:last-child {
+  border-bottom: 0;
+}
+@include hover-only {
+  .vb-search-row:hover {
+    background: var(--surface-hover);
+  }
+}
+.vb-search-row:active {
+  background: var(--accent-soft);
+}
+.vb-search-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.vb-pack-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+.vb-pack-quiz {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 34px;
+  padding: 5px 11px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border);
+  background: var(--surface-raised);
+  color: var(--accent-text);
+  font-size: var(--font-size-caption);
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard);
+  @include touch-expand(-3px -2px);
+}
+@include hover-only {
+  .vb-pack-quiz:hover {
+    background: var(--accent-soft);
+    border-color: var(--border-accent);
+  }
+}
+.gp-mastery-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.gp-mastery-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  background: var(--surface-raised);
+  color: var(--text-muted);
+  font-size: var(--font-size-caption);
+  font-weight: 620;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.gp-mastery-pill.is-mastered {
+  background: var(--positive-soft);
+  color: var(--positive);
+}
+.gp-mastery-pill.is-due {
+  background: var(--warm-soft);
+  color: var(--warm);
+}
+.gp-mastery-pill.is-new {
+  background: var(--surface-raised);
+  color: var(--text-muted);
+}
+.gp-mastery-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border);
+  background: var(--surface-raised);
+  color: var(--accent-text);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard);
+}
+@include hover-only {
+  .gp-mastery-btn:hover {
+    background: var(--accent-soft);
+    border-color: var(--border-accent);
+  }
+}
+.ch-progress {
+  width: 100%;
+  height: 3px;
+  margin-top: 6px;
+  border-radius: var(--radius-full);
+  background: var(--control-track);
+  overflow: hidden;
+}
+.ch-progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--primary-fill);
+  transition: width var(--dur-base) var(--ease-standard);
+}
+@include reduced-motion {
+  .ch-progress-fill {
+    transition: none;
+  }
+}
+.ch-progress-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--font-size-caption);
+  font-weight: 600;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── 3. W8-07: Dojo Per-Form Accuracy & Weak-Form Focus Bar ── */
+.dojo-form-acc {
+  margin-left: 5px;
+  font-size: 11px;
+  font-weight: 620;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  opacity: 0.9;
+}
+.dojo-form-acc.is-weak {
+  color: var(--warm);
+  opacity: 1;
+}
+.dojo-weak-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--warm-soft);
+  border: 1px solid var(--warm-border);
+}
+.dojo-weak-preset {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  border: 1px solid var(--warm-border);
+  color: var(--warm);
+  font-size: var(--font-size-sm);
+  font-weight: 640;
+  white-space: nowrap;
+}
+.dojo-reset-stats {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: var(--font-size-caption);
+  font-weight: 560;
+  white-space: nowrap;
+}
+@include hover-only {
+  .dojo-weak-preset:hover {
+    background: var(--surface-hover);
+  }
+  .dojo-reset-stats:hover {
+    color: var(--text-primary);
+    background: var(--surface-raised);
+  }
+}
