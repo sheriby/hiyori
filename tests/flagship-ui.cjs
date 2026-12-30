@@ -635,8 +635,32 @@ const { chromium } = require("playwright");
       await page.locator(".dojo-stage .dojo-card").first().waitFor({ state: "visible" });
       await page.locator(".dojo-stage input").first().waitFor({ state: "visible" });
 
-      // ── Wave 10A-1: Pitch Accent Clinic (#kana-lab/pitch -> 4 classes + 7 pairs -> 10-question real-voice quiz) ──
+      // ── Wave 11B-4: DojoView desktop-only .dojo-kbd-hint + mistake completion -> [data-dojo-retry-mistakes] ──
+      if (!mobile) {
+        await page.locator(".dojo-kbd-hint").first().waitFor({ state: "visible" });
+      } else {
+        assert.equal(await page.locator(".dojo-kbd-hint").count(), 0, "Mobile DojoView must hide .dojo-kbd-hint");
+      }
+      // Complete active Dojo session with intentional skips/mistakes to reach result & verify [data-dojo-retry-mistakes]
+      for (let step = 0; step < 12; step++) {
+        if ((await page.locator("[data-dojo-retry-mistakes]").count()) > 0) break;
+        const skipBtn = page.locator('.dojo-stage button.btn:has-text("不会")').first();
+        if ((await skipBtn.count()) > 0 && (await skipBtn.isVisible())) {
+          await skipBtn.click();
+        }
+        const nextBtn = page.locator('[data-do="dojo-next"]').first();
+        await nextBtn.waitFor({ state: "visible" });
+        await nextBtn.click();
+      }
+      const retryMistakesBtn = page.locator("[data-dojo-retry-mistakes]").first();
+      await retryMistakesBtn.waitFor({ state: "visible" });
+      await retryMistakesBtn.click();
+      await page.locator(".dojo-stage .dojo-card").first().waitFor({ state: "visible" });
+      await page.locator(".dojo-stage input").first().waitFor({ state: "visible" });
+
+      // ── Wave 10A-1 + 11B-3: Pitch Accent Clinic (#kana-lab/pitch -> 4 classes + 7 pairs -> 10-question real-voice quiz + hiyori-kana-lab-stats persistence) ──
       await page.evaluate(() => {
+        localStorage.removeItem("hiyori-kana-lab-stats");
         location.hash = "kana-lab/pitch";
       });
       const pitchClinic = page.locator(".pitch-clinic").first();
@@ -668,6 +692,23 @@ const { chromium } = require("playwright");
             el?.querySelector(".quiz-feedback, .feedback, [data-correct]"),
         );
       });
+      const kanaStatsRaw = await page.evaluate(() => localStorage.getItem("hiyori-kana-lab-stats"));
+      assert.ok(kanaStatsRaw, "KanaLab quiz answer must persist hiyori-kana-lab-stats");
+      const kanaStatsParsed = JSON.parse(kanaStatsRaw);
+      assert.ok(
+        Object.values(kanaStatsParsed).reduce((acc, s) => acc + (s?.total || 0), 0) >= 1,
+        `Expected >= 1 total recorded attempt in hiyori-kana-lab-stats, got ${kanaStatsRaw}`,
+      );
+      await page.reload();
+      if (mobile) {
+        await page.waitForFunction(() => typeof window.offlineLookup === "function");
+      }
+      await page.locator(".kana-lab").first().waitFor({ state: "visible" });
+      assert.equal(
+        await page.evaluate(() => localStorage.getItem("hiyori-kana-lab-stats")),
+        kanaStatsRaw,
+        "hiyori-kana-lab-stats must persist across reload",
+      );
 
       // ── Wave 10A-2: Kanji reading cards (新幹線 -> 3 .lex-kanji-card + .lex-kanji-okuri + 含此字词 → 新) ──
       await page.evaluate(() => {
@@ -736,7 +777,7 @@ const { chromium } = require("playwright");
         "Completed daily goal ring must display checkmark <path>",
       );
 
-      // ── Wave 10A-4: PracticeView cockpit hub (#practice -> #kana-lab row, saved corpus row, Dojo weak badge) ──
+      // ── Wave 10A-4 + 11B-3: PracticeView cockpit hub (#practice -> #kana-lab row + mastery badge, saved corpus row, Dojo weak badge) ──
       await page.evaluate(() => {
         localStorage.setItem(
           "hiyori-dojo-stats",
@@ -745,10 +786,53 @@ const { chromium } = require("playwright");
         location.hash = "practice";
       });
       await page.locator('a.cockpit-row[href="#kana-lab"]').first().waitFor({ state: "visible" });
+      const kanaBadge = page.locator('a.cockpit-row[href="#kana-lab"] .practice-tool-badge').first();
+      await kanaBadge.waitFor({ state: "visible" });
+      assert.match(
+        await kanaBadge.innerText(),
+        /已练\s+[1-9]\d*\s*题\s*·\s*\d+%/,
+        "PracticeView KanaLab row must display mastery badge from hiyori-kana-lab-stats",
+      );
       await page.locator('a.cockpit-row:has-text("语料库收藏复习")').first().waitFor({ state: "visible" });
       const dojoWarnBadge = page.locator('a[href="#dojo"] .cockpit-badge.is-warn').first();
       await dojoWarnBadge.waitFor({ state: "visible" });
       assert.match(await dojoWarnBadge.innerText(), /\d+\s*项薄弱/, "PracticeView Dojo row must display weak count badge");
+
+      // ── Wave 11B-1: WordGuideView (#guide/verbs) .wg-search live filter, empty state & clear recovery ──
+      await page.evaluate(() => {
+        location.hash = "guide/verbs";
+      });
+      const wgInput = page.locator(".wg-search input").first();
+      await wgInput.waitFor({ state: "visible" });
+      await page.locator(".guide-row").first().waitFor({ state: "visible" });
+      const wgInitialCount = await page.locator(".guide-row").count();
+      assert.ok(wgInitialCount >= 5, `Expected >= 5 rows in WordGuideView, got ${wgInitialCount}`);
+      await wgInput.fill("食べる");
+      await page.locator(".wg-search-count").first().waitFor({ state: "visible" });
+      const wgHitCount = await page.locator(".guide-row").count();
+      assert.ok(wgHitCount >= 1 && wgHitCount < wgInitialCount, `Expected filtered WordGuide rows (1..${wgInitialCount - 1}), got ${wgHitCount}`);
+      await wgInput.fill("zzz不存在词999");
+      const wgEmpty = page.locator(".guide-empty").first();
+      await wgEmpty.waitFor({ state: "visible" });
+      await wgEmpty.locator("button").click();
+      assert.equal(await wgInput.inputValue(), "", "Clearing empty WordGuide search must reset input");
+      await page.locator(".guide-row").first().waitFor({ state: "visible" });
+      assert.equal(await page.locator(".guide-row").count(), wgInitialCount, "Clearing WordGuide search must restore full row list");
+
+      // ── Wave 11B-2: SavedView (#saved) .saved-export-bar Markdown copy & TSV export buttons ──
+      await page.evaluate(() => {
+        db.stars = [...new Set([...(db.stars || []), "w0", "w1"])];
+        save();
+        location.hash = "saved";
+      });
+      const exportBar = page.locator(".saved-export-bar").first();
+      await exportBar.waitFor({ state: "visible" });
+      const mdBtn = exportBar.locator('[data-export="md"]').first();
+      const tsvBtn = exportBar.locator('[data-export="tsv"]').first();
+      await mdBtn.waitFor({ state: "visible" });
+      await tsvBtn.waitFor({ state: "visible" });
+      await mdBtn.click();
+      await tsvBtn.click();
 
       // ── Wave 8A-6: Multi-device zero horizontal overflow sweep (iPad 768x1024 & 1024x768 / Mobile 320x568) ──
       const responsiveViewports = mobile
@@ -787,7 +871,7 @@ const { chromium } = require("playwright");
       assert.deepEqual(failedResponses, [], `Wave 8 session failedResponses: ${failedResponses.join("; ")}`);
 
       console.log(
-        `Flagship Wave 4+8+10 E2E OK (${mobile ? "mobile" : "desktop"}): M1-M8, Lexicon Romaji+10-form Conj+KanjiCards, VocabBook Search+PackQuiz, Grammar Mastery+Progress, ShadowGap, DojoStats+WeakPreset, PitchClinic, GoalRing, PracticeCockpit & ${responsiveViewports.map((v) => v.label).join("/")} 0-overflow`,
+        `Flagship Wave 4+8+10+11 E2E OK (${mobile ? "mobile" : "desktop"}): M1-M8, Lexicon Romaji+10-form Conj+KanjiCards, VocabBook Search+PackQuiz, Grammar Mastery+Progress, ShadowGap, DojoStats+WeakPreset+RetryMistakes, PitchClinic+KanaStats, GoalRing, PracticeCockpit, WordGuideSearch, SavedExport & ${responsiveViewports.map((v) => v.label).join("/")} 0-overflow`,
       );
     } finally {
       await context.close();
