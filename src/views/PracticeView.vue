@@ -8,6 +8,11 @@ import {
   sanitizeDojoStats,
 } from "../domain/conjugationDojo.ts";
 import {
+  KANA_LAB_STATS_KEY,
+  sanitizeKanaLabStats,
+  summarizeKanaLabStats,
+} from "../domain/kanaLabStats.ts";
+import {
   dailyReviewSummary,
   db,
   dueGrammar,
@@ -48,38 +53,17 @@ function loadDojoStats() {
   }
 }
 
-const KANA_LAB_STATS_KEY = "hiyori-kana-lab-stats";
-const KANA_LAB_BUCKETS = ["confusable", "minimal-pair", "pitch", "cross-script"];
-
 function loadKanaLabSummary() {
-  if (typeof localStorage === "undefined") return { ok: 0, total: 0, pct: 0 };
+  if (typeof localStorage === "undefined") {
+    return summarizeKanaLabStats(null);
+  }
   try {
     const raw = localStorage.getItem(KANA_LAB_STATS_KEY);
-    if (!raw) return { ok: 0, total: 0, pct: 0 };
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-      return { ok: 0, total: 0, pct: 0 };
-    }
-    let ok = 0;
-    let total = 0;
-    for (const key of KANA_LAB_BUCKETS) {
-      if (!Object.hasOwn(parsed, key)) continue;
-      const entry = parsed[key];
-      if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
-      const rawTotal = Number(entry.total);
-      const t = Number.isFinite(rawTotal)
-        ? Math.min(99999, Math.max(0, Math.floor(rawTotal)))
-        : 0;
-      const rawOk = Number(entry.ok);
-      const o = Number.isFinite(rawOk)
-        ? Math.min(t, Math.max(0, Math.floor(rawOk)))
-        : 0;
-      total += t;
-      ok += o;
-    }
-    return { ok, total, pct: total > 0 ? Math.round((ok / total) * 100) : 0 };
+    return summarizeKanaLabStats(
+      raw ? sanitizeKanaLabStats(JSON.parse(raw)) : null,
+    );
   } catch {
-    return { ok: 0, total: 0, pct: 0 };
+    return summarizeKanaLabStats(null);
   }
 }
 
@@ -323,7 +307,7 @@ const practiceGroups = computed(() => {
           v-if="kanaLabStats.total >= 1"
           class="cockpit-badge practice-tool-badge"
         >
-          已练 {{ kanaLabStats.total }} 题 · {{ kanaLabStats.pct }}%
+          已练 {{ kanaLabStats.total }} 题 · {{ kanaLabStats.rate }}%
         </span>
         <AppIcon v-if="!isMobile" name="chev" />
       </a>

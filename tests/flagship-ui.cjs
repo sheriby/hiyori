@@ -834,6 +834,68 @@ const { chromium } = require("playwright");
       await mdBtn.click();
       await tsvBtn.click();
 
+      // ── Wave 12B-1: 4 major reference pages romaji instant search (#words, #grammar, #vocab, #guide/adjectives) ──
+      // 1) #words: taberu -> 食べる
+      await page.evaluate(() => {
+        location.hash = "words";
+      });
+      const wordsSearch = page.locator(".catalog-search input").first();
+      await wordsSearch.waitFor({ state: "visible" });
+      await wordsSearch.fill("taberu");
+      await page.locator('#results .listrow:has-text("食べる")').first().waitFor({ state: "visible" });
+      await wordsSearch.fill("");
+
+      // 2) #grammar: temoii -> てもいい
+      await page.evaluate(() => {
+        location.hash = "grammar";
+      });
+      const grammarSearch = page.locator(".catalog-search input").first();
+      await grammarSearch.waitFor({ state: "visible" });
+      await grammarSearch.fill("temoii");
+      await page.locator('#results .tile:has-text("てもいい")').first().waitFor({ state: "visible" });
+      await grammarSearch.fill("");
+
+      // 3) #vocab: taberu -> 食べる
+      await page.evaluate(() => {
+        location.hash = "vocab";
+      });
+      const vocabRomajiInput = page.locator(".vb-search-input").first();
+      await vocabRomajiInput.waitFor({ state: "visible" });
+      await vocabRomajiInput.fill("taberu");
+      await page.locator('.vb-search-row:has-text("食べる")').first().waitFor({ state: "visible" });
+      await vocabRomajiInput.fill("");
+
+      // 4) #guide/adjectives: shizuka -> 静か
+      await page.evaluate(() => {
+        location.hash = "guide/adjectives";
+      });
+      const adjGuideSearch = page.locator(".wg-search input").first();
+      await adjGuideSearch.waitFor({ state: "visible" });
+      await adjGuideSearch.fill("shizuka");
+      await page.locator('.guide-pair-row:has-text("静か"), .guide-row:has-text("静か")').first().waitFor({ state: "visible" });
+      await adjGuideSearch.fill("");
+
+      // ── Wave 12B-2: Clickable HomeView daily goal ring (a.goal-ring-link -> #flash / #flash/due, >=40px target) ──
+      await page.evaluate(() => {
+        location.hash = "home";
+      });
+      const goalRingLink = page.locator("a.goal-ring-link").first();
+      await goalRingLink.waitFor({ state: "visible" });
+      const goalRingHref = await goalRingLink.getAttribute("href");
+      assert.match(
+        String(goalRingHref || ""),
+        /^#flash(?:\/due)?$/,
+        `a.goal-ring-link href must target #flash or #flash/due, got "${goalRingHref}"`,
+      );
+      const goalRingBox = await goalRingLink.boundingBox();
+      assert.ok(
+        goalRingBox && goalRingBox.width >= 40 && goalRingBox.height >= 40,
+        `a.goal-ring-link hit target must be >= 40x40px, got ${JSON.stringify(goalRingBox)}`,
+      );
+      await goalRingLink.click();
+      await page.waitForFunction(() => /^#flash(?:\/due)?$/.test(location.hash));
+      await page.locator('.narrow[data-vue-managed="1"]').first().waitFor({ state: "visible" });
+
       // ── Wave 8A-6: Multi-device zero horizontal overflow sweep (iPad 768x1024 & 1024x768 / Mobile 320x568) ──
       const responsiveViewports = mobile
         ? [{ label: "320x568", width: 320, height: 568 }]
@@ -871,7 +933,7 @@ const { chromium } = require("playwright");
       assert.deepEqual(failedResponses, [], `Wave 8 session failedResponses: ${failedResponses.join("; ")}`);
 
       console.log(
-        `Flagship Wave 4+8+10+11 E2E OK (${mobile ? "mobile" : "desktop"}): M1-M8, Lexicon Romaji+10-form Conj+KanjiCards, VocabBook Search+PackQuiz, Grammar Mastery+Progress, ShadowGap, DojoStats+WeakPreset+RetryMistakes, PitchClinic+KanaStats, GoalRing, PracticeCockpit, WordGuideSearch, SavedExport & ${responsiveViewports.map((v) => v.label).join("/")} 0-overflow`,
+        `Flagship Wave 4+8+10+11+12 E2E OK (${mobile ? "mobile" : "desktop"}): M1-M8, Lexicon Romaji+10-form Conj+KanjiCards, VocabBook Search+PackQuiz, Grammar Mastery+Progress, ShadowGap, DojoStats+WeakPreset+RetryMistakes, PitchClinic+KanaStats, GoalRingLink, PracticeCockpit, WordGuideSearch, SavedExport, 4-Page RomajiSearch & ${responsiveViewports.map((v) => v.label).join("/")} 0-overflow`,
       );
     } finally {
       await context.close();

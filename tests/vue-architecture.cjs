@@ -331,8 +331,8 @@ for (const full of allVueFiles) {
   const lineCount = src.split("\n").length;
 
   assert.ok(
-    lineCount < 1000,
-    `Vue SFC ${rel} has ${lineCount} lines; keep every .vue component under 1,000 lines`,
+    lineCount < 950,
+    `Vue SFC ${rel} has ${lineCount} lines; keep every .vue component under 950 lines`,
   );
   assert.ok(!/<select[ >]/i.test(src), `${rel} must not use native <select>`);
   assert.ok(!/\binnerHTML\b/.test(src), `View ${rel} must not assign or read innerHTML`);
@@ -497,9 +497,10 @@ const scopedSfcs = [
 ];
 for (const rel of scopedSfcs) {
   const src = fs.readFileSync(path.join(root, rel), "utf8");
-  assert.ok(
-    src.includes('<style scoped lang="scss">'),
-    `${rel} must own <style scoped lang="scss">`,
+  assert.match(
+    src,
+    /<style\s+scoped\s+lang="scss"(?:\s+src="[^"]+")?>/,
+    `${rel} must own <style scoped lang="scss"> (inline or companion src)`,
   );
 }
 

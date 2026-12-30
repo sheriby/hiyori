@@ -263,7 +263,17 @@ const goalRing = computed(() => {
   const goalReached = doneToday >= dailyGoal;
   const ratio = Math.min(1, doneToday / dailyGoal);
   const ringOffset = +(RING_CIRC * (1 - ratio)).toFixed(2);
-  return { doneToday, dailyGoal, goalReached, ringOffset };
+  const hasDue = review.totalDue > 0;
+  return { doneToday, dailyGoal, goalReached, ringOffset, hasDue };
+});
+
+const goalRingHref = computed(() =>
+  goalRing.value.hasDue ? "#flash/due" : "#flash",
+);
+
+const goalRingLabel = computed(() => {
+  const { doneToday, dailyGoal, hasDue } = goalRing.value;
+  return `今日复习目标进度 ${doneToday} / ${dailyGoal} 词，${hasDue ? "前往到期复习" : "前往单词记忆"}`;
 });
 
 const dailyAllDone = computed(() => {
@@ -525,17 +535,18 @@ const weakItems = computed(() => {
         <div class="home-heading">
           <div class="home-review-title">
             <h2>今日复习</h2>
-            <div
-              class="goal-ring-wrap"
+            <a
+              class="goal-ring-link goal-ring-wrap"
               :class="{ 'goal-ring-done': goalRing.goalReached }"
-              :title="`今日复习目标：已完成 ${goalRing.doneToday} / ${goalRing.dailyGoal} 词`"
+              :href="goalRingHref"
+              :aria-label="goalRingLabel"
+              :title="goalRingLabel"
             >
               <svg
                 class="goal-ring"
                 :class="{ 'goal-ring-done': goalRing.goalReached }"
                 viewBox="0 0 28 28"
-                role="img"
-                :aria-label="`今日复习目标进度 ${goalRing.doneToday} / ${goalRing.dailyGoal} 词`"
+                aria-hidden="true"
               >
                 <circle class="goal-ring-track" cx="14" cy="14" r="11" />
                 <circle
@@ -560,7 +571,7 @@ const weakItems = computed(() => {
                 class="goal-ring-text"
                 :class="{ 'goal-ring-done': goalRing.goalReached }"
               >{{ goalRing.doneToday }}/{{ goalRing.dailyGoal }}</span>
-            </div>
+            </a>
           </div>
           <a class="section-link" href="#practice">
             全部练习<AppIcon name="chev" />
@@ -735,195 +746,4 @@ const weakItems = computed(() => {
   </div>
 </template>
 
-<style scoped lang="scss">
-.home-review-title {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--gap-sm);
-  min-width: 0;
-}
-
-.activity-summary,
-.meter-key,
-.heat-key,
-.home-weak,
-.weak-link {
-  display: flex;
-  align-items: center;
-}
-
-.heat-key,
-.meter-key {
-  font-size: var(--font-size-caption);
-  color: var(--muted);
-}
-
-.activity-summary {
-  justify-content: space-between;
-  gap: var(--gap-lg);
-  padding-top: 6px;
-
-  dl {
-    display: grid;
-    gap: 13px;
-    margin: 0;
-    min-width: 105px;
-  }
-
-  dt {
-    color: var(--muted);
-    font-size: 13px;
-  }
-
-  dd {
-    margin: 0;
-    font-size: 21px;
-    font-weight: 650;
-  }
-}
-
-.heat-block {
-  width: 70%;
-  max-width: 363px;
-}
-
-.heatmap {
-  display: grid;
-  grid-template-rows: repeat(7, 1fr);
-  grid-auto-flow: column;
-  gap: var(--gap-xs);
-
-  [aria-current] {
-    outline: 1.5px solid var(--accent);
-    outline-offset: 0;
-  }
-
-  [data-heat] {
-    cursor: pointer;
-  }
-
-  [data-heat]:hover,
-  [data-heat]:focus-visible {
-    outline: 2px solid var(--accent-strong);
-  }
-}
-
-.home-heading > .heat-detail {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px 10px;
-  border-radius: var(--radius-full);
-  background: var(--accent-soft);
-  color: var(--accent-text);
-  font-size: var(--font-size-caption);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.4;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.heatmap i,
-.heat-key i {
-  aspect-ratio: 1;
-  border-radius: var(--radius-2xs);
-}
-
-[data-heat="0"] { background: var(--surface-raised); }
-[data-heat="1"] { background: var(--accent-soft); }
-[data-heat="2"] { background: color-mix(in srgb, var(--accent) 45%, var(--surface)); }
-[data-heat="3"] { background: color-mix(in srgb, var(--accent) 72%, var(--surface)); }
-[data-heat="4"] { background: var(--accent); }
-
-.heat-key {
-  margin-top: 7px;
-  justify-content: flex-end;
-  gap: var(--gap-xs);
-  i { width: 11px; border-radius: 3px; }
-}
-
-.home-progress { display: flex; flex-direction: column; }
-
-.stage-row {
-  display: grid;
-  align-items: center;
-  flex: 1;
-  min-height: 35px;
-  grid-template-columns: auto 1fr minmax(74px, auto);
-  gap: 18px;
-  font-size: var(--font-size-control);
-  font-weight: 550;
-
-  &:hover {
-    color: var(--blue);
-  }
-
-  > span:last-child {
-    text-align: right;
-    font-size: 13px;
-    font-weight: 400;
-    color: var(--muted);
-    font-variant-numeric: tabular-nums;
-  }
-
-  b {
-    font-size: 15px;
-    color: var(--ink);
-  }
-}
-
-.stage-meter {
-  display: flex;
-  height: 9px;
-  border-radius: 10px;
-  background: var(--surface-raised);
-  overflow: hidden;
-}
-
-.meter-key {
-  gap: var(--gap-lg);
-  margin-top: 8px;
-  justify-content: flex-end;
-
-  span:before {
-    display: inline-block;
-    content: "";
-    width: 9px;
-    height: 9px;
-    margin-right: 5px;
-    border-radius: 3px;
-  }
-}
-
-.stage-meter i:first-child,
-.meter-key span:first-child:before { background: var(--accent); }
-.stage-meter i:nth-child(2),
-.meter-key span:nth-child(2):before { background: var(--positive); }
-.stage-meter i:last-child,
-.meter-key span:last-child:before { background: var(--accent-soft); }
-
-.home-weak {
-  flex-wrap: wrap;
-  gap: var(--gap-md);
-  h2 { margin-right: 6px; }
-}
-
-.weak-link {
-  background: var(--surface-raised);
-  gap: 10px;
-  padding: 7px 12px;
-  border-radius: 10px;
-  &:hover { background: var(--accent-soft); }
-  small { font-size: var(--font-size-caption); color: var(--muted); }
-  :deep(.icon) { width: 14px; }
-}
-
-@media (max-width: 1050px) {
-  .heatmap { gap: 3px; i { border-radius: 2px; } }
-}
-
-@media (min-width: 831px) and (max-height: 830px) {
-  .heat-block { max-width: 315px; }
-  .activity-summary { padding-top: 0; }
-}
-</style>
+<style scoped lang="scss" src="./homeView.scss"></style>
