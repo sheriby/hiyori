@@ -217,3 +217,80 @@ assert.equal(badFiles.length, 0, `kanaLab audio file errors:\n${badFiles.join("\
 console.log(
   `Kana Mastery Lab OK: ${CONFUSABLE_GROUPS.length} confusable groups, ${flatPairs.length} minimal pairs (${categories.size} categories), 3 quiz modes & ${collectedClips.size}/${collectedClips.size} bundled MP3 clips verified`,
 );
+
+// 5. Wave 11B: Kana Lab persistent accuracy stats (src/domain/kanaLabStats.ts)
+const {
+  KANA_LAB_STATS_KEY,
+  KANA_LAB_MODES,
+  createEmptyKanaLabStats,
+  sanitizeKanaLabStats,
+  recordKanaLabAttempt,
+  summarizeKanaLabStats,
+} = require("../src/domain/kanaLabStats.ts");
+
+assert.equal(KANA_LAB_STATS_KEY, "hiyori-kana-lab-stats");
+assert.deepEqual([...KANA_LAB_MODES], ["confusable", "minimal-pair", "pitch", "cross-script"]);
+
+const emptyStats = createEmptyKanaLabStats();
+assert.equal(Object.getPrototypeOf(emptyStats), null, "createEmptyKanaLabStats must use null prototype");
+for (const mode of KANA_LAB_MODES) {
+  assert.deepEqual(emptyStats[mode], { ok: 0, total: 0 });
+}
+
+// sanitizeKanaLabStats: prototype pollution, non-objects, arrays, negative/NaN/overflow clamping & ok <= total
+for (const bad of [null, undefined, [], "bad", 123]) {
+  const clean = sanitizeKanaLabStats(bad);
+  for (const mode of KANA_LAB_MODES) assert.deepEqual(clean[mode], { ok: 0, total: 0 });
+}
+const hostile = JSON.parse(
+  '{"__proto__":{"ok":9,"total":9},"constructor":{"ok":2,"total":2},"prototype":{"ok":3,"total":3},"evil":{"ok":1,"total":1},"confusable":{"ok":150000,"total":120000},"minimal-pair":{"ok":99,"total":10},"pitch":{"ok":-5,"total":4.9},"cross-script":{"ok":3,"total":-2}}',
+);
+const cleanStats = sanitizeKanaLabStats(hostile);
+assert.equal(({}).ok, undefined, "sanitizeKanaLabStats must never pollute Object.prototype");
+assert.equal(Object.getPrototypeOf(cleanStats), null);
+assert.deepEqual(cleanStats.confusable, { ok: 100000, total: 100000 });
+assert.deepEqual(cleanStats["minimal-pair"], { ok: 10, total: 10 });
+assert.deepEqual(cleanStats.pitch, { ok: 0, total: 4 });
+assert.deepEqual(cleanStats["cross-script"], { ok: 0, total: 0 });
+
+// recordKanaLabAttempt: immutability, clamping at 100000, ignoring invalid modes
+const frozenInput = Object.freeze({
+  confusable: Object.freeze({ ok: 2, total: 3 }),
+  "minimal-pair": Object.freeze({ ok: 0, total: 0 }),
+  pitch: Object.freeze({ ok: 0, total: 0 }),
+  "cross-script": Object.freeze({ ok: 0, total: 0 }),
+});
+const afterHit = recordKanaLabAttempt(frozenInput, "confusable", true);
+assert.deepEqual(frozenInput.confusable, { ok: 2, total: 3 }, "recordKanaLabAttempt must not mutate input");
+assert.deepEqual(afterHit.confusable, { ok: 3, total: 4 });
+
+const afterMiss = recordKanaLabAttempt(afterHit, "pitch", false);
+assert.deepEqual(afterMiss.pitch, { ok: 0, total: 1 });
+
+const afterInvalid = recordKanaLabAttempt(afterMiss, "__proto__", true);
+assert.deepEqual(afterInvalid.confusable, { ok: 3, total: 4 });
+assert.deepEqual(afterInvalid.pitch, { ok: 0, total: 1 });
+
+const afterCap = recordKanaLabAttempt({ pitch: { ok: 100000, total: 100000 } }, "pitch", true);
+assert.deepEqual(afterCap.pitch, { ok: 100000, total: 100000 });
+
+// summarizeKanaLabStats: per-mode and aggregate totals & rounded integer rates
+const emptySum = summarizeKanaLabStats({});
+assert.equal(emptySum.total, 0);
+assert.equal(emptySum.ok, 0);
+assert.equal(emptySum.rate, 0);
+
+const sum = summarizeKanaLabStats({
+  confusable: { ok: 3, total: 4 },
+  "minimal-pair": { ok: 2, total: 3 },
+  pitch: { ok: 1, total: 1 },
+  "cross-script": { ok: 0, total: 2 },
+});
+assert.deepEqual(sum.byMode.confusable, { ok: 3, total: 4, rate: 75 });
+assert.deepEqual(sum.byMode["minimal-pair"], { ok: 2, total: 3, rate: 67 });
+assert.deepEqual(sum.byMode.pitch, { ok: 1, total: 1, rate: 100 });
+assert.deepEqual(sum.byMode["cross-script"], { ok: 0, total: 2, rate: 0 });
+assert.equal(sum.ok, 6);
+assert.equal(sum.total, 10);
+assert.equal(sum.rate, 60);
+console.log("Wave 11B Kana Lab persistent stats (kanaLabStats.ts) OK");
