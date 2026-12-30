@@ -42,6 +42,24 @@ import {
   formatSavedTsv,
   savedExportFilename,
 } from "../utils/savedExport.ts";
+import { convertRomaji } from "../domain/romaji.ts";
+
+const ROMAJI_QUERY_RE = /^[a-z'’-]+$/i;
+function buildSearchKeys(raw) {
+  const q = String(raw || "").trim().toLowerCase();
+  if (!q) return [];
+  const keys = [q];
+  if (q.length >= 2 && ROMAJI_QUERY_RE.test(q)) {
+    const hira = convertRomaji(q, false, false);
+    const kata = convertRomaji(q, true, false);
+    if (hira && hira !== q && !keys.includes(hira)) keys.push(hira);
+    if (kata && kata !== q && !keys.includes(kata)) keys.push(kata);
+  }
+  return keys;
+}
+function rubyToKana(str) {
+  return String(str || "").replace(/\{[^|}]+\|([^}]+)\}/g, "$1");
+}
 
 const categories = { "": "全部", w: "词汇", g: "语法", l: "课文", s: "句子" };
 const levelOptions = [
@@ -133,7 +151,13 @@ function groupForKey(key) {
 
 function contextSearchText(ctx) {
   if (!ctx) return "";
-  return [plain(ctx.jp), ctx.jp, ctx.zh || "", ctx.source || ""].join(" ");
+  return [
+    plain(ctx.jp),
+    rubyToKana(ctx.jp),
+    ctx.jp,
+    ctx.zh || "",
+    ctx.source || "",
+  ].join(" ");
 }
 
 const savedRows = computed(() => {
@@ -191,7 +215,7 @@ const savedRows = computed(() => {
           group,
           levelBucket: lv,
           context: null,
-          haystack: [plain(jp), jp, zh].join(" ").toLowerCase(),
+          haystack: [plain(jp), rubyToKana(jp), jp, zh].join(" ").toLowerCase(),
           innerHtml: `<div><strong>${passageText(jp)}</strong><small class="reading">${esc(zh)}</small></div><span class="push"></span>${audioBtn}${star(key)}`,
           exportItem: {
             word: plain(jp),
@@ -220,7 +244,14 @@ const savedRows = computed(() => {
           group,
           levelBucket: pack.level || "N5",
           context: null,
-          haystack: [pack.level, st.label, plain(item[0]), item[0], item[1]]
+          haystack: [
+            pack.level,
+            st.label,
+            plain(item[0]),
+            rubyToKana(item[0]),
+            item[0],
+            item[1],
+          ]
             .join(" ")
             .toLowerCase(),
           innerHtml: `${link('<small class="tiny">' + pack.level + " · " + pad(Math.floor(s / 6) + 1) + " · " + st.label + "</small><strong>" + passageText(item[0], [], false) + '</strong><small class="reading">' + esc(item[1]) + "</small>", "listen/" + globalLesson + "/" + (s % 6) + "/" + j, "")}<span class="push"></span>${audioBtn}${star(key)}`,
@@ -266,8 +297,10 @@ const savedRows = computed(() => {
         haystack: [
           lv,
           plain(title),
+          rubyToKana(title),
           title,
           plain(sub),
+          rubyToKana(sub),
           sub,
           contextSearchText(context),
         ]
@@ -325,14 +358,16 @@ const filterButtons = computed(() => {
     }));
 });
 
+const searchKeys = computed(() => buildSearchKeys(searchQuery.value));
+
 const visibleRows = computed(() => {
-  const q = searchQuery.value.toLowerCase();
+  const keys = searchKeys.value;
   const group = activeGroup.value;
   const lv = selectedLevel.value;
   return savedRows.value.filter((row) => {
     if (group && row.group !== group) return false;
     if (lv !== "all" && row.levelBucket !== lv) return false;
-    if (q && !row.haystack.includes(q)) return false;
+    if (keys.length && !keys.some((k) => row.haystack.includes(k))) return false;
     return true;
   });
 });
@@ -512,7 +547,7 @@ async function exportSavedTsv() {
           ref="searchInputRef"
           type="search"
           :value="searchText"
-          placeholder="搜索词形、假名、中文或采词原句…"
+          placeholder="搜索词形、假名、罗马音或采词原句…"
           aria-label="搜索收藏"
           autocomplete="off"
           spellcheck="false"

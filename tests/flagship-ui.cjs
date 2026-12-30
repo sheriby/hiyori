@@ -834,7 +834,7 @@ const { chromium } = require("playwright");
       await mdBtn.click();
       await tsvBtn.click();
 
-      // ── Wave 12B-1: 4 major reference pages romaji instant search (#words, #grammar, #vocab, #guide/adjectives) ──
+      // ── Wave 12B-1 + 13B: 5 major reference pages romaji instant search (#words, #grammar, #vocab, #guide/adjectives, #saved) ──
       // 1) #words: taberu -> 食べる
       await page.evaluate(() => {
         location.hash = "words";
@@ -874,6 +874,37 @@ const { chromium } = require("playwright");
       await adjGuideSearch.fill("shizuka");
       await page.locator('.guide-pair-row:has-text("静か"), .guide-row:has-text("静か")').first().waitFor({ state: "visible" });
       await adjGuideSearch.fill("");
+
+      // 5) #saved (Wave 13B): taberu -> 食べる + count badge + clear recovery
+      await page.evaluate(() => {
+        const taberuIdx = Array.isArray(WORDS) ? WORDS.findIndex((w) => w && w[0] === "食べる") : 368;
+        const taberuKey = "w" + (taberuIdx >= 0 ? taberuIdx : 368);
+        db.stars = [...new Set([...(db.stars || []), "w0", "w1", taberuKey])];
+        save();
+        location.hash = "saved";
+      });
+      const savedRomajiInput = page.locator(".saved-search input").first();
+      await savedRomajiInput.waitFor({ state: "visible" });
+      await page.locator(".saved-row").first().waitFor({ state: "visible" });
+      const savedInitialCount = await page.locator(".saved-row").count();
+      assert.ok(savedInitialCount >= 3, `Expected >= 3 saved rows before romaji filter, got ${savedInitialCount}`);
+      await savedRomajiInput.fill("taberu");
+      await page.locator('.saved-row:has-text("食べる")').first().waitFor({ state: "visible" });
+      const savedCountBadge = page.locator(".saved-search .catalog-search-count").first();
+      await savedCountBadge.waitFor({ state: "visible" });
+      assert.match(await savedCountBadge.innerText(), /[1-9]\d*\s*项/, "SavedView romaji search count badge mismatch");
+      const savedFilteredCount = await page.locator(".saved-row").count();
+      assert.ok(
+        savedFilteredCount >= 1 && savedFilteredCount < savedInitialCount,
+        `Expected SavedView romaji filter to narrow rows (1..${savedInitialCount - 1}), got ${savedFilteredCount}`,
+      );
+      await page.locator('.saved-search button[aria-label="清空搜索"]').first().click();
+      assert.equal(await savedRomajiInput.inputValue(), "", "Clearing SavedView search must reset input");
+      assert.equal(
+        await page.locator(".saved-row").count(),
+        savedInitialCount,
+        "Clearing SavedView search must restore full saved row list",
+      );
 
       // ── Wave 12B-2: Clickable HomeView daily goal ring (a.goal-ring-link -> #flash / #flash/due, >=40px target) ──
       await page.evaluate(() => {
@@ -933,7 +964,7 @@ const { chromium } = require("playwright");
       assert.deepEqual(failedResponses, [], `Wave 8 session failedResponses: ${failedResponses.join("; ")}`);
 
       console.log(
-        `Flagship Wave 4+8+10+11+12 E2E OK (${mobile ? "mobile" : "desktop"}): M1-M8, Lexicon Romaji+10-form Conj+KanjiCards, VocabBook Search+PackQuiz, Grammar Mastery+Progress, ShadowGap, DojoStats+WeakPreset+RetryMistakes, PitchClinic+KanaStats, GoalRingLink, PracticeCockpit, WordGuideSearch, SavedExport, 4-Page RomajiSearch & ${responsiveViewports.map((v) => v.label).join("/")} 0-overflow`,
+        `Flagship Wave 4+8+10+11+12+13 E2E OK (${mobile ? "mobile" : "desktop"}): M1-M8, Lexicon Romaji+10-form Conj+KanjiCards, VocabBook Search+PackQuiz, Grammar Mastery+Progress, ShadowGap, DojoStats+WeakPreset+RetryMistakes, PitchClinic+KanaStats, GoalRingLink, PracticeCockpit, WordGuideSearch, SavedExport, 5-Page RomajiSearch & ${responsiveViewports.map((v) => v.label).join("/")} 0-overflow`,
       );
     } finally {
       await context.close();
