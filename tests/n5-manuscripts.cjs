@@ -92,4 +92,41 @@ for (const [i, paper] of [...lessons.map((l) => l.exam), ...reviews].entries()) 
 }
 assert.equal(allTests.length, 936);
 assert.equal(allTests.filter((q) => q.turns).length, 224);
-console.log(`n5-manuscripts v4 OK: 7 themes, 24 lessons, 8 reviews, ${extra.length} X words, ${allTests.length} quiz items`);
+
+// Wave 13B permanent N5 explanation-depth redline: ALL 1,050 compiled `why` fields
+// (7 themes + 24 lessons dialogues/reading/exam + 8 unit reviews) must have >= 22 visible chars
+// after stripping `{漢字|かな}` ruby annotations (`shortWhy(<22) === 0`).
+const stripRuby = (s) => String(s || "").replace(/\{([^|{}]+)\|[^{}]+\}/g, "$1");
+let totalWhyCount = 0;
+let minWhyLen = Infinity;
+const shortWhyList = [];
+function scanWhyFields(node, loc) {
+  if (!node || typeof node !== "object") return;
+  if (Array.isArray(node)) {
+    for (let i = 0; i < node.length; i++) scanWhyFields(node[i], `${loc}[${i}]`);
+    return;
+  }
+  for (const [k, v] of Object.entries(node)) {
+    if (k === "why" && typeof v === "string") {
+      totalWhyCount++;
+      const clean = stripRuby(v).trim();
+      if (clean.length < minWhyLen) minWhyLen = clean.length;
+      if (clean.length < 22) {
+        shortWhyList.push(`${loc}.why (${clean.length} < 22): ${clean}`);
+      }
+    } else {
+      scanWhyFields(v, `${loc}.${k}`);
+    }
+  }
+}
+scanWhyFields({ themes, lessons, reviews }, "n5");
+assert.equal(totalWhyCount, 1050, `Expected 1,050 N5 compiled why fields, got ${totalWhyCount}`);
+assert.equal(
+  shortWhyList.length,
+  0,
+  `N5 shortWhy(<22) redline violated (${shortWhyList.length}/${totalWhyCount}):\n${shortWhyList.slice(0, 20).join("\n")}`,
+);
+
+console.log(
+  `n5-manuscripts v4 OK: 7 themes, 24 lessons, 8 reviews, ${extra.length} X words, ${allTests.length} quiz items, ${totalWhyCount} why fields (shortWhy<22=0, minLen=${minWhyLen})`,
+);
