@@ -1,11 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
+    <!-- Allowlist only study progress; downloaded audio under files/lessons-v1/ is excluded by default. -->
     <cloud-backup>
         <include domain="sharedpref" path="study-progress.xml" />
-        <exclude domain="file" path="lessons-v1/" />
     </cloud-backup>
     <device-transfer>
         <include domain="sharedpref" path="study-progress.xml" />
-        <exclude domain="file" path="lessons-v1/" />
     </device-transfer>
 </data-extraction-rules>
