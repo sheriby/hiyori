@@ -243,7 +243,9 @@ body #app:not(.study) {
 }
 #app .hero .eyebrow {
   position: absolute;
-  inset: 16px auto auto 16px;
+  inset: 16px 62px auto 16px;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 #app .hero .tag {
   color: var(--text-on-media);
@@ -352,6 +354,10 @@ body #app:not(.study) {
   }
   #app.study {
     padding-inline: max(12px, var(--safe-left)) max(12px, var(--safe-right));
+  }
+  #app .hero .eyebrow {
+    inset: 14px 62px auto 14px;
+    gap: 5px;
   }
   #app .hero .lesson-completion {
     width: calc(100% - 58px);

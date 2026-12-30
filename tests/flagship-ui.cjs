@@ -361,12 +361,13 @@ const { chromium } = require("playwright");
       await kanaLabEl.waitFor({ state: "visible" });
 
       const labTabs = kanaLabEl.locator('[role="tab"]');
-      assert.ok((await labTabs.count()) >= 3, "KanaLabView must have 3 segmented tabs");
-      for (let ti = 0; ti < 3; ti++) {
+      const labTabCount = await labTabs.count();
+      assert.ok(labTabCount >= 4, `KanaLabView must have 4 segmented tabs (incl. 音调诊所), got ${labTabCount}`);
+      for (let ti = 0; ti < labTabCount; ti++) {
         await labTabs.nth(ti).click();
         assert.equal(await labTabs.nth(ti).getAttribute("aria-selected"), "true");
       }
-      // Exercise a quiz option in the 3rd tab (平↔片互认测) + P1-1B desktop Digit1 keyboard answering guard
+      // Exercise a quiz option in the last tab (平↔片互认测) + P1-1B desktop Digit1 keyboard answering guard
       const labOpt = kanaLabEl.locator(".quiz-opt, .option, .choice, [data-kana-opt]").first();
       await labOpt.waitFor({ state: "visible" });
       if (!mobile) {
@@ -634,6 +635,121 @@ const { chromium } = require("playwright");
       await page.locator(".dojo-stage .dojo-card").first().waitFor({ state: "visible" });
       await page.locator(".dojo-stage input").first().waitFor({ state: "visible" });
 
+      // ── Wave 10A-1: Pitch Accent Clinic (#kana-lab/pitch -> 4 classes + 7 pairs -> 10-question real-voice quiz) ──
+      await page.evaluate(() => {
+        location.hash = "kana-lab/pitch";
+      });
+      const pitchClinic = page.locator(".pitch-clinic").first();
+      await pitchClinic.waitFor({ state: "visible" });
+      assert.equal(
+        await pitchClinic.locator(".pitch-class-card").count(),
+        4,
+        "PitchClinicTab must render 4 pitch-class cards",
+      );
+      assert.equal(
+        await pitchClinic.locator(".pitch-pair-card").count(),
+        7,
+        "PitchClinicTab must render 7 homophone pair cards",
+      );
+      const pitchQuizCta = pitchClinic.locator(".pitch-quiz-cta").first();
+      await pitchQuizCta.waitFor({ state: "visible" });
+      await pitchQuizCta.click();
+      const pitchOpt = page.locator(".kana-lab .quiz-opt").first();
+      await pitchOpt.waitFor({ state: "visible" });
+      assert.ok((await page.locator(".kana-lab .quiz-opt").count()) >= 2, "Pitch quiz must render >=2 options");
+      await pitchOpt.click();
+      await page.waitForFunction(() => {
+        const el = document.querySelector(".kana-lab");
+        const firstOpt = el?.querySelector(".quiz-opt");
+        return Boolean(
+          firstOpt?.disabled ||
+            firstOpt?.classList?.contains("correct") ||
+            firstOpt?.classList?.contains("wrong") ||
+            el?.querySelector(".quiz-feedback, .feedback, [data-correct]"),
+        );
+      });
+
+      // ── Wave 10A-2: Kanji reading cards (新幹線 -> 3 .lex-kanji-card + .lex-kanji-okuri + 含此字词 → 新) ──
+      await page.evaluate(() => {
+        location.hash = "home";
+      });
+      await page.locator(".dict-link").first().waitFor({ state: "visible" });
+      await page.locator(".dict-link").first().click();
+      await page.locator("#lex-dialog[open]").waitFor({ state: "visible" });
+      const kanjiLexInput = page.locator("#lex-dialog input").first();
+      await kanjiLexInput.waitFor({ state: "visible" });
+      await kanjiLexInput.fill("新幹線");
+      const shinkansenRow = page.locator('#lex-dialog .lex-row[data-id]:has-text("新幹線")').first();
+      await shinkansenRow.waitFor({ state: "visible" });
+      if (mobile) {
+        await shinkansenRow.click();
+      }
+      await page.locator("#lex-dialog .lex-kanji-card").first().waitFor({ state: "visible" });
+      assert.equal(
+        await page.locator("#lex-dialog .lex-kanji-card").count(),
+        3,
+        "新幹線 must render 3 .lex-kanji-card items (新/幹/線)",
+      );
+      assert.ok(
+        (await page.locator("#lex-dialog .lex-kanji-okuri").count()) >= 1,
+        "新幹線 kanji cards must highlight okurigana via .lex-kanji-okuri",
+      );
+      const kanjiSearchBtns = page.locator("#lex-dialog button.lex-kanji-search");
+      assert.equal(await kanjiSearchBtns.count(), 3, "Expected 3 button.lex-kanji-search buttons");
+      await kanjiSearchBtns.first().click();
+      await page.waitForFunction(() => document.querySelector("#lex-dialog input")?.value === "新");
+      await page.waitForFunction(() => {
+        const texts = [...document.querySelectorAll("#lex-dialog .lex-row[data-id]")].map((el) => el.textContent || "");
+        return texts.some((t) => t.includes("新聞")) && texts.some((t) => t.includes("新しい"));
+      });
+      if (mobile) {
+        const backBtn = page.locator('#lex-dialog [data-lex="results"]').first();
+        if ((await backBtn.count()) > 0 && (await backBtn.isVisible())) {
+          await backBtn.click();
+        }
+        await page.locator('#lex-dialog .lex-row[data-id]:has-text("新聞")').first().waitFor({ state: "visible" });
+      }
+      await page.keyboard.press("Escape");
+      await page.waitForFunction(() => !document.querySelector("#lex-dialog")?.open);
+
+      // ── Wave 10A-3: HomeView daily goal ring (.goal-ring-wrap / svg.goal-ring -> .goal-ring-done green ring + checkmark) ──
+      await page.locator(".goal-ring-wrap").first().waitFor({ state: "visible" });
+      await page.locator("svg.goal-ring").first().waitFor({ state: "visible" });
+      await page.evaluate(() => {
+        const d = new Date();
+        const pad2 = (n) => String(n).padStart(2, "0");
+        const todayStr = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+        localStorage.setItem(
+          "hiyori-review-done",
+          JSON.stringify({ date: todayStr, stages: { "0": 60 }, count: 60 }),
+        );
+      });
+      await page.reload();
+      if (mobile) {
+        await page.waitForFunction(() => typeof window.offlineLookup === "function");
+      }
+      await page.locator(".goal-ring-wrap.goal-ring-done").first().waitFor({ state: "visible" });
+      await page.locator("svg.goal-ring.goal-ring-done").first().waitFor({ state: "visible" });
+      assert.equal(
+        await page.locator("svg.goal-ring.goal-ring-done path").count(),
+        1,
+        "Completed daily goal ring must display checkmark <path>",
+      );
+
+      // ── Wave 10A-4: PracticeView cockpit hub (#practice -> #kana-lab row, saved corpus row, Dojo weak badge) ──
+      await page.evaluate(() => {
+        localStorage.setItem(
+          "hiyori-dojo-stats",
+          JSON.stringify({ te: { ok: 1, total: 5 }, nai: { ok: 0, total: 4 } }),
+        );
+        location.hash = "practice";
+      });
+      await page.locator('a.cockpit-row[href="#kana-lab"]').first().waitFor({ state: "visible" });
+      await page.locator('a.cockpit-row:has-text("语料库收藏复习")').first().waitFor({ state: "visible" });
+      const dojoWarnBadge = page.locator('a[href="#dojo"] .cockpit-badge.is-warn').first();
+      await dojoWarnBadge.waitFor({ state: "visible" });
+      assert.match(await dojoWarnBadge.innerText(), /\d+\s*项薄弱/, "PracticeView Dojo row must display weak count badge");
+
       // ── Wave 8A-6: Multi-device zero horizontal overflow sweep (iPad 768x1024 & 1024x768 / Mobile 320x568) ──
       const responsiveViewports = mobile
         ? [{ label: "320x568", width: 320, height: 568 }]
@@ -671,7 +787,7 @@ const { chromium } = require("playwright");
       assert.deepEqual(failedResponses, [], `Wave 8 session failedResponses: ${failedResponses.join("; ")}`);
 
       console.log(
-        `Flagship Wave 4+8 E2E OK (${mobile ? "mobile" : "desktop"}): M1-M8, Lexicon Romaji+10-form Conj, VocabBook Search+PackQuiz, Grammar Mastery+Progress, ShadowGap, DojoStats+WeakPreset & ${responsiveViewports.map((v) => v.label).join("/")} 0-overflow`,
+        `Flagship Wave 4+8+10 E2E OK (${mobile ? "mobile" : "desktop"}): M1-M8, Lexicon Romaji+10-form Conj+KanjiCards, VocabBook Search+PackQuiz, Grammar Mastery+Progress, ShadowGap, DojoStats+WeakPreset, PitchClinic, GoalRing, PracticeCockpit & ${responsiveViewports.map((v) => v.label).join("/")} 0-overflow`,
       );
     } finally {
       await context.close();

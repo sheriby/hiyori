@@ -238,7 +238,8 @@ if (require.main === module) {
         });
         await page.locator(".kana-lab").first().waitFor({ state: "visible" });
         const tabs = page.locator('.kana-lab [role="tab"]');
-        for (let ti = 0; ti < 3; ti++) {
+        const tabCount = await tabs.count();
+        for (let ti = 0; ti < tabCount; ti++) {
           await tabs.nth(ti).click();
         }
         const opt = page.locator(".kana-lab .quiz-opt").first();
