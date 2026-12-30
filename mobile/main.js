@@ -28,7 +28,17 @@ const AUX_KNOWN_KEYS = [
 
 let backBound = false;
 let dialogStackBound = false;
+let mirrorBound = false;
+let preMountDone = false;
+let postMountDone = false;
 const dialogStack = [];
+
+function pruneDialogStack() {
+  for (let i = dialogStack.length - 1; i >= 0; i--) {
+    const el = dialogStack[i];
+    if (!el.isConnected || !el.open) dialogStack.splice(i, 1);
+  }
+}
 
 function trackDialogStack() {
   if (dialogStackBound || typeof MutationObserver === "undefined") return;
@@ -50,16 +60,14 @@ function trackDialogStack() {
         syncDialog(r.target);
       } else if (r.type === "childList") {
         for (const node of r.addedNodes) {
-          if (node instanceof HTMLDialogElement) syncDialog(node);
-          else if (node instanceof Element) {
+          if (node instanceof HTMLDialogElement) {
+            if (node.open) syncDialog(node);
+          } else if (node instanceof Element && node.firstElementChild) {
             node.querySelectorAll("dialog[open]").forEach(syncDialog);
           }
         }
-        for (const node of r.removedNodes) {
-          if (node instanceof HTMLDialogElement) syncDialog(node);
-          else if (node instanceof Element) {
-            node.querySelectorAll("dialog").forEach(syncDialog);
-          }
+        if (dialogStack.length && r.removedNodes.length) {
+          pruneDialogStack();
         }
       }
     }
@@ -73,33 +81,90 @@ function trackDialogStack() {
 }
 
 function topOpenDialog() {
-  for (let i = dialogStack.length - 1; i >= 0; i--) {
-    const el = dialogStack[i];
-    if (el.isConnected && el.open) return el;
-    dialogStack.splice(i, 1);
-  }
+  pruneDialogStack();
+  if (dialogStack.length) return dialogStack[dialogStack.length - 1];
   return [...document.querySelectorAll("dialog[open]")].at(-1) || null;
+}
+
+function fallbackRouteForHash(hash) {
+  if (/^dojo(?:\/|$)/.test(hash)) return "practice";
+  if (/^kana-lab(?:\/|$)/.test(hash)) return "kana";
+  if (/^(?:lesson|listen|point|flash\/lesson)(?:\/|$)/.test(hash)) return "lessons";
+  if (/^topic(?:\/|$)/.test(hash)) return "topics";
+  if (/^(?:flash|quiz|train)(?:\/|$)/.test(hash)) return "practice";
+  return "home";
+}
+
+export function handleBackNavigation({ canGoBack = false } = {}) {
+  const modal = topOpenDialog();
+  if (modal) {
+    const modalResults = modal.querySelector(
+      '.lex[data-view="detail"] [data-lex="results"]',
+    );
+    if (modalResults) modalResults.click();
+    else modal.close();
+    return;
+  }
+
+  const pageResults = document.querySelector(
+    'main .lex[data-view="detail"] [data-lex="results"]',
+  );
+  if (pageResults) {
+    pageResults.click();
+    return;
+  }
+
+  const openPad = document.querySelector(".romaji-pad:not([hidden])");
+  if (openPad) {
+    const collapseBtn = openPad.querySelector('button[value="收起"]');
+    if (collapseBtn) collapseBtn.click();
+    else {
+      openPad.hidden = true;
+      openPad.setAttribute("aria-hidden", "true");
+      if (document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur();
+      }
+    }
+    return;
+  }
+
+  if (document.querySelector(".detail-pane:not([hidden])")) {
+    document.querySelector('.detail-pane [data-do="clear-line"]')?.click();
+    return;
+  }
+
+  const expandedGloss = document.querySelector(".glossary.expanded");
+  if (expandedGloss) {
+    expandedGloss.classList.remove("expanded");
+    return;
+  }
+
+  const cleanHash = (location.hash || "").replace(/^#\/?/, "");
+  if (!cleanHash || cleanHash === "home") {
+    App.minimizeApp();
+    return;
+  }
+
+  if (canGoBack) {
+    history.back();
+    return;
+  }
+
+  const viewBack = document.querySelector(
+    'main .lab-back, main .practice-bar .back, main .study-bar button[aria-label^="返回"], main .narrow > .back',
+  );
+  if (viewBack instanceof HTMLElement) {
+    viewBack.click();
+    return;
+  }
+  location.hash = fallbackRouteForHash(cleanHash);
 }
 
 function bindBackButton() {
   if (backBound) return;
   backBound = true;
   trackDialogStack();
-  App.addListener("backButton", ({ canGoBack }) => {
-    const modal = topOpenDialog();
-    const results = (modal || document).querySelector(
-      '.lex[data-view="detail"] [data-lex="results"]',
-    );
-    if (results) results.click();
-    else if (modal) modal.close();
-    else if (document.querySelector(".detail-pane:not([hidden])"))
-      document.querySelector('.detail-pane [data-do="clear-line"]')?.click();
-    else if (document.querySelector(".glossary.expanded"))
-      document.querySelector(".glossary.expanded").classList.remove("expanded");
-    else if (location.hash === "#home" || !location.hash) App.minimizeApp();
-    else if (canGoBack) history.back();
-    else location.hash = "home";
-  });
+  App.addListener("backButton", handleBackNavigation);
 }
 
 function setupOfflineLookup() {
@@ -149,6 +214,8 @@ function isAuxKey(key) {
 }
 
 function setupNativePreferencesMirror(progressPlugin, initialSnapshot) {
+  if (mirrorBound) return;
+  mirrorBound = true;
   const mirrored = Object.create(null);
   // Restore any persisted hiyori-* auxiliary preferences missing from WebView localStorage.
   for (const [key, val] of Object.entries(initialSnapshot || {})) {
@@ -221,6 +288,8 @@ function setupNativePreferencesMirror(progressPlugin, initialSnapshot) {
 }
 
 export async function initMobilePreMount() {
+  if (preMountDone) return;
+  preMountDone = true;
   bindBackButton();
   setupOfflineLookup();
   // Mark mobile platform immediately so Vue views & progressStore initialize in mobile mode
@@ -262,9 +331,13 @@ export async function initMobilePreMount() {
 }
 
 export async function initMobilePostMount() {
+  if (postMountDone) return;
+  postMountDone = true;
   await import("./offline");
-  await import("./reminder");
-  const { syncBackground } = await import("./feedback");
+  const [, { syncBackground }] = await Promise.all([
+    import("./reminder"),
+    import("./feedback"),
+  ]);
 
   window.mobileUI = {
     setupRomajiPad,

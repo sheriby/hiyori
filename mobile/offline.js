@@ -113,13 +113,16 @@ document.addEventListener(
 );
 
 let busy = false;
+let previousFocus = null;
 const dialog = document.createElement("dialog");
 dialog.id = "downloads";
+dialog.setAttribute("aria-label", "离线课程与提醒");
+dialog.setAttribute("aria-modal", "true");
 const closeSvg = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5 17.5 17.5M17.5 6.5 6.5 17.5"/></svg>';
 dialog.innerHTML = `<div class="voice-title"><h2>离线课程</h2><button type="button" aria-label="关闭" class="voice-close">${closeSvg}</button></div>
 <div id="reminder"></div>
 <div class="pair"><input aria-label="Mac 局域网地址" placeholder="Mac 局域网 IP" autocomplete="off"><input aria-label="配对码" placeholder="配对码" maxlength="8" inputmode="numeric" autocomplete="off"></div>
-<p role="status"></p><div class="packages"></div>`;
+<p role="status" aria-live="polite"></p><div class="packages"></div>`;
 document.body.append(dialog);
 const [host, pin] = dialog.querySelectorAll("input");
 host.value = safeStorageGet(HOST_KEY) || safeStorageGet(LEGACY_HOST_KEY) || "";
@@ -130,6 +133,15 @@ dialog.onclose = () => {
   cancel = true;
   if (busy && Capacitor.isNativePlatform()) {
     plugin.cancel?.().catch(() => {});
+  } else {
+    rows.replaceChildren();
+  }
+  const restore = previousFocus;
+  previousFocus = null;
+  if (restore && restore.isConnected) {
+    try {
+      restore.focus({ preventScroll: true });
+    } catch {}
   }
 };
 let cancel = false;
@@ -191,6 +203,7 @@ function show(notice = "") {
       busy = true;
       cancel = false;
       status.textContent = "";
+      action.setAttribute("aria-busy", "true");
       let nextNotice = "";
       try {
         if (!missing.length) {
@@ -230,7 +243,9 @@ function show(notice = "") {
         nextNotice = formatDownloadError(e, cancel);
       } finally {
         busy = false;
-        show(nextNotice);
+        action.removeAttribute("aria-busy");
+        if (dialog.open) show(nextNotice);
+        else rows.replaceChildren();
       }
     };
     rows.append(row);
@@ -242,23 +257,48 @@ button.setAttribute("aria-label", "离线课程与提醒");
 button.innerHTML =
   '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>';
 button.onclick = async () => {
-  try { await ready(); } catch { return toast("无法读取下载列表，请重试"); }
+  previousFocus =
+    document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  try { await ready(); } catch { previousFocus = null; return toast("无法读取下载列表，请重试"); }
   show();
   dialog.showModal();
-  dialog.querySelector("button").focus();
+  dialog.querySelector("button").focus({ preventScroll: true });
 };
 document.querySelector(".account")?.append(button);
 
+let poll;
+let listeningActive = false;
+
+function stopPoll() {
+  if (poll !== undefined) {
+    clearInterval(poll);
+    poll = undefined;
+  }
+}
+
+function startPoll() {
+  stopPoll();
+  if (!document.hidden && listeningActive && Capacitor.isNativePlatform()) {
+    poll = setInterval(refreshPlayer, 900);
+  }
+}
+
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden && !busy && !dialog.open) {
-    clear();
-    rows.replaceChildren();
+  if (document.hidden) {
+    stopPoll();
+    if (!busy && !dialog.open) {
+      clear();
+      rows.replaceChildren();
+    }
+  } else if (listeningActive) {
+    void refreshPlayer();
+    startPoll();
   }
 });
-let poll;
+
 function resetPlayer() {
-  clearInterval(poll);
-  poll = undefined;
+  listeningActive = false;
+  stopPoll();
   document.querySelector(".screen-listen")?.replaceChildren("锁屏连播");
 }
 window.mobileAudio.stop = () => {
@@ -269,6 +309,7 @@ async function refreshPlayer() {
   if (document.hidden || !Capacitor.isNativePlatform()) return;
   try {
     if ((await plugin.status()).active) {
+      listeningActive = true;
       document.querySelector(".screen-listen")?.replaceChildren("停止锁屏连播");
     } else resetPlayer();
   } catch {
@@ -311,8 +352,8 @@ document.addEventListener("click", async (e) => {
       speed: clampPlaybackSpeed(listening.slow ? 0.75 : voices.speed, 1),
       volume: voices.volume / 100,
     });
-    clearInterval(poll);
-    poll = setInterval(refreshPlayer, 900);
+    listeningActive = true;
+    startPoll();
   } catch (error) {
     toast(error?.message || "无法开启锁屏连播");
   }

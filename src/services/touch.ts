@@ -119,6 +119,10 @@ export function initTouch(): void {
   });
 
   main.addEventListener("touchcancel", reset);
+  window.addEventListener("hashchange", reset);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) reset();
+  });
 
   main.addEventListener(
     "touchmove",
@@ -199,7 +203,7 @@ export function initTouch(): void {
 
   let syncScheduled = false;
   function scheduleSyncReader(): void {
-    if (syncScheduled) return;
+    if (syncScheduled || !main!.querySelector(".story-tabs")) return;
     syncScheduled = true;
     requestAnimationFrame(() => {
       syncScheduled = false;

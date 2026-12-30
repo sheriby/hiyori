@@ -4,6 +4,42 @@ import { triggerKeyFeedback } from "../src/utils/keyboardFeedback.ts";
 const PREF_KEY = "hiyori-system-keyboard";
 const LEGACY_PREF_KEY = "hiyori.systemKeyboard";
 const controllers = new WeakMap();
+const activePads = new Set();
+let globalLifecycleBound = false;
+let padSeq = 0;
+
+function pruneDetachedPads() {
+  for (const entry of Array.from(activePads)) {
+    if (!entry.pad.isConnected || !entry.input.isConnected) {
+      entry.controller.abort();
+    }
+  }
+}
+
+function bindGlobalPadLifecycle() {
+  if (globalLifecycleBound) return;
+  globalLifecycleBound = true;
+  window.addEventListener("hashchange", pruneDetachedPads);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) pruneDetachedPads();
+  });
+}
+
+const KEY_ARIA_LABELS = {
+  "'": "拨音分隔符撇号",
+  "-": "长音符号横杠",
+  "、": "日语顿号",
+  "。": "日语句号",
+  "⌫": "退格删除，长按连续删除",
+  空格: "空格，确认或跳至下一词",
+  收起: "收起内置罗马音键盘",
+};
+
+function ariaLabelForKey(letter) {
+  if (KEY_ARIA_LABELS[letter]) return KEY_ARIA_LABELS[letter];
+  if (/^[a-z]$/i.test(letter)) return `字母 ${letter.toUpperCase()}`;
+  return letter;
+}
 
 function safeGet(key) {
   try {
@@ -27,6 +63,8 @@ function safeRemove(key) {
 
 // Set inputMode before focus so Android doesn't open the IME over the pad.
 export function setupRomajiPad(input) {
+  bindGlobalPadLifecycle();
+  pruneDetachedPads();
   controllers.get(input)?.abort();
   const controller = new AbortController();
   const { signal } = controller;
@@ -38,8 +76,15 @@ export function setupRomajiPad(input) {
   toggle.type = "button";
   toggle.className = "romaji-switch";
   const pad = document.createElement("div");
+  pad.id = `romaji-pad-${++padSeq}`;
   pad.className = "romaji-pad";
+  pad.setAttribute("role", "group");
+  pad.setAttribute("aria-label", "内置罗马音键盘");
+  toggle.setAttribute("aria-controls", pad.id);
   anchor.after(pad);
+
+  const entry = { input, pad, toggle, controller };
+  activePads.add(entry);
 
   function select(system) {
     input.inputMode = system ? "text" : "none";
@@ -50,17 +95,25 @@ export function setupRomajiPad(input) {
       : isDictate
         ? "输入罗马音，可加 、。"
         : "输入罗马音";
-    toggle.setAttribute("aria-label", system ? "内置键盘" : "系统键盘");
+    toggle.setAttribute(
+      "aria-label",
+      system ? "切换为内置罗马音键盘" : "切换为系统键盘",
+    );
+    toggle.setAttribute("aria-pressed", String(!system));
     toggle.innerHTML = system ? "内置键盘" : icon("keyboard");
     if (system) anchor.after(toggle);
     else pad.lastElementChild.prepend(toggle);
     pad.hidden = system;
+    pad.setAttribute("aria-hidden", String(system));
   }
 
   function applyKey(label) {
+    if (!input.isConnected) return;
     if (label === "收起") {
       input.blur();
       pad.hidden = true;
+      pad.setAttribute("aria-hidden", "true");
+      toggle.setAttribute("aria-pressed", "false");
       return;
     }
     const letter = label === "空格" ? " " : label;
@@ -96,15 +149,30 @@ export function setupRomajiPad(input) {
   let repeatDelay;
   let repeatTimer;
   let repeatedBackspace = false;
+  let pressedKey = null;
+
+  function clearPressedKey() {
+    if (pressedKey && pressedKey !== toggle) {
+      pressedKey.setAttribute("aria-pressed", "false");
+    }
+    pressedKey = null;
+  }
 
   function stopRepeat() {
     clearTimeout(repeatDelay);
     clearInterval(repeatTimer);
     repeatDelay = undefined;
     repeatTimer = undefined;
+    clearPressedKey();
   }
 
-  signal.addEventListener("abort", stopRepeat);
+  signal.addEventListener("abort", () => {
+    stopRepeat();
+    activePads.delete(entry);
+    if (controllers.get(input) === controller) controllers.delete(input);
+    pad.remove();
+    toggle.remove();
+  });
 
   toggle.onclick = () => {
     input.blur();
@@ -120,11 +188,13 @@ export function setupRomajiPad(input) {
       const key = document.createElement("button");
       key.type = "button";
       key.value = letter;
+      key.setAttribute("aria-label", ariaLabelForKey(letter));
+      key.setAttribute("aria-pressed", "false");
       if (letter === "空格" || letter === "收起") {
-        key.setAttribute("aria-label", letter);
         key.innerHTML = icon(letter === "空格" ? "spacebar" : "collapseKeyboard");
-      } else key.textContent = letter;
-      if (letter === "⌫") key.setAttribute("aria-label", "退格");
+      } else {
+        key.textContent = letter;
+      }
       row.append(key);
     }
     pad.append(row);
@@ -136,7 +206,24 @@ export function setupRomajiPad(input) {
   input.addEventListener(
     "focus",
     () => {
-      if (input.inputMode === "none" && pad.isConnected) pad.hidden = false;
+      if (!pad.isConnected) {
+        controller.abort();
+        return;
+      }
+      if (input.inputMode === "none") {
+        pad.hidden = false;
+        pad.setAttribute("aria-hidden", "false");
+        toggle.setAttribute("aria-pressed", "true");
+      }
+    },
+    { signal },
+  );
+
+  input.addEventListener(
+    "blur",
+    () => {
+      stopRepeat();
+      queueMicrotask(pruneDetachedPads);
     },
     { signal },
   );
@@ -147,6 +234,10 @@ export function setupRomajiPad(input) {
     repeatedBackspace = false;
     const key = event.target instanceof Element ? event.target.closest("button") : null;
     if (!key) return;
+    if (key !== toggle) {
+      pressedKey = key;
+      key.setAttribute("aria-pressed", "true");
+    }
     const label = key.value;
     const kind =
       label === "⌫"
@@ -157,11 +248,12 @@ export function setupRomajiPad(input) {
     triggerKeyFeedback(kind);
     if (label === "⌫") {
       repeatDelay = setTimeout(() => {
+        if (!pad.isConnected || pad.hidden || !input.isConnected) return stopRepeat();
         repeatedBackspace = true;
         applyKey("⌫");
         triggerKeyFeedback("delete");
         repeatTimer = setInterval(() => {
-          if (!pad.isConnected || pad.hidden) return stopRepeat();
+          if (!pad.isConnected || pad.hidden || !input.isConnected) return stopRepeat();
           applyKey("⌫");
           triggerKeyFeedback("delete");
         }, 65);

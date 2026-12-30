@@ -25,15 +25,21 @@ function safeRemove(key) {
 }
 
 const row = document.querySelector("#reminder");
-if (row) {
+if (row && !row.dataset.reminderBound) {
+  row.dataset.reminderBound = "1";
   row.innerHTML =
-    '<label for="daily-time">每日提醒</label><input type="time" id="daily-time"><button type="button" class="btn">开启</button>';
+    '<label for="daily-time">每日提醒</label><input type="time" id="daily-time" aria-label="每日提醒时间"><button type="button" class="btn" aria-pressed="false" aria-label="开启每日学习提醒">开启</button>';
   const time = row.querySelector("input");
   const toggle = row.querySelector("button");
   let enabled = false;
   function render(value) {
     enabled = value;
     toggle.textContent = value ? "关闭" : "开启";
+    toggle.setAttribute("aria-pressed", String(value));
+    toggle.setAttribute(
+      "aria-label",
+      value ? "关闭每日学习提醒" : "开启每日学习提醒",
+    );
     time.disabled = value;
   }
   time.value = safeGet(TIME_KEY) || safeGet(LEGACY_TIME_KEY) || "20:00";
