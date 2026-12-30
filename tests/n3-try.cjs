@@ -7,7 +7,7 @@ const { N3_LEVEL_GUIDE } = require("../src/domain/levels/n3/grammar/index.ts");
 const grammarGuide = require("../src/domain/grammarGuide/index.ts");
 const { getGrammarEntry, hasGrammarGuide } = grammarGuide;
 const { extractGrammarHighlights } = require("../src/domain/grammarHighlight.ts");
-const { validateTryPack, assertOptionLengthBalance } = require("./helpers/try-pack-validator.cjs");
+const { validateTryPack, assertOptionLengthBalance, assertWhyDepthAndOrderBalance } = require("./helpers/try-pack-validator.cjs");
 
 if (typeof grammarGuide.registerLevelGuide === "function") {
   grammarGuide.registerLevelGuide(2, N3_LEVEL_GUIDE);
@@ -397,6 +397,12 @@ validateTryPack({
 const n3LenStats = assertOptionLengthBalance("N3", LESSONS);
 console.log(
   `N3 length balance OK: speak ${n3LenStats.speak.strictLongest}/${n3LenStats.speak.total} (${n3LenStats.speak.pct}%), read ${n3LenStats.read.strictLongest}/${n3LenStats.read.total} (${n3LenStats.read.pct}%), listen ${n3LenStats.listen.strictLongest}/${n3LenStats.listen.total} (${n3LenStats.listen.pct}%)`,
+);
+
+// 10. Wave 11B permanent explanation-depth (shortWhy<26 === 0) & 24 ★ ordering slot balance (4..8 per slot)
+const n3Quality = assertWhyDepthAndOrderBalance("N3", LESSONS, pack, N3_LEVEL_GUIDE);
+console.log(
+  `N3 Wave 11B quality OK: shortWhy(<26)=${n3Quality.shortWhyCount}, ★ order slots=${JSON.stringify(n3Quality.slotCounts)} (${n3Quality.orderTotal} Qs)`,
 );
 
 console.log("N3 COURSE_PACKS[2] OK!");
