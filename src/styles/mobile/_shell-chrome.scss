@@ -34,6 +34,7 @@ header .bar.wrap {
 }
 header .bar .brand {
   margin: 0 auto 0 0;
+  min-height: 40px;
   gap: 6px;
 }
 header .bar .brand .logo {
@@ -100,6 +101,12 @@ body main + footer {
 }
 body:has(main.study) header {
   display: none;
+}
+header + .stage-loading-bar {
+  top: calc(62px + var(--safe-top));
+}
+body:has(main.study) header + .stage-loading-bar {
+  top: var(--safe-top);
 }
 body:has(main.study) {
   grid-template-rows: minmax(0, 1fr);

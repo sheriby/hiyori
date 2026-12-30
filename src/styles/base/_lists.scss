@@ -78,6 +78,10 @@
   color: var(--text-primary);
   font-size: 13px;
 }
+.searchbox input:focus,
+.searchbox input:focus-visible {
+  outline: none;
+}
 .catalog {
   display: grid;
   gap: var(--gap-md);

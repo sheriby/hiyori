@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import AppIcon from "../AppIcon.vue";
 import { icon } from "../../utils/icons.js";
 import { esc, wordLabel } from "../../utils/text.js";
@@ -7,6 +7,7 @@ import { WORDS } from "../../stores/courseStore.js";
 import { db, progressVersion } from "../../stores/useAppStore.ts";
 import { isPreviewClip, stopSound } from "../../stores/useAudioStore.ts";
 import { usePageBook } from "../../composables/usePageBook.js";
+import { useDialogFocus } from "../../composables/useDialogFocus.ts";
 
 const props = defineProps({
   bookKey: {
@@ -38,6 +39,14 @@ const props = defineProps({
 const emit = defineEmits(["close-sheet", "locate"]);
 
 const sheetRef = ref(null);
+const {
+  captureTrigger,
+  focusInitial,
+  onKeydown: onSheetKeydown,
+  restoreFocus,
+} = useDialogFocus(sheetRef, {
+  initialFocusSelector: ".gloss-dismiss, .gloss-list button",
+});
 const titleRef = ref(null);
 const listRef = ref(null);
 let swipeStartY = null;
@@ -95,8 +104,10 @@ function closeSheet() {
   const el = sheetRef.value;
   if (el?.open) {
     el.close();
+    restoreFocus();
   } else if (props.sheetOpen) {
     emit("close-sheet");
+    restoreFocus();
   }
 }
 
@@ -107,6 +118,7 @@ function onSheetBackdrop(e) {
 function onSheetClose() {
   stopSound();
   if (props.sheetOpen) emit("close-sheet");
+  restoreFocus();
 }
 
 function onTouchStart(e) {
@@ -133,7 +145,10 @@ function onLocateClick(line) {
 watch(
   sheetRef,
   (el) => {
-    if (el && props.sheetOpen && !el.open) el.showModal();
+    if (el && props.sheetOpen && !el.open) {
+      el.showModal();
+      nextTick(() => focusInitial());
+    }
   },
   { flush: "sync" },
 );
@@ -143,9 +158,14 @@ watch(
   (open) => {
     const el = sheetRef.value;
     if (open) {
-      if (el && !el.open) el.showModal();
+      captureTrigger();
+      if (el && !el.open) {
+        el.showModal();
+        nextTick(() => focusInitial());
+      }
     } else if (el?.open) {
       el.close();
+      restoreFocus();
     }
   },
   { flush: "sync" },
@@ -153,7 +173,9 @@ watch(
 
 onMounted(() => {
   if (props.sheetOpen && sheetRef.value && !sheetRef.value.open) {
+    captureTrigger();
     sheetRef.value.showModal();
+    nextTick(() => focusInitial());
   }
 });
 
@@ -239,6 +261,7 @@ onBeforeUnmount(() => {
     aria-label="词句速查"
     closedby="closerequest"
     @click="onSheetBackdrop"
+    @keydown="onSheetKeydown"
     @close="onSheetClose"
     @touchstart="onTouchStart"
     @touchend="onTouchEnd"

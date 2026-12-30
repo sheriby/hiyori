@@ -109,6 +109,7 @@
   border-radius: 13px;
   flex: 1;
   min-width: 0;
+  transition: box-shadow var(--dur-fast) var(--ease-standard);
 }
 .lex-top label:focus-within {
   box-shadow: var(--shadow-focus);
@@ -121,6 +122,10 @@
   background: none;
   font: inherit;
   color: var(--ink);
+}
+.lex input:focus,
+.lex input:focus-visible {
+  outline: none;
 }
 .lex-top button {
   display: grid;

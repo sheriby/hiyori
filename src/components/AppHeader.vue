@@ -5,11 +5,12 @@ import { NAV_ITEMS, navSection } from "../../core/navigation.ts";
 import { ACTIVE_STAGES, isPreviewStage, STAGES } from "../stores/courseStore.js";
 import {
   platformMobileRef,
+  stageLoadingRef,
   stageRef,
   uiState,
 } from "../stores/useAppStore.ts";
-import { stopSound } from "../stores/useAudioStore.ts";
-import { openSettingsSheet } from "../stores/useSheetStore.ts";
+import { stopSound, voiceDialogState } from "../stores/useAudioStore.ts";
+import { openSettingsSheet, sheetState } from "../stores/useSheetStore.ts";
 import { quickLookup } from "../features/dictionary/dictionaryController.js";
 
 const emit = defineEmits(["open-stage", "open-theme"]);
@@ -67,6 +68,7 @@ function onDictClick(e) {
           class="dict-link"
           data-vue-managed="1"
           aria-label="打开日中词典"
+          :aria-current="uiState.route === 'dictionary' ? 'page' : undefined"
           :class="{ active: uiState.route === 'dictionary' }"
           :title="'日中词典 · ' + shortcut"
           @click="onDictClick"
@@ -82,6 +84,9 @@ function onDictClick(e) {
           type="button"
           aria-label="学习阶段"
           aria-haspopup="dialog"
+          aria-controls="stage-dialog"
+          :aria-expanded="uiState.stageDialogOpen ? 'true' : 'false'"
+          :aria-busy="stageLoadingRef ? 'true' : undefined"
           :hidden="!multiStage"
           @click="openStage"
         >
@@ -93,6 +98,8 @@ function onDictClick(e) {
           aria-label="外观"
           title="外观"
           aria-haspopup="dialog"
+          aria-controls="theme-dialog"
+          :aria-expanded="uiState.themeDialogOpen ? 'true' : 'false'"
           @click="openTheme"
         >
           <AppIcon name="appearance" />
@@ -101,6 +108,8 @@ function onDictClick(e) {
           id="voice-button"
           type="button"
           aria-haspopup="dialog"
+          aria-controls="voice-dialog"
+          :aria-expanded="voiceDialogState.open ? 'true' : 'false'"
           aria-label="播放设置"
           title="播放设置"
           data-do="voices"
@@ -113,6 +122,8 @@ function onDictClick(e) {
         type="button"
         class="profile-menu"
         aria-label="设置与下载"
+        aria-haspopup="dialog"
+        :aria-expanded="sheetState.open ? 'true' : 'false'"
         @click="openSettingsSheet"
       >
         <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">

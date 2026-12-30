@@ -1,3 +1,5 @@
+@use "../mixins" as *;
+
 header {
   position: sticky;
   top: 0;
@@ -33,6 +35,7 @@ nav,
 .brand {
   gap: var(--gap-sm);
   flex: none;
+  min-height: 40px;
   font-size: 22px;
 }
 .logo {
@@ -128,4 +131,47 @@ main {
 }
 .minor .icon {
   width: 17px;
+}
+.stage-loading-bar {
+  position: fixed;
+  top: var(--safe-top);
+  left: 0;
+  right: 0;
+  height: 2px;
+  z-index: calc(var(--z-header) + 2);
+  pointer-events: none;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+header > .stage-loading-bar {
+  position: absolute;
+  top: auto;
+  bottom: 0;
+}
+header + .stage-loading-bar {
+  top: 68px;
+}
+.stage-loading-bar::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 42%;
+  border-radius: var(--radius-full);
+  background: var(--primary-fill);
+  animation: hiyori-stage-slide 1.1s var(--ease-standard) infinite;
+}
+@keyframes hiyori-stage-slide {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(350%);
+  }
+}
+@include reduced-motion {
+  .stage-loading-bar::after {
+    animation: none;
+    width: 100%;
+    opacity: 0.85;
+  }
 }

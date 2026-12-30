@@ -12,6 +12,26 @@
 }
 #app .ear {
   margin: clamp(4px, 4svh, 38px) auto 0;
+  padding-bottom: 24px;
+}
+#app .album {
+  transition:
+    width var(--dur-base) var(--ease-standard),
+    margin-bottom var(--dur-base) var(--ease-standard);
+}
+#app .ear:has(.shadow-gap-segment, .shadow-gap-cue) {
+  margin-top: 2px;
+  gap: clamp(10px, 1.8svh, 16px);
+  padding-bottom: 28px;
+}
+#app .ear:has(.shadow-gap-segment, .shadow-gap-cue) .album {
+  width: min(100%, 26svh);
+  margin-bottom: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  #app .album {
+    transition: none;
+  }
 }
 #app .ear:has(.dictate:not([hidden]), .loop-settings:not([hidden])) {
   margin-top: 0;
@@ -203,7 +223,8 @@ body:is([data-page="quiz"], [data-page="train"]) #app.study {
     margin: 10px auto;
   }
 }
-#app.study .drill-input:focus {
+#app.study .drill-input:focus,
+#app.study .drill-input:focus-visible {
   outline: none;
   box-shadow: inset 0 0 0 2px var(--accent);
 }

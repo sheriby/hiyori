@@ -273,6 +273,10 @@
 .forecast-col[aria-pressed="true"] .forecast-fill {
   background: var(--accent-strong);
 }
+.forecast-col:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
 .home-closure-note {
   margin-top: 8px;
   padding: 8px 12px;
@@ -384,6 +388,13 @@
   border-color: var(--positive-border);
   color: var(--positive);
 }
+.rate4-bar button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.rate4-bar :is([data-do="rate:1"], .is-again):focus-visible { outline-color: var(--negative); }
+.rate4-bar :is([data-do="rate:2"], .is-hard):focus-visible { outline-color: var(--warm); }
+.rate4-bar :is([data-do="rate:4"], .is-easy):focus-visible { outline-color: var(--positive); }
 .rate4-bar kbd {
   position: absolute;
   top: 4px;

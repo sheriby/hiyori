@@ -81,6 +81,33 @@
   padding: 20px 16px 24px;
   align-items: stretch;
 }
+#app .word-card .word-body {
+  scroll-padding-bottom: 24px;
+}
+#app .word-card:has(.meaning) .word-body {
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    var(--ink) 0,
+    var(--ink) calc(100% - 20px),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    var(--ink) 0,
+    var(--ink) calc(100% - 20px),
+    transparent 100%
+  );
+}
+#app .word-card .word-copy:has(.meaning) {
+  padding: 4px 2px 28px;
+}
+#app .word-card .word-copy:has(.mining-quote) .card-tools {
+  margin-top: 10px;
+}
+#app .word-card .word-copy:has(.mining-quote) .meaning,
+#app .word-card .word-copy:has(.mining-quote) .usage {
+  margin-top: 14px;
+}
 #app .panel:has(.word-card) > .panel-head {
   inset: 2px 0 auto;
   justify-content: end;

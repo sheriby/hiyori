@@ -168,3 +168,76 @@
   color: var(--accent-text);
   font-weight: 650;
 }
+
+/* ── Compact mobile WelcomeSheet start pills (prevent orphan N2 wrap at 360-390px) ── */
+@media (max-width: 480px) {
+  .welcome-card {
+    padding: 13px 14px;
+  }
+  .welcome-group {
+    gap: 5px;
+  }
+  .welcome-group .welcome-pill {
+    min-width: 36px;
+    padding: 5px 8px;
+    font-size: 12px;
+    @include touch-expand(-4px -2px);
+  }
+}
+@media (max-width: 374px) {
+  .welcome-card {
+    padding: 12px;
+  }
+  .welcome-group {
+    gap: 4px;
+  }
+  .welcome-group .welcome-pill {
+    min-width: 34px;
+    padding: 5px 6px;
+    font-size: 11.5px;
+  }
+}
+
+/* ── Unified WCAG AA :focus-visible rings across Wave 3/4 surfaces (zero clipping) ── */
+#app :is(.saved-levels, .cmp-tabs, .saved-level-pills) {
+  padding: 4px 3px;
+}
+#app :is(
+    .saved-level-pill,
+    .cmp-tab,
+    .shadow-seg-btn,
+    .dojo-seg-btn,
+    .dojo-count-btn,
+    .lab-tab
+  ):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+#app :is(
+    .welcome-pill,
+    .welcome-skip,
+    .welcome-go,
+    .shadow-skip-trigger,
+    .shadow-pause-btn,
+    .dojo-chip,
+    .dojo-bar-btn,
+    .lab-pill,
+    .glyph-tile,
+    .pair-side,
+    .quiz-opt,
+    .compare-chip
+  ):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+#app details.cmp-block > summary.cmp-summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+#app .quiz-opt.correct:focus-visible {
+  outline-color: var(--positive);
+}
+#app .quiz-opt.wrong:focus-visible {
+  outline-color: var(--negative);
+}

@@ -1,9 +1,18 @@
 <script setup>
-import { ref, watch } from "vue";
+import { nextTick, ref, watch } from "vue";
 import { icon } from "../utils/icons.js";
 import { uiState } from "../stores/useAppStore.ts";
+import { useDialogFocus } from "../composables/useDialogFocus.ts";
 
 const dialogRef = ref(null);
+const {
+  captureTrigger,
+  focusInitial,
+  onKeydown: onDialogKeydown,
+  restoreFocus,
+} = useDialogFocus(dialogRef, {
+  initialFocusSelector: 'button[aria-pressed="true"], .voice-close',
+});
 const choices = ref([]);
 const iconClose = icon("close");
 const iconCheck = icon("check");
@@ -15,11 +24,17 @@ watch(
     if (!d) return;
     if (open) {
       choices.value = HiyoriCore.theme.choices();
-      if (!d.open) d.showModal();
+      if (!d.open) {
+        captureTrigger();
+        d.showModal();
+      }
+      nextTick(() => focusInitial());
     } else if (d.open) {
       d.close();
+      restoreFocus();
     }
   },
+  { flush: "sync" },
 );
 
 function pick(choice) {
@@ -30,6 +45,7 @@ function pick(choice) {
 function close() {
   uiState.themeDialogOpen = false;
   if (dialogRef.value?.open) dialogRef.value.close();
+  restoreFocus();
 }
 
 function onBackdrop(e) {
@@ -38,6 +54,7 @@ function onBackdrop(e) {
 
 function onNativeClose() {
   uiState.themeDialogOpen = false;
+  restoreFocus();
 }
 </script>
 
@@ -47,6 +64,7 @@ function onNativeClose() {
     ref="dialogRef"
     aria-label="外观"
     @click="onBackdrop"
+    @keydown="onDialogKeydown"
     @close="onNativeClose"
   >
     <div class="voice-title">

@@ -1,6 +1,7 @@
 <script setup>
-import { onMounted, onUnmounted, ref } from "vue";
+import { nextTick, onMounted, onUnmounted, ref } from "vue";
 import { stopSound } from "../../stores/useAudioStore.ts";
+import { useDialogFocus } from "../../composables/useDialogFocus.ts";
 import DictionarySurface from "./DictionarySurface.vue";
 import {
   clearLookupContext,
@@ -12,6 +13,15 @@ import { sanitizeContext } from "./dictionaryData.js";
 import { useDictionarySurface } from "./useDictionarySurface.js";
 
 const dialogRef = ref(null);
+const {
+  captureTrigger,
+  clearTrigger,
+  focusInitial,
+  onKeydown: onDialogKeydown,
+  restoreFocus,
+} = useDialogFocus(dialogRef, {
+  initialFocusSelector: 'input[type="search"], .lex-close',
+});
 const isOpen = ref(false);
 const activeContext = ref(null);
 const surface = useDictionarySurface();
@@ -22,8 +32,17 @@ function openModal(query = "", id, reading, context = null) {
   setLookupContext(query, clean);
   isOpen.value = true;
   const d = dialogRef.value;
-  if (d && !d.open) d.showModal();
+  if (d && !d.open) {
+    captureTrigger();
+    d.showModal();
+  }
   surface.openQuery(query, id, reading);
+  nextTick(() => {
+    const dialog = dialogRef.value;
+    if (dialog?.open && !dialog.contains(document.activeElement)) {
+      focusInitial();
+    }
+  });
 }
 
 function openQuery(query = "", id, reading, context = null) {
@@ -35,13 +54,18 @@ function openQuery(query = "", id, reading, context = null) {
 
 function close() {
   const d = dialogRef.value;
-  if (d?.open) d.close();
-  else onNativeClose();
+  if (d?.open) {
+    d.close();
+    restoreFocus();
+  } else {
+    onNativeClose();
+  }
 }
 
 function expand() {
   const query = surface.searchedQuery.value || "";
   const entry = surface.entry.value;
+  clearTrigger();
   location.hash =
     "dictionary/" + encodeURIComponent(query) + (entry ? "/" + entry.id : "");
   close();
@@ -58,6 +82,7 @@ function onNativeClose() {
   activeContext.value = null;
   clearLookupContext();
   surface.reset();
+  restoreFocus();
 }
 
 function onHashChange() {
@@ -89,6 +114,7 @@ onUnmounted(() => {
     ref="dialogRef"
     aria-label="查词"
     @click="onBackdrop"
+    @keydown="onDialogKeydown"
     @close="onNativeClose"
   >
     <DictionarySurface

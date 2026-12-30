@@ -2,6 +2,7 @@
 import { computed, nextTick, ref, watch } from "vue";
 import AppIcon from "./AppIcon.vue";
 import { platform } from "../stores/useAppStore.ts";
+import { useDialogFocus } from "../composables/useDialogFocus.ts";
 import {
   audioState,
   closeVoiceDialog,
@@ -22,6 +23,14 @@ import {
 } from "../stores/useAudioStore.ts";
 
 const dialogRef = ref(null);
+const {
+  captureTrigger,
+  focusInitial,
+  onKeydown: onDialogKeydown,
+  restoreFocus,
+} = useDialogFocus(dialogRef, {
+  initialFocusSelector: ".voice-close",
+});
 const isMobile = computed(() => platform.mobile);
 const hapticOptions = [
   ["off", "关"],
@@ -87,11 +96,13 @@ function onSpeedChange(v) {
 function onSubmit() {
   saveVoices();
   if (dialogRef.value?.open) dialogRef.value.close();
+  restoreFocus();
 }
 
 function close() {
   closeVoiceDialog();
   if (dialogRef.value?.open) dialogRef.value.close();
+  restoreFocus();
 }
 
 function onBackdrop(e) {
@@ -100,6 +111,7 @@ function onBackdrop(e) {
 
 function onNativeClose() {
   if (voiceDialogState.open) closeVoiceDialog();
+  restoreFocus();
 }
 
 watch(
@@ -108,13 +120,20 @@ watch(
     const d = dialogRef.value;
     if (!d) return;
     if (open) {
-      if (!d.open) d.showModal();
+      if (!d.open) {
+        captureTrigger();
+        d.showModal();
+      }
       nextTick(() => {
-        if (voiceDialogState.open && !d.open) d.showModal();
-        d.querySelector(".voice-close")?.focus({ preventScroll: true });
+        if (voiceDialogState.open && !d.open) {
+          captureTrigger();
+          d.showModal();
+        }
+        focusInitial();
       });
     } else if (d.open) {
       d.close();
+      restoreFocus();
     }
   },
   { flush: "sync" },
@@ -127,6 +146,7 @@ watch(
     ref="dialogRef"
     aria-label="播放设置"
     @click="onBackdrop"
+    @keydown="onDialogKeydown"
     @close="onNativeClose"
   >
     <form v-if="voiceDialogState.open" id="voice-form" @submit.prevent="onSubmit">

@@ -157,6 +157,14 @@
 }
 
 /* Secondary control >=40px invisible touch targets (no neighbor overlap) */
+#app a.gp-back,
+#app button.vb-back,
+#app a.vb-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  @include touch-expand(-2px -6px);
+}
 .gp-reset-btn {
   @include touch-expand(-8px -6px);
 }

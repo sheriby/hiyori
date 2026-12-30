@@ -1,6 +1,7 @@
 <script setup>
-import { onBeforeUnmount, ref, watch } from "vue";
+import { nextTick, onBeforeUnmount, ref, watch } from "vue";
 import AppIcon from "./AppIcon.vue";
+import { useDialogFocus } from "../composables/useDialogFocus.ts";
 import {
   platformMobileRef,
   progress,
@@ -20,6 +21,12 @@ const REV_KEY = "hiyori-lan-rev";
 const dialogRef = ref(null);
 const fileInputRef = ref(null);
 const actions = ref([]);
+const {
+  captureTrigger,
+  focusInitial,
+  onKeydown: onDialogKeydown,
+  restoreFocus,
+} = useDialogFocus(dialogRef, { initialFocusSelector: ".voice-close" });
 
 const lanActive = ref(false);
 const lanHosts = ref([]);
@@ -479,10 +486,17 @@ watch(
       } else {
         void refreshDesktopLanStatus();
       }
-      if (!d.open) d.showModal();
+      if (!d.open) {
+        captureTrigger();
+        d.showModal();
+      }
+      nextTick(() => focusInitial());
     } else {
       stopPolling();
-      if (d.open) d.close();
+      if (d.open) {
+        d.close();
+        restoreFocus();
+      }
     }
   },
   { flush: "sync" },
@@ -494,9 +508,11 @@ function invoke(item) {
   if (item.run()) {
     close();
   } else {
-    item.label = progress?.conflict
+    const msg = progress?.conflict
       ? "进度已变更，请刷新"
       : "操作失败，请检查存储空间";
+    item.label = msg;
+    lanError.value = msg;
   }
 }
 
@@ -504,6 +520,7 @@ function close() {
   stopPolling();
   uiState.backupDialogOpen = false;
   if (dialogRef.value?.open) dialogRef.value.close();
+  restoreFocus();
 }
 
 function onBackdrop(e) {
@@ -513,6 +530,7 @@ function onBackdrop(e) {
 function onClose() {
   stopPolling();
   uiState.backupDialogOpen = false;
+  restoreFocus();
 }
 </script>
 
@@ -520,12 +538,15 @@ function onClose() {
   <dialog
     id="backup-dialog"
     ref="dialogRef"
-    aria-label="进度备份"
+    tabindex="-1"
+    aria-labelledby="backup-dialog-title"
+    :aria-describedby="progress && !progress.readOnly ? 'backup-dialog-desc' : undefined"
     @click="onBackdrop"
+    @keydown="onDialogKeydown"
     @close="onClose"
   >
     <div class="voice-title">
-      <h2>同步与备份</h2>
+      <h2 id="backup-dialog-title">同步与备份</h2>
       <button
         type="button"
         class="voice-close"
@@ -537,7 +558,7 @@ function onClose() {
     <div v-if="progress && !progress.readOnly" class="sync-section">
       <div class="sync-head">
         <strong>局域网双向同步</strong>
-        <span>同 Wi-Fi 下自动合并电脑与手机新进度</span>
+        <span id="backup-dialog-desc">同 Wi-Fi 下自动合并电脑与手机新进度</span>
       </div>
 
       <template v-if="!platformMobileRef">
@@ -600,9 +621,9 @@ function onClose() {
         >{{ lanBusy ? "正在同步…" : "与电脑双向同步" }}</button>
         <p v-if="lanMessage" class="sync-status" role="status">{{ lanMessage }}</p>
       </template>
-
-      <p v-if="lanError" class="sync-error" role="alert">{{ lanError }}</p>
     </div>
+
+    <p v-if="lanError" class="sync-error" role="alert">{{ lanError }}</p>
 
     <div v-if="progress && !progress.readOnly" class="sync-files">
       <button type="button" class="sync-btn" @click="exportProgressFile">导出进度</button>

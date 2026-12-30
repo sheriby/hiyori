@@ -2,12 +2,31 @@
 import { onMounted, onUnmounted, ref, watch } from "vue";
 import AppIcon from "./AppIcon.vue";
 import { closeSheet, sheetState } from "../stores/useSheetStore.ts";
+import { useDialogFocus } from "../composables/useDialogFocus.ts";
 
 const dialogRef = ref(null);
+const {
+  captureTrigger,
+  focusInitial,
+  onKeydown: onDialogKeydown,
+  restoreFocus,
+} = useDialogFocus(dialogRef, {
+  initialFocusSelector: "section button.current, section button, .sheet-title button",
+});
 // Track which sheetState.seq opened the currently active native modal so
 // asynchronous `close` events from a closed parent sheet cannot clobber a
 // synchronously reopened nested sheet (e.g. 设置 -> 外观).
 let openedSeq = 0;
+
+watch(
+  () => sheetState.open,
+  (open) => {
+    if (open && !dialogRef.value?.open) {
+      captureTrigger();
+    }
+  },
+  { flush: "sync" },
+);
 
 function syncDialog() {
   const d = dialogRef.value;
@@ -15,10 +34,13 @@ function syncDialog() {
   if (sheetState.open) {
     openedSeq = sheetState.seq;
     if (!d.open) {
+      captureTrigger();
       d.showModal();
     }
+    focusInitial();
   } else if (d.open) {
     d.close();
+    restoreFocus();
   }
 }
 
@@ -48,6 +70,7 @@ function runItem(item) {
   if (sheetState.seq !== prevSeq && sheetState.open) {
     return;
   }
+  restoreFocus();
 }
 
 function onBackdrop(e) {
@@ -60,6 +83,7 @@ function onNativeClose() {
   if (dialogRef.value?.open) return;
   if (sheetState.seq === openedSeq) {
     sheetState.open = false;
+    restoreFocus();
   }
 }
 
@@ -79,7 +103,9 @@ onUnmounted(() => {
   <dialog
     class="phone-sheet"
     ref="dialogRef"
+    :aria-label="sheetState.title || '操作菜单'"
     @click="onBackdrop"
+    @keydown="onDialogKeydown"
     @close="onNativeClose"
   >
     <div v-if="sheetState.open" class="sheet-content">

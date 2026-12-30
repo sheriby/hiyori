@@ -16,8 +16,18 @@ import {
 } from "../stores/useAppStore.ts";
 import { stepUrl } from "../services/studyFlow.js";
 import { mixedText, pad, passageText, wordLabel } from "../utils/text.js";
+import { useDialogFocus } from "../composables/useDialogFocus.ts";
 
 const dialogRef = ref(null);
+const {
+  captureTrigger,
+  clearTrigger,
+  focusInitial,
+  onKeydown: onDialogKeydown,
+  restoreFocus,
+} = useDialogFocus(dialogRef, {
+  initialFocusSelector: ".section-entry.current, .section-entry, .voice-close",
+});
 const payload = computed(() => uiState.indexDialog);
 
 const courseData = computed(() => {
@@ -114,26 +124,28 @@ watch(
     const d = dialogRef.value;
     if (!d) return;
     if (next) {
-      if (!d.open) d.showModal();
+      if (!d.open) {
+        captureTrigger();
+        d.showModal();
+      }
       nextTick(() => {
         if (!d.open) return;
         if (next.mode === "group") {
           const activeCard = d.querySelectorAll(".related")[nextGroup(next.lesson)];
           activeCard?.scrollIntoView({ block: "nearest" });
-          const target =
-            activeCard?.querySelector("button") ||
-            d.querySelector(".voice-close");
-          target?.focus({ preventScroll: true });
+          const target = activeCard?.querySelector("button");
+          if (target) {
+            target.focus({ preventScroll: true });
+          } else {
+            focusInitial(".voice-close");
+          }
         } else {
-          const target =
-            d.querySelector(".section-entry.current") ||
-            d.querySelector(".section-entry") ||
-            d.querySelector(".voice-close");
-          target?.focus({ preventScroll: true });
+          focusInitial(".section-entry.current, .section-entry, .voice-close");
         }
       });
     } else if (d.open) {
       d.close();
+      restoreFocus();
     }
   },
   { flush: "sync" },
@@ -142,6 +154,12 @@ watch(
 function close() {
   uiState.indexDialog = null;
   if (dialogRef.value?.open) dialogRef.value.close();
+  restoreFocus();
+}
+
+function closeForNavigation() {
+  clearTrigger();
+  close();
 }
 
 function onBackdrop(e) {
@@ -150,6 +168,7 @@ function onBackdrop(e) {
 
 function onClose() {
   uiState.indexDialog = null;
+  restoreFocus();
 }
 </script>
 
@@ -159,6 +178,7 @@ function onClose() {
     ref="dialogRef"
     aria-label="本课目录"
     @click="onBackdrop"
+    @keydown="onDialogKeydown"
     @close="onClose"
   >
     <template v-if="courseData">
@@ -176,9 +196,9 @@ function onClose() {
       </div>
       <div class="index-list course-index">
         <div class="course-shortcuts">
-          <a class="btn" :href="courseData.wordsHref" @click="close">整课单词</a>
-          <a class="btn" :href="courseData.lessonHref" @click="close">课文</a>
-          <a class="btn" :href="courseData.quizHref" @click="close">整课测验</a>
+          <a class="btn" :href="courseData.wordsHref" @click="closeForNavigation">整课单词</a>
+          <a class="btn" :href="courseData.lessonHref" @click="closeForNavigation">课文</a>
+          <a class="btn" :href="courseData.quizHref" @click="closeForNavigation">整课测验</a>
         </div>
         <a
           v-for="entry in courseData.entries"
@@ -186,7 +206,7 @@ function onClose() {
           :href="entry.href"
           class="route-item section-entry"
           :class="{ current: entry.current }"
-          @click="close"
+          @click="closeForNavigation"
         >
           <span class="route-num">{{ entry.num }}</span>
           <strong v-html="entry.nameHtml"></strong>
@@ -217,8 +237,8 @@ function onClose() {
       </div>
       <div class="index-list">
         <div class="course-shortcuts">
-          <a class="btn" :href="groupData.lessonHref" @click="close">课文</a>
-          <a class="btn" :href="groupData.quizHref" @click="close">整课测验</a>
+          <a class="btn" :href="groupData.lessonHref" @click="closeForNavigation">课文</a>
+          <a class="btn" :href="groupData.quizHref" @click="closeForNavigation">整课测验</a>
         </div>
         <div
           v-for="row in groupData.rows"

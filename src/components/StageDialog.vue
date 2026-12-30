@@ -1,6 +1,7 @@
 <script setup>
-import { computed, ref, watch } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
 import { icon } from "../utils/icons.js";
+import { useDialogFocus } from "../composables/useDialogFocus.ts";
 import {
   ACTIVE_STAGES,
   inStage,
@@ -16,6 +17,15 @@ import {
 } from "../stores/useAppStore.ts";
 
 const dialogRef = ref(null);
+const {
+  captureTrigger,
+  clearTrigger,
+  focusInitial,
+  onKeydown: onDialogKeydown,
+  restoreFocus,
+} = useDialogFocus(dialogRef, {
+  initialFocusSelector: '.stages button[aria-pressed="true"], .stages button, .voice-close',
+});
 const iconClose = icon("close");
 const iconChev = icon("chev");
 
@@ -43,14 +53,27 @@ watch(
   (open) => {
     const d = dialogRef.value;
     if (!d) return;
-    if (open && !d.open) d.showModal();
-    else if (!open && d.open) d.close();
+    if (open && !d.open) {
+      captureTrigger();
+      d.showModal();
+      nextTick(() => focusInitial());
+    } else if (!open && d.open) {
+      d.close();
+      restoreFocus();
+    }
   },
+  { flush: "sync" },
 );
 
 function close() {
   uiState.stageDialogOpen = false;
   if (dialogRef.value?.open) dialogRef.value.close();
+  restoreFocus();
+}
+
+function closeForNavigation() {
+  clearTrigger();
+  close();
 }
 
 function onBackdrop(e) {
@@ -59,6 +82,7 @@ function onBackdrop(e) {
 
 function onNativeClose() {
   uiState.stageDialogOpen = false;
+  restoreFocus();
 }
 </script>
 
@@ -68,6 +92,7 @@ function onNativeClose() {
     ref="dialogRef"
     aria-label="学习阶段"
     @click="onBackdrop"
+    @keydown="onDialogKeydown"
     @close="onNativeClose"
   >
     <div class="voice-title">
@@ -97,7 +122,7 @@ function onNativeClose() {
         <i :style="{ width: item.pct + '%' }"></i>
       </button>
     </div>
-    <a class="section-link" href="#lessons" @click="close">
+    <a class="section-link" href="#lessons" @click="closeForNavigation">
       查看全部课程<span v-html="iconChev"></span>
     </a>
   </dialog>

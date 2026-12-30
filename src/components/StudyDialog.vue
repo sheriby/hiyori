@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, ref, watch } from "vue";
 import AppIcon from "./AppIcon.vue";
+import { useDialogFocus } from "../composables/useDialogFocus.ts";
 import { storyClipId, storyRef } from "../stores/courseStore.js";
 import { uiState } from "../stores/useAppStore.ts";
 import { stopSound } from "../stores/useAudioStore.ts";
@@ -9,6 +10,12 @@ import { aud, mixedText, passageText, sourceUrl } from "../utils/text.js";
 
 const dialogRef = ref(null);
 const payload = computed(() => uiState.studyDialog);
+const {
+  captureTrigger,
+  focusInitial,
+  onKeydown: onDialogKeydown,
+  restoreFocus,
+} = useDialogFocus(dialogRef, { initialFocusSelector: ".voice-close" });
 
 const isApple =
   typeof navigator !== "undefined" &&
@@ -124,19 +131,30 @@ const tipsData = computed(() => {
   };
 });
 
+const descId = computed(() => {
+  const p = payload.value;
+  if (!p) return undefined;
+  if (p.tool === "spoken" && spokenData.value) return "study-dialog-desc";
+  if (p.tool === "reply" && replyData.value) return "study-dialog-desc";
+  if (p.tool === "tips" && tipsData.value) return "study-dialog-desc";
+  if (p.tool === "keys") return "study-dialog-desc";
+  return undefined;
+});
+
 watch(
   () => uiState.studyDialog,
   (next) => {
     const d = dialogRef.value;
     if (!d) return;
     if (next) {
-      if (!d.open) d.showModal();
-      nextTick(() => {
-        if (!d.open) return;
-        d.querySelector(".voice-close")?.focus({ preventScroll: true });
-      });
+      if (!d.open) {
+        captureTrigger();
+        d.showModal();
+      }
+      nextTick(() => focusInitial());
     } else if (d.open) {
       d.close();
+      restoreFocus();
     }
   },
   { flush: "sync" },
@@ -145,6 +163,7 @@ watch(
 function close() {
   uiState.studyDialog = null;
   if (dialogRef.value?.open) dialogRef.value.close();
+  restoreFocus();
 }
 
 function onBackdrop(e) {
@@ -154,6 +173,7 @@ function onBackdrop(e) {
 function onClose() {
   uiState.studyDialog = null;
   stopSound();
+  restoreFocus();
 }
 </script>
 
@@ -161,8 +181,11 @@ function onClose() {
   <dialog
     id="study-dialog"
     ref="dialogRef"
+    tabindex="-1"
     aria-labelledby="tool-name"
+    :aria-describedby="descId"
     @click="onBackdrop"
+    @keydown="onDialogKeydown"
     @close="onClose"
   >
     <div
@@ -188,7 +211,7 @@ function onClose() {
         v-if="payload.tool === 'spoken' && spokenData"
         class="scene-tips spoken-pair"
       >
-        <small v-html="spokenData.labelHtml"></small>
+        <small id="study-dialog-desc" v-html="spokenData.labelHtml"></small>
         <p lang="ja" v-html="spokenData.casualHtml"></p>
         <small>礼貌说法</small>
         <p lang="ja" v-html="spokenData.formalHtml"></p>
@@ -200,7 +223,7 @@ function onClose() {
         v-else-if="payload.tool === 'reply' && replyData"
         class="scene-reply"
       >
-        <p v-html="replyData.promptHtml"></p>
+        <p id="study-dialog-desc" v-html="replyData.promptHtml"></p>
         <p lang="ja" v-html="replyData.lineHtml"></p>
         <details>
           <summary>参考回答</summary>
@@ -211,6 +234,7 @@ function onClose() {
 
       <div
         v-else-if="payload.tool === 'tips' && tipsData"
+        id="study-dialog-desc"
         class="scene-tips"
       >
         <p v-if="tipsData.noteHtml" v-html="tipsData.noteHtml"></p>
@@ -230,6 +254,9 @@ function onClose() {
       </div>
 
       <div v-else-if="payload.tool === 'keys'" class="key-guide" data-no-lookup>
+        <span id="study-dialog-desc" class="study-sr-only">
+          桌面键盘快捷键一览，按 Tab 键切换按钮，按 Esc 键关闭并返回原位置。
+        </span>
         <section
           v-for="group in shortcutGroups"
           :key="group.heading"
@@ -255,6 +282,19 @@ function onClose() {
 </template>
 
 <style scoped lang="scss">
+.study-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
 .key-guide {
   display: grid;
   gap: 14px;

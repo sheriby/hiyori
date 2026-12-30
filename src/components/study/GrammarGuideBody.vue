@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, reactive, ref, watch } from "vue";
+import { computed, nextTick, reactive, ref, useId, watch } from "vue";
 import AppIcon from "../AppIcon.vue";
 import { esc, mixedText, passageText, plain, wordLabel } from "../../utils/text.js";
 import { GRAMMAR, isPreviewStage, offsets } from "../../stores/courseStore.js";
@@ -68,10 +68,46 @@ const VERB_FORMS = [
 
 type TabKey = "explain" | "examples" | "check";
 
+const TAB_KEYS: readonly TabKey[] = ["explain", "examples", "check"];
+const gpUid = `gp-${useId()}`;
+
 const rootRef = ref<HTMLElement | null>(null);
 const feedbackRef = ref<HTMLElement | null>(null);
 const nextBtnRef = ref<HTMLElement | null>(null);
+const tabBtnRefs = ref<Record<TabKey, HTMLButtonElement | null>>({
+  explain: null,
+  examples: null,
+  check: null,
+});
 const activeTab = ref<TabKey>("explain");
+
+function tabId(key: TabKey): string {
+  return `${gpUid}-tab-${key}`;
+}
+
+function panelId(key: TabKey): string {
+  return `${gpUid}-panel-${key}`;
+}
+
+function setTabRef(key: TabKey, el: unknown) {
+  tabBtnRefs.value[key] = el instanceof HTMLButtonElement ? el : null;
+}
+
+function onTabKeydown(e: KeyboardEvent, idx: number) {
+  let next = -1;
+  if (e.key === "ArrowRight") next = (idx + 1) % TAB_KEYS.length;
+  else if (e.key === "ArrowLeft") next = (idx - 1 + TAB_KEYS.length) % TAB_KEYS.length;
+  else if (e.key === "Home") next = 0;
+  else if (e.key === "End") next = TAB_KEYS.length - 1;
+  if (next < 0) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const nextKey = TAB_KEYS[next];
+  switchTab(nextKey);
+  nextTick(() => {
+    tabBtnRefs.value[nextKey]?.focus({ preventScroll: true });
+  });
+}
 const checkIdx = ref(0);
 const quizDone = ref(false);
 const checkAnswers = reactive<Record<number, number>>({});
@@ -365,36 +401,57 @@ const connectionRows = computed<ConnRow[]>(() =>
     <!-- iOS Segmented Control -->
     <div class="gp-seg" role="tablist" aria-label="文法内容切换" data-no-lookup>
       <button
+        :id="tabId('explain')"
+        :ref="(el) => setTabRef('explain', el)"
         type="button"
         role="tab"
         :aria-selected="activeTab === 'explain'"
+        :aria-controls="panelId('explain')"
+        :tabindex="activeTab === 'explain' ? 0 : -1"
         :class="{ active: activeTab === 'explain' }"
         @click="switchTab('explain')"
+        @keydown="onTabKeydown($event, 0)"
       >
         要点
       </button>
       <button
+        :id="tabId('examples')"
+        :ref="(el) => setTabRef('examples', el)"
         type="button"
         role="tab"
         :aria-selected="activeTab === 'examples'"
+        :aria-controls="panelId('examples')"
+        :tabindex="activeTab === 'examples' ? 0 : -1"
         :class="{ active: activeTab === 'examples' }"
         @click="switchTab('examples')"
+        @keydown="onTabKeydown($event, 1)"
       >
         例句 · {{ exampleTotalCount }}
       </button>
       <button
+        :id="tabId('check')"
+        :ref="(el) => setTabRef('check', el)"
         type="button"
         role="tab"
         :aria-selected="activeTab === 'check'"
+        :aria-controls="panelId('check')"
+        :tabindex="activeTab === 'check' ? 0 : -1"
         :class="{ active: activeTab === 'check' }"
         @click="switchTab('check')"
+        @keydown="onTabKeydown($event, 2)"
       >
         测验 {{ quizDone ? "✓" : "· " + totalChecks }}
       </button>
     </div>
 
     <!-- TAB 1: 要点 -->
-    <div v-if="activeTab === 'explain'" class="gp-pane" role="tabpanel">
+    <div
+      v-if="activeTab === 'explain'"
+      :id="panelId('explain')"
+      class="gp-pane"
+      role="tabpanel"
+      :aria-labelledby="tabId('explain')"
+    >
       <!-- Connection Formula Block -->
       <div class="gp-conn-card">
         <div class="gp-eyebrow" data-no-lookup>接续</div>
@@ -567,7 +624,13 @@ const connectionRows = computed<ConnRow[]>(() =>
     </div>
 
     <!-- TAB 2: 例句 -->
-    <div v-else-if="activeTab === 'examples'" class="gp-pane" role="tabpanel">
+    <div
+      v-else-if="activeTab === 'examples'"
+      :id="panelId('examples')"
+      class="gp-pane"
+      role="tabpanel"
+      :aria-labelledby="tabId('examples')"
+    >
       <div class="gp-ex-list">
         <div v-if="sourceLine" class="gp-ex-item">
           <div class="gp-ex-row">
@@ -654,7 +717,14 @@ const connectionRows = computed<ConnRow[]>(() =>
     </div>
 
     <!-- TAB 3: 测验 (Stepped 1-Question-at-a-Time) -->
-    <div v-else class="gp-pane gp-check-pane" role="tabpanel" data-no-lookup>
+    <div
+      v-else
+      :id="panelId('check')"
+      class="gp-pane gp-check-pane"
+      role="tabpanel"
+      :aria-labelledby="tabId('check')"
+      data-no-lookup
+    >
       <div class="gp-progress-head">
         <span class="gp-progress-label">
           {{
