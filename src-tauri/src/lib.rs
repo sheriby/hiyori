@@ -419,6 +419,8 @@ fn menu_id_to_action(id: &str) -> Option<&'static str> {
     }
 }
 
+const ALLOWED_EXPORT_EXTS: &[&str] = &[".json", ".tsv", ".md"];
+
 fn sanitize_export_filename(raw: &str) -> String {
     let base = Path::new(raw)
         .file_name()
@@ -432,11 +434,25 @@ fn sanitize_export_filename(raw: &str) -> String {
     if trimmed.is_empty() || trimmed.len() > 96 {
         return "hiyori-progress.json".to_string();
     }
-    if trimmed.ends_with(".json") {
+    if ALLOWED_EXPORT_EXTS
+        .iter()
+        .any(|ext| trimmed.ends_with(ext))
+    {
         trimmed.to_string()
     } else {
         format!("{}.json", trimmed)
     }
+}
+
+fn split_export_stem_ext(filename: &str) -> (&str, &str) {
+    for &ext in ALLOWED_EXPORT_EXTS {
+        if let Some(stem) = filename.strip_suffix(ext) {
+            if !stem.is_empty() {
+                return (stem, ext);
+            }
+        }
+    }
+    (filename, ".json")
 }
 
 fn unique_export_path(dir: &Path, filename: &str) -> PathBuf {
@@ -444,14 +460,20 @@ fn unique_export_path(dir: &Path, filename: &str) -> PathBuf {
     if !candidate.exists() {
         return candidate;
     }
-    let stem = filename.strip_suffix(".json").unwrap_or(filename);
+    let (stem, ext) = split_export_stem_ext(filename);
     for idx in 1..=999u32 {
-        let next = dir.join(format!("{}-{}.json", stem, idx));
+        let next = dir.join(format!("{}-{}{}", stem, idx, ext));
         if !next.exists() {
             return next;
         }
     }
-    dir.join(format!("{}-{}.json", stem, std::process::id()))
+    dir.join(format!("{}-{}{}", stem, std::process::id(), ext))
+}
+
+fn export_temp_path(target: &Path) -> PathBuf {
+    let mut tmp_os = target.as_os_str().to_os_string();
+    tmp_os.push(format!(".{}.tmp", std::process::id()));
+    PathBuf::from(tmp_os)
 }
 
 fn is_forbidden_url_char(c: char) -> bool {
@@ -680,7 +702,7 @@ fn export_progress_file(
         .and_then(|n| n.to_str())
         .unwrap_or(&safe_name)
         .to_string();
-    let tmp = target.with_extension("json.tmp");
+    let tmp = export_temp_path(&target);
     fs::write(&tmp, content.as_bytes()).map_err(|e| format!("写入导出文件失败: {}", e))?;
     if let Err(e) = fs::rename(&tmp, &target) {
         let _ = fs::remove_file(&tmp);
@@ -944,6 +966,22 @@ mod tests {
             "hiyori-progress-2026-12-29.json"
         );
         assert_eq!(
+            sanitize_export_filename("hiyori-saved-2026-12-30.tsv"),
+            "hiyori-saved-2026-12-30.tsv"
+        );
+        assert_eq!(
+            sanitize_export_filename("hiyori-saved-2026-12-30.md"),
+            "hiyori-saved-2026-12-30.md"
+        );
+        assert_eq!(
+            sanitize_export_filename("../../evil.tsv"),
+            "evil.tsv"
+        );
+        assert_eq!(
+            sanitize_export_filename("../../notes/review.md"),
+            "review.md"
+        );
+        assert_eq!(
             sanitize_export_filename("../../etc/passwd"),
             "passwd.json"
         );
@@ -951,8 +989,22 @@ mod tests {
             sanitize_export_filename("...hidden"),
             "hidden.json"
         );
+        assert_eq!(
+            sanitize_export_filename(".tsv"),
+            "tsv.json"
+        );
+        // Dangerous or non-allowlisted suffixes must fall back to appending .json
+        assert_eq!(sanitize_export_filename("payload.sh"), "payload.sh.json");
+        assert_eq!(sanitize_export_filename("index.html"), "index.html.json");
+        assert_eq!(sanitize_export_filename("dropper.exe"), "dropper.exe.json");
+        assert_eq!(sanitize_export_filename("inject.js"), "inject.js.json");
+        assert_eq!(sanitize_export_filename("UPPER.TSV"), "UPPER.TSV.json");
         assert_eq!(sanitize_export_filename(""), "hiyori-progress.json");
         assert_eq!(sanitize_export_filename("../../../"), "hiyori-progress.json");
+        assert_eq!(
+            sanitize_export_filename(&format!("{}.tsv", "a".repeat(96))),
+            "hiyori-progress.json"
+        );
     }
 
     #[test]
@@ -974,6 +1026,46 @@ mod tests {
             p1.file_name().and_then(|s| s.to_str()),
             Some("hiyori-progress-2026-12-29-1.json")
         );
+
+        let t0 = unique_export_path(&base, "hiyori-saved-2026-12-30.tsv");
+        assert_eq!(
+            t0.file_name().and_then(|s| s.to_str()),
+            Some("hiyori-saved-2026-12-30.tsv")
+        );
+        fs::write(&t0, b"word\tkana\n").unwrap();
+
+        let t1 = unique_export_path(&base, "hiyori-saved-2026-12-30.tsv");
+        assert_eq!(
+            t1.file_name().and_then(|s| s.to_str()),
+            Some("hiyori-saved-2026-12-30-1.tsv")
+        );
+        fs::write(&t1, b"word\tkana\n").unwrap();
+
+        let t2 = unique_export_path(&base, "hiyori-saved-2026-12-30.tsv");
+        assert_eq!(
+            t2.file_name().and_then(|s| s.to_str()),
+            Some("hiyori-saved-2026-12-30-2.tsv")
+        );
+
+        let m0 = unique_export_path(&base, "hiyori-saved-2026-12-30.md");
+        assert_eq!(
+            m0.file_name().and_then(|s| s.to_str()),
+            Some("hiyori-saved-2026-12-30.md")
+        );
+        fs::write(&m0, b"# Saved\n").unwrap();
+
+        let m1 = unique_export_path(&base, "hiyori-saved-2026-12-30.md");
+        assert_eq!(
+            m1.file_name().and_then(|s| s.to_str()),
+            Some("hiyori-saved-2026-12-30-1.md")
+        );
+
+        // Atomic temp path preserves full stem+ext and stays in the same directory
+        let tmp_tsv = export_temp_path(&t0);
+        assert_eq!(tmp_tsv.parent(), Some(base.as_path()));
+        let tmp_name = tmp_tsv.file_name().and_then(|s| s.to_str()).unwrap();
+        assert!(tmp_name.starts_with("hiyori-saved-2026-12-30.tsv."));
+        assert!(tmp_name.ends_with(".tmp"));
 
         let _ = fs::remove_dir_all(&base);
     }
