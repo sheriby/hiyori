@@ -126,6 +126,7 @@ const { chromium } = require("playwright");
         await page.evaluate(() => {
           if (location.hash !== "#home") location.hash = "home";
         });
+        await page.waitForSelector(".hero", { state: "visible" });
         await page.waitForSelector("#course", { state: "visible" });
         await page.locator("#course").click();
         await page.waitForSelector("#stage-dialog[open]");
@@ -139,6 +140,7 @@ const { chromium } = require("playwright");
           const lessons = inStage("l", s);
           return lessons.length > 0 && (typeof episodes !== "function" || episodes(lessons[0]).length > 0);
         }, stageIdx);
+        await page.waitForFunction(() => !document.querySelector("#stage-dialog[open]"));
       }
 
       // ── M1: FSRS-6 4-grade rating buttons + interval previews + keyboard P0-1 guard + daily goal + 7d forecast bars + #flash/leech ──
