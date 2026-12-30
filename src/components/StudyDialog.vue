@@ -38,6 +38,7 @@ const shortcutGroups = computed(() => [
       { keys: ["Space"], label: "翻卡或播放 / 停止朗读" },
       { keys: ["Enter"], label: "确认、提交活用、下一题或记住了" },
       { keys: ["1–4"], label: "词卡四档评分（再练 / 模糊 / 记住 / 简单）或选择答案" },
+      { keys: [modKey, "Z"], label: "撤销上一次词卡评分" },
       { keys: ["←", "→"], label: "切换句子、翻页或评定词卡" },
     ],
   },
@@ -55,6 +56,7 @@ const shortcutGroups = computed(() => [
   {
     heading: "查词与导航",
     items: [
+      { keys: ["/"], label: "聚焦当前页搜索框（目录 / 词汇书 / 收藏 / 词典）" },
       { keys: [modKey, "K"], label: "打开日中查词（选中文本直查）" },
       { keys: ["Esc"], label: "关闭弹窗、收起拆句或返回" },
       { keys: ["?"], label: "打开快捷键一览" },

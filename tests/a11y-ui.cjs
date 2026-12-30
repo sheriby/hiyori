@@ -226,12 +226,65 @@ const { chromium } = require("playwright");
     await page.locator('.gp-seg[role="tablist"]').first().waitFor({ state: "visible" });
     await verifyTablistArrows('.gp-seg[role="tablist"]', "GrammarGuideBody");
 
+    // ── 5. Wave 10A "/" instant search focus shortcut & safety guards (editable + open dialog non-hijack) ──
+    await page.evaluate(() => {
+      location.hash = "vocab";
+    });
+    const vbInput = page.locator(".vb-search-input").first();
+    await vbInput.waitFor({ state: "visible" });
+    await page.evaluate(() => {
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    });
+    await page.keyboard.press("/");
+    const focusedVb = await vbInput.evaluate((el) => document.activeElement === el);
+    assert.equal(focusedVb, true, 'Pressing "/" on #vocab must focus .vb-search-input');
+    assert.equal(await vbInput.inputValue(), "", '"/" shortcut must preventDefault so "/" is not typed into .vb-search-input');
+
+    // Editable guard: pressing "/" while focused inside an input must type "/" normally and never hijack focus
+    await page.keyboard.press("/");
+    assert.equal(await vbInput.inputValue(), "/", 'Pressing "/" while typing in .vb-search-input must insert "/" normally');
+    assert.equal(await vbInput.evaluate((el) => document.activeElement === el), true);
+    await vbInput.fill("");
+
+    // Catalog route (#words) "/" focus + open <dialog> non-steal guard
+    await page.evaluate(() => {
+      location.hash = "words";
+    });
+    const catInput = page.locator(".catalog-search input").first();
+    await catInput.waitFor({ state: "visible" });
+    await page.evaluate(() => {
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    });
+    await page.keyboard.press("/");
+    assert.equal(
+      await catInput.evaluate((el) => document.activeElement === el),
+      true,
+      'Pressing "/" on #words must focus .catalog-search input',
+    );
+    assert.equal(await catInput.inputValue(), "");
+
+    // Open <dialog> guard: pressing "/" while a modal dialog is open must NOT steal focus to background search input
+    await page.locator(".dict-link").first().waitFor({ state: "visible" });
+    await page.locator(".dict-link").first().click();
+    await page.locator("#lex-dialog[open]").waitFor({ state: "visible" });
+    const lexClose = page.locator("#lex-dialog .lex-close").first();
+    await lexClose.waitFor({ state: "visible" });
+    await lexClose.focus();
+    await page.keyboard.press("/");
+    const stayedInDialog = await page.evaluate(() => {
+      const d = document.getElementById("lex-dialog");
+      return Boolean(d?.open && d.contains(document.activeElement));
+    });
+    assert.equal(stayedInDialog, true, 'Pressing "/" while #lex-dialog is open must NOT steal focus to background search');
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => !document.querySelector("#lex-dialog")?.open);
+
     assert.deepEqual(pageErrors, [], `A11y pageErrors: ${pageErrors.join("; ")}`);
     assert.deepEqual(consoleErrors, [], `A11y consoleErrors: ${consoleErrors.join("; ")}`);
     assert.deepEqual(failedResponses, [], `A11y HTTP >= 400 responses: ${failedResponses.join("; ")}`);
 
     console.log(
-      `Accessibility E2E OK (${mobile ? "mobile" : "desktop"}): skip-link, dialog focus trap & restore, #a11y-announcer, CompareTablesCard & GrammarGuideBody ArrowRight/ArrowLeft tablists`,
+      `Accessibility E2E OK (${mobile ? "mobile" : "desktop"}): skip-link, dialog focus trap & restore, #a11y-announcer, CompareTablesCard & GrammarGuideBody ArrowRight/ArrowLeft tablists, "/" instant search & safety guards`,
     );
     await context.close();
   } finally {

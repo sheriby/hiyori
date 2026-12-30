@@ -69,6 +69,8 @@ import {
 import { checkpoint, go, render } from "./renderer.js";
 
 const OBSERVER_SKIP_SELECTOR = "#toast, .toast, .dictate, .pitch-accent";
+const SEARCH_INPUT_SELECTOR =
+  ".catalog-search input, .vb-search-input, .saved-search input, .lex-top input";
 let eventsBound = false;
 
 function isVisibleEl(el) {
@@ -84,7 +86,32 @@ function findVisible(root, selector) {
   return null;
 }
 
-function readerKeys(e) {
+function isEditableTarget(target) {
+  if (!target || typeof target !== "object") return false;
+  const tag = String(target.tagName || "").toUpperCase();
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
+  if (target.isContentEditable) return true;
+  return Boolean(target.closest?.("input,textarea,select,[contenteditable]"));
+}
+
+export function findVisibleSearchInput(root) {
+  if (!root?.querySelectorAll) return null;
+  for (const el of root.querySelectorAll(SEARCH_INPUT_SELECTOR)) {
+    if (
+      el &&
+      !el.disabled &&
+      !el.hidden &&
+      el.offsetParent !== null &&
+      typeof el.getBoundingClientRect === "function" &&
+      el.getBoundingClientRect().width > 0
+    ) {
+      return el;
+    }
+  }
+  return null;
+}
+
+export function readerKeys(e) {
   if (e.defaultPrevented) return;
   const appEl = $("#app");
   if (!appEl) return;
@@ -96,7 +123,7 @@ function readerKeys(e) {
     !e.altKey &&
     !e.ctrlKey &&
     !e.metaKey &&
-    !e.target?.closest?.("input,textarea,select,[contenteditable]")
+    !isEditableTarget(e.target)
   ) {
     e.preventDefault();
     return;
@@ -127,10 +154,21 @@ function readerKeys(e) {
     e.isComposing ||
     e.keyCode === 229 ||
     e.repeat ||
-    e.target?.closest?.("input,textarea,select,[contenteditable]") ||
+    isEditableTarget(e.target) ||
     document.querySelector("dialog[open]")
   )
     return;
+
+  // Global "/" instant search focus across catalog, vocab book, saved, and dictionary pages.
+  if (e.key === "/") {
+    const searchInput = findVisibleSearchInput(appEl);
+    if (searchInput) {
+      e.preventDefault();
+      searchInput.focus();
+      searchInput.select?.();
+    }
+    return;
+  }
 
   // Paged example-deck / glossary horizontal navigation (also works outside study surfaces).
   if (
