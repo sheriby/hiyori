@@ -28,6 +28,7 @@ import {
   platform,
   progressVersion,
   star,
+  toast,
   uiState,
 } from "../stores/useAppStore.ts";
 import { isPreviewClip, stopSound } from "../stores/useAudioStore.ts";
@@ -36,6 +37,11 @@ import {
   lexiconCard,
   savedRowInnerHtml,
 } from "../features/dictionary/dictionaryData.js";
+import {
+  formatSavedMarkdown,
+  formatSavedTsv,
+  savedExportFilename,
+} from "../utils/savedExport.ts";
 
 const categories = { "": "全部", w: "词汇", g: "语法", l: "课文", s: "句子" };
 const levelOptions = [
@@ -159,6 +165,14 @@ const savedRows = computed(() => {
           context,
           haystack,
           innerHtml,
+          exportItem: {
+            word: plain(card[0] || ""),
+            reading: plain(card[1] || ""),
+            meaning: plain(card[2] || ""),
+            level: "词典",
+            quote: context ? plain(context.jp) : "",
+            quoteZh: context?.zh || "",
+          },
         };
       }
       if (/^[lp]\d+-\d+$/.test(key)) {
@@ -179,6 +193,14 @@ const savedRows = computed(() => {
           context: null,
           haystack: [plain(jp), jp, zh].join(" ").toLowerCase(),
           innerHtml: `<div><strong>${passageText(jp)}</strong><small class="reading">${esc(zh)}</small></div><span class="push"></span>${audioBtn}${star(key)}`,
+          exportItem: {
+            word: plain(jp),
+            reading: "",
+            meaning: zh || "",
+            level: lv,
+            quote: "",
+            quoteZh: "",
+          },
         };
       }
       const storyMatch = /^((?:n\d+-)?)s(\d+)-(\d+)$/.exec(key);
@@ -202,6 +224,14 @@ const savedRows = computed(() => {
             .join(" ")
             .toLowerCase(),
           innerHtml: `${link('<small class="tiny">' + pack.level + " · " + pad(Math.floor(s / 6) + 1) + " · " + st.label + "</small><strong>" + passageText(item[0], [], false) + '</strong><small class="reading">' + esc(item[1]) + "</small>", "listen/" + globalLesson + "/" + (s % 6) + "/" + j, "")}<span class="push"></span>${audioBtn}${star(key)}`,
+          exportItem: {
+            word: plain(item[0]),
+            reading: "",
+            meaning: item[1] || "",
+            level: pack.level || "N5",
+            quote: "",
+            quoteZh: "",
+          },
         };
       }
       const t = key[0],
@@ -250,6 +280,14 @@ const savedRows = computed(() => {
           '<span class="push"></span>' +
           (t === "w" ? audioBtn : "") +
           star(key),
+        exportItem: {
+          word: plain(title),
+          reading: t === "w" ? plain(entry[1] || "") : "",
+          meaning: t === "w" ? plain(entry[2] || "") : plain(sub),
+          level: lv || "N5",
+          quote: context ? plain(context.jp) : "",
+          quoteZh: context?.zh || "",
+        },
       };
     })
     .filter(Boolean);
@@ -347,6 +385,92 @@ function startFilteredFlash() {
   uiState.customFlashIds = [...filteredFlashIds.value];
   location.hash = "flash/custom";
 }
+
+async function copyTextWithFallback(text) {
+  if (
+    typeof navigator !== "undefined" &&
+    navigator.clipboard &&
+    typeof navigator.clipboard.writeText === "function"
+  ) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Fall through to execCommand fallback
+    }
+  }
+  if (typeof document === "undefined") return false;
+  const area = document.createElement("textarea");
+  area.value = text;
+  area.setAttribute("readonly", "");
+  area.style.position = "fixed";
+  area.style.top = "-9999px";
+  area.style.opacity = "0";
+  document.body.appendChild(area);
+  area.select();
+  let copied = false;
+  try {
+    copied = document.execCommand("copy");
+  } catch {
+    copied = false;
+  } finally {
+    document.body.removeChild(area);
+  }
+  return copied;
+}
+
+async function copySavedMarkdown() {
+  const items = visibleRows.value.map((row) => row.exportItem);
+  if (!items.length) return;
+  const md = formatSavedMarkdown(items);
+  const ok = await copyTextWithFallback(md);
+  toast(
+    ok
+      ? `已复制 ${items.length} 条 Markdown 复习表`
+      : "复制失败，请检查剪贴板权限",
+  );
+}
+
+async function exportSavedTsv() {
+  const items = visibleRows.value.map((row) => row.exportItem);
+  if (!items.length) return;
+  const filename = savedExportFilename("tsv");
+  const tsv = formatSavedTsv(items);
+  try {
+    if (
+      typeof window !== "undefined" &&
+      typeof window.mobileSync?.exportFile === "function"
+    ) {
+      const res = await window.mobileSync.exportFile(filename, tsv);
+      if (res?.saved) toast(`已导出 ${items.length} 条 TSV 复习表`);
+      return;
+    }
+    if (
+      typeof window !== "undefined" &&
+      typeof window.desktopExport?.exportFile === "function"
+    ) {
+      const res = await window.desktopExport.exportFile(filename, tsv);
+      if (res?.saved) {
+        toast(`已保存 TSV 复习表：${res.filename || filename}`);
+      }
+      return;
+    }
+    const blob = new Blob([tsv], {
+      type: "text/tab-separated-values;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast(`已导出 ${items.length} 条 TSV 复习表`);
+  } catch (err) {
+    toast(err?.message || "导出 TSV 失败");
+  }
+}
 </script>
 
 <template>
@@ -425,6 +549,24 @@ function startFilteredFlash() {
         <a v-if="mistakeCount" class="btn" href="#quiz/wrong">
           错题本 · {{ mistakeCount }}
         </a>
+        <div v-if="visibleRows.length" class="saved-export-bar" data-no-lookup>
+          <button
+            type="button"
+            class="saved-export-btn"
+            data-export="md"
+            @click="copySavedMarkdown"
+          >
+            复制 Markdown
+          </button>
+          <button
+            type="button"
+            class="saved-export-btn"
+            data-export="tsv"
+            @click="exportSavedTsv"
+          >
+            导出 TSV
+          </button>
+        </div>
       </div>
     </div>
 
