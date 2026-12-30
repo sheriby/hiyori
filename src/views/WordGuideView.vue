@@ -49,10 +49,53 @@ const tabs = computed(() =>
 );
 
 const activeTab = ref(tabs.value[0][0]);
+const searchInputRef = ref(null);
+const searchText = ref("");
+const searchQuery = ref("");
 
 watch(kind, () => {
   activeTab.value = tabs.value[0][0];
+  searchText.value = "";
+  searchQuery.value = "";
 });
+
+function onSearchInput(e) {
+  searchText.value = e.target.value;
+  searchQuery.value = e.target.value.trim().toLowerCase();
+}
+
+function clearSearch() {
+  searchText.value = "";
+  searchQuery.value = "";
+  searchInputRef.value?.focus();
+}
+
+function matchesItem(item, q) {
+  if (!q) return true;
+  return (
+    (item.jp || "").toLowerCase().includes(q) ||
+    (item.kana || "").toLowerCase().includes(q) ||
+    (item.gloss || "").toLowerCase().includes(q)
+  );
+}
+
+function matchesPairRow(row, q) {
+  if (!q) return true;
+  return (
+    matchesItem(row.left, q) ||
+    matchesItem(row.right, q) ||
+    (row.note || "").toLowerCase().includes(q)
+  );
+}
+
+function matchesSuru([jp, kana, zh], q) {
+  if (!q) return true;
+  return (
+    (jp || "").toLowerCase().includes(q) ||
+    (kana || "").toLowerCase().includes(q) ||
+    (zh || "").toLowerCase().includes(q)
+  );
+}
 
 function buildWordItem(localId) {
   const id = localId + wordOffset.value;
@@ -92,57 +135,89 @@ function buildWordItem(localId) {
 
 const verbSceneSections = computed(() => {
   void progressVersion.value;
-  return guideData.value.verbSceneGroups.map((g) => ({
-    ...g,
-    items: g.ids.map(buildWordItem),
-  }));
+  const q = searchQuery.value;
+  return guideData.value.verbSceneGroups
+    .map((g) => ({
+      ...g,
+      items: g.ids.map(buildWordItem).filter((item) => matchesItem(item, q)),
+    }))
+    .filter((sec) => sec.items.length > 0);
 });
 
 const verbTrickyItems = computed(() => {
   void progressVersion.value;
-  return guideData.value.verbTrickyList.map(buildWordItem);
+  const q = searchQuery.value;
+  return guideData.value.verbTrickyList
+    .map(buildWordItem)
+    .filter((item) => matchesItem(item, q));
 });
 
-const verbPairSections = computed(() => {
+const activePairSections = computed(() => {
   void progressVersion.value;
-  return guideData.value.verbPairGroups.map((g) => ({
-    ...g,
-    rows: g.pairs.map((p) => ({
-      left: buildWordItem(p.left),
-      right: buildWordItem(p.right),
-      note: p.note || "",
-    })),
-  }));
-});
-
-const adjPairSections = computed(() => {
-  void progressVersion.value;
-  return guideData.value.adjPairGroups.map((g) => ({
-    ...g,
-    rows: g.pairs.map((p) => ({
-      left: buildWordItem(p.left),
-      right: buildWordItem(p.right),
-      note: p.note || "",
-    })),
-  }));
+  const q = searchQuery.value;
+  const groups =
+    kind.value === "verbs"
+      ? guideData.value.verbPairGroups
+      : guideData.value.adjPairGroups;
+  return groups
+    .map((g) => ({
+      ...g,
+      rows: g.pairs
+        .map((p) => ({
+          left: buildWordItem(p.left),
+          right: buildWordItem(p.right),
+          note: p.note || "",
+        }))
+        .filter((row) => matchesPairRow(row, q)),
+    }))
+    .filter((sec) => sec.rows.length > 0);
 });
 
 const adjIItems = computed(() => {
   void progressVersion.value;
-  return [...guideData.value.adjIIds].map(buildWordItem);
+  const q = searchQuery.value;
+  return [...guideData.value.adjIIds]
+    .map(buildWordItem)
+    .filter((item) => matchesItem(item, q));
 });
 
 const adjNaItems = computed(() => {
   void progressVersion.value;
-  return [...guideData.value.adjNaIds].map(buildWordItem);
+  const q = searchQuery.value;
+  return [...guideData.value.adjNaIds]
+    .map(buildWordItem)
+    .filter((item) => matchesItem(item, q));
 });
 
 const adjTrickyItems = computed(() => {
   void progressVersion.value;
-  return guideData.value.adjTrickyNaList.map(buildWordItem);
+  const q = searchQuery.value;
+  return guideData.value.adjTrickyNaList
+    .map(buildWordItem)
+    .filter((item) => matchesItem(item, q));
 });
 
-const commonSuruNouns = computed(() => guideData.value.commonSuruNouns);
+const commonSuruNouns = computed(() => {
+  const q = searchQuery.value;
+  return guideData.value.commonSuruNouns.filter((row) => matchesSuru(row, q));
+});
+
+const currentMatchCount = computed(() => {
+  if (activeTab.value === "pairs") {
+    return activePairSections.value.reduce((n, s) => n + s.rows.length, 0);
+  }
+  if (kind.value === "verbs") {
+    if (activeTab.value === "scenes") {
+      return verbSceneSections.value.reduce((n, s) => n + s.items.length, 0);
+    }
+    return verbTrickyItems.value.length + commonSuruNouns.value.length;
+  }
+  if (activeTab.value === "adj-i") return adjIItems.value.length;
+  return new Set([
+    ...adjTrickyItems.value.map((w) => w.id),
+    ...adjNaItems.value.map((w) => w.id),
+  ]).size;
+});
 
 const godanTeRules = [
   ["う · つ · る", "→ って / った", "会う→会って、待つ→待って、帰る→帰って"],
@@ -196,6 +271,34 @@ const godanTeRules = [
       </p>
     </div>
 
+    <div class="wg-search" data-no-lookup>
+      <AppIcon name="search" />
+      <input
+        ref="searchInputRef"
+        type="search"
+        class="wg-search-input"
+        :value="searchText"
+        placeholder="搜索动词 / 形容词、假名或中文…"
+        aria-label="搜索动词或形容词"
+        autocomplete="off"
+        spellcheck="false"
+        @input="onSearchInput"
+        @keydown.esc.stop.prevent="clearSearch"
+      />
+      <span v-if="searchQuery" class="wg-search-count" aria-live="polite">
+        {{ currentMatchCount }} 项
+      </span>
+      <button
+        v-if="searchText"
+        type="button"
+        class="wg-search-clear"
+        aria-label="清除搜索"
+        @click="clearSearch"
+      >
+        <AppIcon name="close" />
+      </button>
+    </div>
+
     <div class="guide-tabs" role="tablist" data-no-lookup>
       <button
         v-for="[key, label] in tabs"
@@ -211,8 +314,14 @@ const godanTeRules = [
       </button>
     </div>
 
+    <!-- Empty search state -->
+    <div v-if="searchQuery && currentMatchCount === 0" class="guide-empty" data-no-lookup>
+      <span>当前分栏没有匹配「{{ searchText.trim() }}」的词条</span>
+      <button type="button" class="btn" @click="clearSearch">清空筛选</button>
+    </div>
+
     <!-- VERBS: Scene groups -->
-    <div v-if="kind === 'verbs' && activeTab === 'scenes'" class="guide-body">
+    <div v-else-if="kind === 'verbs' && activeTab === 'scenes'" class="guide-body">
       <section
         v-for="sec in verbSceneSections"
         :key="sec.id"
@@ -271,7 +380,7 @@ const godanTeRules = [
 
     <!-- VERBS: Rules & Tricky -->
     <div v-else-if="kind === 'verbs' && activeTab === 'rules'" class="guide-body">
-      <section class="guide-section">
+      <section v-if="verbTrickyItems.length" class="guide-section">
         <div class="guide-sec-head" data-no-lookup>
           <h2>{{ activeStage === 1 ? "特殊一类与敬语一类动词" : "特殊一类动词（最易误判为二类）" }}</h2>
           <small>{{ activeStage === 1 ? "滑る・参る按五段变形；いらっしゃる・おっしゃる・くださる・なさる 的 ます 形变为 います" : activeStage === 2 ? "減る・切る等虽以「い段/え段＋る」结尾，但全部按一类（五段）变形" : activeStage === 3 ? "以下高频动词虽似二类，均按一类（五段）规则变形" : "以「い段/え段＋る」结尾，但全部按一类（五段）变形" }}</small>
@@ -316,7 +425,7 @@ const godanTeRules = [
         </div>
       </section>
 
-      <section class="guide-section">
+      <section v-if="!searchQuery" class="guide-section">
         <div class="guide-sec-head" data-no-lookup>
           <h2>一类动词 て形 / た形 音便速查</h2>
           <small>二类直接去る加て/た；三类 来る→来て、する→して</small>
@@ -332,7 +441,7 @@ const godanTeRules = [
         </div>
       </section>
 
-      <section class="guide-section">
+      <section v-if="commonSuruNouns.length" class="guide-section">
         <div class="guide-sec-head" data-no-lookup>
           <h2>高频三类动词（动作名词＋する）</h2>
           <small>变形全部跟随 する → します / して / しない / した</small>
@@ -352,58 +461,9 @@ const godanTeRules = [
       </div>
     </div>
 
-    <!-- VERBS: Pairs -->
-    <div v-else-if="kind === 'verbs' && activeTab === 'pairs'" class="guide-body">
-      <section v-for="sec in verbPairSections" :key="sec.id" class="guide-section">
-        <div class="guide-sec-head" data-no-lookup>
-          <h2>{{ sec.title }}</h2>
-        </div>
-        <div class="panel guide-pairs">
-          <div v-for="(row, idx) in sec.rows" :key="idx" class="guide-pair-row">
-            <div class="guide-pair-cols">
-              <div class="guide-pair-side">
-                <div class="guide-pair-text">
-                  <span class="word" lang="ja" v-html="row.left.wordHtml"></span>
-                  <small class="reading" v-html="row.left.readingHtml"></small>
-                  <span class="guide-pair-gloss">{{ row.left.gloss }}</span>
-                </div>
-                <button
-                  v-if="stageAudioAvailable"
-                  type="button"
-                  class="linkbtn"
-                  :data-do="'audio:w' + row.left.id"
-                  aria-label="播放发音"
-                >
-                  <AppIcon name="speaker" />
-                </button>
-              </div>
-              <span class="guide-pair-sep" aria-hidden="true">↔</span>
-              <div class="guide-pair-side">
-                <div class="guide-pair-text">
-                  <span class="word" lang="ja" v-html="row.right.wordHtml"></span>
-                  <small class="reading" v-html="row.right.readingHtml"></small>
-                  <span class="guide-pair-gloss">{{ row.right.gloss }}</span>
-                </div>
-                <button
-                  v-if="stageAudioAvailable"
-                  type="button"
-                  class="linkbtn"
-                  :data-do="'audio:w' + row.right.id"
-                  aria-label="播放发音"
-                >
-                  <AppIcon name="speaker" />
-                </button>
-              </div>
-            </div>
-            <div v-if="row.note" class="guide-pair-note" data-no-lookup>{{ row.note }}</div>
-          </div>
-        </div>
-      </section>
-    </div>
-
-    <!-- ADJECTIVES: Antonym pairs -->
-    <div v-else-if="kind === 'adjectives' && activeTab === 'pairs'" class="guide-body">
-      <section v-for="sec in adjPairSections" :key="sec.id" class="guide-section">
+    <!-- VERBS / ADJECTIVES: Pairs -->
+    <div v-else-if="activeTab === 'pairs'" class="guide-body">
+      <section v-for="sec in activePairSections" :key="sec.id" class="guide-section">
         <div class="guide-sec-head" data-no-lookup>
           <h2>{{ sec.title }}</h2>
         </div>
@@ -499,7 +559,7 @@ const godanTeRules = [
 
     <!-- ADJECTIVES: na-adjectives -->
     <div v-else class="guide-body">
-      <section class="guide-section">
+      <section v-if="adjTrickyItems.length" class="guide-section">
         <div class="guide-sec-head" data-no-lookup>
           <h2>假い形陷阱（以 い 结尾却是 な形容词）</h2>
           <small>{{ activeStage === 1 ? "修饰名词必须加「な」：丁寧な説明" : activeStage === 2 ? "修饰名词必须加「な」：得意な料理、容易な方法" : activeStage === 3 ? "修饰名词必须加「な」：あいまいな返事、透明なガラス" : "修饰名词必须加「な」：きれいな花、嫌いな食べ物" }}</small>
@@ -544,7 +604,7 @@ const godanTeRules = [
         </div>
       </section>
 
-      <section class="guide-section">
+      <section v-if="adjNaItems.length" class="guide-section">
         <div class="guide-sec-head" data-no-lookup>
           <h2>{{ levelLabel }} 全部常用 な形容词（{{ adjNaItems.length }} 词）</h2>
           <small>接名词加「な」，否定用「じゃない / ではありません」，过去用「だった / でした」</small>
@@ -593,392 +653,4 @@ const godanTeRules = [
   </div>
 </template>
 
-<style scoped lang="scss">
-.guide-view {
-  max-width: 820px;
-  margin: 0 auto;
-  display: grid;
-  gap: 16px;
-  padding-bottom: 96px;
-}
-
-@media (min-width: 961px) {
-  .guide-view {
-    padding-top: 20px;
-  }
-}
-
-.guide-topbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-}
-
-.guide-top-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  margin-left: auto;
-}
-
-.guide-dojo-cta {
-  position: relative;
-  min-height: 36px;
-  padding: 6px 13px;
-  border-radius: var(--radius-full);
-  font-size: 13px;
-  font-weight: 620;
-  white-space: nowrap;
-
-  &::after {
-    content: "";
-    position: absolute;
-    inset: -4px 0;
-  }
-}
-
-.guide-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  min-height: 40px;
-  padding: 0 4px 0 0;
-  border: 0;
-  background: transparent;
-  font-size: 14px;
-  font-weight: 560;
-  color: var(--accent-text);
-  cursor: pointer;
-
-  :deep(.guide-back-icon) {
-    width: 16px;
-    height: 16px;
-    transform: rotate(180deg);
-  }
-}
-
-.guide-switch {
-  display: inline-flex;
-  align-items: center;
-  min-height: 40px;
-  padding: 0 0 0 4px;
-  font-size: 13px;
-  font-weight: 560;
-  color: var(--accent-text);
-  text-decoration: none;
-
-  &:hover {
-    text-decoration: underline;
-  }
-}
-
-.guide-header {
-  display: grid;
-  gap: 6px;
-
-  h1 {
-    margin: 0;
-    font-size: clamp(22px, 3vw, 28px);
-    font-weight: 700;
-    color: var(--ink);
-    letter-spacing: -0.02em;
-  }
-
-  p {
-    margin: 0;
-    font-size: 14px;
-    color: var(--subtle-text);
-    line-height: 1.55;
-  }
-}
-
-.guide-tabs {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 4px;
-  padding: 3px;
-  border-radius: var(--radius-lg);
-  background: var(--control-track, var(--surface-raised));
-}
-
-.guide-tab {
-  padding: 8px 10px;
-  border-radius: calc(var(--radius-lg) - 3px);
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--subtle-text);
-  background: transparent;
-  white-space: nowrap;
-  transition: background 0.15s ease, color 0.15s ease;
-
-  &.active {
-    background: var(--surface);
-    color: var(--accent-text);
-    box-shadow: var(--shadow-pill);
-  }
-}
-
-.guide-body {
-  display: grid;
-  gap: 20px;
-}
-
-.guide-section {
-  display: grid;
-  gap: 10px;
-}
-
-.guide-sec-head {
-  display: grid;
-  gap: 2px;
-
-  h2 {
-    margin: 0;
-    font-size: 16px;
-    font-weight: 680;
-    color: var(--ink);
-  }
-
-  small {
-    font-size: 13px;
-    color: var(--subtle-text);
-    line-height: 1.45;
-  }
-}
-
-.guide-list {
-  padding: 2px 14px;
-}
-
-.guide-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 6px 10px;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--line);
-
-  &:last-child {
-    border-bottom: 0;
-  }
-}
-
-.guide-conj {
-  grid-column: 1 / -1;
-}
-
-.guide-main {
-  display: grid;
-  gap: 3px;
-  min-width: 0;
-}
-
-.guide-word-line {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 6px;
-
-  .word {
-    font-size: 17px;
-    font-weight: 650;
-    color: var(--ink);
-  }
-
-  .reading {
-    font-size: 12px;
-    color: var(--muted-dark);
-  }
-}
-
-.guide-gloss {
-  font-size: 13px;
-  color: var(--subtle-text);
-  line-height: 1.4;
-}
-
-.guide-row-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  flex: none;
-}
-
-.guide-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 1px 6px;
-  border-radius: var(--radius-full);
-  background: var(--accent-soft);
-  color: var(--accent-text);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1.5;
-  white-space: nowrap;
-
-  &.tricky {
-    background: var(--gold-soft);
-    color: var(--gold);
-  }
-}
-
-.guide-rules {
-  padding: 4px 16px;
-}
-
-.guide-rule-row {
-  display: grid;
-  gap: 3px;
-  padding: 11px 0;
-  border-bottom: 1px solid var(--line);
-
-  &:last-child {
-    border-bottom: 0;
-  }
-
-  small {
-    font-size: 13px;
-    color: var(--subtle-text);
-    line-height: 1.5;
-  }
-}
-
-.guide-rule-top {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-
-  strong {
-    font-size: 14px;
-    color: var(--ink);
-  }
-}
-
-.guide-rule-arrow {
-  font-size: 13px;
-  font-weight: 650;
-  color: var(--accent-text);
-}
-
-.guide-suru-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
-  gap: 10px;
-  padding: 14px;
-}
-
-.guide-suru-item {
-  display: grid;
-  gap: 2px;
-  padding: 8px 10px;
-  border-radius: var(--radius-md);
-  background: var(--surface-raised);
-
-  strong {
-    font-size: 14px;
-    color: var(--ink);
-  }
-
-  small {
-    font-size: 11px;
-    color: var(--muted-dark);
-  }
-
-  span {
-    font-size: 12px;
-    color: var(--subtle-text);
-  }
-}
-
-.guide-pairs {
-  padding: 2px 14px;
-}
-
-.guide-pair-row {
-  padding: 11px 0;
-  border-bottom: 1px solid var(--line);
-  display: grid;
-  gap: 4px;
-
-  &:last-child {
-    border-bottom: 0;
-  }
-}
-
-.guide-pair-cols {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center;
-  gap: 8px;
-}
-
-.guide-pair-side {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  min-width: 0;
-}
-
-.guide-pair-text {
-  display: grid;
-  min-width: 0;
-  gap: 1px;
-
-  .word {
-    font-size: 15px;
-    font-weight: 620;
-    color: var(--ink);
-  }
-
-  .reading {
-    font-size: 11px;
-    color: var(--muted-dark);
-  }
-}
-
-.guide-pair-gloss {
-  font-size: 12px;
-  color: var(--subtle-text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.guide-pair-sep {
-  font-size: 13px;
-  color: var(--muted-dark);
-  padding: 0 2px;
-}
-
-.guide-pair-note {
-  font-size: 12px;
-  color: var(--muted-dark);
-}
-
-.guide-tip {
-  padding: 12px 14px;
-  border-radius: var(--radius-lg);
-  background: var(--accent-soft);
-  color: var(--ink);
-  font-size: 13px;
-  line-height: 1.6;
-
-  code {
-    font-family: inherit;
-    font-weight: 650;
-    color: var(--accent-text);
-  }
-}
-
-.guide-cta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  justify-content: center;
-  padding-top: 4px;
-}
-</style>
+<style scoped lang="scss" src="./wordGuideView.scss"></style>

@@ -328,7 +328,12 @@ const domainSingletons = ["Insights", "Review", "Drills", "Romaji", "Hiyori"];
 for (const full of allVueFiles) {
   const rel = path.relative(root, full).replace(/\\/g, "/");
   const src = fs.readFileSync(full, "utf8");
+  const lineCount = src.split("\n").length;
 
+  assert.ok(
+    lineCount < 1000,
+    `Vue SFC ${rel} has ${lineCount} lines; keep every .vue component under 1,000 lines`,
+  );
   assert.ok(!/<select[ >]/i.test(src), `${rel} must not use native <select>`);
   assert.ok(!/\binnerHTML\b/.test(src), `View ${rel} must not assign or read innerHTML`);
 
@@ -459,21 +464,28 @@ for (const full of allScss) {
     lines <= 420,
     `${rel} has ${lines} lines; keep modular SCSS files concise (<= 420 lines)`,
   );
-  if (!rel.startsWith("src/styles/theme/")) {
-    const cleanCss = raw.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-    assert.ok(
-      !/#[0-9a-fA-F]{3,8}\b/.test(cleanCss),
-      `${rel} must use unified CSS design tokens from src/styles/theme/_design-tokens.scss instead of raw hex colors`,
-    );
-    assert.ok(
-      !/\brgba?\s*\(/.test(cleanCss),
-      `${rel} must use unified CSS design tokens instead of raw rgb()/rgba() literals`,
-    );
-    assert.ok(
-      !/\[data-theme=["']?dark["']?\]/.test(cleanCss),
-      `${rel} must not declare scattered [data-theme="dark"] overrides (drive dark mode via _design-tokens.scss)`,
-    );
-  }
+}
+
+// Enforce unified CSS design tokens across ALL .scss files under src/ (including component/view companion stylesheets),
+// excluding src/styles/theme/ where token palettes live.
+const allSrcScss = collectFiles(path.join(root, "src"), ".scss");
+for (const full of allSrcScss) {
+  const rel = path.relative(root, full).replace(/\\/g, "/");
+  if (rel.startsWith("src/styles/theme/")) continue;
+  const raw = fs.readFileSync(full, "utf8");
+  const cleanCss = raw.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+  assert.ok(
+    !/#[0-9a-fA-F]{3,8}\b/.test(cleanCss),
+    `${rel} must use unified CSS design tokens from src/styles/theme/_design-tokens.scss instead of raw hex colors`,
+  );
+  assert.ok(
+    !/\brgba?\s*\(/.test(cleanCss),
+    `${rel} must use unified CSS design tokens instead of raw rgb()/rgba() literals`,
+  );
+  assert.ok(
+    !/\[data-theme=["']?dark["']?\]/.test(cleanCss),
+    `${rel} must not declare scattered [data-theme="dark"] overrides (drive dark mode via _design-tokens.scss)`,
+  );
 }
 
 const scopedSfcs = [
