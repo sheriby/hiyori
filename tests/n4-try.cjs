@@ -19,7 +19,7 @@ const { N4_LEVEL_GUIDE } = require("../src/domain/levels/n4/grammar/index.ts");
 const grammarGuide = require("../src/domain/grammarGuide/index.ts");
 const { getGrammarEntry, hasGrammarGuide } = grammarGuide;
 const { extractGrammarHighlights } = require("../src/domain/grammarHighlight.ts");
-const { validateTryPack } = require("./helpers/try-pack-validator.cjs");
+const { validateTryPack, assertOptionLengthBalance } = require("./helpers/try-pack-validator.cjs");
 
 if (typeof grammarGuide.registerLevelGuide === "function") {
   grammarGuide.registerLevelGuide(1, N4_LEVEL_GUIDE);
@@ -382,7 +382,7 @@ if (overlaps.length) {
   throw new Error(`Highlight overlaps (${overlaps.length}):\n${overlaps.join("\n")}`);
 }
 
-// Unified 9-gate zero-defect check (options, why, pairHighlights, ruby/polyphones, order, chunk roles, avatars, banned legacy)
+// Unified 10-gate zero-defect check (options, why, pairHighlights, ruby/polyphones, order, chunk roles, avatars, banned legacy)
 validateTryPack({
   level: "N4",
   lessons: LESSONS,
@@ -390,6 +390,12 @@ validateTryPack({
   levelGuide: N4_LEVEL_GUIDE,
   storyDocRel: "docs/n4/story.md",
 });
+
+// Wave 8A permanent longest-option bias redline gate (speak <= 42%, read <= 40%, listen <= 40%)
+const n4LenStats = assertOptionLengthBalance("N4", LESSONS);
+console.log(
+  `N4 length balance OK: speak ${n4LenStats.speak.strictLongest}/${n4LenStats.speak.total} (${n4LenStats.speak.pct}%), read ${n4LenStats.read.strictLongest}/${n4LenStats.read.total} (${n4LenStats.read.pct}%), listen ${n4LenStats.listen.strictLongest}/${n4LenStats.listen.total} (${n4LenStats.listen.pct}%)`,
+);
 
 console.log(
   `N4 COURSE_PACKS[1] OK: ${LESSONS.length} lessons, ${seenWords.size} words, ${totalLines} dialogue/chunks, ${totalRules} grammar rules, ${checkCount} checks, ${LESSONS.length}x12 exam + ${pack.reviews.length}x12 review items`,

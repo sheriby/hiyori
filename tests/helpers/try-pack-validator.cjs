@@ -534,10 +534,69 @@ function validateTryPack({ level, lessons, pack, levelGuide, storyDocRel }) {
   );
 }
 
+/**
+ * Permanent longest-option bias redline gate (Wave 8 W8-10).
+ * Computes visible surface display length (stripping `{漢字|かな}` readings) and enforces
+ * strict-unique-longest answer ratio ceilings across speak, read, and listen exercises:
+ *   - speakLongest  <= 42%
+ *   - readLongest   <= 40%
+ *   - listenLongest <= 40%
+ */
+function assertOptionLengthBalance(
+  level,
+  lessons,
+  { speakMax = 0.42, readMax = 0.4, listenMax = 0.4 } = {},
+) {
+  function measure(pool) {
+    let strictLongest = 0;
+    for (const q of pool) {
+      const opts = q.opts || q.options || [];
+      const ans = typeof q.ans === "number" ? q.ans : q.answer;
+      const lens = opts.map((o) => [...stripRuby(o).trim()].length);
+      const ansLen = lens[ans];
+      const maxOther = Math.max(...lens.filter((_, i) => i !== ans));
+      if (ansLen > maxOther) strictLongest++;
+    }
+    const total = pool.length;
+    const ratio = total > 0 ? strictLongest / total : 0;
+    return { strictLongest, total, ratio, pct: Number((ratio * 100).toFixed(1)) };
+  }
+
+  const speakPool = lessons.flatMap((u) => u.summaryQuiz?.speak || []);
+  const readPool = lessons.flatMap((u) =>
+    (u.reading?.passages || []).flatMap((p) => p.questions || []),
+  );
+  const listenPool = lessons.flatMap((u) => u.summaryQuiz?.listen || []);
+
+  const speak = measure(speakPool);
+  const read = measure(readPool);
+  const listen = measure(listenPool);
+
+  assert.ok(speak.total > 0, `${level} speak pool must be non-empty`);
+  assert.ok(read.total > 0, `${level} read pool must be non-empty`);
+  assert.ok(listen.total > 0, `${level} listen pool must be non-empty`);
+
+  assert.ok(
+    speak.ratio <= speakMax,
+    `${level} speakLongest=${speak.strictLongest}/${speak.total} (${speak.pct}%) exceeds ${(speakMax * 100).toFixed(0)}% redline`,
+  );
+  assert.ok(
+    read.ratio <= readMax,
+    `${level} readLongest=${read.strictLongest}/${read.total} (${read.pct}%) exceeds ${(readMax * 100).toFixed(0)}% redline`,
+  );
+  assert.ok(
+    listen.ratio <= listenMax,
+    `${level} listenLongest=${listen.strictLongest}/${listen.total} (${listen.pct}%) exceeds ${(listenMax * 100).toFixed(0)}% redline`,
+  );
+
+  return { speak, read, listen };
+}
+
 module.exports = {
   BANNED_USER_TEXT,
   VALID_CHUNK_ROLES,
   VALID_VOICES,
   stripRuby,
   validateTryPack,
+  assertOptionLengthBalance,
 };
