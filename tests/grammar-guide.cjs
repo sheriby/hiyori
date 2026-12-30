@@ -57,6 +57,7 @@ const vm = require("node:vm");
   let formsCount = 0;
   let totalExamples = 0;
   let totalChecks = 0;
+  let shortWhyCount = 0;
 
   for (let id = 0; id < 81; id++) {
     assert.ok(seen.has(id), `Missing id ${id} in N5_GRAMMAR_CHAPTERS`);
@@ -109,6 +110,11 @@ const vm = require("node:vm");
     for (const [ci, q] of entry.checks.entries()) {
       assert.ok(q.stem?.includes("（") || q.stem?.includes("("), `Check stem missing blank in G${id}#${ci}: ${q.stem}`);
       assert.ok(q.zh?.trim() && q.why?.trim(), `Incomplete check zh/why in G${id}#${ci}`);
+      if (q.why.trim().length < 22) shortWhyCount++;
+      assert.ok(
+        q.why.trim().length >= 22,
+        `Check explanation too short (<22 chars) in G${id}#${ci} (${q.why.trim().length} chars): ${q.why}`,
+      );
       assert.equal(q.opts.length, 3, `Expected 3 options in G${id}#${ci}`);
       assert.equal(new Set(q.opts).size, 3, `Duplicate options in G${id}#${ci}`);
       assert.ok([0, 1, 2].includes(q.ans), `Invalid ans index in G${id}#${ci}`);
@@ -117,6 +123,7 @@ const vm = require("node:vm");
   }
 
   assert.equal(Object.keys(N5_GRAMMAR_GUIDE).length, 81);
+  assert.equal(shortWhyCount, 0, `Expected 0 short check explanations (<22 chars), got ${shortWhyCount}`);
   assert.ok(contrastCount >= 30, `Expected >=30 contrast cards, got ${contrastCount}`);
 
   // 2. Neighbors traverse all 81 entries in reading order.
