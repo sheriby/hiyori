@@ -45,7 +45,9 @@ const { chromium } = require("playwright");
       HTMLMediaElement.prototype.play = () => Promise.resolve();
     });
     if (initFn) await page.addInitScript(initFn);
-    await page.route("**/*.mp3*", (route) => route.abort());
+    await page.route("**/*.mp3*", (route) =>
+      route.fulfill({ status: 200, contentType: "audio/mpeg", body: Buffer.alloc(0) }),
+    );
     return { context, page, pageErrors, consoleErrors, failedResponses };
   }
 
@@ -364,11 +366,25 @@ const { chromium } = require("playwright");
         await labTabs.nth(ti).click();
         assert.equal(await labTabs.nth(ti).getAttribute("aria-selected"), "true");
       }
-      // Exercise a quiz option in the 3rd tab (平↔片互认测)
-      const labOpt = kanaLabEl.locator(".option, .choice, [data-kana-opt]").first();
-      if ((await labOpt.count()) > 0 && (await labOpt.isVisible())) {
+      // Exercise a quiz option in the 3rd tab (平↔片互认测) + P1-1B desktop Digit1 keyboard answering guard
+      const labOpt = kanaLabEl.locator(".quiz-opt, .option, .choice, [data-kana-opt]").first();
+      await labOpt.waitFor({ state: "visible" });
+      if (!mobile) {
+        await page.keyboard.press("Digit1");
+      } else {
         await labOpt.click();
       }
+      await page.waitForFunction(() => {
+        const el = document.querySelector(".kana-lab");
+        if (!el) return false;
+        const firstOpt = el.querySelector(".quiz-opt");
+        return Boolean(
+          firstOpt?.disabled ||
+            firstOpt?.classList?.contains("correct") ||
+            firstOpt?.classList?.contains("wrong") ||
+            el.querySelector(".quiz-feedback, .feedback, [data-correct]"),
+        );
+      });
       assert.equal(
         await page.evaluate(() => document.scrollingElement.scrollWidth > document.scrollingElement.clientWidth + 1),
         false,

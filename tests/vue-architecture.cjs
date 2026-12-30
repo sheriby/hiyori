@@ -545,7 +545,7 @@ assert.match(
 const pkgJson = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
 const allPkgScripts = Object.values(pkgJson.scripts || {}).join("\n");
 const SHARED_TEST_SUBSUITES = new Set(["section-flow.cjs"]);
-const MANUAL_DEVICE_TESTS = new Set(["soak.cjs", "android-lookup.cjs", "android-soak.cjs"]);
+const MANUAL_DEVICE_TESTS = new Set(["android-lookup.cjs", "android-soak.cjs"]);
 const topLevelTests = fs
   .readdirSync(path.join(root, "tests"))
   .filter((name) => name.endsWith(".cjs"))
