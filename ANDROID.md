@@ -8,7 +8,7 @@
 
 ### 离线语音与角色声线
 
-N5 全部 24 课、五十音、每日一句、声线试听、7 篇单元前置专题以及 N5 语法手账全部 482 条核心例句与对比句（含最新增补共 486 条 `g*-*` 音轨）均已内置默认离线音频，对应 `assets/n5-audio.json` 共 **3,390 条全量纯 Style-Bert-VITS2 音轨（0 VOICEVOX 残留）**：
+N5 全部 24 课、五十音、每日一句、声线试听、7 篇单元前置专题以及 N5 语法手账全部 482 条核心例句与对比句（含最新增补共 486 条 `g*-*` 音轨）均已内置默认离线音频，对应 `assets/n5-audio.json` 共 **3,390 条全量纯 Style-Bert-VITS2 音轨（100% 无损母带响度对齐、0 削波、无旧引擎残留）**：
 
 - 五十音使用 [WEB JAPANESE BOOKS《Minimum Japanese》教材录音](https://webjapanese.com/archives/6539)（CC BY-SA），不随声线切换；
 - 站内课程配音全部由开源引擎 [Style-Bert-VITS2](https://github.com/litagin02/Style-Bert-VITS2) 合成（含 CC BY-SA 4.0 许可的 [JVNV](https://huggingface.co/litagin/style_bert_vits2_jvnv) 模型），由**心羽声线统一领读词卡**，心羽、柚叶、美织、七濑学姐、星野老师与木下店长六位常驻角色均使用专属角色声线全配音。
@@ -21,7 +21,7 @@ N5 全部 24 课、五十音、每日一句、声线试听、7 篇单元前置�
 
 ### 局域网同步、原生分享导出与离线下载安全
 
-- **学习进度双向同步与原生导出（`StudyProgress` + `FileProvider`）**：在同一可信 Wi-Fi 下，可通过桌面页脚与手机右上角菜单的「进度备份」开启局域网双向同步，自动合并已学课节、FSRS 复习记录、语境采词、收藏与每日学习时长；也可点击导出进度文件，安卓端会经由 `StudyProgress.exportFile` 与 Android `FileProvider` 唤起系统原生分享/保存面板。全部 `hiyori-*` 进度与偏好键在切换后台或退出前会自动落盘，降低系统强杀导致丢记录的风险。
+- **学习进度双向同步、27 项冷启原生持久化与 `FileProvider` 多格式导出（`StudyProgress`）**：在同一可信 Wi-Fi 下，可通过桌面页脚与手机右上角菜单的「进度备份」开启局域网双向同步，自动合并已学课节、FSRS 复习记录、语境采词、收藏与每日学习时长；也可一键导出学习数据，安卓端经由 `StudyProgress.exportFile` 与 Android `FileProvider` 原生安全分享/保存 **`.json`（进度备份）、`.tsv`（防公式注入 Anki 词卡）与 `.md`（个人语料库 Markdown）**。`StudyProgress` 原生托管全部 **27 项**冷启持久化键（含 `hiyori-progress-3*`、`hiyori-daily-goal`、`hiyori-shadow-gap`、`hiyori-dojo-stats`、`hiyori-kana-lab-stats` 等），切后台或退出前自动落盘，避免系统强杀丢记录。
 - **严格私网白名单**：安卓端 `CourseAudio` 与 `StudyProgress` 均与桌面端保持一致，仅允许连接严格 RFC1918 私有局域网（`10.0.0.0/8`、`172.16.0.0/12`、`192.168.0.0/16`）与回环地址（`127.0.0.0/8`），拒绝公网 IP、运营商共享地址（CGNAT `100.64.0.0/10`）及链路本地地址（`169.254.0.0/16`）。请勿将 `5287` 端口映射到公网。
 - **细粒度中文错误引导与 `<500ms` 即时取消**：下载面板关闭时会主动中断底层请求线程与连接，在 **500 ms 内即时取消**并保留已完成片段以便下次续传；遇到异常时会精准区分 5 类错误并给出中文排查指引：
   1. **非局域网地址**（`NON_LOCAL_HOST`）：提示核对与电脑同一 Wi-Fi 的局域网 IP；
@@ -29,7 +29,7 @@ N5 全部 24 课、五十音、每日一句、声线试听、7 篇单元前置�
   3. **局域网连接超时**（`TIMEOUT`）：提示确认同 Wi-Fi、Mac 未息屏且终端共享运行中；
   4. **存储空间不足**（`NO_SPACE`）：提示清理手机剩余空间后再续传；
   5. **用户主动取消**（`CANCELLED`）：提示已完成片段已保留，可随时继续续传。
-- **离线词典与自愈重建（`OfflineDictionary`）**：APK 打包由 `scripts/android-lexicon.cjs` 生成的精简版离线日中 SQLite 词库（`< 14 MB` gzip，完整保留 JLPT N5–N1、高频词、全部课程词条与核心助词/助动词）。首次查词时自动解压至应用免备份私有目录（`noBackupFilesDir`）并复用；更新词库时原子校验替换，若检测到 SQLite 损坏会自动清理并重新解压恢复。词典扩展词条的在线发音仍需桌面端。
+- **离线词典与自愈重建（`OfflineDictionary`）**：APK 打包由 `scripts/android-lexicon.cjs` 生成的精简版离线日中 SQLite 词库（**39,348 词 / 4,305 汉字**，`< 14 MB` gzip，完整保留 JLPT N5–N1、高频词、全部课程词条与核心助词/助动词，并支持内嵌 10/5 态动词与形容词活用速查及汉字结构化音训反查）。首次查词时自动解压至应用免备份私有目录（`noBackupFilesDir`）并复用；更新词库时原子校验替换，若检测到 SQLite 损坏会自动清理并重新解压恢复。词典扩展词条的在线发音仍需桌面端。
 
 ### 安卓原生学习交互与无障碍体验
 
@@ -48,7 +48,7 @@ N5 全部 24 课、五十音、每日一句、声线试听、7 篇单元前置�
 
 ## 构建与验证
 
-构建环境需要 **Node.js 24**、**JDK 21** 和 **Android SDK 36**，并正确设置 `JAVA_HOME` 与 `ANDROID_HOME`（可选安装 `ffmpeg`，用于在 `--android` 模式下将 N5 内置音频压缩至 `< 36 MB`）。
+构建完整调试/发布版 `.apk` 需要 **Node.js 24**、**JDK 21** 和 **Android SDK 36**，并正确设置 `JAVA_HOME` 与 `ANDROID_HOME`（可选安装 `ffmpeg`，用于在 `--android` 模式下将 N5 内置音频压缩至 `< 36 MB`）。若本机未安装 JDK，执行 `node scripts/mobile-build.cjs --android` 会自动回退调用 **`ffmpeg`** 完成 27 张单课封面与首页头图裁切（完整 `.apk` 编译仍需 JDK 21 + Android SDK 36）。
 
 ### 1. 构建 APK 与同步原生工程
 
@@ -82,7 +82,7 @@ HIYORI_URL=http://127.0.0.1:5299/ npm run test:soak -- --mobile
 
 浏览器预览与上述 Playwright 套件（`test:mobile`、`test:a11y`、`test:soak`）仅覆盖网页层与浏览器 Worker 模拟；涉及以下 Android 原生能力改动时，请安装调试版 APK 到 **Android 真机或模拟器**另行验收：
 
-- `StudyProgress` 原生持久化强杀防丢、`FileProvider` 系统分享导出与局域网双向同步；
+- `StudyProgress` 27 项键原生持久化强杀防丢、`FileProvider` 系统分享导出（`.json`/`.tsv`/`.md`）与局域网双向同步；
 - `CourseAudio` 局域网真实按课下载、断点续传、`<500ms` 取消与 5 类错误提示；
 - `ListeningService` 锁屏媒体通知栏控制、后台播放、实时倍速生效与影读音频焦点切换；
 - `StudyFeedback` 三档原生触觉反馈与系统状态栏/导航栏深浅色同步；
