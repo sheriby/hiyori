@@ -7,8 +7,8 @@ import WordCatalogList from "../components/WordCatalogList.vue";
 import WordPosBar from "../components/WordPosBar.vue";
 import { ext, mixedText, pad, passageText, plain, wordLabel } from "../utils/text.js";
 import {
-  allStageWords, chapters, courseGrammar, courseWords, episodes, GRAMMAR,
-  inStage, kana, LESSONS, levelOf, localId, offsets, packForStage, sections, STAGES, WORDS,
+  allStageWords, chapters, courseGrammar, courseWords, ensureStageLoaded, episodes, GRAMMAR,
+  inStage, isStageLoaded, kana, LESSONS, levelOf, localId, offsets, owners, packForStage, sections, STAGES, WORDS,
 } from "../stores/courseStore.js";
 import { db, finished, nextUnit, passed, platform, progressVersion, stageRef, uiState } from "../stores/useAppStore.ts";
 import { updatePlayback } from "../stores/useAudioStore.ts";
@@ -17,24 +17,7 @@ import { classifyWord, conjugateAdj, conjugateVerb, hasWordGuide, verbDictForm }
 import { N4_DIALOGUE_WORD_IDS } from "../domain/levels/n4/wordGuide.ts";
 import { getGrammarChapters, getGrammarEntry, hasGrammarGuide } from "../domain/grammarGuide/index.ts";
 import { countMasteredKana, KANA_TOTAL } from "../domain/kanaLab.ts";
-import { convertRomaji } from "../domain/romaji.ts";
-
-const ROMAJI_QUERY_RE = /^[a-z'’-]+$/i;
-function buildSearchKeys(raw) {
-  const q = String(raw || "").trim().toLowerCase();
-  if (!q) return [];
-  const keys = [q];
-  if (q.length >= 2 && ROMAJI_QUERY_RE.test(q)) {
-    const hira = convertRomaji(q, false, false);
-    const kata = convertRomaji(q, true, false);
-    if (hira && hira !== q && !keys.includes(hira)) keys.push(hira);
-    if (kata && kata !== q && !keys.includes(kata)) keys.push(kata);
-  }
-  return keys;
-}
-function rubyToKana(str) {
-  return String(str || "").replace(/\{[^|}]+\|([^}]+)\}/g, "$1");
-}
+import { buildSearchKeys, rubyToKana } from "../utils/searchKeys.ts";
 
 const tabs = computed(() => {
   const s = stageRef.value;
@@ -62,8 +45,11 @@ const loadMoreRef = ref(null);
 let loadMoreObserver = null;
 const searchInputRef = ref(null);
 const searchText = ref(uiState.query || "");
+const searchAllStages = ref(false);
+const crossStagesLoading = ref(false);
 const showCatalogSearch = computed(() => ["lessons", "words", "grammar"].includes(uiState.route));
 const searchKeys = computed(() => buildSearchKeys(uiState.query));
+const isCrossStageSearch = computed(() => searchAllStages.value && searchKeys.value.length > 0);
 const searchPlaceholder = computed(() =>
   uiState.route === "lessons"
     ? "搜索课文、标题或对白…"
@@ -71,6 +57,19 @@ const searchPlaceholder = computed(() =>
       ? "搜索词汇、假名或罗马音…"
       : "搜索语法、罗马音或释义…",
 );
+async function toggleSearchAllStages(nextVal) {
+  const target = typeof nextVal === "boolean" ? nextVal : !searchAllStages.value;
+  searchAllStages.value = target;
+  if (!target) return;
+  const missing = [1, 2, 3].filter((s) => !isStageLoaded(s));
+  if (!missing.length) return;
+  crossStagesLoading.value = true;
+  try {
+    await Promise.allSettled(missing.map((s) => ensureStageLoaded(s)));
+  } finally {
+    crossStagesLoading.value = false;
+  }
+}
 watch(() => uiState.query, (val) => {
   if ((val || "") !== searchText.value.trim()) searchText.value = val || "";
 });
@@ -138,40 +137,42 @@ const lessonUnits = computed(() => {
   void progressVersion.value;
   void uiState.renderTick;
   if (uiState.route !== "lessons") return [];
-  const s = stageRef.value;
   const keys = searchKeys.value;
-  let ids = inStage("l", s);
-  if (keys.length) {
-    ids = ids.filter((i) => {
-      const [title, titleJa, , lines] = LESSONS[i];
-      return [
-        title,
-        titleJa,
-        ...lines.flat(),
-        ...(episodes(i).length
-          ? episodes(i).flatMap((scene) => [
-              scene.label,
-              scene.title,
-              ...scene.lines.flatMap(([jp, zh]) => [jp, zh]),
-            ])
-          : []),
-      ].some((line) => {
-        const hay = `${plain(line)} ${line || ""} ${rubyToKana(line)}`.toLowerCase();
-        return keys.some((k) => hay.includes(k));
-      });
-    });
-  }
-  const visible = new Set(ids);
-  const active = nextUnit(s);
+  const targetStages = isCrossStageSearch.value ? [0, 1, 2, 3] : [stageRef.value];
   const doneTopics = new Set(db.topics || []);
-  const pack = packForStage(s);
+  const units = [];
 
-  return chapters[s]
-    .map((name, n) => {
+  for (const s of targetStages) {
+    let ids = inStage("l", s);
+    if (keys.length) {
+      ids = ids.filter((i) => {
+        const [title, titleJa, , lines] = LESSONS[i];
+        return [
+          title,
+          titleJa,
+          ...lines.flat(),
+          ...(episodes(i).length
+            ? episodes(i).flatMap((scene) => [
+                scene.label,
+                scene.title,
+                ...scene.lines.flatMap(([jp, zh]) => [jp, zh]),
+              ])
+            : []),
+        ].some((line) => {
+          const hay = `${plain(line)} ${line || ""} ${rubyToKana(line)}`.toLowerCase();
+          return keys.some((k) => hay.includes(k));
+        });
+      });
+    }
+    const visible = new Set(ids);
+    const active = nextUnit(s);
+    const pack = packForStage(s);
+    for (let n = 0; n < chapters[s].length; n++) {
+      const name = chapters[s][n];
       const unitLessons = inStage("l", s)
         .slice(n * 3, n * 3 + 3)
         .filter((i) => visible.has(i));
-      if (!unitLessons.length) return null;
+      if (!unitLessons.length) continue;
       const unitThemes = (pack?.themes || [])
         .map((theme, themeIdx) => ({ theme, themeIdx }))
         .filter(({ theme }) => theme.unit === n)
@@ -184,7 +185,7 @@ const lessonUnits = computed(() => {
             href: s === 0 ? "#topic/" + themeIdx : "#topic/" + STAGES[s] + "/" + themeIdx,
           };
         });
-      return {
+      units.push({
         n,
         stageName: STAGES[s],
         num: pad(n + 1),
@@ -207,9 +208,10 @@ const lessonUnits = computed(() => {
             grammarCount: courseGrammar(i).length,
           };
         }),
-      };
-    })
-    .filter(Boolean);
+      });
+    }
+  }
+  return units;
 });
 
 const showWordPos = computed(
@@ -299,8 +301,12 @@ const filteredWordIds = computed(() => {
   if (uiState.route !== "words") return [];
   const s = stageRef.value;
   const keys = searchKeys.value;
-  let ids = hasWordGuide(s) ? activeWordIds.value : inStage("w", s);
-  if (hasWordGuide(s) && wordPosFilter.value !== "all") {
+  let ids = isCrossStageSearch.value
+    ? [0, 1, 2, 3].flatMap((st) => allStageWords(st))
+    : hasWordGuide(s)
+      ? activeWordIds.value
+      : inStage("w", s);
+  if (!isCrossStageSearch.value && hasWordGuide(s) && wordPosFilter.value !== "all") {
     const posTarget = wordPosFilter.value;
     const subTarget = wordSubFilter.value;
     ids = ids.filter((i) => {
@@ -312,7 +318,9 @@ const filteredWordIds = computed(() => {
   }
   if (!keys.length) return ids;
   return ids.filter((i) => {
-    const hay = WORDS[i].join(" ").toLowerCase();
+    const row = WORDS[i];
+    if (!row) return false;
+    const hay = row.join(" ").toLowerCase();
     return keys.some((k) => hay.includes(k));
   });
 });
@@ -359,9 +367,11 @@ const wordPages = computed(() => {
               readingHtml: wordLabel(kanaStr, jp, kanaStr),
               gloss,
               starred: db.stars.includes("w" + i),
-              badge: cls?.badge || "",
+              badge: isCrossStageSearch.value
+                ? [levelOf("w", i), cls?.badge].filter(Boolean).join(" · ")
+                : cls?.badge || "",
               tricky: cls?.tricky || "",
-              isExtra: hasWordGuide(s) && !coreWordSet.value.has(i),
+              isExtra: !isCrossStageSearch.value && hasWordGuide(s) && !coreWordSet.value.has(i),
               forms,
             };
           })
@@ -392,14 +402,18 @@ const filteredGrammarIds = computed(() => {
   if (uiState.route !== "grammar") return [];
   const s = stageRef.value;
   const keys = searchKeys.value;
-  let ids = inStage("g", s);
-  if (hasGrammarGuide(s) && !keys.length) {
+  let ids = isCrossStageSearch.value
+    ? [0, 1, 2, 3].flatMap((st) => inStage("g", st))
+    : inStage("g", s);
+  if (!isCrossStageSearch.value && hasGrammarGuide(s) && !keys.length) {
     const ch = grammarChapterFilter.value !== "all" && stageGrammarChapters.value.find((c) => c.id === grammarChapterFilter.value);
     return ch ? [...ch.ids] : stageGrammarChapters.value.flatMap((c) => [...c.ids]);
   }
   if (!keys.length) return ids;
   return ids.filter((i) => {
-    const e = getGrammarEntry(localId("g", i), s);
+    if (!GRAMMAR[i]) return false;
+    const st = owners.g[i] ?? s;
+    const e = getGrammarEntry(localId("g", i), st);
     const raw =
       GRAMMAR[i].join(" ") +
       (e
@@ -415,12 +429,13 @@ const grammarDisplayOrder = computed(() =>
   new Map(stageGrammarChapters.value.flatMap((ch) => ch.ids).map((id, idx) => [id, idx + 1])),
 );
 function buildGrammarTile(i) {
-  const entry = getGrammarEntry(localId("g", i), stageRef.value);
-  const num = grammarDisplayOrder.value.get(i) ?? localId("g", i) + 1;
+  const st = owners.g[i] ?? stageRef.value;
+  const entry = getGrammarEntry(localId("g", i), st);
+  const num = st === stageRef.value ? (grammarDisplayOrder.value.get(i) ?? localId("g", i) + 1) : localId("g", i) + 1;
   return {
     id: i,
     ariaLabel: levelOf("g", i) + " 语法",
-    num: pad(num),
+    num: isCrossStageSearch.value ? `${levelOf("g", i)} · ${pad(num)}` : pad(num),
     reviewed: Boolean(db?.grammarReview?.[i]),
     patternHtml: passageText(GRAMMAR[i][0]),
     descHtml: entry ? mixedText(entry.meaning) : mixedText(GRAMMAR[i][1]),
@@ -623,23 +638,35 @@ onBeforeUnmount(() => {
         {{ label }}
       </a>
     </div>
-    <div v-if="showCatalogSearch" class="catalog-search" data-no-lookup>
-      <AppIcon name="search" />
-      <input
-        ref="searchInputRef"
-        type="search"
-        :value="searchText"
-        :placeholder="searchPlaceholder"
-        :aria-label="searchPlaceholder"
-        autocomplete="off"
-        spellcheck="false"
-        @input="onSearchInput"
-        @keydown.esc.stop.prevent="clearSearch"
-      />
-      <span v-if="uiState.query" class="catalog-search-count" aria-live="polite">{{ searchHitCount }} 项</span>
-      <button v-if="searchText" type="button" aria-label="清除搜索" @click="clearSearch">
-        <AppIcon name="close" />
-      </button>
+    <div v-if="showCatalogSearch" class="catalog-search-row" data-no-lookup>
+      <div class="catalog-search">
+        <AppIcon name="search" />
+        <input
+          ref="searchInputRef"
+          type="search"
+          :value="searchText"
+          :placeholder="searchPlaceholder"
+          :aria-label="searchPlaceholder"
+          autocomplete="off"
+          spellcheck="false"
+          @input="onSearchInput"
+          @keydown.esc.stop.prevent="clearSearch"
+        />
+        <span v-if="uiState.query" class="catalog-search-count" aria-live="polite">
+          {{ crossStagesLoading ? "载入中…" : `${searchHitCount} 项` }}
+        </span>
+        <button v-if="searchText" type="button" aria-label="清除搜索" @click="clearSearch">
+          <AppIcon name="close" />
+        </button>
+      </div>
+      <button
+        type="button"
+        class="catalog-scope-pill"
+        :class="{ active: searchAllStages }"
+        :aria-pressed="String(searchAllStages)"
+        :title="searchAllStages ? '当前：跨 N5–N2 全级别搜索' : '切换为跨 N5–N2 全级别搜索'"
+        @click="toggleSearchAllStages()"
+      >全级别</button>
     </div>
   </div>
 
@@ -786,7 +813,15 @@ onBeforeUnmount(() => {
           </button>
         </section>
       </template>
-      <div v-else class="empty">没有找到匹配的内容</div>
+      <div v-else class="empty catalog-empty-search">
+        <span>没有找到匹配的内容</span>
+        <button
+          v-if="uiState.query && !searchAllStages"
+          type="button"
+          class="btn"
+          @click="toggleSearchAllStages(true)"
+        >在 N5–N2 全级别搜索</button>
+      </div>
     </div>
 
     <template v-else-if="uiState.route === 'words'">
@@ -814,7 +849,15 @@ onBeforeUnmount(() => {
         :page-placeholder-style="pagePlaceholderStyle"
         :set-page-el="setPageEl"
       />
-      <div v-else class="empty">没有找到匹配的内容</div>
+      <div v-else class="empty catalog-empty-search">
+        <span>没有找到匹配的内容</span>
+        <button
+          v-if="uiState.query && !searchAllStages"
+          type="button"
+          class="btn"
+          @click="toggleSearchAllStages(true)"
+        >在 N5–N2 全级别搜索</button>
+      </div>
       <div v-if="hasMore" ref="loadMoreRef" class="actions center above load-more-sentinel">
         <button type="button" class="btn load-more-btn" data-do="more" @click="loadMore">正在加载更多…</button>
       </div>
@@ -855,7 +898,15 @@ onBeforeUnmount(() => {
           </a>
         </div>
       </div>
-      <div v-else class="empty">没有找到匹配的内容</div>
+      <div v-else class="empty catalog-empty-search">
+        <span>没有找到匹配的内容</span>
+        <button
+          v-if="uiState.query && !searchAllStages"
+          type="button"
+          class="btn"
+          @click="toggleSearchAllStages(true)"
+        >在 N5–N2 全级别搜索</button>
+      </div>
       <div v-if="hasMore" ref="loadMoreRef" class="actions center above load-more-sentinel">
         <button type="button" class="btn load-more-btn" data-do="more" @click="loadMore">正在加载更多…</button>
       </div>

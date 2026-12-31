@@ -13,21 +13,7 @@ import {
   conjugateVerb,
   getWordGuideData,
 } from "../domain/wordGuide.ts";
-import { convertRomaji } from "../domain/romaji.ts";
-
-const ROMAJI_QUERY_RE = /^[a-z'’-]+$/i;
-function buildSearchKeys(raw) {
-  const q = String(raw || "").trim().toLowerCase();
-  if (!q) return [];
-  const keys = [q];
-  if (q.length >= 2 && ROMAJI_QUERY_RE.test(q)) {
-    const hira = convertRomaji(q, false, false);
-    const kata = convertRomaji(q, true, false);
-    if (hira && hira !== q && !keys.includes(hira)) keys.push(hira);
-    if (kata && kata !== q && !keys.includes(kata)) keys.push(kata);
-  }
-  return keys;
-}
+import { buildSearchKeys } from "../utils/searchKeys.ts";
 
 const route = useRoute();
 const router = useRouter();

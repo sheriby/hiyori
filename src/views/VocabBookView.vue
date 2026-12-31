@@ -20,24 +20,10 @@ import {
   type VocabPackGroup,
 } from "../domain/vocabBook.ts";
 import { N4_DIALOGUE_WORD_IDS } from "../domain/levels/n4/wordGuide.ts";
-import { convertRomaji } from "../domain/romaji.ts";
+import { buildSearchKeys } from "../utils/searchKeys.ts";
 import { openLexicon } from "../features/dictionary/dictionaryController.js";
 
 const MAX_SEARCH_RESULTS = 24;
-const ROMAJI_QUERY_RE = /^[a-z'’-]+$/i;
-
-function buildSearchKeys(raw: string): string[] {
-  const q = raw.trim().toLowerCase();
-  if (!q) return [];
-  const keys = [q];
-  if (q.length >= 2 && ROMAJI_QUERY_RE.test(q)) {
-    const hira = convertRomaji(q, false, false);
-    const kata = convertRomaji(q, true, false);
-    if (hira && hira !== q && !keys.includes(hira)) keys.push(hira);
-    if (kata && kata !== q && !keys.includes(kata)) keys.push(kata);
-  }
-  return keys;
-}
 const router = useRouter();
 const searchInputRef = ref<HTMLInputElement | null>(null);
 const searchText = ref("");

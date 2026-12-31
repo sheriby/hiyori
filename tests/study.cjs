@@ -461,4 +461,35 @@ for (const rel of ["src/domain/drills.ts", "src/domain/study.ts"]) {
   assert.equal(hit, null, `${rel} must not contain legacy broadcast/anime term: ${hit?.[0]}`);
 }
 
+// P1-A2: Unified searchKeys helper (spaced Romaji + Simplified Chinese -> Japanese Kanji, zero 4x duplication)
+const searchKeysMod = require("../src/utils/searchKeys.ts");
+assert.ok(
+  searchKeysMod.buildSearchKeys("te iru").includes("ている"),
+  'buildSearchKeys("te iru") must include "ている"',
+);
+assert.ok(
+  searchKeysMod.buildSearchKeys("te iru").includes("テイル"),
+  'buildSearchKeys("te iru") must include "テイル"',
+);
+assert.ok(
+  searchKeysMod.buildSearchKeys("to omoimasu").includes("とおもいます"),
+  'buildSearchKeys("to omoimasu") must include "とおもいます"',
+);
+assert.ok(
+  searchKeysMod.buildSearchKeys("电车").includes("電車"),
+  'buildSearchKeys("电车") must expand to Shinjitai "電車"',
+);
+for (const viewRel of [
+  "src/views/CatalogView.vue",
+  "src/views/VocabBookView.vue",
+  "src/views/SavedView.vue",
+  "src/views/WordGuideView.vue",
+]) {
+  const viewSrc = fs.readFileSync(path.join(__dirname, "..", viewRel), "utf8");
+  assert.ok(
+    !viewSrc.includes("ROMAJI_QUERY_RE"),
+    `${viewRel} must reuse shared src/utils/searchKeys.ts instead of duplicating ROMAJI_QUERY_RE`,
+  );
+}
+
 console.log("Bunsetsu phrase chunking, N4-N2 dictation parity, SavedView safety & clean drills OK");

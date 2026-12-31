@@ -401,5 +401,31 @@ async function checkPlan() {
     );
   }
   console.log("Wave 12A deinflection ranking & prohibition/obligation gates OK");
+
+  // P1-A2: Simplified Chinese search ranking & Shinjitai mapping regression gates.
+  {
+    const ting = search("听").items;
+    assert.equal(
+      ting[0]?.word,
+      "聞く",
+      `Chinese search("听") #1 must be 聞く (not rare homograph 听 ポンド), got ${JSON.stringify(ting.slice(0, 5).map((x) => [x.word, x.kana, x.level]))}`,
+    );
+    const mai = search("卖").items;
+    assert.ok(
+      mai.slice(0, 2).some((x) => x.word === "売る"),
+      `Chinese search("卖") top 2 must include 売る, got ${JSON.stringify(mai.slice(0, 5).map((x) => [x.word, x.level]))}`,
+    );
+    const yu = search("语").items;
+    assert.ok(
+      yu.slice(0, 2).some((x) => x.word === "言葉" || x.word === "語"),
+      `Chinese search("语") top 2 must prioritize 言葉/語 over unranked ワード, got ${JSON.stringify(yu.slice(0, 5).map((x) => [x.word, x.level]))}`,
+    );
+    const guan = search("馆").items;
+    assert.ok(
+      guan.slice(0, 5).some((x) => x.word.includes("館")),
+      `Chinese search("馆") top 5 must include 館 compounds, got ${JSON.stringify(guan.slice(0, 5).map((x) => [x.word, x.level]))}`,
+    );
+  }
+  console.log("P1 Simplified Chinese ranking & Shinjitai mapping gates OK");
 }
 checkPlan();

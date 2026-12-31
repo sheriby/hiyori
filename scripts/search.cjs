@@ -1,5 +1,6 @@
 const { detailPlan, priority, adapt, courseEntries } = require("./lexicon.cjs");
 const { run } = require("./lookup.cjs");
+const { expandCnToJp } = require("./cn-kanji.cjs");
 
 // Unified Romaji table aligned with src/domain/romaji.ts (Hepburn, Kunrei, loanword kana).
 const syllables = Object.create(null);
@@ -822,6 +823,19 @@ function cnMatchTier(senses, query) {
   return best;
 }
 
+function cnCompositeScore(row, senses, query, tier) {
+  const tierBase = tier === 4 ? 40 : tier === 3 ? 34 : tier === 2 ? 30 : 12;
+  const lv = LEVEL_RANK[row.level] || 0;
+  const rank = row.rank ?? 999999;
+  const sense0 = String(senses?.[0]?.[0] || "").replace(/（[^）]*）|\([^)]*\)/g, "").trim();
+  const startsFirst = tier >= 2 && sense0.startsWith(query) ? 8 : tier === 1 && sense0.startsWith(query) ? 6 : 0;
+  const levelBonus = tier >= 2
+    ? lv * 6.5 + (lv === 0 && rank >= 500000 ? -6 : 0)
+    : lv * 4.5 + (lv === 0 && rank >= 500000 ? -4 : 0);
+  const freqBonus = rank < 3000 ? 6 : rank < 15000 ? 3 : 0;
+  return tierBase + startsFirst + levelBonus + freqBonus;
+}
+
 function search(raw) {
   return run(searchPlan(raw));
 }
@@ -914,6 +928,19 @@ function* searchPlan(raw) {
   if (hasSingleHanPrefix) {
     requests.push(["prefix", q, q + "\u{10ffff}"]);
   }
+  // Simplified Chinese -> Japanese Shinjitai expansion (e.g. 卖->売, 听->聞/聴, 馆->館, 语->語)
+  const jpVariants = pureHan ? expandCnToJp(rawClean).slice(0, 2) : [];
+  const jpVariantRequests = [];
+  for (const variant of jpVariants) {
+    if (requests.length + 2 > MAX_BATCH) break;
+    requests.push(["exact", variant, 0, variant]);
+    if (singleHan) {
+      requests.push(["prefix", variant, variant + "\u{10ffff}"]);
+      jpVariantRequests.push({ variant, hasPrefix: true });
+    } else {
+      jpVariantRequests.push({ variant, hasPrefix: false });
+    }
+  }
 
   const [[contrast], ...results] = yield requests;
   if (priority.has(q)) insert(results.shift());
@@ -935,22 +962,52 @@ function* searchPlan(raw) {
   const romajiLongTailRows = hasRomajiLongTail ? results.shift() || [] : [];
   const cnRowsRaw = results.shift() || [];
   const singleHanPrefixRows = hasSingleHanPrefix ? results.shift() || [] : [];
+  const jpVariantRows = [];
+  for (const vr of jpVariantRequests) {
+    const exactV = results.shift() || [];
+    const prefixV = vr.hasPrefix ? results.shift() || [] : [];
+    for (const r of [...exactV, ...prefixV]) {
+      if (r && r.word?.includes(vr.variant)) jpVariantRows.push({ r, variant: vr.variant });
+    }
+  }
 
-  // Process CN (kind=1) matches with runtime bracket-tag pollution filter & tier ranking.
+  // Process CN (kind=1) matches with runtime bracket-tag pollution filter & composite JLPT+tier ranking.
   const cnScored = [];
   for (const r of cnRowsRaw) {
     const senses = JSON.parse(r.senses);
     const tier = cnMatchTier(senses, rawClean);
     if (tier === 0) continue; // Filter out pure parenthetical domain tags like （动物）/（电话）/（电脑）/（音乐）
-    cnScored.push({ r, senses, tier });
+    const score = cnCompositeScore(r, senses, rawClean, tier);
+    cnScored.push({ r, senses, tier, score });
   }
   cnScored.sort((a, b) => {
+    if (b.score !== a.score) return b.score - a.score;
     if (b.tier !== a.tier) return b.tier - a.tier;
     const la = LEVEL_RANK[a.r.level] || 0;
     const lb = LEVEL_RANK[b.r.level] || 0;
     if (lb !== la) return lb - la;
     return (a.r.rank ?? 999999) - (b.r.rank ?? 999999);
   });
+
+  // Rank Shinjitai-mapped JP hits (e.g. 卖->売る, 馆->館/図書館, 语->語) so common JLPT words surface cleanly.
+  const shinjitaiRanked = [];
+  if (jpVariantRows.length) {
+    const seenV = new Set();
+    for (const { r, variant } of jpVariantRows) {
+      if (seenV.has(r.id)) continue;
+      seenV.add(r.id);
+      const exactMatch = r.word === variant ? 3 : r.word.startsWith(variant) ? 2 : 1;
+      const lv = LEVEL_RANK[r.level] || 0;
+      const shortVerbOrWord = r.word.length <= 2 ? 2 : 0;
+      shinjitaiRanked.push({ r, exactMatch, lv, shortVerbOrWord });
+    }
+    shinjitaiRanked.sort((a, b) => {
+      if (b.lv !== a.lv) return b.lv - a.lv;
+      if (b.exactMatch !== a.exactMatch) return b.exactMatch - a.exactMatch;
+      if (b.shortVerbOrWord !== a.shortVerbOrWord) return b.shortVerbOrWord - a.shortVerbOrWord;
+      return (a.r.rank ?? 999999) - (b.r.rank ?? 999999);
+    });
+  }
 
   const flatExact = exactBuckets.flat();
   const singleHanStandalone = [];
@@ -982,6 +1039,9 @@ function* searchPlan(raw) {
   }
   const hasSingleHanCompounds =
     singleHan && (singleHanStandalone.length > 0 || singleHanCompounds.length > 0);
+  const singleHanHasJlpt =
+    singleHanStandalone.some((r) => LEVEL_RANK[r.level] > 0) ||
+    singleHanCompounds.some((r) => LEVEL_RANK[r.level] > 0);
 
   if (contrast) {
     // When a curated Chinese-to-Japanese contrast group matches (e.g. 便宜->安い, 安静->静か, 走->歩く),
@@ -1006,14 +1066,14 @@ function* searchPlan(raw) {
     }
     insert(flatExact);
     insert(related.slice(ids.length).flat());
-  } else if (hasSingleHanCompounds) {
+  } else if (hasSingleHanCompounds && singleHanHasJlpt) {
     insert(singleHanStandalone);
     insert(singleHanCompounds);
     insert(flatExact);
     insert(cnScored.map((x) => x.r));
-  } else if (pureHan && cnScored.length) {
+  } else if (pureHan && (cnScored.length || shinjitaiRanked.length)) {
     const topCn = cnScored[0];
-    const topCnLevel = LEVEL_RANK[topCn.r.level] || 0;
+    const topCnLevel = topCn ? (LEVEL_RANK[topCn.r.level] || 0) : 0;
     const strongExact = [];
     const weakExact = [];
     for (const r of flatExact) {
@@ -1021,15 +1081,33 @@ function* searchPlan(raw) {
       const exactTier = cnMatchTier(senses, rawClean);
       const lv = LEVEL_RANK[r.level] || 0;
       const isFalseFriend =
-        topCn.tier >= 3 &&
-        topCnLevel >= 4 &&
-        ((exactTier === 0 && lv <= 2) || (lv < topCnLevel && exactTier < topCn.tier));
+        (topCn &&
+          topCnLevel >= 3 &&
+          ((exactTier === 0 && lv <= 2) || (lv < topCnLevel && exactTier < topCn.tier))) ||
+        (singleHan && lv === 0 && (topCnLevel >= 3 || shinjitaiRanked.some((x) => x.lv >= 3)));
       if (isFalseFriend) weakExact.push(r);
       else strongExact.push(r);
     }
     insert(strongExact);
-    insert(cnScored.map((x) => x.r));
+    // When Simplified Chinese maps to a JLPT Shinjitai entry (e.g. 卖->売る, 馆->館) and CN top hit is unranked
+    // (like archaic ひさぐ or ワード), surface top JLPT Shinjitai candidates ahead of unranked CN hits.
+    const topShinjitaiJlpt = shinjitaiRanked.filter((x) => x.lv >= 3).map((x) => x.r);
+    const cnJlpt = cnScored.filter((x) => (LEVEL_RANK[x.r.level] || 0) >= 3 || x.score >= 54).map((x) => x.r);
+    const cnRest = cnScored.filter((x) => !((LEVEL_RANK[x.r.level] || 0) >= 3 || x.score >= 54)).map((x) => x.r);
+    if (cnJlpt.length) {
+      insert(cnJlpt);
+      insert(topShinjitaiJlpt);
+    } else {
+      insert(topShinjitaiJlpt);
+    }
+    insert(cnRest);
+    insert(shinjitaiRanked.map((x) => x.r));
     insert(weakExact);
+  } else if (hasSingleHanCompounds) {
+    insert(singleHanStandalone);
+    insert(singleHanCompounds);
+    insert(flatExact);
+    insert(cnScored.map((x) => x.r));
   } else {
     const promoteLongTail =
       hasRomajiLongTail &&

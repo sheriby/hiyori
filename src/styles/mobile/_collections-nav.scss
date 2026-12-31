@@ -2,13 +2,27 @@
   display: block;
   margin: 0 0 14px;
 }
-#app .library-bar .catalog-search {
+#app .library-bar .catalog-search-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   width: 100%;
-  max-width: none;
   margin: 10px 0 0;
+}
+#app .library-bar .catalog-search {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  max-width: none;
+  margin: 0;
   min-height: 42px;
   border: 0;
   border-radius: 13px;
+}
+#app .library-bar .catalog-scope-pill {
+  min-height: 42px;
+  border-radius: 13px;
+  border: 0;
 }
 #app .library-bar .catalog-search input {
   font-size: var(--font-size-body);
