@@ -6,6 +6,10 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
+import android.util.Base64;
+import android.util.Log;
 import androidx.core.content.FileProvider;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -23,6 +27,7 @@ import java.net.InetAddress;
 import java.net.SocketTimeoutException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.security.KeyStore;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -33,6 +38,10 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
+import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
 import okhttp3.Connection;
 import okhttp3.HttpUrl;
 import okhttp3.MediaType;
@@ -45,7 +54,16 @@ import org.json.JSONObject;
 
 @CapacitorPlugin(name = "StudyProgress")
 public class StudyProgress extends Plugin {
+    private static final String TAG = "HiyoriStudyProgress";
     private static final int MAX_SYNC_BYTES = 4 * 1024 * 1024;
+    private static final String KEYSTORE_PROVIDER = "AndroidKeyStore";
+    private static final String WEBDAV_KEY_ALIAS = "hiyori_webdav_aes_gcm_v1";
+    private static final String WEBDAV_SECURE_PREFS = "hiyori_webdav_secure_prefs";
+    private static final String PREF_KEY_VERSION = "v";
+    private static final String PREF_KEY_IV = "iv";
+    private static final String PREF_KEY_CIPHERTEXT = "ct";
+    private static final int GCM_TAG_BITS = 128;
+    private static final Object CREDENTIAL_LOCK = new Object();
     private static final Pattern KEY_PATTERN = Pattern.compile("^hiyori-[a-z0-9-]{1,48}$");
     private static final Pattern EXPORT_NAME = Pattern.compile("^[A-Za-z0-9._-]{1,80}\\.(json|tsv|md)$");
     // Core progress slots retained for schema guards and legacy migration.
@@ -319,6 +337,186 @@ public class StudyProgress extends Plugin {
         });
     }
 
+    private static final class StoredWebDavCredentials {
+        final boolean present;
+        final String username;
+        final String password;
+
+        StoredWebDavCredentials(boolean present, String username, String password) {
+            this.present = present;
+            this.username = username != null ? username : "";
+            this.password = password != null ? password : "";
+        }
+    }
+
+    private static SecretKey getExistingWebDavKey() throws Exception {
+        KeyStore ks = KeyStore.getInstance(KEYSTORE_PROVIDER);
+        ks.load(null);
+        if (!ks.containsAlias(WEBDAV_KEY_ALIAS)) return null;
+        KeyStore.Entry entry = ks.getEntry(WEBDAV_KEY_ALIAS, null);
+        if (entry instanceof KeyStore.SecretKeyEntry) {
+            return ((KeyStore.SecretKeyEntry) entry).getSecretKey();
+        }
+        return null;
+    }
+
+    private static SecretKey getOrCreateWebDavKey(boolean recreate) throws Exception {
+        KeyStore ks = KeyStore.getInstance(KEYSTORE_PROVIDER);
+        ks.load(null);
+        if (!recreate && ks.containsAlias(WEBDAV_KEY_ALIAS)) {
+            KeyStore.Entry entry = ks.getEntry(WEBDAV_KEY_ALIAS, null);
+            if (entry instanceof KeyStore.SecretKeyEntry) {
+                SecretKey existing = ((KeyStore.SecretKeyEntry) entry).getSecretKey();
+                if (existing != null) return existing;
+            }
+        }
+        if (ks.containsAlias(WEBDAV_KEY_ALIAS)) {
+            ks.deleteEntry(WEBDAV_KEY_ALIAS);
+        }
+        KeyGenerator generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE_PROVIDER);
+        KeyGenParameterSpec spec = new KeyGenParameterSpec.Builder(
+            WEBDAV_KEY_ALIAS,
+            KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT
+        )
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setKeySize(256)
+            .setRandomizedEncryptionRequired(true)
+            .build();
+        generator.init(spec);
+        return generator.generateKey();
+    }
+
+    private static void saveStoredWebDavCredentials(Context appCtx, String username, String password)
+        throws Exception {
+        synchronized (CREDENTIAL_LOCK) {
+            JSONObject payload = new JSONObject();
+            payload.put("username", username != null ? username : "");
+            payload.put("password", password != null ? password : "");
+            byte[] plaintext = payload.toString().getBytes(StandardCharsets.UTF_8);
+
+            byte[] iv;
+            byte[] ciphertext;
+            try {
+                SecretKey key = getOrCreateWebDavKey(false);
+                Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+                cipher.init(Cipher.ENCRYPT_MODE, key);
+                iv = cipher.getIV();
+                ciphertext = cipher.doFinal(plaintext);
+            } catch (Exception firstErr) {
+                SecretKey key = getOrCreateWebDavKey(true);
+                Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+                cipher.init(Cipher.ENCRYPT_MODE, key);
+                iv = cipher.getIV();
+                ciphertext = cipher.doFinal(plaintext);
+            }
+
+            SharedPreferences prefs = appCtx.getSharedPreferences(WEBDAV_SECURE_PREFS, Context.MODE_PRIVATE);
+            boolean committed = prefs.edit()
+                .putInt(PREF_KEY_VERSION, 1)
+                .putString(PREF_KEY_IV, Base64.encodeToString(iv, Base64.NO_WRAP))
+                .putString(PREF_KEY_CIPHERTEXT, Base64.encodeToString(ciphertext, Base64.NO_WRAP))
+                .commit();
+            if (!committed) {
+                throw new IOException("无法写入加密凭据存储");
+            }
+        }
+    }
+
+    private static StoredWebDavCredentials loadStoredWebDavCredentials(Context appCtx) {
+        synchronized (CREDENTIAL_LOCK) {
+            SharedPreferences prefs = appCtx.getSharedPreferences(WEBDAV_SECURE_PREFS, Context.MODE_PRIVATE);
+            String ivB64 = prefs.getString(PREF_KEY_IV, null);
+            String ctB64 = prefs.getString(PREF_KEY_CIPHERTEXT, null);
+            if (ivB64 == null || ivB64.isEmpty() || ctB64 == null || ctB64.isEmpty()) {
+                return new StoredWebDavCredentials(false, "", "");
+            }
+            try {
+                SecretKey key = getExistingWebDavKey();
+                if (key == null) {
+                    prefs.edit().clear().apply();
+                    return new StoredWebDavCredentials(false, "", "");
+                }
+                byte[] iv = Base64.decode(ivB64, Base64.NO_WRAP);
+                byte[] ct = Base64.decode(ctB64, Base64.NO_WRAP);
+                Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+                cipher.init(Cipher.DECRYPT_MODE, key, new GCMParameterSpec(GCM_TAG_BITS, iv));
+                byte[] plaintext = cipher.doFinal(ct);
+                JSONObject obj = new JSONObject(new String(plaintext, StandardCharsets.UTF_8));
+                return new StoredWebDavCredentials(
+                    true,
+                    obj.optString("username", ""),
+                    obj.optString("password", "")
+                );
+            } catch (Exception e) {
+                Log.w(TAG, "Stored WebDAV credentials could not be decrypted; clearing", e);
+                prefs.edit().clear().apply();
+                return new StoredWebDavCredentials(false, "", "");
+            }
+        }
+    }
+
+    private static void clearStoredWebDavCredentials(Context appCtx) {
+        synchronized (CREDENTIAL_LOCK) {
+            SharedPreferences prefs = appCtx.getSharedPreferences(WEBDAV_SECURE_PREFS, Context.MODE_PRIVATE);
+            prefs.edit().clear().commit();
+        }
+    }
+
+    private static String buildBasicAuth(String username, String password) {
+        String raw = (username != null ? username : "") + ":" + (password != null ? password : "");
+        return "Basic " + Base64.encodeToString(raw.getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP);
+    }
+
+    @PluginMethod public void saveWebDavCredentials(PluginCall call) {
+        Context ctx = getContext();
+        if (ctx == null) {
+            call.reject("应用上下文不可用");
+            return;
+        }
+        String username = call.getString("username", "");
+        String password = call.getString("password", "");
+        Context appCtx = ctx.getApplicationContext();
+        syncWorker.execute(() -> {
+            try {
+                saveStoredWebDavCredentials(appCtx, username, password);
+                call.resolve(new JSObject().put("saved", true));
+            } catch (Exception ex) {
+                Log.w(TAG, "Failed to save encrypted WebDAV credentials", ex);
+                call.reject("安全保存 WebDAV 凭据失败");
+            }
+        });
+    }
+
+    @PluginMethod public void loadWebDavCredentials(PluginCall call) {
+        Context ctx = getContext();
+        if (ctx == null) {
+            call.reject("应用上下文不可用");
+            return;
+        }
+        Context appCtx = ctx.getApplicationContext();
+        syncWorker.execute(() -> {
+            StoredWebDavCredentials creds = loadStoredWebDavCredentials(appCtx);
+            JSObject ret = new JSObject();
+            ret.put("hasCredentials", creds.present && !creds.password.isEmpty());
+            ret.put("username", creds.username);
+            call.resolve(ret);
+        });
+    }
+
+    @PluginMethod public void clearWebDavCredentials(PluginCall call) {
+        Context ctx = getContext();
+        if (ctx == null) {
+            call.reject("应用上下文不可用");
+            return;
+        }
+        Context appCtx = ctx.getApplicationContext();
+        syncWorker.execute(() -> {
+            clearStoredWebDavCredentials(appCtx);
+            call.resolve(new JSObject().put("cleared", true));
+        });
+    }
+
     @PluginMethod public void webdavRequest(PluginCall call) {
         String rawMethod = call.getString("method", "");
         String method = rawMethod != null ? rawMethod.trim().toUpperCase(Locale.ROOT) : "";
@@ -346,11 +544,15 @@ public class StudyProgress extends Plugin {
             call.reject("公网 WebDAV 必须使用 HTTPS 加密连接（仅局域网或本机允许 HTTP）");
             return;
         }
-        String authHeader = call.getString("authHeader", "");
-        if (authHeader == null || authHeader.trim().isEmpty() || authHeader.contains("\r") || authHeader.contains("\n")) {
+        final boolean useStoredCredentials = Boolean.TRUE.equals(call.getBoolean("useStoredCredentials", false));
+        final String explicitUsername = call.getString("username", "");
+        final String explicitAuthHeader = call.getString("authHeader", "");
+        if (!useStoredCredentials && (explicitAuthHeader == null || explicitAuthHeader.trim().isEmpty() || explicitAuthHeader.contains("\r") || explicitAuthHeader.contains("\n"))) {
             call.reject("WebDAV 认证头无效");
             return;
         }
+        final Context ctx = getContext();
+        final Context appCtx = ctx != null ? ctx.getApplicationContext() : null;
         String depth = call.getString("depth");
         if (depth != null && !"0".equals(depth.trim()) && !"1".equals(depth.trim())) {
             call.reject("WebDAV Depth 参数无效");
@@ -369,9 +571,25 @@ public class StudyProgress extends Plugin {
         }
         syncWorker.execute(() -> {
             try {
+                String resolvedAuth = explicitAuthHeader != null ? explicitAuthHeader.trim() : "";
+                if (useStoredCredentials) {
+                    if (appCtx == null) {
+                        call.reject("应用上下文不可用");
+                        return;
+                    }
+                    StoredWebDavCredentials stored = loadStoredWebDavCredentials(appCtx);
+                    if (!stored.present || stored.password.isEmpty()) {
+                        call.reject("未找到加密保存的 WebDAV 密码，请重新输入应用密码");
+                        return;
+                    }
+                    String user = explicitUsername != null && !explicitUsername.trim().isEmpty()
+                        ? explicitUsername.trim()
+                        : stored.username;
+                    resolvedAuth = buildBasicAuth(user, stored.password);
+                }
                 Request.Builder builder = new Request.Builder()
                     .url(parsedUrl)
-                    .header("Authorization", authHeader.trim())
+                    .header("Authorization", resolvedAuth)
                     .header("User-Agent", "Hiyori-Android-WebDAV")
                     .header("Cache-Control", "no-cache");
                 if (depth != null) {

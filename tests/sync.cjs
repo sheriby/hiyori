@@ -757,6 +757,156 @@ console.log("Progress bidirectional merge engine & lexicon/XSS guards OK");
       }
 
       console.log("WebDAV bidirectional sync & P1-B guards OK");
+
+      // 6. Phase 3: AndroidKeyStore AES-GCM credential storage, mergeLive, and debounced auto-sync
+      {
+        const javaSrc = fs.readFileSync(
+          path.join(__dirname, "../android/app/src/main/java/app/hiyori/study/StudyProgress.java"),
+          "utf8",
+        );
+        assert.match(javaSrc, /AndroidKeyStore/, "StudyProgress.java must use AndroidKeyStore for WebDAV credentials");
+        assert.match(javaSrc, /AES\/GCM\/NoPadding/, "StudyProgress.java must encrypt WebDAV credentials with AES/GCM/NoPadding");
+        assert.match(javaSrc, /saveWebDavCredentials/, "StudyProgress.java must expose saveWebDavCredentials");
+        assert.match(javaSrc, /loadWebDavCredentials/, "StudyProgress.java must expose loadWebDavCredentials");
+        assert.match(javaSrc, /clearWebDavCredentials/, "StudyProgress.java must expose clearWebDavCredentials");
+        assert.match(javaSrc, /useStoredCredentials/, "StudyProgress.java webdavRequest must support useStoredCredentials");
+
+        const mobileMainSrc = fs.readFileSync(
+          path.join(__dirname, "../mobile/main.js"),
+          "utf8",
+        );
+        assert.match(mobileMainSrc, /saveWebDavCredentials/, "mobile/main.js must bridge saveWebDavCredentials");
+        assert.match(mobileMainSrc, /loadWebDavCredentials/, "mobile/main.js must bridge loadWebDavCredentials");
+        assert.match(mobileMainSrc, /clearWebDavCredentials/, "mobile/main.js must bridge clearWebDavCredentials");
+
+        // mergeLive() updates progress in-place without marking conflict=true
+        const liveDisk = new Map();
+        const liveStore = () => ({
+          getItem: (k) => liveDisk.get(k) ?? null,
+          setItem: (k, v) => liveDisk.set(k, v),
+        });
+        const liveHandle = openProgress(liveStore, "live-sync-test");
+        liveHandle.state.stars.push("w1");
+        assert.equal(liveHandle.save(), true);
+        assert.equal(typeof liveHandle.mergeLive, "function", "openProgress must expose mergeLive()");
+        const liveMerged = liveHandle.mergeLive(encodeProgress(phone));
+        assert.ok(typeof liveMerged === "string", "mergeLive() must return merged JSON");
+        assert.equal(liveHandle.conflict, false, "mergeLive() must keep handle writable without conflict");
+        assert.ok(liveHandle.state.stars.includes("w9"), "mergeLive() must update state in-place");
+        liveHandle.state.stars.push("w42");
+        assert.equal(liveHandle.save(), true, "Subsequent save() after mergeLive() must succeed");
+
+        // Android Keystore migration: moves plaintext password out of localStorage and uses useStoredCredentials
+        const origWin = globalThis.window;
+        const origLs = globalThis.localStorage;
+        try {
+          const lsMap = new Map();
+          globalThis.localStorage = {
+            getItem: (k) => (lsMap.has(k) ? lsMap.get(k) : null),
+            setItem: (k, v) => lsMap.set(k, String(v)),
+            removeItem: (k) => lsMap.delete(k),
+          };
+          const keystoreState = { saved: null, requests: [] };
+          globalThis.window = {
+            mobileSync: {
+              async saveWebDavCredentials(username, password) {
+                keystoreState.saved = { username, password };
+                return { saved: true };
+              },
+              async loadWebDavCredentials() {
+                return {
+                  hasCredentials: Boolean(keystoreState.saved),
+                  username: keystoreState.saved?.username || "",
+                };
+              },
+              async clearWebDavCredentials() {
+                keystoreState.saved = null;
+                return { cleared: true };
+              },
+              async webdav(req) {
+                keystoreState.requests.push(req);
+                return { status: 207, text: "" };
+              },
+            },
+          };
+
+          // Seed legacy plaintext password in localStorage
+          lsMap.set(
+            webdavDomain.WEBDAV_CONFIG_KEY,
+            JSON.stringify({
+              preset: "jianguoyun",
+              serverUrl: webdavDomain.JIANGUOYUN_DAV_URL,
+              username: "legacy@example.com",
+              password: "legacy-plaintext-password",
+              remoteDir: "Hiyori",
+            }),
+          );
+          const migrated = await webdavClient.migrateLegacyAndroidWebDavCredentials();
+          assert.equal(migrated.password, "", "Migrated config must clear plaintext password from JS memory");
+          assert.equal(migrated.hasStoredPassword, true, "Migrated config must mark hasStoredPassword=true");
+          assert.deepEqual(keystoreState.saved, {
+            username: "legacy@example.com",
+            password: "legacy-plaintext-password",
+          });
+          const persisted = JSON.parse(lsMap.get(webdavDomain.WEBDAV_CONFIG_KEY));
+          assert.equal(persisted.password, "", "localStorage must NOT store plaintext password on Android");
+          assert.equal(persisted.hasStoredPassword, true);
+
+          const ksTest = await webdavClient.testWebDavConnection(migrated);
+          assert.equal(ksTest.ok, true, "Keystore-backed WebDAV connection test must succeed");
+          assert.equal(keystoreState.requests[0]?.useStoredCredentials, true);
+          assert.equal(keystoreState.requests[0]?.username, "legacy@example.com");
+          assert.equal(keystoreState.requests[0]?.authHeader, "", "Must not send plaintext authHeader when using stored credentials");
+
+          // Debounced auto-sync coalesces rapid triggers and enforces mutex
+          delete globalThis.window;
+          webdavClient.resetAutoWebDavSyncStateForTest();
+          lsMap.set(
+            webdavDomain.WEBDAV_CONFIG_KEY,
+            JSON.stringify({
+              preset: "custom",
+              serverUrl: `http://127.0.0.1:${davPort}/dav/`,
+              username: "user@example.com",
+              password: "secret-pass",
+              remoteDir: "Hiyori",
+              autoSync: true,
+            }),
+          );
+          let autoAppliedCount = 0;
+          webdavClient.registerAutoWebDavSyncHandlers({
+            getLocalBundle: () => ({
+              progressRaw: encodeProgress(devA),
+              studyTimes: { "2026-12-31": 400 },
+            }),
+            mergeBundles,
+            applyMergedSilent: async () => {
+              autoAppliedCount++;
+            },
+            transportOptions: { directOnly: true, today: "2026-12-31" },
+          });
+          webdavClient.scheduleAutoWebDavSync({ delayMs: 25 });
+          webdavClient.scheduleAutoWebDavSync({ delayMs: 25 });
+          webdavClient.scheduleAutoWebDavSync({ delayMs: 25 });
+          await new Promise((r) => setTimeout(r, 180));
+          assert.equal(autoAppliedCount, 1, "Rapid scheduleAutoWebDavSync calls must coalesce into 1 sync");
+
+          // Disabled autoSync must skip background scheduling
+          const disabledCfg = JSON.parse(lsMap.get(webdavDomain.WEBDAV_CONFIG_KEY));
+          disabledCfg.autoSync = false;
+          lsMap.set(webdavDomain.WEBDAV_CONFIG_KEY, JSON.stringify(disabledCfg));
+          webdavClient.scheduleAutoWebDavSync({ delayMs: 15 });
+          await new Promise((r) => setTimeout(r, 80));
+          assert.equal(autoAppliedCount, 1, "autoSync=false must not fire background sync");
+        } finally {
+          webdavClient.resetAutoWebDavSyncStateForTest?.();
+          if (origWin === undefined) delete globalThis.window;
+          else globalThis.window = origWin;
+          if (origLs === undefined) delete globalThis.localStorage;
+          else globalThis.localStorage = origLs;
+        }
+
+        console.log("AndroidKeyStore AES-GCM, mergeLive & debounced WebDAV auto-sync OK");
+      }
     } finally {
       await new Promise((resolve) => mockDav.close(resolve));
     }

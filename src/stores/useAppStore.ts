@@ -8,6 +8,12 @@ import {
   collectCompanionFromStorage,
   stampPrefsUpdated,
 } from "./companionSync.ts";
+import {
+  hasNativeCredentialStore,
+  migrateLegacyAndroidWebDavCredentials,
+  registerAutoWebDavSyncHandlers,
+  scheduleAutoWebDavSync,
+} from "../services/webdavClient.ts";
 import { platformAdapter } from "../platform/adapter.ts";
 import { Insights } from "../domain/insights.ts";
 import { Review, type FsrsRating } from "../domain/review.ts";
@@ -396,6 +402,46 @@ export function initProgress(): ProgressHandle {
     typeof lastLocation?.hash === "string" &&
     /^#(lesson|flash|listen|point|quiz|train)\/[\w/-]+$/.test(lastLocation.hash)
   ) history.replaceState(null, "", lastLocation.hash);
+
+  registerAutoWebDavSyncHandlers({
+    getLocalBundle() {
+      if (!progress || progress.readOnly || progress.conflict) return null;
+      syncCompanionToProgress();
+      const progressRaw = progress.exportRaw();
+      if (!progressRaw) return null;
+      return { progressRaw, studyTimes: { ...studyTimes } };
+    },
+    mergeBundles(localB, remoteB) {
+      const a = HiyoriCore.decodeProgress(localB.progressRaw);
+      const b = HiyoriCore.decodeProgress(remoteB.progressRaw);
+      if (!a || !b) throw new Error("云端或本地进度校验失败");
+      return {
+        progressRaw: HiyoriCore.encodeProgress(HiyoriCore.mergeProgress(a, b)),
+        studyTimes: HiyoriCore.mergeStudyTimes(localB.studyTimes, remoteB.studyTimes),
+      };
+    },
+    async applyMergedSilent(progressRaw, incomingTimes) {
+      if (!progress || progress.readOnly || progress.conflict) return;
+      const mergedRaw = progress.mergeLive?.(progressRaw);
+      if (!mergedRaw) return;
+      await progress.flush();
+      try {
+        const decoded = HiyoriCore.decodeProgress(mergedRaw);
+        if (decoded?.companion) applyCompanionFromProgress(decoded.companion);
+      } catch {}
+      if (incomingTimes && typeof incomingTimes === "object") {
+        const mergedTimes = HiyoriCore.mergeStudyTimes(studyTimes, incomingTimes);
+        syncStudyTimesInPlace(mergedTimes, true);
+        if (typeof localStorage !== "undefined") {
+          try { localStorage.setItem(timeKey, JSON.stringify(studyTimes)); } catch {}
+        }
+      }
+      progressVersion.value++;
+    },
+  });
+  if (hasNativeCredentialStore()) {
+    void migrateLegacyAndroidWebDavCredentials();
+  }
   return handle;
 }
 
@@ -458,6 +504,7 @@ export function save(): void {
   if (!progress) return;
   if (progress.save()) {
     progress.flush().catch(() => toast("进度写入失败，请检查存储空间"));
+    scheduleAutoWebDavSync();
     return;
   }
   toast(
@@ -744,7 +791,10 @@ export function bindTimeTracking(): void {
   for (const event of ["pointerdown", "keydown", "wheel", "input"] as const) {
     document.addEventListener(event, studyInteraction, { capture: true, passive: true });
   }
-  document.addEventListener("visibilitychange", syncTime);
+  document.addEventListener("visibilitychange", () => {
+    syncTime();
+    if (document.hidden) scheduleAutoWebDavSync({ immediate: true });
+  });
   window.addEventListener("focus", syncTime);
   window.addEventListener("blur", () => studyTimeClock(Date.now(), false));
   window.addEventListener("pagehide", () => studyTimeClock(Date.now(), false));

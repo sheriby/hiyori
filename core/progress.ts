@@ -1466,6 +1466,23 @@ export function openProgress(storage: () => Store, key: string, limits?: Catalog
         return null;
       }
     },
+    mergeLive(incomingRaw: string) {
+      try {
+        if (protectedVersion || !loaded) return null;
+        const incoming = decode(incomingRaw, limits);
+        if (!incoming) return null;
+        const merged = mergeProgress(state, incoming);
+        const encoded = encode(merged);
+        if (!commit(encoded)) return null;
+        for (const k of Object.keys(state)) {
+          if (!(k in merged)) delete (state as Fields)[k];
+        }
+        Object.assign(state, merged);
+        return encoded;
+      } catch {
+        return null;
+      }
+    },
     restore(slot: Slot) {
       try {
         const copy = snapshot(slot);

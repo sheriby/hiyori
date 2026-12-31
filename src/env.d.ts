@@ -60,6 +60,7 @@ interface ProgressHandle {
   backupTime(slot: string): number | null;
   exportRaw(): string | null;
   importMerged(raw: string): string | null;
+  mergeLive?(raw: string): string | null;
 }
 
 interface Window {
@@ -78,10 +79,15 @@ interface Window {
       method: string;
       url: string;
       authHeader: string;
+      useStoredCredentials?: boolean;
+      username?: string;
       depth?: string;
       contentType?: string;
       body?: string;
     }): Promise<{ status: number; text: string }>;
+    saveWebDavCredentials?(username: string, password: string): Promise<{ saved: boolean }>;
+    loadWebDavCredentials?(): Promise<{ hasCredentials: boolean; username: string }>;
+    clearWebDavCredentials?(): Promise<{ cleared: boolean }>;
   };
   desktopAudio?: {
     source(url: string): string;

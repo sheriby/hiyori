@@ -1,8 +1,9 @@
-// WebDAV bidirectional cloud sync client (direct fetch + localhost server.cjs proxy fallback).
+// WebDAV bidirectional cloud sync client (Tauri Rust, Android OkHttp+Keystore, localhost proxy, direct fetch).
 import {
   buildBasicAuthHeader,
   buildWebDavBackupPayload,
   DEFAULT_WEBDAV_CONFIG,
+  isWebDavConfigured,
   JIANGUOYUN_DAV_URL,
   parseWebDavBackupPayload,
   resolveWebDavPaths,
@@ -31,9 +32,23 @@ export interface WebDavSyncOutcome {
   syncedAt: number;
 }
 
+export interface AutoWebDavSyncHandlers {
+  getLocalBundle: () => WebDavBundle | null;
+  mergeBundles: (local: WebDavBundle, remote: WebDavBundle) => WebDavBundle;
+  applyMergedSilent: (progressRaw: string, studyTimes: Record<string, number>) => Promise<void>;
+  transportOptions?: WebDavTransportOptions;
+}
+
 interface DavResponse {
   status: number;
   text: string;
+}
+
+interface ResolvedAuth {
+  serverUrl: string;
+  authHeader: string;
+  useStoredCredentials: boolean;
+  username: string;
 }
 
 function isLocalhostHttpOrigin(): boolean {
@@ -51,6 +66,15 @@ function formatDayLocal(d = new Date()): string {
   return `${y}-${m}-${day}`;
 }
 
+export function hasNativeCredentialStore(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.mobileSync?.saveWebDavCredentials === "function" &&
+    typeof window.mobileSync?.loadWebDavCredentials === "function" &&
+    typeof window.mobileSync?.clearWebDavCredentials === "function"
+  );
+}
+
 export function loadWebDavConfig(): WebDavConfig {
   if (typeof localStorage === "undefined") return { ...DEFAULT_WEBDAV_CONFIG };
   try {
@@ -63,24 +87,78 @@ export function loadWebDavConfig(): WebDavConfig {
 
 export function saveWebDavConfig(cfg: WebDavConfig): WebDavConfig {
   const clean = sanitizeWebDavConfig(cfg);
+  const toStore: WebDavConfig = hasNativeCredentialStore()
+    ? { ...clean, password: "" }
+    : clean;
   if (typeof localStorage !== "undefined") {
     try {
-      localStorage.setItem(WEBDAV_CONFIG_KEY, JSON.stringify(clean));
+      localStorage.setItem(WEBDAV_CONFIG_KEY, JSON.stringify(toStore));
     } catch {}
   }
-  return clean;
+  return toStore;
+}
+
+export async function saveWebDavConfigWithCredentials(
+  cfg: WebDavConfig,
+): Promise<WebDavConfig> {
+  const clean = sanitizeWebDavConfig(cfg);
+  if (hasNativeCredentialStore() && window.mobileSync) {
+    if (clean.password) {
+      await window.mobileSync.saveWebDavCredentials!(clean.username, clean.password);
+      return saveWebDavConfig({ ...clean, password: "", hasStoredPassword: true });
+    }
+    if (!clean.hasStoredPassword) {
+      await window.mobileSync.clearWebDavCredentials!().catch(() => {});
+      return saveWebDavConfig({ ...clean, password: "", hasStoredPassword: false });
+    }
+    return saveWebDavConfig({ ...clean, password: "" });
+  }
+  return saveWebDavConfig(clean);
+}
+
+export async function clearAndroidWebDavCredentials(
+  cfg: WebDavConfig,
+): Promise<WebDavConfig> {
+  if (hasNativeCredentialStore() && window.mobileSync?.clearWebDavCredentials) {
+    await window.mobileSync.clearWebDavCredentials().catch(() => {});
+  }
+  return saveWebDavConfig({ ...cfg, password: "", hasStoredPassword: false });
+}
+
+export async function migrateLegacyAndroidWebDavCredentials(): Promise<WebDavConfig> {
+  const current = loadWebDavConfig();
+  if (!hasNativeCredentialStore() || !window.mobileSync) return current;
+  try {
+    if (current.password) {
+      await window.mobileSync.saveWebDavCredentials!(current.username, current.password);
+      return saveWebDavConfig({ ...current, password: "", hasStoredPassword: true });
+    }
+    const stored = await window.mobileSync.loadWebDavCredentials!();
+    const hasCredentials = Boolean(stored?.hasCredentials);
+    const nextUsername = current.username || stored?.username || "";
+    if (hasCredentials !== current.hasStoredPassword || nextUsername !== current.username) {
+      return saveWebDavConfig({
+        ...current,
+        username: nextUsername,
+        password: "",
+        hasStoredPassword: hasCredentials,
+      });
+    }
+  } catch {
+    // Keep existing metadata untouched if Keystore probe fails transiently.
+  }
+  return current;
 }
 
 async function davRequest(
   method: "PROPFIND" | "OPTIONS" | "MKCOL" | "GET" | "PUT",
   url: string,
-  authHeader: string,
+  auth: Pick<ResolvedAuth, "authHeader" | "useStoredCredentials" | "username">,
   opts: WebDavTransportOptions & { body?: string; contentType?: string; depth?: string } = {},
 ): Promise<DavResponse> {
   const fetchFn = opts.fetchImpl || fetch;
-  const headers: Record<string, string> = {
-    Authorization: authHeader,
-  };
+  const headers: Record<string, string> = {};
+  if (auth.authHeader) headers.Authorization = auth.authHeader;
   if (opts.contentType) headers["Content-Type"] = opts.contentType;
   if (opts.depth != null) headers.Depth = opts.depth;
 
@@ -95,7 +173,7 @@ async function davRequest(
       const res = await window.desktopWebDav.request({
         method,
         url,
-        authHeader,
+        authHeader: auth.authHeader,
         depth: opts.depth,
         contentType: opts.contentType,
         body: opts.body,
@@ -115,7 +193,7 @@ async function davRequest(
     }
   }
 
-  // 2. Android Capacitor native OkHttp transport (bypasses WebView CORS)
+  // 2. Android Capacitor native OkHttp transport (bypasses WebView CORS & reads Keystore natively)
   if (
     !opts.directOnly &&
     !opts.fetchImpl &&
@@ -126,7 +204,9 @@ async function davRequest(
       const res = await window.mobileSync.webdav({
         method,
         url,
-        authHeader,
+        authHeader: auth.useStoredCredentials ? "" : auth.authHeader,
+        useStoredCredentials: auth.useStoredCredentials || undefined,
+        username: auth.useStoredCredentials ? auth.username : undefined,
         depth: opts.depth,
         contentType: opts.contentType,
         body: opts.body,
@@ -192,17 +272,31 @@ async function davRequest(
   }
 }
 
-function assertAuthAndConfig(config: WebDavConfig): { serverUrl: string; authHeader: string } {
+function assertAuthAndConfig(config: WebDavConfig): ResolvedAuth {
   const rawUrl = config.preset === "jianguoyun" ? JIANGUOYUN_DAV_URL : config.serverUrl;
   const check = validateWebDavServerUrl(rawUrl);
   if (!check.ok) throw new Error(check.error);
-  if (!config.username.trim() || !config.password) {
+  const username = config.username.trim();
+  if (!username) {
     throw new Error("请填写 WebDAV 账号与应用专用密码");
   }
-  return {
-    serverUrl: check.url,
-    authHeader: buildBasicAuthHeader(config.username.trim(), config.password),
-  };
+  if (config.password) {
+    return {
+      serverUrl: check.url,
+      authHeader: buildBasicAuthHeader(username, config.password),
+      useStoredCredentials: false,
+      username,
+    };
+  }
+  if (config.hasStoredPassword && hasNativeCredentialStore()) {
+    return {
+      serverUrl: check.url,
+      authHeader: "",
+      useStoredCredentials: true,
+      username,
+    };
+  }
+  throw new Error("请填写 WebDAV 账号与应用专用密码");
 }
 
 function mapHttpError(status: number, actionLabel: string): Error {
@@ -221,13 +315,137 @@ function mapHttpError(status: number, actionLabel: string): Error {
   return new Error(`${actionLabel}失败（HTTP ${status}）`);
 }
 
+let activeSyncPromise: Promise<unknown> | null = null;
+let autoSyncHandlers: AutoWebDavSyncHandlers | null = null;
+let autoSyncTimer: ReturnType<typeof setTimeout> | null = null;
+let autoSyncDirty = false;
+let autoSyncPendingAfterFlight = false;
+let autoSyncFailCount = 0;
+
+const AUTO_SYNC_DEFAULT_DELAY_MS = 30_000;
+const AUTO_SYNC_MAX_BACKOFF_MS = 300_000;
+
+function withSyncMutex<T>(task: () => Promise<T>): Promise<T> {
+  const prev = activeSyncPromise;
+  const run = (prev ? prev.catch(() => {}) : Promise.resolve()).then(task);
+  const tracked = run.finally(() => {
+    if (activeSyncPromise === tracked) {
+      activeSyncPromise = null;
+      if (autoSyncPendingAfterFlight) {
+        autoSyncPendingAfterFlight = false;
+        scheduleAutoWebDavSync();
+      }
+    }
+  });
+  activeSyncPromise = tracked;
+  return run;
+}
+
+export function registerAutoWebDavSyncHandlers(handlers: AutoWebDavSyncHandlers | null): void {
+  autoSyncHandlers = handlers;
+}
+
+export function resetAutoWebDavSyncStateForTest(): void {
+  if (autoSyncTimer != null) {
+    clearTimeout(autoSyncTimer);
+    autoSyncTimer = null;
+  }
+  autoSyncHandlers = null;
+  autoSyncDirty = false;
+  autoSyncPendingAfterFlight = false;
+  autoSyncFailCount = 0;
+  activeSyncPromise = null;
+}
+
+async function runSilentAutoSync(): Promise<void> {
+  if (!autoSyncHandlers) return;
+  const cfg = loadWebDavConfig();
+  if (!cfg.autoSync || !isWebDavConfigured(cfg)) {
+    autoSyncDirty = false;
+    return;
+  }
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    return;
+  }
+  const local = autoSyncHandlers.getLocalBundle();
+  if (!local) return;
+  autoSyncDirty = false;
+  try {
+    const outcome = await syncWithWebDav(
+      cfg,
+      local,
+      autoSyncHandlers.mergeBundles,
+      autoSyncHandlers.transportOptions,
+    );
+    autoSyncFailCount = 0;
+    const d = new Date(outcome.syncedAt);
+    const nextCfg: WebDavConfig = {
+      ...cfg,
+      lastSyncAt: outcome.syncedAt,
+      lastSnapshotDate: outcome.uploadedSnapshot
+        ? formatDayLocal(d)
+        : cfg.lastSnapshotDate,
+      lastSyncError: "",
+      lastSyncSummary: `自动云同步完成 · ${d.toLocaleTimeString()}`,
+    };
+    saveWebDavConfig(nextCfg);
+    await autoSyncHandlers.applyMergedSilent(outcome.progressRaw, outcome.studyTimes);
+  } catch (err) {
+    autoSyncFailCount = Math.min(autoSyncFailCount + 1, 5);
+    const msg = err instanceof Error ? err.message : "自动云同步失败";
+    saveWebDavConfig({ ...cfg, lastSyncError: msg });
+  }
+}
+
+export function scheduleAutoWebDavSync(
+  opts: { immediate?: boolean; delayMs?: number } = {},
+): void {
+  if (!autoSyncHandlers) return;
+  const cfg = loadWebDavConfig();
+  if (!cfg.autoSync || !isWebDavConfigured(cfg)) return;
+
+  if (opts.immediate) {
+    if (!autoSyncDirty) return;
+    if (autoSyncTimer != null) {
+      clearTimeout(autoSyncTimer);
+      autoSyncTimer = null;
+    }
+    if (activeSyncPromise) {
+      autoSyncPendingAfterFlight = true;
+      return;
+    }
+    void runSilentAutoSync();
+    return;
+  }
+
+  autoSyncDirty = true;
+  if (activeSyncPromise) {
+    autoSyncPendingAfterFlight = true;
+    return;
+  }
+  const baseDelay =
+    typeof opts.delayMs === "number" && opts.delayMs >= 0
+      ? opts.delayMs
+      : AUTO_SYNC_DEFAULT_DELAY_MS;
+  const backoffDelay =
+    autoSyncFailCount > 0 && typeof opts.delayMs !== "number"
+      ? Math.min(AUTO_SYNC_MAX_BACKOFF_MS, baseDelay * Math.pow(2, autoSyncFailCount))
+      : baseDelay;
+
+  if (autoSyncTimer != null) clearTimeout(autoSyncTimer);
+  autoSyncTimer = setTimeout(() => {
+    autoSyncTimer = null;
+    void runSilentAutoSync();
+  }, backoffDelay);
+}
+
 export async function testWebDavConnection(
   config: WebDavConfig,
   opts: WebDavTransportOptions = {},
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   try {
-    const { serverUrl, authHeader } = assertAuthAndConfig(config);
-    const res = await davRequest("PROPFIND", serverUrl, authHeader, {
+    const auth = assertAuthAndConfig(config);
+    const res = await davRequest("PROPFIND", auth.serverUrl, auth, {
       ...opts,
       depth: "0",
     });
@@ -235,7 +453,7 @@ export async function testWebDavConnection(
       return { ok: true };
     }
     if (res.status === 405) {
-      const optRes = await davRequest("OPTIONS", serverUrl, authHeader, opts);
+      const optRes = await davRequest("OPTIONS", auth.serverUrl, auth, opts);
       if (optRes.status >= 200 && optRes.status < 300) return { ok: true };
       return { ok: false, error: mapHttpError(optRes.status, "连接测试").message };
     }
@@ -251,75 +469,79 @@ export async function syncWithWebDav(
   mergeBundles: (local: WebDavBundle, remote: WebDavBundle) => WebDavBundle,
   opts: WebDavTransportOptions = {},
 ): Promise<WebDavSyncOutcome> {
-  const { authHeader } = assertAuthAndConfig(config);
-  const todayStr = opts.today || formatDayLocal();
-  const paths = resolveWebDavPaths(config, todayStr);
+  return withSyncMutex(async () => {
+    const auth = assertAuthAndConfig(config);
+    const todayStr = opts.today || formatDayLocal();
+    const paths = resolveWebDavPaths(config, todayStr);
 
-  // 1. Ensure remote directories exist (201 Created / 405 Method Not Allowed / 301 / 200 are all fine)
-  for (const dirUrl of paths.ensureDirUrls) {
-    const mk = await davRequest("MKCOL", dirUrl, authHeader, opts);
-    if (mk.status === 401 || mk.status === 403) {
-      throw mapHttpError(mk.status, "创建同步目录");
-    }
-    if (![200, 201, 204, 301, 302, 405, 409].includes(mk.status)) {
-      throw mapHttpError(mk.status, "创建同步目录");
-    }
-  }
-
-  // 2. Download existing remote latest.json (404 means first-time cloud upload)
-  const getRes = await davRequest("GET", paths.latestUrl, authHeader, opts);
-  let merged: WebDavBundle = localBundle;
-  let createdRemote = false;
-
-  if (getRes.status === 404) {
-    createdRemote = true;
-  } else if (getRes.status >= 200 && getRes.status < 300) {
-    const remoteParsed = parseWebDavBackupPayload(getRes.text);
-    if (!remoteParsed) {
-      throw new Error("云端 latest.json 格式损坏，已中止覆盖以保护数据");
-    }
-    merged = mergeBundles(localBundle, remoteParsed);
-  } else {
-    throw mapHttpError(getRes.status, "下载云端进度");
-  }
-
-  // 3. Upload merged snapshot to latest.json
-  const payloadJson = JSON.stringify(
-    buildWebDavBackupPayload(merged.progressRaw, merged.studyTimes),
-    null,
-    2,
-  );
-  const putRes = await davRequest("PUT", paths.latestUrl, authHeader, {
-    ...opts,
-    contentType: "application/json; charset=utf-8",
-    body: payloadJson,
-  });
-  if (putRes.status < 200 || putRes.status >= 300) {
-    throw mapHttpError(putRes.status, "上传合并进度");
-  }
-
-  // 4. Upload once-per-day safety snapshot (best-effort; never fail sync if snapshot skipped)
-  let uploadedSnapshot = false;
-  if (config.lastSnapshotDate !== todayStr) {
-    try {
-      const snapRes = await davRequest("PUT", paths.snapshotUrl, authHeader, {
-        ...opts,
-        contentType: "application/json; charset=utf-8",
-        body: payloadJson,
-      });
-      if (snapRes.status >= 200 && snapRes.status < 300) {
-        uploadedSnapshot = true;
+    // 1. Ensure remote directories exist (201 Created / 405 Method Not Allowed / 301 / 200 are all fine)
+    for (const dirUrl of paths.ensureDirUrls) {
+      const mk = await davRequest("MKCOL", dirUrl, auth, opts);
+      if (mk.status === 401 || mk.status === 403) {
+        throw mapHttpError(mk.status, "创建同步目录");
       }
-    } catch {
-      // Snapshot is best-effort safety net
+      if (![200, 201, 204, 301, 302, 405, 409].includes(mk.status)) {
+        throw mapHttpError(mk.status, "创建同步目录");
+      }
     }
-  }
 
-  return {
-    progressRaw: merged.progressRaw,
-    studyTimes: merged.studyTimes,
-    createdRemote,
-    uploadedSnapshot,
-    syncedAt: Date.now(),
-  };
+    // 2. Download existing remote latest.json (404 means first-time cloud upload)
+    const getRes = await davRequest("GET", paths.latestUrl, auth, opts);
+    let merged: WebDavBundle = localBundle;
+    let createdRemote = false;
+
+    if (getRes.status === 404) {
+      createdRemote = true;
+    } else if (getRes.status >= 200 && getRes.status < 300) {
+      const remoteParsed = parseWebDavBackupPayload(getRes.text);
+      if (!remoteParsed) {
+        throw new Error("云端 latest.json 格式损坏，已中止覆盖以保护数据");
+      }
+      merged = mergeBundles(localBundle, remoteParsed);
+    } else {
+      throw mapHttpError(getRes.status, "下载云端进度");
+    }
+
+    // 3. Upload merged snapshot to latest.json
+    const payloadJson = JSON.stringify(
+      buildWebDavBackupPayload(merged.progressRaw, merged.studyTimes),
+      null,
+      2,
+    );
+    const putRes = await davRequest("PUT", paths.latestUrl, auth, {
+      ...opts,
+      contentType: "application/json; charset=utf-8",
+      body: payloadJson,
+    });
+    if (putRes.status < 200 || putRes.status >= 300) {
+      throw mapHttpError(putRes.status, "上传合并进度");
+    }
+
+    // 4. Upload once-per-day safety snapshot (best-effort; never fail sync if snapshot skipped)
+    let uploadedSnapshot = false;
+    if (config.lastSnapshotDate !== todayStr) {
+      try {
+        const snapRes = await davRequest("PUT", paths.snapshotUrl, auth, {
+          ...opts,
+          contentType: "application/json; charset=utf-8",
+          body: payloadJson,
+        });
+        if (snapRes.status >= 200 && snapRes.status < 300) {
+          uploadedSnapshot = true;
+        }
+      } catch {
+        // Snapshot is best-effort safety net
+      }
+    }
+
+    autoSyncFailCount = 0;
+    autoSyncDirty = false;
+    return {
+      progressRaw: merged.progressRaw,
+      studyTimes: merged.studyTimes,
+      createdRemote,
+      uploadedSnapshot,
+      syncedAt: Date.now(),
+    };
+  });
 }

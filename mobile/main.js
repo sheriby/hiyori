@@ -321,6 +321,24 @@ export async function initMobilePreMount() {
           text: typeof res?.text === "string" ? res.text : "",
         };
       },
+      async saveWebDavCredentials(username, password) {
+        const res = await progressPlugin.saveWebDavCredentials({
+          username: String(username ?? ""),
+          password: String(password ?? ""),
+        });
+        return { saved: Boolean(res?.saved ?? true) };
+      },
+      async loadWebDavCredentials() {
+        const res = await progressPlugin.loadWebDavCredentials();
+        return {
+          hasCredentials: Boolean(res?.hasCredentials),
+          username: typeof res?.username === "string" ? res.username : "",
+        };
+      },
+      async clearWebDavCredentials() {
+        const res = await progressPlugin.clearWebDavCredentials();
+        return { cleared: Boolean(res?.cleared ?? true) };
+      },
     };
     try {
       const initialSnapshot = await progressPlugin.load();

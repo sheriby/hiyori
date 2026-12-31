@@ -8,6 +8,8 @@ export interface WebDavConfig {
   serverUrl: string;
   username: string;
   password: string;
+  hasStoredPassword: boolean;
+  autoSync: boolean;
   remoteDir: string;
   lastSyncAt: number | null;
   lastSnapshotDate: string | null;
@@ -39,6 +41,8 @@ export const DEFAULT_WEBDAV_CONFIG: WebDavConfig = {
   serverUrl: JIANGUOYUN_DAV_URL,
   username: "",
   password: "",
+  hasStoredPassword: false,
+  autoSync: true,
   remoteDir: "Hiyori",
   lastSyncAt: null,
   lastSnapshotDate: null,
@@ -121,6 +125,8 @@ export function sanitizeWebDavConfig(raw: unknown): WebDavConfig {
     serverUrl: rawUrl,
     username: typeof src.username === "string" ? src.username.trim().slice(0, 160) : "",
     password: typeof src.password === "string" ? src.password.slice(0, 200) : "",
+    hasStoredPassword: Boolean(src.hasStoredPassword),
+    autoSync: src.autoSync !== false,
     remoteDir: sanitizeRemoteDir(src.remoteDir),
     lastSyncAt,
     lastSnapshotDate,
@@ -129,6 +135,13 @@ export function sanitizeWebDavConfig(raw: unknown): WebDavConfig {
     lastSyncError:
       typeof src.lastSyncError === "string" ? src.lastSyncError.slice(0, 200) : "",
   };
+}
+
+export function isWebDavConfigured(config: WebDavConfig | null | undefined): boolean {
+  if (!config) return false;
+  const rawUrl = config.preset === "jianguoyun" ? JIANGUOYUN_DAV_URL : config.serverUrl;
+  if (!validateWebDavServerUrl(rawUrl).ok) return false;
+  return Boolean(config.username.trim()) && Boolean(config.password || config.hasStoredPassword);
 }
 
 export function resolveWebDavPaths(
