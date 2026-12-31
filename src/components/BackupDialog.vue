@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 import { nextTick, onBeforeUnmount, ref, watch } from "vue";
 import AppIcon from "./AppIcon.vue";
 import WebDavSyncSection from "./WebDavSyncSection.vue";
@@ -15,16 +15,22 @@ import {
   uiState,
 } from "../stores/useAppStore.ts";
 import { platformAdapter } from "../platform/adapter.ts";
-import { today } from "../utils/text.js";
+import { today } from "../utils/text.ts";
 
 const MAX_IMPORT_BYTES = 4 * 1024 * 1024;
 const LAN_HOST_KEY = "hiyori-lan-host";
 const LEGACY_HOST_KEY = "macHost";
 const REV_KEY = "hiyori-lan-rev";
 
-const dialogRef = ref(null);
-const fileInputRef = ref(null);
-const actions = ref([]);
+interface BackupAction {
+  key: string;
+  label: string;
+  run: () => Promise<boolean | null>;
+}
+
+const dialogRef = ref<HTMLDialogElement | null>(null);
+const fileInputRef = ref<HTMLInputElement | null>(null);
+const actions = ref<BackupAction[]>([]);
 const {
   captureTrigger,
   focusInitial,
@@ -33,7 +39,7 @@ const {
 } = useDialogFocus(dialogRef, { initialFocusSelector: ".voice-close" });
 
 const lanActive = ref(false);
-const lanHosts = ref([]);
+const lanHosts = ref<string[]>([]);
 const lanPort = ref(5287);
 const lanPin = ref("");
 const lanRevision = ref(0);
@@ -43,7 +49,7 @@ const lanError = ref("");
 
 const phoneHost = ref("");
 const phonePin = ref("");
-let pollTimer = null;
+let pollTimer: ReturnType<typeof setInterval> | null = null;
 
 function savedRevision() {
   try {
@@ -53,7 +59,7 @@ function savedRevision() {
   }
 }
 
-function rememberRevision(rev) {
+function rememberRevision(rev: number) {
   lanRevision.value = rev;
   try {
     sessionStorage.setItem(REV_KEY, String(rev));
@@ -72,7 +78,7 @@ function readSavedHost() {
   }
 }
 
-function saveLanHost(host) {
+function saveLanHost(host: string) {
   try {
     localStorage.setItem(LAN_HOST_KEY, host);
     localStorage.removeItem(LEGACY_HOST_KEY);
@@ -82,7 +88,7 @@ function saveLanHost(host) {
 // Cross-platform LAN IP allowlist (aligned with Rust lan_sync.rs, Node lan-sync.cjs,
 // and Android CourseAudio/StudyProgress): strictly RFC1918 (10/8, 172.16/12, 192.168/16)
 // and loopback (127/8). Explicitly rejects CGNAT (100.64/10), APIPA (169.254/16), and public IPs.
-function isValidLanHost(host) {
+function isValidLanHost(host: string) {
   const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
   if (!m) return false;
   const o = [Number(m[1]), Number(m[2]), Number(m[3]), Number(m[4])];
@@ -94,7 +100,7 @@ function isValidLanHost(host) {
   return false;
 }
 
-function formatPin(pin) {
+function formatPin(pin: string) {
   return pin && pin.length === 8 ? `${pin.slice(0, 4)} ${pin.slice(4)}` : pin;
 }
 
@@ -105,15 +111,16 @@ function stopPolling() {
   }
 }
 
-function buildActions() {
+function buildActions(): BackupAction[] {
   if (!progress) return [];
-  const list = [];
-  if (!progress.readOnly) {
+  const p = progress;
+  const list: BackupAction[] = [];
+  if (!p.readOnly) {
     list.push({
       key: "backup",
       label: "备份到本机",
       async run() {
-        if (progress.backupTime("manual")) {
+        if (p.backupTime("manual")) {
           const ok = await requestConfirm({
             title: "替换手动备份",
             message: "本机已有一份手动备份，确定用当前学习进度覆盖它吗？",
@@ -123,8 +130,8 @@ function buildActions() {
           if (!ok) return null;
         }
         syncCompanionToProgress();
-        if (!progress.backup()) return false;
-        progress.flush().then(
+        if (!p.backup()) return false;
+        p.flush().then(
           () => toast("进度已备份到本机"),
           () => toast("备份写入失败"),
         );
@@ -133,7 +140,7 @@ function buildActions() {
     });
   }
   for (const slot of ["manual", "previous"]) {
-    const time = progress.backupTime(slot);
+    const time = p.backupTime(slot);
     if (!time) continue;
     const name = slot === "manual" ? "手动备份" : "上次保存";
     list.push({
@@ -148,13 +155,13 @@ function buildActions() {
           danger: true,
         });
         if (!ok) return null;
-        if (!progress.restore(slot)) return false;
+        if (!p.restore(slot)) return false;
         try {
-          const restoredRaw = progress.exportRaw();
+          const restoredRaw = p.exportRaw();
           const decoded = restoredRaw ? HiyoriCore.decodeProgress(restoredRaw) : null;
           if (decoded?.companion) applyCompanionFromProgress(decoded.companion);
         } catch {}
-        progress.flush().then(
+        p.flush().then(
           () => location.reload(),
           () => toast("恢复失败，请重新打开应用"),
         );
@@ -174,10 +181,10 @@ function getWebDavLocalBundle() {
 }
 
 async function applyMergedSnapshot(
-  progressRaw,
-  incomingStudyTimes,
-  successMsg,
-  onCommitted,
+  progressRaw: string,
+  incomingStudyTimes: Record<string, any> | null | undefined,
+  successMsg: string,
+  onCommitted?: () => void,
 ) {
   if (!progress || progress.readOnly) {
     throw Error("当前进度为只读状态，请先恢复备份");
@@ -246,7 +253,7 @@ async function pollLanSync() {
           "已与手机完成双向同步",
           () => rememberRevision(data.revision || lanRevision.value),
         );
-      } catch (err) {
+      } catch (err: any) {
         lanMessage.value = "";
         lanError.value = err?.message || "合并手机进度失败，请刷新后重试";
       }
@@ -274,7 +281,7 @@ async function refreshDesktopLanStatus() {
       lanHosts.value = data.hosts || [];
       lanPort.value = data.port || 5287;
       lanPin.value = data.pin || "";
-      if (data.snapshot?.progressRaw && data.syncedCount > 0) {
+      if (data.snapshot?.progressRaw && (data.syncedCount ?? 0) > 0) {
         lanError.value = "";
         lanMessage.value = "检测到手机已同步的进度，正在合并…";
         try {
@@ -284,7 +291,7 @@ async function refreshDesktopLanStatus() {
             "已与手机完成双向同步",
             () => rememberRevision(data.revision || knownRev),
           );
-        } catch (err) {
+        } catch (err: any) {
           lanMessage.value = "";
           lanError.value = err?.message || "合并手机进度失败，请刷新后重试";
         }
@@ -320,7 +327,7 @@ async function startDesktopLanSync() {
     lanHosts.value = data.hosts || [];
     lanPort.value = data.port || 5287;
     lanPin.value = data.pin || "";
-    if (data.snapshot?.progressRaw && data.syncedCount > 0) {
+    if (data.snapshot?.progressRaw && (data.syncedCount ?? 0) > 0) {
       lanMessage.value = "已检测到手机同步进度，正在合并…";
       await applyMergedSnapshot(
         data.snapshot.progressRaw,
@@ -333,7 +340,7 @@ async function startDesktopLanSync() {
     rememberRevision(data.revision || 1);
     lanMessage.value = "等待手机连接（15 分钟无操作自动关闭）";
     startPolling();
-  } catch (err) {
+  } catch (err: any) {
     lanError.value = err?.message || "开启失败，请确认由本地服务启动";
   } finally {
     lanBusy.value = false;
@@ -358,7 +365,7 @@ async function stopDesktopLanSync() {
   }
 }
 
-async function copySyncText(text, label) {
+async function copySyncText(text: string, label: string) {
   if (!text) return;
   try {
     await navigator.clipboard?.writeText(text);
@@ -421,7 +428,7 @@ async function runMobileLanSync() {
       data.studyTimes,
       "双向同步完成",
     );
-  } catch (err) {
+  } catch (err: any) {
     lanMessage.value = "";
     lanError.value =
       err?.message || "连接失败，请确认与电脑在同一 Wi-Fi 并已开启同步";
@@ -476,7 +483,7 @@ async function exportProgressFile() {
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     toast("进度文件已导出");
-  } catch (err) {
+  } catch (err: any) {
     lanError.value = err?.message || "导出进度文件失败";
   }
 }
@@ -485,9 +492,10 @@ function triggerImportFile() {
   fileInputRef.value?.click();
 }
 
-async function onImportFile(event) {
-  const file = event.target.files?.[0];
-  event.target.value = "";
+async function onImportFile(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = "";
   if (!file) return;
   lanError.value = "";
   if (file.size > MAX_IMPORT_BYTES) {
@@ -514,7 +522,7 @@ async function onImportFile(event) {
       return;
     }
     await applyMergedSnapshot(incomingRaw, incomingTimes, "已合并导入的进度");
-  } catch (err) {
+  } catch (err: any) {
     lanError.value = err?.message || "导入失败，请确认选择了有效的进度文件";
   }
 }
@@ -550,7 +558,7 @@ watch(
 
 onBeforeUnmount(stopPolling);
 
-async function invoke(item) {
+async function invoke(item: BackupAction) {
   const result = await item.run();
   if (result === null) return;
   if (result) {
@@ -571,7 +579,7 @@ function close() {
   restoreFocus();
 }
 
-function onBackdrop(e) {
+function onBackdrop(e: MouseEvent) {
   if (e.target === dialogRef.value) close();
 }
 

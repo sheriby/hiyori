@@ -11,8 +11,8 @@ import {
   storyRef,
   storyWords as courseStoryWords,
   WORDS,
-} from "../stores/courseStore.js";
-import { aud, esc, mixedText, passageText, plain } from "../utils/text.js";
+} from "../stores/courseStore.ts";
+import { aud, esc, mixedText, passageText, plain } from "../utils/text.ts";
 
 export type StorySource = [storyIndex: number, lineIndex: number];
 export type TranscriptLine = readonly [jp: string, zh: string];

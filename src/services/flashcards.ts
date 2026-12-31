@@ -9,7 +9,7 @@ import {
   PLAN,
   STAGES,
   WORDS,
-} from "../stores/courseStore.js";
+} from "../stores/courseStore.ts";
 import {
   activity,
   dailyReviewSummary,
@@ -33,9 +33,9 @@ import { syncViewEffects } from "../router/routeCoordinator.ts";
 import { Review } from "../domain/review.ts";
 import { getVocabPack, selectVocabBatch } from "../domain/vocabBook.ts";
 import { N4_DIALOGUE_WORD_IDS } from "../domain/levels/n4/wordGuide.ts";
-import { extraQueue } from "../features/dictionary/dictionaryData.js";
+import { extraQueue } from "../features/dictionary/dictionaryData.ts";
 
-function cloneEntry(entry) {
+function cloneEntry(entry: any) {
   if (!entry) return undefined;
   return {
     ...entry,
@@ -43,14 +43,14 @@ function cloneEntry(entry) {
   };
 }
 
-function stageForWord(id) {
+function stageForWord(id: number | string): number {
   if (typeof id === "number" && owners.w[id] != null) return owners.w[id];
   return stageRef.value;
 }
 
 const MAX_UNDO_STACK = 20;
 
-function pushUndo(f, snap) {
+function pushUndo(f: any, snap: any): void {
   if (!Array.isArray(f.undoStack)) f.undoStack = [];
   f.undoStack.push(snap);
   if (f.undoStack.length > MAX_UNDO_STACK) {
@@ -59,13 +59,13 @@ function pushUndo(f, snap) {
   f.undo = snap;
 }
 
-export function undoDepth(f = uiState.flash) {
+export function undoDepth(f = uiState.flash): number {
   if (!f) return 0;
   if (Array.isArray(f.undoStack)) return f.undoStack.length;
   return f.undo ? 1 : 0;
 }
 
-export function startFlash(mode) {
+export function startFlash(mode: string): void {
   if (mode === "course" && /^\d+$/.test(uiState.part) && PLAN[+uiState.part]) {
     const ids = [...new Set(courseWords(+uiState.part))];
     uiState.flash = {
@@ -88,9 +88,11 @@ export function startFlash(mode) {
         ? new Set([...N4_DIALOGUE_WORD_IDS].map((id) => id + wOff))
         : new Set(inStage("w", s));
     const pack = getVocabPack(uiState.part, allIds, WORDS, coreSet, s, wOff);
-    const dueSet = new Set(dueCards().filter((x) => typeof x === "number"));
+    const dueSet = new Set<number>(
+      dueCards().filter((x): x is number => typeof x === "number"),
+    );
     const ids = pack
-      ? selectVocabBatch(pack.ids, db.review, dueSet, vocabBatchRef.value)
+      ? selectVocabBatch(pack.ids, db?.review || {}, dueSet, vocabBatchRef.value)
       : [];
     uiState.flash = {
       ids,
@@ -110,8 +112,10 @@ export function startFlash(mode) {
     const s = STAGES.indexOf(allMatch[1].toUpperCase());
     if (s >= 0) {
       const allIds = allStageWords(s);
-      const dueSet = new Set(dueCards().filter((x) => typeof x === "number"));
-      const ids = selectVocabBatch(allIds, db.review, dueSet, vocabBatchRef.value);
+      const dueSet = new Set<number>(
+        dueCards().filter((x): x is number => typeof x === "number"),
+      );
+      const ids = selectVocabBatch(allIds, db?.review || {}, dueSet, vocabBatchRef.value);
       uiState.flash = {
         ids,
         idx: 0,
@@ -131,7 +135,7 @@ export function startFlash(mode) {
     if (s >= 0) {
       const stageSet = new Set(allStageWords(s));
       const dueIds = dueCards()
-        .filter((x) => typeof x === "number" && stageSet.has(x))
+        .filter((x): x is number => typeof x === "number" && stageSet.has(x))
         .slice(0, vocabBatchRef.value);
       uiState.flash = {
         ids: dueIds,
@@ -148,7 +152,7 @@ export function startFlash(mode) {
   }
   if (mode === "leech") {
     const s = stageRef.value >= 0 && stageRef.value <= 3 ? stageRef.value : 0;
-    const leeches = Review.detectLeeches(db.review, allStageWords(s), 6);
+    const leeches = Review.detectLeeches(db?.review || {}, allStageWords(s), 6);
     const ids = leeches.map((item) => item.id).slice(0, vocabBatchRef.value);
     uiState.flash = {
       ids,
@@ -164,10 +168,10 @@ export function startFlash(mode) {
   }
   if (mode === "custom") {
     const raw = Array.isArray(uiState.customFlashIds) ? uiState.customFlashIds : [];
-    const seen = new Set();
-    const ids = [];
+    const seen = new Set<number | string>();
+    const ids: Array<number | string> = [];
     for (const item of raw) {
-      let normalized = null;
+      let normalized: number | string | null = null;
       if (typeof item === "number" && Number.isInteger(item) && owners.w[item] != null) {
         normalized = item;
       } else if (typeof item === "string" && /^w\d+$/.test(item)) {
@@ -206,15 +210,15 @@ export function startFlash(mode) {
     ]),
   ];
   const due = dueCardsForStage(stageRef.value),
-    fresh = ids.filter((i) => !db.review[i]);
+    fresh = ids.filter((i) => !db?.review[i]);
   const summary = dailyReviewSummary(stageRef.value);
   const batchLimit =
     mode === "due" && summary.remainingToday > 0
       ? Math.min(summary.remainingToday, vocabBatchRef.value)
       : vocabBatchRef.value;
-  const queue =
+  const queue: Array<number | string> =
     mode === "saved"
-      ? db.stars
+      ? (db?.stars || [])
           .filter((k) => /^[wx]/.test(k))
           .map((k) => (k[0] === "x" ? k : +k.slice(1)))
       : mode === "due"
@@ -233,10 +237,10 @@ export function startFlash(mode) {
   };
 }
 
-export function gradeRating(rating) {
+export function gradeRating(rating: number): void {
   const f = uiState.flash;
   if (!f || !db || !f.flip || f.idx >= f.ids.length) return;
-  const r =
+  const r: 1 | 2 | 3 | 4 =
     rating === 1 || rating === 2 || rating === 3 || rating === 4
       ? rating
       : rating < 2
@@ -293,7 +297,7 @@ export function gradeRating(rating) {
   syncViewEffects();
 }
 
-export function grade(outcome) {
+export function grade(outcome: number | boolean): void {
   const f = uiState.flash;
   if (!f || !db || f.idx >= f.ids.length) return;
   const i = f.ids[f.idx];
@@ -351,7 +355,7 @@ export function grade(outcome) {
   syncViewEffects();
 }
 
-export function undoFlash() {
+export function undoFlash(): boolean {
   const f = uiState.flash;
   const stack = Array.isArray(f?.undoStack) ? f.undoStack : null;
   const snap = stack?.length ? stack.pop() : f?.undo;

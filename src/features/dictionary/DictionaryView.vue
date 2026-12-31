@@ -1,17 +1,17 @@
-<script setup>
+<script setup lang="ts">
 import { onMounted, onUnmounted, watch } from "vue";
 import { uiState } from "../../stores/useAppStore.ts";
 import DictionarySurface from "./DictionarySurface.vue";
 import {
   registerPageSurface,
   unregisterPageSurface,
-} from "./dictionaryController.js";
-import { useDictionarySurface } from "./useDictionarySurface.js";
+} from "./dictionaryController.ts";
+import { useDictionarySurface } from "./useDictionarySurface.ts";
 
 const surface = useDictionarySurface();
-let lastRouteKey = null;
+let lastRouteKey: string | null = null;
 
-function decodeQueryArg(raw) {
+function decodeQueryArg(raw: string): string {
   if (!raw) return "";
   try {
     return decodeURIComponent(raw);
@@ -30,7 +30,8 @@ function syncFromRoute() {
 }
 
 const handle = {
-  openQuery: (query, id, reading) => surface.openQuery(query, id, reading),
+  openQuery: (query?: string, id?: number, reading?: string) =>
+    surface.openQuery(query, id, reading),
   focusInput: () => surface.focusInput(),
 };
 

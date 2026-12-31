@@ -6,7 +6,7 @@ import {
 } from "vue-router";
 import { createSlashlessHashHistory, type SlashlessHashHistory } from "./hashHistory";
 import { attachNavHistory } from "./navHistory";
-import { ensureStageLoaded, owners, sections } from "../stores/courseStore.js";
+import { ensureStageLoaded, owners, sections } from "../stores/courseStore.ts";
 import { stageFromLevelName } from "../domain/levels/stageMeta.ts";
 import { groupSession, nextGroup, stageRef } from "../stores/useAppStore.ts";
 import { ensureTokensLoaded, isTokensLoaded } from "../utils/tokenLoader.ts";

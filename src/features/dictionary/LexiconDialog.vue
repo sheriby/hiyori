@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 import { nextTick, onMounted, onUnmounted, ref } from "vue";
 import { stopSound } from "../../stores/useAudioStore.ts";
 import { useDialogFocus } from "../../composables/useDialogFocus.ts";
@@ -8,11 +8,11 @@ import {
   registerDialog,
   setLookupContext,
   unregisterDialog,
-} from "./dictionaryController.js";
-import { sanitizeContext } from "./dictionaryData.js";
-import { useDictionarySurface } from "./useDictionarySurface.js";
+} from "./dictionaryController.ts";
+import { sanitizeContext, type MinedContext } from "./dictionaryData.ts";
+import { useDictionarySurface } from "./useDictionarySurface.ts";
 
-const dialogRef = ref(null);
+const dialogRef = ref<HTMLDialogElement | null>(null);
 const {
   captureTrigger,
   clearTrigger,
@@ -23,10 +23,10 @@ const {
   initialFocusSelector: 'input[type="search"], .lex-close',
 });
 const isOpen = ref(false);
-const activeContext = ref(null);
+const activeContext = ref<MinedContext | null>(null);
 const surface = useDictionarySurface();
 
-function openModal(query = "", id, reading, context = null) {
+function openModal(query = "", id?: number, reading?: string, context: unknown = null) {
   const clean = sanitizeContext(context);
   activeContext.value = clean;
   setLookupContext(query, clean);
@@ -45,7 +45,7 @@ function openModal(query = "", id, reading, context = null) {
   });
 }
 
-function openQuery(query = "", id, reading, context = null) {
+function openQuery(query = "", id?: number, reading?: string, context: unknown = null) {
   const clean = sanitizeContext(context);
   activeContext.value = clean;
   setLookupContext(query, clean);
@@ -71,7 +71,7 @@ function expand() {
   close();
 }
 
-function onBackdrop(e) {
+function onBackdrop(e: MouseEvent) {
   if (e.target === dialogRef.value) close();
 }
 

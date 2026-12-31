@@ -1,17 +1,17 @@
 // Reactive pagination composable wrapping layoutPages, pageObserver, and turnPage.
-import { onBeforeUnmount, onMounted, watch } from "vue";
-import { layoutPages, pageObserver, turnPage } from "../services/pagination.js";
+import { onBeforeUnmount, onMounted, watch, type Ref } from "vue";
+import { layoutPages, pageObserver, turnPage } from "../services/pagination.ts";
 
 /**
  * Bind `.page-body` pagination and ResizeObserver lifecycle to a Vue component.
- *
- * @param {import("vue").Ref<HTMLElement | null>} bodyRef - Ref to the `.page-body` container.
- * @param {() => unknown} [depsGetter] - Optional reactive getter whose changes trigger re-layout.
  */
-export function usePageBook(bodyRef, depsGetter) {
-  let observed = null;
+export function usePageBook(
+  bodyRef: Ref<HTMLElement | null>,
+  depsGetter?: (() => unknown) | Ref<unknown>,
+) {
+  let observed: HTMLElement | null = null;
 
-  function syncObserver(el) {
+  function syncObserver(el: HTMLElement | null) {
     if (observed && observed !== el) {
       pageObserver.unobserve(observed);
       observed = null;
@@ -28,7 +28,7 @@ export function usePageBook(bodyRef, depsGetter) {
     if (el) layoutPages(el, anchor);
   }
 
-  function turn(direction) {
+  function turn(direction: number) {
     turnPage(direction, bodyRef?.value || undefined);
   }
 

@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, toRaw, watch } from "vue";
 import { useRouter } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
@@ -6,7 +6,7 @@ import SessionResult from "../../components/SessionResult.vue";
 import { goBackOr, resolveBackTarget } from "../../router/navHistory";
 import { Drills } from "../../domain/drills.ts";
 import { bindRomajiInput } from "../../utils/romajiInput.ts";
-import { mixedText, passageText } from "../../utils/text.js";
+import { mixedText, passageText } from "../../utils/text.ts";
 import {
   isPreviewStage,
   LESSONS,
@@ -14,23 +14,23 @@ import {
   owners,
   STAGES,
   unitName,
-} from "../../stores/courseStore.js";
+} from "../../stores/courseStore.ts";
 import { platform, stageRef, toast, uiState } from "../../stores/useAppStore.ts";
 import { audioState, stopSound, toggleAudio, voices } from "../../stores/useAudioStore.ts";
-import { checkDrill, moveDrillTile, newDrill } from "../../services/drills.js";
+import { checkDrill, moveDrillTile, newDrill } from "../../services/drills.ts";
 import { syncViewEffects } from "../../router/routeCoordinator.ts";
-import { wordScene } from "../../services/readerViews.js";
+import { wordScene } from "../../services/readerViews.ts";
 
 const router = useRouter();
-const narrowRef = ref(null);
-const inputRef = ref(null);
-const resultRef = ref(null);
+const narrowRef = ref<HTMLElement | null>(null);
+const inputRef = ref<HTMLInputElement | null>(null);
+const resultRef = ref<HTMLElement | null>(null);
 
-const qKeys = new WeakMap();
-const boundInputs = new WeakSet();
+const qKeys = new WeakMap<object, number>();
+const boundInputs = new WeakSet<HTMLElement>();
 let seq = 0;
 
-function keyForQuestion(q) {
+function keyForQuestion(q: object | null) {
   if (!q) return 0;
   const raw = toRaw(q);
   let id = qKeys.get(raw);
@@ -88,8 +88,8 @@ watch(
     const stageMismatch =
       Boolean(uiState.drill) &&
       !isLocal.value &&
-      uiState.drill.stage != null &&
-      uiState.drill.stage !== activeStage.value;
+      uiState.drill?.stage != null &&
+      uiState.drill?.stage !== activeStage.value;
     if (!uiState.drill || stageMismatch) {
       uiState.drill = newDrill(mode.value, activeStage.value);
     }
@@ -98,7 +98,9 @@ watch(
 );
 
 const drill = computed(() => uiState.drill);
-const title = computed(() => (isLocal.value ? "本课巩固" : Drills.modes[mode.value]));
+const title = computed(() =>
+  isLocal.value ? "本课巩固" : (Drills.modes as Record<string, string>)[mode.value] || "",
+);
 const subtitle = computed(() =>
   isLocal.value ? unitName(+uiState.part) : STAGES[activeStage.value],
 );
@@ -118,7 +120,7 @@ const verbLocked = computed(
     activeStage.value === 0 &&
     mode.value === "verb" &&
     Boolean(drill.value) &&
-    !drill.value.qs.length,
+    !drill.value?.qs?.length,
 );
 
 const currentQ = computed(() => {
@@ -136,7 +138,7 @@ const isWordInput = computed(() =>
 const progressLabel = computed(() => {
   const q = currentQ.value;
   if (!q) return "";
-  const modeLabel = Drills.modes[q.mode] || "";
+  const modeLabel = (Drills.modes as Record<string, string>)[q.mode] || "";
   return modeLabel === title.value ? "" : modeLabel;
 });
 
@@ -150,7 +152,7 @@ const bankIndices = computed(() => {
   const q = currentQ.value;
   const d = drill.value;
   if (!q || !d || q.mode !== "order" || !Array.isArray(q.tiles)) return [];
-  return q.tiles.map((_, k) => k).filter((k) => !d.used.includes(k));
+  return (q.tiles as string[]).map((_, k) => k).filter((k) => !d.used.includes(k));
 });
 
 const inputPlaceholder = computed(() => {
@@ -169,8 +171,8 @@ const exampleHtml = computed(() => {
 const resultActions = computed(() => {
   const d = drill.value;
   if (!d) return [];
-  const list = [];
-  if (d.qs.some((x) => x.ok === false)) {
+  const list: Array<Record<string, any>> = [];
+  if (d.qs.some((x: any) => x.ok === false)) {
     list.push({ type: "button", label: "重练错题", do: "drill-retry" });
   }
   list.push({
@@ -244,7 +246,7 @@ function syncQuestionUI() {
 
 onMounted(syncQuestionUI);
 
-function onTileClick(e, k, toPlaced) {
+function onTileClick(e: MouseEvent, k: number, toPlaced: boolean) {
   if (answered.value || !uiState.drill) return;
   moveDrillTile(e.currentTarget, k, toPlaced);
 }
@@ -254,7 +256,7 @@ function onDrillHint() {
   if (hint) toast(hint);
 }
 
-function onDrillCheck(skip) {
+function onDrillCheck(skip: boolean) {
   if (uiState.drill) checkDrill(skip);
 }
 
@@ -266,10 +268,10 @@ function onDrillNext() {
   syncViewEffects();
 }
 
-function onResultAction(actDo) {
+function onResultAction(actDo: string) {
   if (actDo === "drill-again") {
     stopSound();
-    uiState.drill = newDrill(modeKey.value);
+    uiState.drill = newDrill(mode.value, activeStage.value);
     syncViewEffects();
   } else if (actDo === "drill-retry" && uiState.drill) {
     stopSound();

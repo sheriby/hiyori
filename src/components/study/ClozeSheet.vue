@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, reactive, ref, watch } from "vue";
-import { mixedText, passageText, ruby } from "../../utils/text.js";
+import { mixedText, passageText, ruby } from "../../utils/text.ts";
 
 interface ClozeBlank {
   num: number;

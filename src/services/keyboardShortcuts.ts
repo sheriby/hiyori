@@ -1,12 +1,9 @@
 // Global Study & Browse Keyboard Shortcut Coordinator.
-// @ts-ignore Pure JS text helper migrated in Phase 6.
-import { $ } from "../utils/text.js";
+import { $ } from "../utils/text.ts";
 import { uiState } from "../stores/useAppStore.ts";
 import { audioState, stopSound } from "../stores/useAudioStore.ts";
-// @ts-ignore Pure JS services migrated in Phase 6.
-import { turnPage } from "./pagination.js";
-// @ts-ignore Pure JS services migrated in Phase 6.
-import { clearLine, inspectLine } from "./breakdown.js";
+import { turnPage } from "./pagination.ts";
+import { clearLine, inspectLine } from "./breakdown.ts";
 
 const SEARCH_INPUT_SELECTOR =
   ".catalog-search input, .vb-search-input, .saved-search input, .lex-top input, .wg-search input";

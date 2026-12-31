@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 import { computed, ref } from "vue";
 import { useRoute } from "vue-router";
 import AppIcon from "../AppIcon.vue";
@@ -8,7 +8,7 @@ import {
   LESSONS,
   localId,
   unitName,
-} from "../../stores/courseStore.js";
+} from "../../stores/courseStore.ts";
 import {
   db,
   platformMobileRef,
@@ -17,42 +17,32 @@ import {
 } from "../../stores/useAppStore.ts";
 import { settings, showSheet } from "../../stores/useSheetStore.ts";
 import { stopSound } from "../../stores/useAudioStore.ts";
-import { clearLine } from "../../services/breakdown.js";
+import { clearLine } from "../../services/breakdown.ts";
 import { go } from "../../router/routeCoordinator.ts";
-import { flowLabels, stepUrl, visited } from "../../services/studyFlow.js";
+import { flowLabels, stepUrl, visited } from "../../services/studyFlow.ts";
 import { pointUrl } from "../../utils/studyPackFormat.ts";
-import { pad } from "../../utils/text.js";
+import { pad } from "../../utils/text.ts";
 
-const props = defineProps({
-  lessonId: {
-    type: Number,
-    required: true,
+const props = withDefaults(
+  defineProps<{
+    lessonId: number;
+    step: number;
+    mobileTitle?: string;
+    chapterItems?: any[];
+    toolItems?: any[];
+    sectionIndex?: number | null;
+  }>(),
+  {
+    mobileTitle: "",
+    chapterItems: () => [],
+    toolItems: () => [],
+    sectionIndex: null,
   },
-  step: {
-    type: Number,
-    required: true,
-  },
-  mobileTitle: {
-    type: String,
-    default: "",
-  },
-  chapterItems: {
-    type: Array,
-    default: () => [],
-  },
-  toolItems: {
-    type: Array,
-    default: () => [],
-  },
-  sectionIndex: {
-    type: Number,
-    default: null,
-  },
-});
+);
 
 const stepIcons = ["cards", "book", "grammar", "headphones", "test"];
-const lookupBtnRef = ref(null);
-const starBtnRef = ref(null);
+const lookupBtnRef = ref<HTMLButtonElement | null>(null);
+const starBtnRef = ref<HTMLButtonElement | null>(null);
 
 const lessonTitle = computed(() => LESSONS[props.lessonId]?.[0] || "");
 const unitLabel = computed(() =>
@@ -84,7 +74,7 @@ const localSection = computed(() => {
     : Number(uiState.part || 0);
 });
 
-function tabDestination(j) {
+function tabDestination(j: number) {
   const i = props.lessonId;
   const local = localSection.value;
   if (!hasEpisodes.value || !local) return stepUrl(i, j);
@@ -137,7 +127,7 @@ function onMobileBack() {
     clearLine();
     return;
   }
-  const glossSheet = document.querySelector(".gloss-sheet[open]");
+  const glossSheet = document.querySelector<HTMLDialogElement>(".gloss-sheet[open]");
   if (glossSheet) {
     glossSheet.close?.();
     return;
@@ -203,7 +193,7 @@ function openMore() {
         :class="{ on: isStarred }"
         :data-do="'star:l' + lessonId"
         :aria-label="isStarred ? '取消收藏' : '收藏'"
-        :aria-pressed="String(isStarred)"
+        :aria-pressed="isStarred"
       >
         <AppIcon name="bookmark" />
       </button>

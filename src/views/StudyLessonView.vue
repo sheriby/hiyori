@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 import { computed, watch } from "vue";
 import { useRoute } from "vue-router";
 import AppIcon from "../components/AppIcon.vue";
@@ -9,7 +9,7 @@ import GrammarDesk from "../components/study/GrammarDesk.vue";
 import PackExerciseSheet from "../components/study/PackExerciseSheet.vue";
 import WordCard from "../features/flashcards/WordCard.vue";
 import QuizQuestionCard from "../features/quiz/QuizQuestionCard.vue";
-import { pad } from "../utils/text.js";
+import { pad } from "../utils/text.ts";
 import {
   courseGrammar,
   courseWords,
@@ -23,7 +23,7 @@ import {
   sections,
   storyClips,
   storyRef,
-} from "../stores/courseStore.js";
+} from "../stores/courseStore.ts";
 import {
   finished,
   groupSession,
@@ -45,9 +45,9 @@ import {
   selectSectionGroup,
   stepUrl,
   togglePreviewReading,
-} from "../services/studyFlow.js";
-import { groupTest } from "../features/quiz/quizLogic.js";
-import { replyPractice, wordScene } from "../services/readerViews.js";
+} from "../services/studyFlow.ts";
+import { groupTest } from "../features/quiz/quizLogic.ts";
+import { replyPractice, wordScene } from "../services/readerViews.ts";
 import { go } from "../router/routeCoordinator.ts";
 import { tokenIndexVersion } from "../utils/tokenLoader.ts";
 import { n5ContentVersion } from "../utils/n5ContentLoader.ts";
@@ -242,7 +242,7 @@ const sectionWordExtension = computed(() => {
     return null;
   return (
     lessonEpisodes.value[flashSectionIdx.value]?.extensions?.find(
-      (w) => w.id === currentWordId.value,
+      (w: any) => w.id === currentWordId.value,
     ) || null
   );
 });
@@ -328,8 +328,8 @@ const activeListeningLocal = computed(() => {
   return -1;
 });
 
-function clickDo(action) {
-  document.querySelector(`[data-do="${action}"]`)?.click();
+function clickDo(action: string) {
+  document.querySelector<HTMLElement>(`[data-do="${action}"]`)?.click();
 }
 
 const mobileTitle = computed(() => {
@@ -428,7 +428,7 @@ const chapterItems = computed(() => {
 const toolItems = computed(() => {
   void progressVersion.value;
   if (!flow.value) return [];
-  const items = [];
+  const items: any[] = [];
 
   if (isFlashLesson.value) {
     items.push([
@@ -472,7 +472,7 @@ const toolItems = computed(() => {
       items.push([l?.write ? "退出听写" : "听写", () => clickDo("write-line")]);
     }
     if (platformMobileRef.value) {
-      items.push(["锁屏连播", () => document.querySelector(".screen-listen")?.click()]);
+      items.push(["锁屏连播", () => document.querySelector<HTMLElement>(".screen-listen")?.click()]);
     }
   }
   return items;
@@ -499,7 +499,7 @@ const toolItems = computed(() => {
         :data-do="'group:' + j"
         :class="{ chosen: j === flashSectionIdx }"
         :aria-label="'第 ' + (j + 1) + ' 节'"
-        :aria-pressed="String(j === flashSectionIdx)"
+        :aria-pressed="j === flashSectionIdx"
         @click="selectSectionGroup(j)"
       >{{ passedSections.includes(j) ? "✓ " : "" }}{{ row.label }}</button>
     </div>
@@ -525,7 +525,7 @@ const toolItems = computed(() => {
         title="自动朗读"
         data-do="auto-read"
         data-vue-managed="1"
-        :aria-pressed="String(audioState.autoRead)"
+        :aria-pressed="audioState.autoRead"
       ><AppIcon name="speaker" />{{ autoReadLabel }}</button>
     </div>
   </div>
@@ -588,7 +588,7 @@ const toolItems = computed(() => {
     />
 
     <div
-      v-else-if="flashBodyKind === 'quiz'"
+      v-else-if="flashBodyKind === 'quiz' && uiState.quiz"
       class="narrow"
       data-study-title="测验"
       data-vue-managed="1"

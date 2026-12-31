@@ -4,8 +4,8 @@ import { useRouter } from "vue-router";
 import AppIcon from "../AppIcon.vue";
 import CompareTablesCard from "./CompareTablesCard.vue";
 import GrammarGuideBody from "./GrammarGuideBody.vue";
-import { GRAMMAR, isPreviewStage, offsets, packForStage } from "../../stores/courseStore.js";
-import { mixedText, plain } from "../../utils/text.js";
+import { GRAMMAR, isPreviewStage, offsets, packForStage } from "../../stores/courseStore.ts";
+import { mixedText, plain } from "../../utils/text.ts";
 import {
   activity,
   clockMinuteRef,

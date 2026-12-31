@@ -1,15 +1,15 @@
-<script setup>
+<script setup lang="ts">
 import { computed, nextTick, reactive, ref, watch } from "vue";
 import AppIcon from "../AppIcon.vue";
 import ClozeSheet from "./ClozeSheet.vue";
-import { esc, mixedText, pad, passageText, ruby } from "../../utils/text.js";
+import { esc, mixedText, pad, passageText, ruby } from "../../utils/text.ts";
 import { renderMaterials } from "../../utils/studyPackFormat.ts";
 import {
   episodes,
   isPreviewStage,
   packForLesson,
   packLocalLesson,
-} from "../../stores/courseStore.js";
+} from "../../stores/courseStore.ts";
 import {
   activity,
   platformMobileRef,
@@ -17,37 +17,33 @@ import {
   uiState,
 } from "../../stores/useAppStore.ts";
 import { audioState, stopSound } from "../../stores/useAudioStore.ts";
-import { finishSection } from "../../services/studyFlow.js";
+import { finishSection } from "../../services/studyFlow.ts";
 import { syncViewEffects } from "../../router/routeCoordinator.ts";
 
-const props = defineProps({
-  lessonId: {
-    type: Number,
-    required: true,
+const props = withDefaults(
+  defineProps<{
+    lessonId: number;
+    section: number;
+    session?: Record<string, any> | null;
+  }>(),
+  {
+    session: null,
   },
-  section: {
-    type: Number,
-    required: true,
-  },
-  session: {
-    type: Object,
-    default: null,
-  },
-});
+);
 
-const sheetBodyRef = ref(null);
-const feedbackRef = ref(null);
-const clozeRef = ref(null);
+const sheetBodyRef = ref<HTMLElement | null>(null);
+const feedbackRef = ref<HTMLElement | null>(null);
+const clozeRef = ref<{ resetAll?: () => void } | null>(null);
 const readingTab = ref("cloze");
 
 const work = reactive({
   step: 0,
-  answers: [],
-  picks: [],
+  answers: [] as Array<number | undefined>,
+  picks: [] as Array<number | undefined>,
   open: false,
-  ruby: undefined,
-  clozeAnswers: {},
-  tabs: {},
+  ruby: undefined as boolean | undefined,
+  clozeAnswers: {} as Record<string, number>,
+  tabs: {} as Record<string, { step: number; answers: Array<number | undefined> }>,
 });
 
 function syncFromSource() {
@@ -97,15 +93,15 @@ const clozeDone = computed(() => {
   const total = story.value?.cloze?.blanks?.length || 0;
   return total > 0 && Object.keys(work.clozeAnswers || {}).length >= total;
 });
-function passageTabState(p) {
-  if (!p) return { step: 0, answers: [] };
+function passageTabState(p: any) {
+  if (!p) return { step: 0, answers: [] as Array<number | undefined> };
   if (readingTab.value === p.id) return { step: work.step, answers: work.answers };
   const saved = work.tabs?.[p.id];
   return saved && typeof saved === "object"
     ? { step: Number(saved.step) || 0, answers: Array.isArray(saved.answers) ? saved.answers : [] }
     : { step: 0, answers: [] };
 }
-function isPassageDone(p) {
+function isPassageDone(p: any) {
   const st = passageTabState(p);
   const count = p?.tasks?.length || 0;
   return (
@@ -118,7 +114,7 @@ const nextIncompleteReadingTab = computed(() => {
   if (!hasClozeMode.value) return null;
   if (!clozeDone.value) return { id: "cloze", label: "文章文法 5 空" };
   for (const p of readPassages.value) {
-    if (!isPassageDone(p)) return { id: p.id, label: p.tabLabel };
+    if (!isPassageDone(p)) return { id: p.id as string, label: p.tabLabel as string };
   }
   return null;
 });
@@ -127,9 +123,9 @@ const allReadingTabsDone = computed(
 );
 const activePassage = computed(() => {
   if (!hasClozeMode.value) return story.value;
-  return readPassages.value.find((p) => p.id === readingTab.value) || readPassages.value[0] || story.value;
+  return readPassages.value.find((p: any) => p.id === readingTab.value) || readPassages.value[0] || story.value;
 });
-const tasks = computed(() => activePassage.value?.tasks || []);
+const tasks = computed<any[]>(() => activePassage.value?.tasks || []);
 const isReading = computed(() => Boolean(story.value?.reading));
 const isDesktopSplit = computed(() => !platformMobileRef.value && isReading.value);
 const readingDisplayStep = computed(() =>
@@ -153,11 +149,11 @@ const showRubyNow = computed(() => work.ruby ?? uiState.showRuby);
 const readingBlocks = computed(() => {
   const s = activePassage.value;
   if (!isReading.value || !s?.sources) return [];
-  return s.sources.map(({ start, headings }, j) => ({
+  return s.sources.map(({ start, headings }: { start: number; headings?: string[] }, j: number) => ({
     headings,
     lines: s.lines
       .slice(start, s.sources[j + 1]?.start)
-      .map((row) => row[0]),
+      .map((row: any[]) => row[0]),
   }));
 });
 
@@ -193,7 +189,7 @@ const promptAvatar = computed(() =>
     : null,
 );
 
-function storyLineClip(lineIdx) {
+function storyLineClip(lineIdx: number) {
   return `${prefix.value}s${6 * localLesson.value + props.section}-${lineIdx}`;
 }
 
@@ -214,7 +210,7 @@ const studyTitle = computed(() => {
   return "阅读理解";
 });
 
-function isClipPlaying(clipId) {
+function isClipPlaying(clipId: string) {
   return (
     !audioState.activePreview &&
     Boolean(clipId) &&
@@ -222,12 +218,12 @@ function isClipPlaying(clipId) {
   );
 }
 
-function readingTextHtml(text) {
+function readingTextHtml(text: unknown) {
   const s = String(text || "");
   return s.includes("{") ? passageText(s, [], showRubyNow.value) : mixedText(s);
 }
 
-function readingOptionHtml(task, label, k) {
+function readingOptionHtml(task: any, label: string, k: number) {
   const annotated = task?.optionsAnnotated?.[k];
   if (annotated) return showRubyNow.value ? ruby(annotated) : esc(label);
   return String(label || "").includes("{")
@@ -235,12 +231,12 @@ function readingOptionHtml(task, label, k) {
     : esc(label);
 }
 
-function speakOptionHtml(label, k) {
+function speakOptionHtml(label: string, k: number) {
   const annotated = speakTask.value?.optionsAnnotated?.[k];
   return annotated ? ruby(annotated) : esc(label);
 }
 
-function speakChoiceClass(k) {
+function speakChoiceClass(k: number) {
   if (!speakAnswered.value || !speakTask.value) return "";
   if (k === speakTask.value.answer) return "correct";
   if (k === speakPick.value) return "incorrect";
@@ -280,7 +276,7 @@ function persistSession() {
   activity();
 }
 
-function onUpdateClozeAnswers(next) {
+function onUpdateClozeAnswers(next: Record<string, number> | null | undefined) {
   work.clozeAnswers = { ...(next || {}) };
   persistSession();
 }
@@ -297,7 +293,7 @@ function onToggleRuby() {
   persistSession();
 }
 
-function onSwitchReadingTab(tab) {
+function onSwitchReadingTab(tab: string) {
   if (tab === readingTab.value) {
     if (tab !== "cloze" && firstUnansweredReadingIdx.value >= 0) {
       work.step = firstUnansweredReadingIdx.value + 1;
@@ -338,7 +334,7 @@ function onReset() {
   scrollBodyTop();
 }
 
-function onPickReading(k) {
+function onPickReading(k: number) {
   stopSound();
   const step = readingDisplayStep.value;
   if (work.step === 0 && isDesktopSplit.value) work.step = 1;
@@ -346,13 +342,13 @@ function onPickReading(k) {
   persistSession();
 }
 
-function onJumpReading(stepNum) {
+function onJumpReading(stepNum: number) {
   stopSound();
   work.step = stepNum;
   persistSession();
 }
 
-function onPickSpeak(k) {
+function onPickSpeak(k: number) {
   if (speakAnswered.value) return;
   stopSound();
   work.picks[work.step] = k;
@@ -385,7 +381,7 @@ function onNext() {
     work.step = work.answers[0] != null ? 2 : 1;
     if (work.step === 1) {
       nextTick(() => {
-        sheetBodyRef.value?.querySelector(".sheet-task .choice")?.focus?.({ preventScroll: true });
+        sheetBodyRef.value?.querySelector<HTMLElement>(".sheet-task .choice")?.focus?.({ preventScroll: true });
       });
     }
   } else if (
@@ -434,14 +430,14 @@ function onDone() {
     <div v-if="hasClozeMode" class="rule-slider" data-no-lookup>
       <button
         type="button"
-        :aria-pressed="String(readingTab === 'cloze')"
+        :aria-pressed="readingTab === 'cloze'"
         @click.stop="onSwitchReadingTab('cloze')"
       >文章文法 5 空</button>
       <button
         v-for="p in readPassages"
         :key="p.id"
         type="button"
-        :aria-pressed="String(readingTab === p.id)"
+        :aria-pressed="readingTab === p.id"
         @click.stop="onSwitchReadingTab(p.id)"
       >{{ p.tabLabel }}</button>
     </div>
@@ -506,12 +502,12 @@ function onDone() {
         </details>
         <div class="sheet-choices">
           <button
-            v-for="(label, k) in currentReadingTask.options"
+            v-for="(label, k) in (currentReadingTask.options as string[])"
             :key="k"
             type="button"
             class="choice"
             :data-do="'sheet-pick:' + k"
-            :aria-pressed="String(work.answers[readingDisplayStep - 1] === k)"
+            :aria-pressed="work.answers[readingDisplayStep - 1] === k"
             @click.stop="onPickReading(k)"
           >
             <b>{{ "ABCD"[k] }}</b>
@@ -575,7 +571,7 @@ function onDone() {
                 :data-do="'audio:' + promptClip"
                 data-vue-managed="1"
                 :aria-label="'听' + speakTask.role"
-                :aria-pressed="String(isClipPlaying(promptClip))"
+                :aria-pressed="isClipPlaying(promptClip)"
               ><AppIcon name="speaker" /></button>
             </div>
             <div class="turn-text" lang="ja" v-html="promptTextHtml"></div>
@@ -589,14 +585,14 @@ function onDone() {
         <h2>{{ speakAnswered ? "选后精讲与换词练" : "选出最恰当的日语回应" }}</h2>
         <div class="sheet-choices" :class="{ 'is-answered': speakAnswered }">
           <button
-            v-for="(label, k) in speakTask.options || []"
+            v-for="(label, k) in ((speakTask.options || []) as string[])"
             :key="k"
             type="button"
             class="choice"
             :class="speakChoiceClass(k)"
             :data-do="'sheet-speak:' + k"
             :disabled="speakAnswered"
-            :aria-pressed="String(speakPick === k)"
+            :aria-pressed="speakPick === k"
             @click.stop="onPickSpeak(k)"
           >
             <b>{{ "ABCD"[k] }}</b>
@@ -631,7 +627,7 @@ function onDone() {
                   :data-do="'audio:' + refClip"
                   data-vue-managed="1"
                   aria-label="听参考答法"
-                  :aria-pressed="String(isClipPlaying(refClip))"
+                  :aria-pressed="isClipPlaying(refClip)"
                 ><AppIcon name="speaker" /></button>
               </div>
               <div class="turn-text" lang="ja" v-html="refTextHtml"></div>
@@ -723,7 +719,7 @@ function onDone() {
           @click.stop="onReset"
         >重新练习</button>
         <button
-          v-if="hasClozeMode && !allReadingTabsDone"
+          v-if="hasClozeMode && !allReadingTabsDone && nextIncompleteReadingTab"
           type="button"
           class="btn primary"
           @click.stop="onSwitchReadingTab(nextIncompleteReadingTab.id)"

@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 import { computed, nextTick, ref, watch } from "vue";
 import AppIcon from "./AppIcon.vue";
 import { platform } from "../stores/useAppStore.ts";
@@ -22,7 +22,7 @@ import {
   voiceDialogState,
 } from "../stores/useAudioStore.ts";
 
-const dialogRef = ref(null);
+const dialogRef = ref<HTMLDialogElement | null>(null);
 const {
   captureTrigger,
   focusInitial,
@@ -37,13 +37,13 @@ const hapticOptions = [
   ["light", "轻"],
   ["medium", "中"],
   ["strong", "强"],
-];
+] as const;
 const soundStyleOptions = [
   ["ios", "iOS 哒哒"],
   ["crisp", "清脆轴"],
   ["thock", "麻将音"],
   ["wood", "柔和木"],
-];
+] as const;
 
 const castSamples = [
   {
@@ -84,11 +84,11 @@ const castSamples = [
   },
 ];
 
-function isPlayingCast(key) {
+function isPlayingCast(key: string) {
   return audioState.activePreview === "cast-" + key;
 }
 
-function onSpeedChange(v) {
+function onSpeedChange(v: number) {
   voiceDialogState.draft.speed = v;
   setPlaybackRate(v);
 }
@@ -105,7 +105,7 @@ function close() {
   restoreFocus();
 }
 
-function onBackdrop(e) {
+function onBackdrop(e: MouseEvent) {
   if (e.target === dialogRef.value) close();
 }
 
@@ -170,7 +170,7 @@ watch(
           class="volume-mute"
           aria-label="静音"
           :title="voiceDialogState.draft.volume ? '静音' : '恢复音量'"
-          :aria-pressed="String(voiceDialogState.draft.volume === 0)"
+          :aria-pressed="voiceDialogState.draft.volume === 0"
           @click="toggleMuteDraft"
         >
           <AppIcon name="speaker" />
@@ -183,7 +183,7 @@ watch(
           :value="voiceDialogState.draft.volume"
           :style="{ '--level': voiceDialogState.draft.volume + '%' }"
           :aria-valuetext="voiceDialogState.draft.volume + '%'"
-          @input="setDraftVolume(+$event.target.value)"
+          @input="setDraftVolume(+($event.target as HTMLInputElement).value)"
         />
         <output for="voice-volume">{{ voiceDialogState.draft.volume }}%</output>
       </div>
@@ -214,7 +214,7 @@ watch(
           class="ios-switch"
           role="switch"
           aria-label="词卡自动朗读"
-          :aria-checked="String(voiceDialogState.draftAutoRead)"
+          :aria-checked="voiceDialogState.draftAutoRead"
           @click="toggleAutoReadDraft"
         >
           <span class="ios-switch-thumb"></span>
@@ -234,7 +234,7 @@ watch(
               class="ios-switch"
               role="switch"
               aria-label="按键音效"
-              :aria-checked="String(voiceDialogState.draftKeyboard.sound)"
+              :aria-checked="voiceDialogState.draftKeyboard.sound"
               @click="toggleKeyboardSoundDraft"
             >
               <span class="ios-switch-thumb"></span>
@@ -248,7 +248,7 @@ watch(
                 :key="val"
                 type="button"
                 role="radio"
-                :aria-checked="String(voiceDialogState.draftKeyboard.soundStyle === val)"
+                :aria-checked="voiceDialogState.draftKeyboard.soundStyle === val"
                 :class="{ active: voiceDialogState.draftKeyboard.soundStyle === val }"
                 @click="setKeyboardSoundStyleDraft(val)"
               >
@@ -266,7 +266,7 @@ watch(
               :value="voiceDialogState.draftKeyboard.soundVolume"
               :style="{ '--level': voiceDialogState.draftKeyboard.soundVolume + '%' }"
               :aria-valuetext="voiceDialogState.draftKeyboard.soundVolume + '%'"
-              @input="setKeyboardSoundVolumeDraft(+$event.target.value)"
+              @input="setKeyboardSoundVolumeDraft(+($event.target as HTMLInputElement).value)"
               @change="previewKeyboardSoundDraft"
             />
             <output for="kb-sound-volume">{{ voiceDialogState.draftKeyboard.soundVolume }}%</output>
@@ -279,7 +279,7 @@ watch(
                 :key="val"
                 type="button"
                 role="radio"
-                :aria-checked="String(voiceDialogState.draftKeyboard.haptic === val)"
+                :aria-checked="voiceDialogState.draftKeyboard.haptic === val"
                 :class="{ active: voiceDialogState.draftKeyboard.haptic === val }"
                 @click="setKeyboardHapticDraft(val)"
               >
@@ -302,7 +302,7 @@ watch(
             type="button"
             class="cast-chip"
             :class="{ playing: isPlayingCast(c.key) }"
-            :aria-pressed="String(isPlayingCast(c.key))"
+            :aria-pressed="isPlayingCast(c.key)"
             :aria-label="'试听 ' + c.name"
             @click="previewCastClip(c.clip, c.key)"
           >

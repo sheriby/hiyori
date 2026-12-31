@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, reactive, ref, useId, watch } from "vue";
 import AppIcon from "../AppIcon.vue";
-import { esc, mixedText, passageText, plain, wordLabel } from "../../utils/text.js";
-import { GRAMMAR, isPreviewStage, offsets } from "../../stores/courseStore.js";
+import { esc, mixedText, passageText, plain, wordLabel } from "../../utils/text.ts";
+import { GRAMMAR, isPreviewStage, offsets } from "../../stores/courseStore.ts";
 import {
   activity,
   cycleReaderFontScale,

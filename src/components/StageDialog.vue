@@ -1,6 +1,6 @@
-<script setup>
+<script setup lang="ts">
 import { computed, nextTick, ref, watch } from "vue";
-import { icon } from "../utils/icons.js";
+import { icon } from "../utils/icons.ts";
 import { useDialogFocus } from "../composables/useDialogFocus.ts";
 import {
   ACTIVE_STAGES,
@@ -8,7 +8,7 @@ import {
   isPreviewStage,
   stages,
   STAGES,
-} from "../stores/courseStore.js";
+} from "../stores/courseStore.ts";
 import {
   finished,
   progressVersion,
@@ -19,7 +19,7 @@ import {
 import { stopSound } from "../stores/useAudioStore.ts";
 import { go, syncRouteState } from "../router/routeCoordinator.ts";
 
-const dialogRef = ref(null);
+const dialogRef = ref<HTMLDialogElement | null>(null);
 const {
   captureTrigger,
   clearTrigger,
@@ -79,7 +79,7 @@ function closeForNavigation() {
   close();
 }
 
-function onBackdrop(e) {
+function onBackdrop(e: MouseEvent) {
   if (e.target === dialogRef.value) close();
 }
 
@@ -101,7 +101,7 @@ const STAGE_STAY_ROUTES = new Set([
   "kana-lab",
 ]);
 
-function onSelectStage(s) {
+function onSelectStage(s: number) {
   stopSound();
   selectStage(s);
   closeForNavigation();
@@ -139,7 +139,7 @@ function onSelectStage(s) {
         :key="item.name"
         type="button"
         :data-do="'stage:' + item.s"
-        :aria-pressed="String(item.active)"
+        :aria-pressed="item.active"
         @click="onSelectStage(item.s)"
       >
         <b>

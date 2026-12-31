@@ -1,11 +1,11 @@
-<script setup>
+<script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import AppIcon from "../AppIcon.vue";
 import ShadowingBar from "./ShadowingBar.vue";
-import { useDictation } from "../../composables/useDictation.js";
-import { sentenceChunkTexts } from "../../services/breakdown.js";
-import { esc, pad, passageText } from "../../utils/text.js";
+import { useDictation } from "../../composables/useDictation.ts";
+import { sentenceChunkTexts } from "../../services/breakdown.ts";
+import { esc, pad, passageText } from "../../utils/text.ts";
 import { n5ContentVersion } from "../../utils/n5ContentLoader.ts";
 import { passageVersion } from "../../utils/passageLoader.ts";
 import {
@@ -21,7 +21,7 @@ import {
   sections,
   storyClips,
   storyRef,
-} from "../../stores/courseStore.js";
+} from "../../stores/courseStore.ts";
 import {
   activity,
   db,
@@ -51,18 +51,24 @@ import {
   voices,
 } from "../../stores/useAudioStore.ts";
 import { platformAdapter } from "../../platform/adapter.ts";
-import { flowLabels, runSectionPhase, stepUrl } from "../../services/studyFlow.js";
-import { groupTest } from "../../features/quiz/quizLogic.js";
+import { flowLabels, runSectionPhase, stepUrl } from "../../services/studyFlow.ts";
+import { groupTest } from "../../features/quiz/quizLogic.ts";
 
-const props = defineProps({
-  lessonId: { type: Number, required: true },
-  localSection: { type: Number, default: 0 },
-  session: { type: Object, default: null },
-});
+const props = withDefaults(
+  defineProps<{
+    lessonId: number;
+    localSection?: number;
+    session?: Record<string, any> | null;
+  }>(),
+  {
+    localSection: 0,
+    session: null,
+  },
+);
 
 const route = useRoute();
-const rootRef = ref(null);
-const dictateInputRef = ref(null);
+const rootRef = ref<HTMLElement | null>(null);
+const dictateInputRef = ref<HTMLTextAreaElement | null>(null);
 
 const storyIndex = computed(() => props.lessonId * 6 + props.localSection);
 const story = computed(() => storyRef(storyIndex.value)?.story || null);
@@ -73,7 +79,7 @@ const stageAudioAvailable = computed(
 );
 
 const currentSpeed = ref(voices.speed);
-const formatSpeed = (rate) => (rate === 1 ? "1.0×" : rate + "×");
+const formatSpeed = (rate: number) => (rate === 1 ? "1.0×" : rate + "×");
 
 function initListening() {
   const i = props.lessonId;
@@ -147,12 +153,12 @@ const idx = computed(() => {
 });
 const currentClip = computed(() => ids.value[idx.value] || "");
 
-const currentChunkTexts = computed(() => {
-  const src = lines.value[idx.value]?.[0];
+const currentChunkTexts = computed<string[] | undefined>(() => {
+  const src = (lines.value[idx.value] as any)?.[0];
   if (!hasStory.value || !src || story.value?.lines?.[idx.value]?.[0] !== src) {
-    return null;
+    return undefined;
   }
-  return sentenceChunkTexts(storyIndex.value, idx.value);
+  return sentenceChunkTexts(storyIndex.value, idx.value) || undefined;
 });
 
 const {
@@ -215,7 +221,7 @@ onBeforeUnmount(() => {
   disposeDictation();
 });
 
-function selectSentence(index, resetLoop = false) {
+function selectSentence(index: number, resetLoop = false) {
   const cur = uiState.listening;
   if (!cur || cur.index === index || index < 0 || index >= cur.lines.length) {
     return;
@@ -247,7 +253,7 @@ watch(
 );
 
 watch(
-  () => [audioState.activeClip, audioState.activePreview],
+  () => [audioState.activeClip, audioState.activePreview] as const,
   ([clip, preview]) => {
     const cur = uiState.listening;
     if (!cur || preview || !clip) return;
@@ -295,7 +301,7 @@ const headingHtml = computed(() =>
 );
 
 const earLineHtml = computed(() => {
-  const pair = lines.value[idx.value];
+  const pair = lines.value[idx.value] as [string, string] | undefined;
   if (!pair || (!uiState.showScript && !uiState.showTrans)) return "";
   const [jp, zh] = pair;
   return (
@@ -358,13 +364,13 @@ const nextTarget = computed(() => {
   };
 });
 
-function onSeek(targetIdx) {
+function onSeek(targetIdx: number) {
   resetLoopSingleClip();
   stopSound();
   selectSentence(targetIdx, true);
 }
 
-function onPlay(mode) {
+function onPlay(mode?: string) {
   const cur = uiState.listening;
   if (!cur || !stageAudioAvailable.value) return;
   const { ids: clipIds, index, repeat, gap, from, to } = cur;
@@ -402,14 +408,14 @@ function onTogglePace() {
   setPlaybackRate(nextRate);
 }
 
-function onSelectSpeed(rate) {
+function onSelectSpeed(rate: number) {
   if (!uiState.listening) return;
   currentSpeed.value = rate;
   uiState.listening.slow = rate <= 0.75;
   setPlaybackRate(rate);
 }
 
-function onSelectShadowingMultiplier(mult) {
+function onSelectShadowingMultiplier(mult: number) {
   if (mult === 0) return setShadowingEnabled(false);
   setShadowingMultiplier(mult);
   setShadowingEnabled(true);
@@ -437,21 +443,21 @@ function onToggleWrite() {
   }
 }
 
-function onSetRepeat(n) {
+function onSetRepeat(n: number) {
   if (!uiState.listening) return;
   stopSound();
   readerSettings.repeat = uiState.listening.repeat = n;
   rememberReading();
 }
 
-function onSetGap(n) {
+function onSetGap(n: number) {
   if (!uiState.listening) return;
   stopSound();
   readerSettings.gap = uiState.listening.gap = n;
   rememberReading();
 }
 
-function onLoopRange(which) {
+function onLoopRange(which: "a" | "b" | "clear") {
   const cur = uiState.listening;
   if (!cur) return;
   stopSound();
@@ -519,7 +525,7 @@ function onScreenListen() {
               :class="{ on: isStarred }"
               :data-do="'star:' + currentClip"
               :aria-label="isStarred ? '取消收藏' : '收藏'"
-              :aria-pressed="String(isStarred)"
+              :aria-pressed="isStarred"
             ><AppIcon name="bookmark" /></button>
           </div>
           <span aria-live="polite">{{ pad(idx + 1) }} / {{ pad(lines.length) }}</span>
@@ -527,7 +533,7 @@ function onScreenListen() {
             v-if="platformMobileRef && stageAudioAvailable"
             type="button"
             class="phone-next ear-next"
-            :aria-pressed="String(Boolean(l?.write))"
+            :aria-pressed="Boolean(l?.write)"
             @click.stop="onToggleWrite"
           >{{ l?.write ? "盲听" : "听写" }}</button>
         </div>
@@ -583,39 +589,39 @@ function onScreenListen() {
             type="button"
             data-do="chain"
             data-vue-managed="1"
-            :aria-pressed="String(isChaining)"
+            :aria-pressed="isChaining"
             @click.stop="onPlay('chain')"
           >{{ chainLabel }}</button>
           <button
             v-if="stageAudioAvailable"
             type="button"
             data-do="pace"
-            :aria-pressed="String(Boolean(l?.slow))"
+            :aria-pressed="Boolean(l?.slow)"
             @click.stop="onTogglePace"
           >慢速</button>
           <button
             type="button"
             data-do="script"
-            :aria-pressed="String(uiState.showScript)"
+            :aria-pressed="uiState.showScript"
             @click.stop="onToggleScript"
           >原文</button>
           <button
             type="button"
             data-do="trans"
-            :aria-pressed="String(uiState.showTrans)"
+            :aria-pressed="uiState.showTrans"
             @click.stop="onToggleTrans"
           >译文</button>
           <template v-if="hasStory && stageAudioAvailable">
             <button
               type="button"
               data-do="loop-tools"
-              :aria-expanded="String(Boolean(l?.tools))"
+              :aria-expanded="Boolean(l?.tools)"
               @click.stop="onToggleTools"
             >{{ loopToolsLabel }}</button>
             <button
               type="button"
               data-do="write-line"
-              :aria-pressed="String(Boolean(l?.write))"
+              :aria-pressed="Boolean(l?.write)"
               @click.stop="onToggleWrite"
             >听写</button>
           </template>
@@ -632,29 +638,29 @@ function onScreenListen() {
           <template v-if="hasStory && l">
             <div>
               倍速
-              <button v-for="v in speeds" :key="v" type="button" :aria-pressed="String(liveSpeed === v)" @click.stop="onSelectSpeed(v)">{{ formatSpeed(v) }}</button>
+              <button v-for="v in speeds" :key="v" type="button" :aria-pressed="liveSpeed === v" @click.stop="onSelectSpeed(v)">{{ formatSpeed(v) }}</button>
             </div>
             <div>
               影读
-              <button type="button" :aria-pressed="String(!shadowingState.enabled)" @click.stop="onSelectShadowingMultiplier(0)">关</button>
+              <button type="button" :aria-pressed="!shadowingState.enabled" @click.stop="onSelectShadowingMultiplier(0)">关</button>
               <button
                 v-for="m in SHADOWING_MULTIPLIERS" :key="m" type="button"
-                :aria-pressed="String(shadowingState.enabled && shadowingState.gapMultiplier === m)"
+                :aria-pressed="shadowingState.enabled && shadowingState.gapMultiplier === m"
                 @click.stop="onSelectShadowingMultiplier(m)"
               >{{ formatSpeed(m) }}</button>
             </div>
             <div>
               循环
-              <button v-for="n in [1, 2, 3, 5]" :key="n" type="button" :data-do="'repeat:' + n" :aria-pressed="String(l.repeat === n)" @click.stop="onSetRepeat(n)">{{ n }} 次</button>
+              <button v-for="n in [1, 2, 3, 5]" :key="n" type="button" :data-do="'repeat:' + n" :aria-pressed="l.repeat === n" @click.stop="onSetRepeat(n)">{{ n }} 次</button>
             </div>
             <div>
               留白
-              <button v-for="n in [0, 1, 2, 4]" :key="n" type="button" :data-do="'pause-gap:' + n" :aria-pressed="String(l.gap === n)" @click.stop="onSetGap(n)">{{ n ? n + " 秒" : "无" }}</button>
+              <button v-for="n in [0, 1, 2, 4]" :key="n" type="button" :data-do="'pause-gap:' + n" :aria-pressed="l.gap === n" @click.stop="onSetGap(n)">{{ n ? n + " 秒" : "无" }}</button>
             </div>
             <div>
               选段
-              <button type="button" data-do="loop-a" :aria-pressed="String(l.from != null)" @click.stop="onLoopRange('a')">A · {{ l.from == null ? "起句" : l.from + 1 }}</button>
-              <button type="button" data-do="loop-b" :aria-pressed="String(l.to != null)" @click.stop="onLoopRange('b')">B · {{ l.to == null ? "末句" : l.to + 1 }}</button>
+              <button type="button" data-do="loop-a" :aria-pressed="l.from != null" @click.stop="onLoopRange('a')">A · {{ l.from == null ? "起句" : l.from + 1 }}</button>
+              <button type="button" data-do="loop-b" :aria-pressed="l.to != null" @click.stop="onLoopRange('b')">B · {{ l.to == null ? "末句" : l.to + 1 }}</button>
               <button type="button" data-do="loop-clear" aria-pressed="false" @click.stop="onLoopRange('clear')">清除</button>
             </div>
           </template>
@@ -691,19 +697,19 @@ function onScreenListen() {
               <button
                 type="button"
                 class="d-text-btn"
-                :aria-pressed="String(Boolean(l?.slow))"
+                :aria-pressed="Boolean(l?.slow)"
                 @click.stop="onTogglePace"
               >慢速</button>
               <button
                 type="button"
                 class="d-text-btn"
-                :aria-pressed="String(uiState.showScript)"
+                :aria-pressed="uiState.showScript"
                 @click.stop="onToggleScript"
               >原文</button>
               <button
                 type="button"
                 class="d-text-btn"
-                :aria-pressed="String(uiState.showTrans)"
+                :aria-pressed="uiState.showTrans"
                 @click.stop="onToggleTrans"
               >译文</button>
             </div>

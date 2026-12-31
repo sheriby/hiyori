@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
 import AppIcon from "../AppIcon.vue";
@@ -7,24 +7,32 @@ import GrammarPointView from "./GrammarPointView.vue";
 import PackGrammarSheet from "./PackGrammarSheet.vue";
 import { getGrammarEntry } from "../../domain/grammarGuide/index.ts";
 import { goBackOr, resolveBackTarget } from "../../router/navHistory";
-import { esc, mixedText, pad, passageText, plain, wordLabel } from "../../utils/text.js";
+import { esc, mixedText, pad, passageText, plain, wordLabel } from "../../utils/text.ts";
 import {
   episodes, GRAMMAR, isPreviewStage, LESSONS, levelOf, localId, offsets, owners,
   packForLesson, packForStage, packLocalLesson, passageClips, passageId, PLAN, sections, storyClips, unitName,
-} from "../../stores/courseStore.js";
+} from "../../stores/courseStore.ts";
 import { db, platformMobileRef, progressVersion, uiState } from "../../stores/useAppStore.ts";
 import { audioState, isPreviewClip, stopSound } from "../../stores/useAudioStore.ts";
-import { applicationTitle, flowLabels, runSectionPhase, stepUrl } from "../../services/studyFlow.js";
-import { explainFocus, groupTest } from "../../features/quiz/quizLogic.js";
-import { usePageBook } from "../../composables/usePageBook.js";
+import { applicationTitle, flowLabels, runSectionPhase, stepUrl } from "../../services/studyFlow.ts";
+import { explainFocus, groupTest } from "../../features/quiz/quizLogic.ts";
+import { usePageBook } from "../../composables/usePageBook.ts";
 
-const props = defineProps({
-  mode: { type: String, required: true },
-  lessonId: { type: Number, default: 0 },
-  section: { type: Number, default: null },
-  grammarId: { type: Number, default: 0 },
-  session: { type: Object, default: null },
-});
+const props = withDefaults(
+  defineProps<{
+    mode: string;
+    lessonId?: number;
+    section?: number | null;
+    grammarId?: number;
+    session?: Record<string, any> | null;
+  }>(),
+  {
+    lessonId: 0,
+    section: null,
+    grammarId: 0,
+    session: null,
+  },
+);
 
 const VERB_FORMS = [
   ["買う", "買います", "買わない", "買って", "買った"],
@@ -49,7 +57,7 @@ function handleBack() {
   goBackOr(router, "/grammar");
 }
 
-const examplesBodyRef = ref(null);
+const examplesBodyRef = ref<HTMLElement | null>(null);
 
 // --- Episode / First / Application modes ---
 const deskLessonId = computed(() => (props.mode === "first" ? 0 : props.lessonId));
@@ -65,7 +73,7 @@ const explainNav = computed(() => {
   return { labels, count, n, sceneTarget: n < count ? n : uiState.lastSceneIndex };
 });
 
-function onSelectPattern(idx) {
+function onSelectPattern(idx: number) {
   const i = deskLessonId.value;
   if (!sections[i]?.[idx] || idx === uiState.patternIndex) return;
   if (!sections[i][idx].scene) uiState.lastSceneIndex = idx;
@@ -79,11 +87,11 @@ const firstData = computed(() => {
   const pt = FIRST_PATTERNS[n];
   if (!pt) return null;
   const g = PLAN[0]?.[n]?.[1]?.[0];
-  const examples = pt.examples.map(([s, j, hit, why]) => {
+  const examples = pt.examples.map(([s, j, hit, why]: [number, number, string, string]) => {
     const [jp, zh] = STORIES[s].lines[j];
     return { jpHtml: passageText(jp, [hit]), zh, whyHtml: mixedText(why), clip: `s${s}-${j}` };
   });
-  return { pt, g, contrasts: pt.contrast.split("　"), examples };
+  return { pt, g, contrasts: pt.contrast.split("　") as string[], examples };
 });
 
 const episodeData = computed(() => {
@@ -92,17 +100,17 @@ const episodeData = computed(() => {
   const n = activeSection.value;
   const story = episodes(i)[n];
   const k = passageId(i, n);
-  const lines = story?.lines ?? PASSAGES[k];
+  const lines: any[] = story?.lines ?? PASSAGES[k];
   const focus = story?.focus ?? PASSAGE_FOCUS[k];
-  const gs = PLAN[i]?.[n]?.[1] || [];
+  const gs: number[] = PLAN[i]?.[n]?.[1] || [];
   const examples = gs.flatMap((g, index) => {
     const term = focus[index];
     const j = lines.findIndex(([jp]) => plain(jp).includes(term));
     const [jp, zh] = lines[j];
     const clip = story ? storyClips(i * 6 + n)[j] : passageClips(k)[j];
     return [
-      { jpHtml: passageText(jp, term ? [term] : []), zh, clip },
-      { jpHtml: passageText(GRAMMAR[g][3]), zh: GRAMMAR[g][2], clip: "g" + g },
+      { jpHtml: passageText(jp, term ? [term] : []), zh, clip, whyHtml: "" },
+      { jpHtml: passageText(GRAMMAR[g][3]), zh: GRAMMAR[g][2], clip: "g" + g, whyHtml: "" },
     ];
   });
   return { story, gs, examples };
@@ -170,7 +178,7 @@ const legacyData = computed(() => {
   const explained = explainFocus(i);
   const pair = typeof PAIRS !== "undefined" ? PAIRS[i] : null;
   const pairLinks = pair
-    ? pair[4].map((id) => {
+    ? pair[4].map((id: number) => {
         const gid = offsets[owners.l[i]].g + id;
         const [pat, desc, gzh, gjp] = GRAMMAR[gid];
         return { gid, pat, desc, zh: gzh, jp: gjp };
@@ -204,12 +212,12 @@ const pointGuideEntry = computed(() =>
 );
 
 // --- Shared helpers ---
-function isStarred(id) {
+function isStarred(id: string) {
   void progressVersion.value;
   return Boolean(db?.stars?.includes(id));
 }
 
-function isClipPlaying(clipId) {
+function isClipPlaying(clipId: string) {
   return (
     !audioState.activePreview &&
     Boolean(clipId) &&
@@ -217,18 +225,18 @@ function isClipPlaying(clipId) {
   );
 }
 
-function starAttrs(id, cls = "linkbtn") {
+function starAttrs(id: string, cls = "linkbtn") {
   const on = isStarred(id);
   return {
-    type: "button",
+    type: "button" as const,
     class: [cls, { on }],
     "data-do": "star:" + id,
     "aria-label": on ? "取消收藏" : "收藏",
-    "aria-pressed": String(on),
+    "aria-pressed": on,
   };
 }
 
-function hasAudio(clipId) {
+function hasAudio(clipId: string) {
   return Boolean(clipId) && !isPreviewClip(clipId);
 }
 
@@ -260,7 +268,7 @@ const deskCompareTables = computed(() => {
     if (!pack || !Array.isArray(pack.stories)) return [];
     const localG = localId("g", props.grammarId);
     const match = pack.stories.find(
-      (st) =>
+      (st: any) =>
         Array.isArray(st?.grammar) &&
         st.grammar.includes(localG) &&
         Array.isArray(st?.compareTables) &&
@@ -271,15 +279,15 @@ const deskCompareTables = computed(() => {
   return [];
 });
 
-function audioAttrs(clipId, label = "播放发音") {
+function audioAttrs(clipId: string, label = "播放发音") {
   const playing = isClipPlaying(clipId);
   return {
-    type: "button",
+    type: "button" as const,
     class: ["linkbtn", { playing }],
     "data-do": "audio:" + clipId,
     "data-vue-managed": "1",
     "aria-label": label,
-    "aria-pressed": String(playing),
+    "aria-pressed": playing,
   };
 }
 </script>
@@ -313,7 +321,7 @@ function audioAttrs(clipId, label = "播放发音") {
             class="btn"
             :class="{ chosen: explainNav.n < explainNav.count }"
             :data-do="'pattern:' + explainNav.sceneTarget"
-            :aria-pressed="String(explainNav.n < explainNav.count)"
+            :aria-pressed="explainNav.n < explainNav.count"
             @click.stop="onSelectPattern(explainNav.sceneTarget)"
           >情景讲解</button>
           <button
@@ -321,7 +329,7 @@ function audioAttrs(clipId, label = "播放发音") {
             class="btn"
             :class="{ chosen: explainNav.n === explainNav.count }"
             :data-do="'pattern:' + explainNav.count"
-            :aria-pressed="String(explainNav.n === explainNav.count)"
+            :aria-pressed="explainNav.n === explainNav.count"
             @click.stop="onSelectPattern(explainNav.count)"
           >{{ explainNav.labels[explainNav.count] }}</button>
           <button
@@ -329,7 +337,7 @@ function audioAttrs(clipId, label = "播放发音") {
             class="btn"
             :class="{ chosen: explainNav.n === explainNav.count + 1 }"
             :data-do="'pattern:' + (explainNav.count + 1)"
-            :aria-pressed="String(explainNav.n === explainNav.count + 1)"
+            :aria-pressed="explainNav.n === explainNav.count + 1"
             @click.stop="onSelectPattern(explainNav.count + 1)"
           >{{ explainNav.labels[explainNav.count + 1] }}</button>
         </div>
@@ -341,7 +349,7 @@ function audioAttrs(clipId, label = "播放发音") {
             class="btn"
             :class="{ chosen: explainNav.n === j }"
             :data-do="'pattern:' + j"
-            :aria-pressed="String(explainNav.n === j)"
+            :aria-pressed="explainNav.n === j"
             @click.stop="onSelectPattern(j)"
           >{{ label }}</button>
         </div>
@@ -442,7 +450,7 @@ function audioAttrs(clipId, label = "播放发音") {
         </div>
       </div>
       <div ref="examplesBodyRef" class="page-body example-deck">
-        <article v-for="(ex, j) in pagedDeck.examples" :key="j">
+        <article v-for="(ex, j) in (pagedDeck.examples as any[])" :key="j">
           <small>{{ pad(j + 1) }}</small>
           <div>
             <div class="jp" lang="ja">

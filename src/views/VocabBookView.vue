@@ -3,7 +3,7 @@ import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
 import AppIcon from "../components/AppIcon.vue";
 import { goBackOr } from "../router/navHistory";
-import { allStageWords, inStage, offsets, STAGES, WORDS } from "../stores/courseStore.js";
+import { allStageWords, inStage, offsets, STAGES, WORDS } from "../stores/courseStore.ts";
 import {
   db,
   dueCards,
@@ -21,7 +21,7 @@ import {
 } from "../domain/vocabBook.ts";
 import { N4_DIALOGUE_WORD_IDS } from "../domain/levels/n4/wordGuide.ts";
 import { buildSearchKeys } from "../utils/searchKeys.ts";
-import { openLexicon } from "../features/dictionary/dictionaryController.js";
+import { openLexicon } from "../features/dictionary/dictionaryController.ts";
 
 const MAX_SEARCH_RESULTS = 24;
 const router = useRouter();

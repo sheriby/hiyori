@@ -1,5 +1,5 @@
 // Lesson Flow, Section Progression, Passage/Application Study, and Section Tests.
-import { icon } from "../utils/icons.js";
+import { icon } from "../utils/icons.ts";
 import {
   aud,
   btn,
@@ -13,7 +13,7 @@ import {
   ruby,
   shuffled,
   wordLabel,
-} from "../utils/text.js";
+} from "../utils/text.ts";
 import {
   episodes,
   GRAMMAR,
@@ -29,7 +29,7 @@ import {
   storyClipId,
   WORDS,
   CLOZE,
-} from "../stores/courseStore.js";
+} from "../stores/courseStore.ts";
 import {
   activity,
   db,
@@ -56,7 +56,7 @@ import { storyExample } from "./storyExamples.ts";
 
 export const flowLabels = ["分节学", "课文", "文法", "盲听", "测验"];
 
-export function stepUrl(i, step = 0) {
+export function stepUrl(i: number, step = 0): string {
   return [
     "flash/lesson/" + i,
     "lesson/" + i,
@@ -66,7 +66,7 @@ export function stepUrl(i, step = 0) {
   ][step];
 }
 
-export function flowState() {
+export function flowState(): { i: number; step: number } | null {
   const { route, arg, part } = uiState;
   const i =
     (route === "flash" && arg === "lesson") ||
@@ -76,31 +76,31 @@ export function flowState() {
       : ["lesson", "listen"].includes(route)
         ? arg
         : "";
-  if (!/^\d+$/.test(i) || !LESSONS[i]) return null;
+  if (!/^\d+$/.test(i) || !LESSONS[+i]) return null;
   const step = ["flash", "lesson", "point", "listen", "quiz"].indexOf(route);
-  if (step < 0 || (step === 2 && +arg !== LESSONS[i][2])) return null;
+  if (step < 0 || (step === 2 && +arg !== LESSONS[+i][2])) return null;
   return { i: +i, step };
 }
 
-export function visited(i, step) {
-  if (step === 4) return db.done.includes(i);
+export function visited(i: number, step: number): boolean {
+  if (step === 4) return Boolean(db?.done.includes(i));
   if (step === 0) return studied(i);
   return false;
 }
 
-export const nextButton = (i, step) =>
+export const nextButton = (i: number, step: number): string =>
   link(flowLabels[step] + icon("arrow"), stepUrl(i, step), "btn primary");
 
-export function extensionExample(entry) {
+export function extensionExample(entry: any): string {
   const [jp, zh] = entry.example;
   return `<div class="usage extension-example">
     <div lang="ja">${passageText(jp, [WORDS[entry.id][0]])}${aud("extra-" + entry.id, "播放用例")}</div>
     <small>${esc(zh)}</small><p>${mixedText(entry.usage)}</p></div>`;
 }
 
-export const wordExamples = new Map();
+export const wordExamples = new Map<number, number | undefined>();
 
-export function exampleFor(id, gs) {
+export function exampleFor(id: number, gs: number[]): string {
   if (lessonWords.some((row) => row.includes(id))) return "";
   const w = WORDS[id][0];
   if (w.length === 1 && !/[一-龯]/.test(w)) return "";
@@ -122,10 +122,10 @@ export function exampleFor(id, gs) {
   );
 }
 
-export function passageExample(k, id) {
-  const entry = (typeof MAIN_SCENES !== "undefined" ? MAIN_SCENES : undefined)?.[k]?.extensions?.find((w) => w.id === id);
+export function passageExample(k: number, id: number): string {
+  const entry = (typeof MAIN_SCENES !== "undefined" ? MAIN_SCENES : undefined)?.[k]?.extensions?.find((w: any) => w.id === id);
   if (entry) return extensionExample(entry);
-  const j = PASSAGES[k].findIndex((row) => row[2][id]);
+  const j = PASSAGES[k].findIndex((row: any) => row[2][id]);
   if (j < 0 && (typeof MAIN_SCENES !== "undefined" ? MAIN_SCENES : undefined)?.[k]) return storyExample(id);
   if (j < 0) return "";
   const [jp, zh] = PASSAGES[k][j];
@@ -139,11 +139,11 @@ export function passageExample(k, id) {
   );
 }
 
-export function sectionExample(i, n, id) {
+export function sectionExample(i: number, n: number, id: number): string {
   const scenes = episodes(i);
   if (scenes.length) {
     const scene = scenes[n];
-    const j = scene?.lines?.findIndex((row) => row[2]?.[id]) ?? -1;
+    const j = scene?.lines?.findIndex((row: any) => row[2]?.[id]) ?? -1;
     if (j >= 0) {
       const [jp, zh] = scene.lines[j];
       return (
@@ -160,12 +160,12 @@ export function sectionExample(i, n, id) {
   return passageExample(passageId(i, n), id);
 }
 
-export function passageQuestions(i, n) {
+export function passageQuestions(i: number, n: number) {
   const k = passageId(i, n),
-    lines = PASSAGES[k],
-    [ws] = PLAN[i][n];
-  const targets = lines.flatMap(([jp, zh, matches], j) =>
-    Object.entries(matches).map(([w, text]) => ({ j, w: +w, text })),
+    lines: any[] = PASSAGES[k],
+    [ws]: [number[]] = PLAN[i][n];
+  const targets = lines.flatMap(([, , matches], j) =>
+    Object.entries(matches).map(([w, text]) => ({ j, w: +w, text: String(text) })),
   );
   const exact = targets.filter(
     ({ w, text }) => WORDS[w][0] === text && text.length > 1,
@@ -173,8 +173,8 @@ export function passageQuestions(i, n) {
   const { j, w, text } = pickOne(exact.length ? exact : targets);
   const [jp, zh] = lines[j],
     other = (j + 1) % lines.length;
-  const candidates = shuffled([
-    ...new Set(
+  const candidates = shuffled<string>([
+    ...new Set<string>(
       ws
         .filter((id) => id !== w)
         .map((id) => WORDS[id][0])
@@ -189,11 +189,11 @@ export function passageQuestions(i, n) {
     }
   }
   const options = shuffled([text, ...candidates.slice(0, 2)]);
-  const otherTranslations = shuffled(
+  const otherTranslations = shuffled<string>(
     [
-      ...new Set(
-        PLAN[i].flatMap((_, a) =>
-          PASSAGES[passageId(i, a)].map((row) => row[1]),
+      ...new Set<string>(
+        PLAN[i].flatMap((_: any, a: number) =>
+          PASSAGES[passageId(i, a)].map((row: any) => row[1]),
         ),
       ),
     ].filter((t) => t !== lines[other][1]),
@@ -226,16 +226,20 @@ export function passageQuestions(i, n) {
   ];
 }
 
-export const applicationTitle = (scene) =>
+export const applicationTitle = (scene: any): string =>
   scene.taskTitle || (scene.reading ? "长句拆解" : "口语精讲");
 
-export function applicationExplanation(s, scene, nav) {
+export function applicationExplanation(
+  s: number,
+  scene: any,
+  nav: { tabs: string; actions: string },
+): string {
   const j = scene.reading ? scene.split[0] : scene.reply[0];
-  const indices = scene.reading ? [j] : [j, j + 1];
+  const indices: number[] = scene.reading ? [j] : [j, j + 1];
   const focus = scene.reading
     ? `<p class="chunked" lang="ja">${scene.split[1]
         .split("/")
-        .map((t) => "<span>" + passageText(t) + "</span>")
+        .map((t: string) => "<span>" + passageText(t) + "</span>")
         .join("")}</p>`
     : `<p>${esc(scene.cue)}</p>`;
   const prefix = packForLesson(Math.floor(s / 6))?.prefix || "";
@@ -252,10 +256,10 @@ export function applicationExplanation(s, scene, nav) {
         .join("")}</div></section></div>`;
 }
 
-export function applicationQuestions(i, n, scene) {
+export function applicationQuestions(i: number, n: number, scene: any) {
   const s = i * 6 + n,
-    lines = scene.lines;
-  function question(j, stem, choices, reading, why) {
+    lines: any[] = scene.lines;
+  function question(j: number, stem: string, choices: string[], reading: string, why: string) {
     return {
       id: "application-" + s + "-" + j,
       type: "story",
@@ -270,8 +274,8 @@ export function applicationQuestions(i, n, scene) {
       ans: choices[0],
     };
   }
-  const alternatives = (j, col) => {
-    const values = lines.map((row) => (col ? row[col] : plain(row[col])));
+  const alternatives = (j: number, col: number): string[] => {
+    const values: string[] = lines.map((row) => (col ? row[col] : plain(row[col])));
     const other = [...new Set(values)].filter((t) => t !== values[j]);
     return [values[j], ...shuffled(other).slice(0, 2)];
   };
@@ -301,7 +305,7 @@ export function applicationQuestions(i, n, scene) {
   ];
 }
 
-export function groupIndex(i) {
+export function groupIndex(i: number): string {
   return (
     '<div class="voice-title"><h2>本课目录 · ' +
     passed(i).length +
@@ -343,7 +347,7 @@ export function groupIndex(i) {
   );
 }
 
-export function courseIndex(i) {
+export function courseIndex(i: number): string {
   const current = nextGroup(i);
   const entries = sections[i]
     .map((row, n) => {
@@ -369,14 +373,14 @@ export function courseIndex(i) {
       ${entries}</div>`;
 }
 
-export function packQuestions(i, n) {
+export function packQuestions(i: number, n: number): any[] {
   const pack = packForLesson(i);
   const local = packLocalLesson(i);
   const unit = n === 5,
     exam = n === 4,
     id = unit ? Math.floor(local / 3) : local;
   const paper = unit ? pack?.reviews?.[id] : exam ? pack?.papers?.[id] : null;
-  const tasks = paper ? paper.questions : episodes(i)[n]?.tasks || [];
+  const tasks: any[] = paper ? paper.questions : episodes(i)[n]?.tasks || [];
   const from = unit ? 6 : 9;
   const prefix = pack?.prefix || "";
   const idPrefix = (pack?.level || "n5").toLowerCase();
@@ -459,7 +463,7 @@ export function packQuestions(i, n) {
       word: q.word ?? null,
       media: null,
       clip:
-        q.turns?.map((_, j) => prefix + "t" + code + "-" + j).join(",") || null,
+        q.turns?.map((_: any, j: number) => prefix + "t" + code + "-" + j).join(",") || null,
       stem: q.ask,
       askZh: q.askZh,
       opts: shuffled(q.options),
@@ -468,13 +472,13 @@ export function packQuestions(i, n) {
       why: q.why,
       blocks: reading ? paper.blocks : null,
       oral,
-      transcript: q.turns?.map(({ jp }) => [jp, ""]) || [],
+      transcript: q.turns?.map(({ jp }: { jp: string }) => [jp, ""]) || [],
     };
   });
 }
 
-export function answerExplanation(q) {
-  const why = q.why || "";
+export function answerExplanation(q: any): string {
+  const why: string = q.why || "";
   return q.original
     ? why.replace(
         /(?<![A-Za-z0-9])[A-D](?![A-Za-z0-9案型級级班組组館棟号社店線階])/g,
@@ -486,11 +490,11 @@ export function answerExplanation(q) {
     : why;
 }
 
-export function learnNext(i, outcome) {
+export function learnNext(i: number, outcome: number | boolean): void {
   const n = nextGroup(i),
     b = groupSession(i);
   const ids = sections[i][n].words;
-  if (b.pos >= ids.length) return;
+  if (!b || b.pos >= ids.length) return;
   rememberSection(i);
   if (outcome === 2) {
     masterWord(ids[b.pos]);
@@ -508,7 +512,8 @@ export function learnNext(i, outcome) {
   syncViewEffects();
 }
 
-export function advanceCourse(i) {
+export function advanceCourse(i: number): void {
+  if (!db) return;
   if (db.history[owners.l[i]]?.i === i) delete db.history[owners.l[i]];
   if (LESSONS[i + 1] && !finished(i + 1)) {
     const s = owners.l[i + 1];
@@ -517,7 +522,8 @@ export function advanceCourse(i) {
   }
 }
 
-export function finishSection(i, n) {
+export function finishSection(i: number, n: number): void {
+  if (!db) return;
   const b = db.groups[i];
   const review = b.passed.includes(n);
   if (!review) b.passed.push(n);
@@ -535,16 +541,18 @@ export function finishSection(i, n) {
   toast("第 " + (n + 1) + " 节已完成");
 }
 
-export function afterGroupAnswer(i) {
+export function afterGroupAnswer(i: number): void {
+  const z = uiState.quiz;
+  if (!z) return;
   const n = nextGroup(i),
-    q = uiState.quiz.qs[uiState.quiz.idx];
+    q = z.qs[z.idx];
   rememberSection(i);
-  if (uiState.quiz.answers[uiState.quiz.idx] !== q.ans) {
-    uiState.quiz.qs.push({ ...q, opts: shuffled(q.opts) });
+  if (z.answers[z.idx] !== q.ans) {
+    z.qs.push({ ...q, opts: shuffled(q.opts) });
   }
-  uiState.quiz.idx++;
+  z.idx++;
   resetLastSpeak();
-  if (uiState.quiz.idx === uiState.quiz.qs.length) {
+  if (z.idx === z.qs.length) {
     finishSection(i, n);
     uiState.quiz = null;
   }
@@ -553,7 +561,7 @@ export function afterGroupAnswer(i) {
   syncViewEffects();
 }
 
-export function selectSectionGroup(n) {
+export function selectSectionGroup(n: number): void {
   uiState.indexDialog = null;
   stopSound();
   if (uiState.listening) platform.stop();
@@ -567,13 +575,13 @@ export function selectSectionGroup(n) {
   if (appEl) appEl.scrollTop = 0;
 }
 
-export function togglePreviewReading(open) {
+export function togglePreviewReading(open: boolean): void {
   uiState.previewReading = Boolean(open);
   stopSound();
   syncViewEffects();
 }
 
-export function revealSectionCard() {
+export function revealSectionCard(): void {
   const session = groupSession(+uiState.part);
   if (!session) return;
   session.flip = true;
@@ -581,7 +589,10 @@ export function revealSectionCard() {
   syncViewEffects();
 }
 
-export function runSectionPhase(action, groupTestFn) {
+export function runSectionPhase(
+  action: string,
+  groupTestFn: (i: number, section: number) => any,
+): void {
   const i = +uiState.part;
   const section = nextGroup(i);
   const b = groupSession(i);
@@ -592,7 +603,7 @@ export function runSectionPhase(action, groupTestFn) {
   rememberSection(i);
   if (action === "start-section") b.quiz = groupTestFn(i, section);
   else b.phase = action.slice("section-".length);
-  if (action === "section-listen") {
+  if (action === "section-listen" && db) {
     for (const g of sections[i][section].grammar) {
       if (!db.points.includes(g)) db.points.push(g);
     }

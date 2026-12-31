@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 import {
   computed,
   nextTick,
@@ -9,7 +9,7 @@ import {
 } from "vue";
 import { useRoute } from "vue-router";
 import AppIcon from "../AppIcon.vue";
-import { esc, mixedText, passageText, plain } from "../../utils/text.js";
+import { esc, mixedText, passageText, plain } from "../../utils/text.ts";
 import {
   cleanRuleHeading,
   cleanRuleTab,
@@ -23,7 +23,7 @@ import {
   localId,
   packForLesson,
   packLocalLesson,
-} from "../../stores/courseStore.js";
+} from "../../stores/courseStore.ts";
 import {
   activity,
   db,
@@ -34,9 +34,9 @@ import {
 } from "../../stores/useAppStore.ts";
 import { audioState, stopSound } from "../../stores/useAudioStore.ts";
 import { n5ContentVersion } from "../../utils/n5ContentLoader.ts";
-import { runSectionPhase } from "../../services/studyFlow.js";
-import { groupTest } from "../../features/quiz/quizLogic.js";
-import { pruneSliders, syncSlider } from "../../composables/useSegmentedSlider.js";
+import { runSectionPhase } from "../../services/studyFlow.ts";
+import { groupTest } from "../../features/quiz/quizLogic.ts";
+import { pruneSliders, syncSlider } from "../../composables/useSegmentedSlider.ts";
 import { getGrammarEntry } from "../../domain/grammarGuide/index.ts";
 import {
   resolveLessonGrammarMapping,
@@ -45,28 +45,24 @@ import {
 import GrammarGuideBody from "./GrammarGuideBody.vue";
 import CompareTablesCard from "./CompareTablesCard.vue";
 
-const props = defineProps({
-  lessonId: {
-    type: Number,
-    default: 0,
+const props = withDefaults(
+  defineProps<{
+    lessonId?: number;
+    section?: number | null;
+    grammarId?: number;
+    session?: Record<string, any> | null;
+  }>(),
+  {
+    lessonId: 0,
+    section: null,
+    grammarId: 0,
+    session: null,
   },
-  section: {
-    type: Number,
-    default: null,
-  },
-  grammarId: {
-    type: Number,
-    default: 0,
-  },
-  session: {
-    type: Object,
-    default: null,
-  },
-});
+);
 
 const route = useRoute();
-const sliderRef = ref(null);
-const sheetBodyRef = ref(null);
+const sliderRef = ref<HTMLElement | null>(null);
+const sheetBodyRef = ref<HTMLElement | null>(null);
 const ruleIndex = ref(0);
 const notesOpen = ref(!platformMobileRef.value);
 const guideTab = ref("explain");
@@ -153,7 +149,7 @@ const guideEntry = computed(() => {
   return getGrammarEntry(stage === 0 ? g : localId("g", g), stage);
 });
 
-function cleanTab(raw) {
+function cleanTab(raw: string) {
   return cleanRuleTab(raw);
 }
 
@@ -200,17 +196,17 @@ const packTheme = computed(() =>
   ruleIndex.value === 0 ? resolvePackTheme(packInfo.value, localLesson.value) : null,
 );
 
-function packExampleClip(j) {
+function packExampleClip(j: number) {
   return `${packPrefix.value}e${6 * localLesson.value + packSection.value}-${ruleIndex.value}-${j}`;
 }
 
-function packTabHref(k) {
+function packTabHref(k: number) {
   return k < dlgCount.value
     ? "#" + pointUrl(props.lessonId, k)
     : `#lesson/${props.lessonId}/${k}`;
 }
 
-function onTurnRule(index) {
+function onTurnRule(index: number) {
   if (index === ruleIndex.value || !packRules.value[index]) return;
   stopSound();
   ruleIndex.value = index;
@@ -237,7 +233,7 @@ function updateSlider() {
   if (!el) return;
   const sKey = `rule:${props.lessonId}:${packSection.value}:${props.session ? "s" : "b"}`;
   const nodes = sheetBodyRef.value
-    ? [...sheetBodyRef.value.querySelectorAll(".rule-main, .rule-examples")]
+    ? [...sheetBodyRef.value.querySelectorAll<HTMLElement>(".rule-main, .rule-examples")]
     : [];
   syncSlider(el, "button", '[aria-pressed="true"]', sKey, nodes);
 }
@@ -258,12 +254,12 @@ onBeforeUnmount(() => {
   pruneSliders((k) => k.startsWith("rule:"));
 });
 
-function isStarred(id) {
+function isStarred(id: string) {
   void progressVersion.value;
   return Boolean(db?.stars?.includes(id));
 }
 
-function isClipPlaying(clipId) {
+function isClipPlaying(clipId: string) {
   return (
     !audioState.activePreview &&
     Boolean(clipId) &&
@@ -271,7 +267,7 @@ function isClipPlaying(clipId) {
   );
 }
 
-function cellHtml(cell) {
+function cellHtml(cell: unknown) {
   return mixedText(String(cell || "").replace(/<br>/g, " "));
 }
 </script>
@@ -304,12 +300,12 @@ function cellHtml(cell) {
       aria-label="本节语法点"
     >
       <button
-        v-for="(r, j) in packRules"
+        v-for="(r, j) in (packRules as any[])"
         :key="j"
         type="button"
         :data-do="'rule-page:' + j"
         data-no-lookup
-        :aria-pressed="String(j === ruleIndex)"
+        :aria-pressed="j === ruleIndex"
         @click.stop="onTurnRule(j)"
       >{{ cleanTab(r.tab) }}</button>
     </div>
@@ -345,7 +341,7 @@ function cellHtml(cell) {
               :class="{ on: isStarred('g' + resolvedGrammarId) }"
               :data-do="'star:g' + resolvedGrammarId"
               :aria-label="isStarred('g' + resolvedGrammarId) ? '取消收藏' : '收藏'"
-              :aria-pressed="String(isStarred('g' + resolvedGrammarId))"
+              :aria-pressed="isStarred('g' + resolvedGrammarId)"
             ><AppIcon name="bookmark" /></button>
           </div>
 
@@ -386,7 +382,7 @@ function cellHtml(cell) {
               type="button"
               class="rule-notes-toggle"
               data-no-lookup
-              :aria-expanded="String(notesOpen)"
+              :aria-expanded="notesOpen"
               @click.stop="notesOpen = !notesOpen"
             >
               <span>{{ notesOpen ? '收起详解' : '展开详解' }} · {{ packRuleParts.allNotes.length }} 条</span>
@@ -415,7 +411,7 @@ function cellHtml(cell) {
                 :data-do="'audio:' + packRuleParts.sourceClip"
                 data-vue-managed="1"
                 aria-label="重听课文"
-                :aria-pressed="String(isClipPlaying(packRuleParts.sourceClip))"
+                :aria-pressed="isClipPlaying(packRuleParts.sourceClip)"
               ><AppIcon name="speaker" /></button>
               <small v-html="esc(packRuleParts.source[1])"></small>
             </div>
@@ -430,7 +426,7 @@ function cellHtml(cell) {
 
         <div class="rule-examples">
           <div
-            v-for="([jp, zh], j) in packRuleParts.rule.examples"
+            v-for="([jp, zh], j) in (packRuleParts.rule.examples as [string, string][])"
             :key="j"
             class="rule-example"
           >
@@ -443,7 +439,7 @@ function cellHtml(cell) {
               :data-do="'audio:' + packExampleClip(j)"
               data-vue-managed="1"
               aria-label="朗读例句"
-              :aria-pressed="String(isClipPlaying(packExampleClip(j)))"
+              :aria-pressed="isClipPlaying(packExampleClip(j))"
             ><AppIcon name="speaker" /></button>
             <small v-if="zh" v-html="esc(zh)"></small>
           </div>

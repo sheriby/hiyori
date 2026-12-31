@@ -1,7 +1,6 @@
 // Lazy on-demand loader for legacy/supplemental reading passages (data/passages.js).
 import { ref } from "vue";
-// @ts-ignore Pure JS course store migrated in Phase 6.
-import { notifyContentHydrated } from "../stores/courseStore.js";
+import { notifyContentHydrated } from "../stores/courseStore.ts";
 
 export const passageVersion = ref(0);
 let loadPromise: Promise<boolean> | null = null;

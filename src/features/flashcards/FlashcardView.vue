@@ -1,12 +1,12 @@
-<script setup>
+<script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import WordCard from "./WordCard.vue";
 import { goBackOr, resolveBackTarget } from "../../router/navHistory";
-import { pad } from "../../utils/text.js";
+import { pad } from "../../utils/text.ts";
 import { Review } from "../../domain/review.ts";
-import { extensionFor, owners, STAGES, unitName } from "../../stores/courseStore.js";
+import { extensionFor, owners, STAGES, unitName } from "../../stores/courseStore.ts";
 import {
   cardClip,
   DAILY_GOAL_OPTIONS,
@@ -24,9 +24,9 @@ import {
 } from "../../stores/useAppStore.ts";
 import { syncViewEffects } from "../../router/routeCoordinator.ts";
 import { audioState, isPreviewClip, playCurrent } from "../../stores/useAudioStore.ts";
-import { startFlash, undoDepth, undoFlash } from "../../services/flashcards.js";
-import { wordScene } from "../../services/readerViews.js";
-import { extraQueue } from "../dictionary/dictionaryData.js";
+import { startFlash, undoDepth, undoFlash } from "../../services/flashcards.ts";
+import { wordScene } from "../../services/readerViews.ts";
+import { extraQueue } from "../dictionary/dictionaryData.ts";
 
 const router = useRouter();
 
@@ -76,13 +76,14 @@ function onSnoozeDue() {
   syncViewEffects();
 }
 
-function onSelectGoal(goal) {
+function onSelectGoal(goal: number) {
   if (dailyGoalRef.value === goal) return;
   setDailyGoal(goal);
   toast(`每日复习上限已设为 ${goal} 词`);
 }
 
-function onUndoKeydown(e) {
+function onUndoKeydown(e: KeyboardEvent) {
+  const target = e.target as Element | null;
   if (
     e.defaultPrevented ||
     uiState.route !== "flash" ||
@@ -94,7 +95,7 @@ function onUndoKeydown(e) {
     e.repeat ||
     e.isComposing ||
     document.querySelector("dialog[open]") ||
-    e.target?.closest?.("input,textarea,select,[contenteditable=true]")
+    target?.closest?.("input,textarea,select,[contenteditable=true]")
   ) {
     return;
   }
@@ -182,7 +183,7 @@ function handleBack() {
 }
 
 const headingTitle = computed(() =>
-  isCourse.value
+  isCourse.value && flash.value
     ? unitName(flash.value.lesson) + " · 单词"
     : flash.value?.packTitle || `${stageLabel.value} 单词记忆`,
 );
@@ -203,7 +204,7 @@ const CARD_MODE_OPTIONS = computed(() => [
   { key: "reverse", label: "反向" },
   ...(canListenMode.value ? [{ key: "listen", label: "听音" }] : []),
 ]);
-function setCardMode(mode) {
+function setCardMode(mode: string) {
   cardMode.value = mode;
 }
 const reviewSummary = computed(() => {
@@ -233,7 +234,7 @@ const doneTitle = computed(() =>
     : isEmptyDue.value
       ? `${stageLabel.value} 暂无到期词卡`
       : (isDueMode.value || isLeechMode.value) && hasAgain.value
-        ? `本组有 ${flash.value.again.length} 个词还不熟`
+        ? `本组有 ${flash.value?.again?.length ?? 0} 个词还不熟`
         : isLeechMode.value && hasCards.value
           ? "易忘词特训完成"
           : isDueGoalMet.value
@@ -372,7 +373,7 @@ const currentExtension = computed(() => {
             class="goal-pill"
             :class="{ active: dailyGoalRef === opt }"
             :data-goal="opt"
-            :aria-pressed="String(dailyGoalRef === opt)"
+            :aria-pressed="dailyGoalRef === opt"
             @click="onSelectGoal(opt)"
           >{{ opt }}</button>
         </div>
@@ -435,7 +436,7 @@ const currentExtension = computed(() => {
           @click="onUndo"
         >撤销上一张</button>
         <a
-          v-if="isCourse"
+          v-if="isCourse && flash"
           class="btn primary"
           :href="'#lesson/' + flash.lesson"
         >阅读课文</a>
@@ -460,7 +461,7 @@ const currentExtension = computed(() => {
               class="goal-pill"
               :class="{ active: dailyGoalRef === opt }"
               :data-goal="opt"
-              :aria-pressed="String(dailyGoalRef === opt)"
+              :aria-pressed="dailyGoalRef === opt"
               @click="onSelectGoal(opt)"
             >{{ opt }}</button>
           </div>
@@ -474,7 +475,7 @@ const currentExtension = computed(() => {
               class="goal-pill"
               :class="{ active: effectiveCardMode === m.key }"
               :data-card-mode="m.key"
-              :aria-pressed="String(effectiveCardMode === m.key)"
+              :aria-pressed="effectiveCardMode === m.key"
               @click="setCardMode(m.key)"
             >{{ m.label }}</button>
           </div>
@@ -492,12 +493,12 @@ const currentExtension = computed(() => {
           title="自动朗读"
           data-do="auto-read"
           data-vue-managed="1"
-          :aria-pressed="String(audioState.autoRead)"
+          :aria-pressed="audioState.autoRead"
         ><AppIcon name="speaker" />{{ autoReadLabel }}</button>
       </div>
       <div class="progresslabel">
         <span>{{ sessionCountLabel }}</span>
-        <span>{{ pad(flash.idx + 1) }} / {{ pad(flash.ids.length) }}</span>
+        <span>{{ pad((flash?.idx ?? 0) + 1) }} / {{ pad(flash?.ids?.length ?? 0) }}</span>
       </div>
       <div class="progressbar">
         <i :style="{ width: progressPct + '%' }"></i>
@@ -505,7 +506,7 @@ const currentExtension = computed(() => {
       <div class="panel above">
         <WordCard
           :word-id="currentId"
-          :revealed="Boolean(flash.flip)"
+          :revealed="Boolean(flash?.flip)"
           :card-mode="effectiveCardMode"
           action="grade"
           :example-html="exampleHtml"

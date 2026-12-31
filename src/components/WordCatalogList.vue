@@ -1,13 +1,13 @@
-<script setup>
+<script setup lang="ts">
 import AppIcon from "./AppIcon.vue";
 import ConjugationStrip from "./ConjugationStrip.vue";
 import { isPreviewClip } from "../stores/useAudioStore.ts";
 
-defineProps({
-  pages: { type: Array, required: true },
-  pagePlaceholderStyle: { type: Function, required: true },
-  setPageEl: { type: Function, required: true },
-});
+defineProps<{
+  pages: Array<{ idx: number; items: any[] }>;
+  pagePlaceholderStyle: (idx: number) => Record<string, string> | undefined;
+  setPageEl: (idx: number, el: unknown) => void;
+}>();
 </script>
 
 <template>
@@ -52,7 +52,7 @@ defineProps({
           :class="{ on: w.starred }"
           :data-do="'star:w' + w.id"
           :aria-label="w.starred ? '取消收藏' : '收藏'"
-          :aria-pressed="String(w.starred)"
+          :aria-pressed="w.starred"
         >
           <AppIcon name="bookmark" />
         </button>

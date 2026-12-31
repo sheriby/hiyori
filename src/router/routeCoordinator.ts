@@ -3,10 +3,8 @@ import { nextTick } from "vue";
 import type { Router } from "vue-router";
 import type { SlashlessHashHistory } from "./hashHistory.ts";
 import { isStudyRoute } from "../../core/navigation.ts";
-// @ts-ignore Pure JS text helper migrated in Phase 6.
-import { $ } from "../utils/text.js";
+import { $ } from "../utils/text.ts";
 import { Drills } from "../domain/drills.ts";
-// @ts-ignore Pure JS course store migrated in Phase 6.
 import {
   episodes,
   GRAMMAR,
@@ -14,7 +12,7 @@ import {
   sections,
   STAGES,
   unitName,
-} from "../stores/courseStore.js";
+} from "../stores/courseStore.ts";
 import {
   filterRef,
   groupSession,
@@ -40,16 +38,11 @@ import {
   updatePlayback,
   voiceFor,
 } from "../stores/useAudioStore.ts";
-// @ts-ignore Pure JS services migrated in Phase 6.
-import { inspectLine } from "../services/breakdown.js";
-// @ts-ignore Pure JS services migrated in Phase 6.
-import { flowState, stepUrl } from "../services/studyFlow.js";
-// @ts-ignore Pure JS services migrated in Phase 6.
-import { startFlash } from "../services/flashcards.js";
-// @ts-ignore Pure JS services migrated in Phase 6.
-import { newDrill } from "../services/drills.js";
-// @ts-ignore Pure JS quiz logic migrated in Phase 6.
-import { ensureQuizSession } from "../features/quiz/quizLogic.js";
+import { inspectLine } from "../services/breakdown.ts";
+import { flowState, stepUrl } from "../services/studyFlow.ts";
+import { startFlash } from "../services/flashcards.ts";
+import { newDrill } from "../services/drills.ts";
+import { ensureQuizSession } from "../features/quiz/quizLogic.ts";
 
 let _router: Router | null = null;
 let _history: SlashlessHashHistory | null = null;

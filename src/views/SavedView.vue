@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import AppIcon from "../components/AppIcon.vue";
 import SavedTagBar from "../components/SavedTagBar.vue";
@@ -12,7 +12,7 @@ import {
   passageText,
   plain,
   wordLabel,
-} from "../utils/text.js";
+} from "../utils/text.ts";
 import {
   coursePacks,
   ensureStageLoaded,
@@ -24,7 +24,8 @@ import {
   onStageLoaded,
   owners,
   WORDS,
-} from "../stores/courseStore.js";
+  type OwnerKey,
+} from "../stores/courseStore.ts";
 import {
   db,
   platform,
@@ -42,7 +43,8 @@ import {
   getEntryContext,
   lexiconCard,
   savedRowInnerHtml,
-} from "../features/dictionary/dictionaryData.js";
+  type MinedContext,
+} from "../features/dictionary/dictionaryData.ts";
 import { buildSearchKeys, rubyToKana } from "../utils/searchKeys.ts";
 import { n5ContentVersion } from "../utils/n5ContentLoader.ts";
 import { passageVersion } from "../utils/passageLoader.ts";
@@ -59,17 +61,17 @@ const levelOptions = [
 const selectedGroup = ref("");
 const selectedLevel = ref("all");
 const selectedTag = ref("");
-const searchInputRef = ref(null);
+const searchInputRef = ref<HTMLInputElement | null>(null);
 const searchText = ref("");
 const searchQuery = ref("");
 
-const STAGE_PREFIX_MAP = { 4: 1, 3: 2, 2: 3 };
+const STAGE_PREFIX_MAP: Record<number, number> = { 4: 1, 3: 2, 2: 3 };
 const stageTick = ref(0);
 const hydrating = ref(false);
 let hydrateSeq = 0;
 
-function requiredStagesForStars(stars) {
-  const needed = new Set();
+function requiredStagesForStars(stars: string[] | undefined): number[] {
+  const needed = new Set<number>();
   for (const key of stars || []) {
     if (typeof key !== "string" || !key) continue;
     const prefixMatch = /^n([234])-s/.exec(key);
@@ -126,14 +128,14 @@ watch(
 
 const isMobile = computed(() => platformMobileRef.value || platform.mobile);
 
-function groupForKey(key) {
+function groupForKey(key: string): string {
   if (typeof key !== "string" || !key) return "";
   if (key[0] === "x") return "w";
   if (/^n\d+-s\d+-\d+$/.test(key) || /^[lp]\d+-\d+$/.test(key)) return "s";
   return key[0];
 }
 
-function contextSearchText(ctx) {
+function contextSearchText(ctx: MinedContext | null): string {
   if (!ctx) return "";
   return [
     plain(ctx.jp),
@@ -233,7 +235,7 @@ const savedRows = computed(() => {
       }
       const entry = t === "w" ? WORDS[i] : t === "l" ? LESSONS[i] : GRAMMAR[i];
       if (!entry) return null;
-      const lv = levelOf(t, i) || "",
+      const lv = levelOf(t as OwnerKey, i) || "",
         title = entry[0],
         sub = t === "w" ? entry[1] + " · " + entry[2] : entry[1];
       const context = t === "w" ? getEntryContext(db, key) : null;
@@ -276,7 +278,7 @@ const savedRows = computed(() => {
           star(key),
       };
     })
-    .filter(Boolean);
+    .filter((x): x is NonNullable<typeof x> => x !== null);
 });
 
 const groupCounts = computed(() => {
@@ -316,7 +318,7 @@ const tagOptions = computed(() => {
   const live = new Set(savedRows.value.map((r) => r.key));
   return allUsedTags(live);
 });
-function pickTag(tag) {
+function pickTag(tag: string) {
   selectedTag.value = selectedTag.value === tag ? "" : tag;
 }
 
@@ -336,13 +338,13 @@ const visibleRows = computed(() => {
 
 const mistakeCount = computed(() => {
   void progressVersion.value;
-  return Object.keys(db.mistakes).length;
+  return Object.keys(db?.mistakes || {}).length;
 });
 const contextCap = computed(() => {
   void progressVersion.value;
   return getContextCapacity(db);
 });
-function removeRowContext(key) {
+function removeRowContext(key: string) {
   if (!key) return;
   const ctxKey = key.startsWith("x") ? key.slice(1) : key;
   if (deleteEntryContext(db, save, ctxKey)) {
@@ -350,9 +352,10 @@ function removeRowContext(key) {
   }
 }
 
-function onSearchInput(e) {
-  searchText.value = e.target.value;
-  searchQuery.value = e.target.value.trim();
+function onSearchInput(e: Event) {
+  const val = (e.target as HTMLInputElement).value;
+  searchText.value = val;
+  searchQuery.value = val.trim();
 }
 
 function clearSearch() {
@@ -361,14 +364,14 @@ function clearSearch() {
   searchInputRef.value?.focus();
 }
 
-function pickGroup(key) {
+function pickGroup(key: string) {
   stopSound();
   selectedGroup.value = key;
   const appEl = document.querySelector("#app");
   if (appEl) appEl.scrollTop = 0;
 }
 
-function pickLevel(key) {
+function pickLevel(key: string) {
   stopSound();
   selectedLevel.value = key;
 }
@@ -395,7 +398,7 @@ function resetFilters() {
         :key="btn.key"
         type="button"
         :value="btn.key"
-        :aria-pressed="String(btn.active)"
+        :aria-pressed="btn.active"
         @click="pickGroup(btn.key)"
       >
         {{ btn.label }}
@@ -435,7 +438,7 @@ function resetFilters() {
           type="button"
           class="saved-level-pill"
           :data-level-filter="lv.key"
-          :aria-pressed="String(selectedLevel === lv.key)"
+          :aria-pressed="selectedLevel === lv.key"
           @click="pickLevel(lv.key)"
         >
           {{ lv.label }}
@@ -445,7 +448,7 @@ function resetFilters() {
         <button
           type="button"
           class="saved-level-pill"
-          :aria-pressed="String(selectedTag === '')"
+          :aria-pressed="selectedTag === ''"
           @click="selectedTag = ''"
         >全部标签</button>
         <button
@@ -453,7 +456,7 @@ function resetFilters() {
           :key="item.tag"
           type="button"
           class="saved-level-pill"
-          :aria-pressed="String(selectedTag === item.tag)"
+          :aria-pressed="selectedTag === item.tag"
           @click="pickTag(item.tag)"
         >{{ item.tag }} · {{ item.count }}</button>
       </div>

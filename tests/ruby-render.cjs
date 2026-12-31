@@ -61,7 +61,7 @@ function loadRuntimeGlobals() {
   loadRuntimeGlobals();
 
   const { mixedText, passageText, ruby } = await import(
-    path.join(root, "src/utils/text.js")
+    path.join(root, "src/utils/text.ts")
   );
   const { renderMaterials } = await import(
     path.join(root, "src/utils/studyPackFormat.ts")

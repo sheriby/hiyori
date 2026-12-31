@@ -1,7 +1,7 @@
 // Minimal Compatibility Bridge — exposes only the window globals still
 // referenced by mobile shell modules (mobile/*.js) and Playwright E2E tests.
-import { icon } from "./utils/icons.js";
-import { pad } from "./utils/text.js";
+import { icon } from "./utils/icons.ts";
+import { pad } from "./utils/text.ts";
 import {
   courseGrammar,
   courseWords,
@@ -19,7 +19,7 @@ import {
   STAGES,
   storyClips,
   WORDS,
-} from "./stores/courseStore.js";
+} from "./stores/courseStore.ts";
 import {
   db,
   groupSession,
@@ -46,14 +46,14 @@ import {
   voices,
   voiceSource,
 } from "./stores/useAudioStore.ts";
-import { flowLabels, stepUrl } from "./services/studyFlow.js";
-import { drillWord, newDrill } from "./services/drills.js";
-import { groupTest, mkQ } from "./features/quiz/quizLogic.js";
+import { flowLabels, stepUrl } from "./services/studyFlow.ts";
+import { drillWord, newDrill } from "./services/drills.ts";
+import { groupTest, mkQ } from "./features/quiz/quizLogic.ts";
 import { syncRouteState as render } from "./router/routeCoordinator.ts";
 import { Review } from "./domain/review.ts";
 import { pointUrl } from "./utils/studyPackFormat.ts";
 
-export function installBridge() {
+export function installBridge(): void {
   Object.assign(window, {
     // Mobile shell helpers & course data
     icon,
@@ -106,17 +106,17 @@ export function installBridge() {
   });
 
   // Live getters/setters for reactive state read/written by mobile & E2E tests
-  const liveProps = {
-    stage: { get: () => stageRef.value, set: (v) => { stageRef.value = v; } },
-    route: { get: () => uiState.route, set: (v) => { uiState.route = v; } },
-    arg: { get: () => uiState.arg, set: (v) => { uiState.arg = v; } },
-    quiz: { get: () => uiState.quiz, set: (v) => { uiState.quiz = v; } },
-    flash: { get: () => uiState.flash, set: (v) => { uiState.flash = v; } },
-    drill: { get: () => uiState.drill, set: (v) => { uiState.drill = v; } },
-    listening: { get: () => uiState.listening, set: (v) => { uiState.listening = v; } },
-    voices: { get: () => voices, set: (v) => { setVoices(v); } },
-    activeClip: { get: () => audioState.activeClip, set: (v) => { audioState.activeClip = v; } },
-    activeAudio: { get: () => audioState.activeAudio, set: (v) => { audioState.activeAudio = v; } },
+  const liveProps: Record<string, PropertyDescriptor> = {
+    stage: { get: () => stageRef.value, set: (v: number) => { stageRef.value = v; } },
+    route: { get: () => uiState.route, set: (v: string) => { uiState.route = v; } },
+    arg: { get: () => uiState.arg, set: (v: string) => { uiState.arg = v; } },
+    quiz: { get: () => uiState.quiz, set: (v: any) => { uiState.quiz = v; } },
+    flash: { get: () => uiState.flash, set: (v: any) => { uiState.flash = v; } },
+    drill: { get: () => uiState.drill, set: (v: any) => { uiState.drill = v; } },
+    listening: { get: () => uiState.listening, set: (v: any) => { uiState.listening = v; } },
+    voices: { get: () => voices, set: (v: VoicePreferences) => { setVoices(v); } },
+    activeClip: { get: () => audioState.activeClip, set: (v: string) => { audioState.activeClip = v; } },
+    activeAudio: { get: () => audioState.activeAudio, set: (v: string) => { audioState.activeAudio = v; } },
     app: { get: () => document.querySelector("#app") },
   };
   for (const [key, desc] of Object.entries(liveProps)) {

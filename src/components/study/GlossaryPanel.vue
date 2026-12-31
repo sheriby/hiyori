@@ -1,44 +1,37 @@
-<script setup>
+<script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import AppIcon from "../AppIcon.vue";
-import { icon } from "../../utils/icons.js";
-import { esc, wordLabel } from "../../utils/text.js";
-import { WORDS } from "../../stores/courseStore.js";
+import { icon } from "../../utils/icons.ts";
+import { esc, wordLabel } from "../../utils/text.ts";
+import { WORDS } from "../../stores/courseStore.ts";
 import { db, progressVersion } from "../../stores/useAppStore.ts";
 import { isPreviewClip, stopSound } from "../../stores/useAudioStore.ts";
-import { usePageBook } from "../../composables/usePageBook.js";
+import { usePageBook } from "../../composables/usePageBook.ts";
 import { useDialogFocus } from "../../composables/useDialogFocus.ts";
 
-const props = defineProps({
-  bookKey: {
-    type: String,
-    required: true,
+const props = withDefaults(
+  defineProps<{
+    bookKey: string;
+    items: Array<Record<string, any>>;
+    showBookmarks?: boolean;
+    listeningCueHtml?: string;
+    footerHtml?: string;
+    sheetOpen?: boolean;
+  }>(),
+  {
+    showBookmarks: false,
+    listeningCueHtml: "",
+    footerHtml: "",
+    sheetOpen: false,
   },
-  items: {
-    type: Array,
-    required: true,
-  },
-  showBookmarks: {
-    type: Boolean,
-    default: false,
-  },
-  listeningCueHtml: {
-    type: String,
-    default: "",
-  },
-  footerHtml: {
-    type: String,
-    default: "",
-  },
-  sheetOpen: {
-    type: Boolean,
-    default: false,
-  },
-});
+);
 
-const emit = defineEmits(["close-sheet", "locate"]);
+const emit = defineEmits<{
+  (e: "close-sheet"): void;
+  (e: "locate", line: number): void;
+}>();
 
-const sheetRef = ref(null);
+const sheetRef = ref<HTMLDialogElement | null>(null);
 const {
   captureTrigger,
   focusInitial,
@@ -47,15 +40,22 @@ const {
 } = useDialogFocus(sheetRef, {
   initialFocusSelector: ".gloss-dismiss, .gloss-list button",
 });
-const titleRef = ref(null);
-const listRef = ref(null);
-let swipeStartY = null;
+const titleRef = ref<HTMLElement | null>(null);
+const listRef = ref<HTMLElement | null>(null);
+let swipeStartY: number | null = null;
 
 const iconSpeaker = icon("speaker");
 const iconBookmark = icon("bookmark");
 
 const normalizedItems = computed(() => {
-  const out = [];
+  const out: Array<{
+    key: string;
+    jp: string;
+    w: number | null;
+    clip: string | null;
+    line: number;
+    labelHtml: string;
+  }> = [];
   for (let i = 0; i < props.items.length; i++) {
     const raw = props.items[i];
     if (!raw) continue;
@@ -94,7 +94,7 @@ usePageBook(listRef, () => [
   normalizedItems.value.length,
 ]);
 
-function isStarred(id) {
+function isStarred(id: string) {
   void progressVersion.value;
   return !!db?.stars?.includes(id);
 }
@@ -111,7 +111,7 @@ function closeSheet() {
   }
 }
 
-function onSheetBackdrop(e) {
+function onSheetBackdrop(e: MouseEvent) {
   if (e.target === sheetRef.value) closeSheet();
 }
 
@@ -121,14 +121,14 @@ function onSheetClose() {
   restoreFocus();
 }
 
-function onTouchStart(e) {
+function onTouchStart(e: TouchEvent) {
   swipeStartY =
-    titleRef.value?.contains(e.target) && e.touches.length === 1
+    titleRef.value?.contains(e.target as Node) && e.touches.length === 1
       ? e.touches[0].clientY
       : null;
 }
 
-function onTouchEnd(e) {
+function onTouchEnd(e: TouchEvent) {
   if (swipeStartY === null) return;
   const endY = e.changedTouches[0]?.clientY ?? swipeStartY;
   const deltaY = endY - swipeStartY;
@@ -136,7 +136,7 @@ function onTouchEnd(e) {
   if (deltaY > 50) closeSheet();
 }
 
-function onLocateClick(line) {
+function onLocateClick(line: number) {
   if (props.sheetOpen) closeSheet();
   emit("locate", line);
 }
@@ -237,7 +237,7 @@ onBeforeUnmount(() => {
           :class="{ on: isStarred('w' + item.w) }"
           :data-do="'star:w' + item.w"
           :aria-label="isStarred('w' + item.w) ? '取消收藏' : '收藏'"
-          :aria-pressed="String(isStarred('w' + item.w))"
+          :aria-pressed="isStarred('w' + item.w)"
           v-html="iconBookmark"
         ></button>
       </div>
@@ -315,7 +315,7 @@ onBeforeUnmount(() => {
             :class="{ on: isStarred('w' + item.w) }"
             :data-do="'star:w' + item.w"
             :aria-label="isStarred('w' + item.w) ? '取消收藏' : '收藏'"
-            :aria-pressed="String(isStarred('w' + item.w))"
+            :aria-pressed="isStarred('w' + item.w)"
             v-html="iconBookmark"
           ></button>
         </div>

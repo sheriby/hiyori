@@ -12,8 +12,7 @@ import {
   triggerKeyHaptic,
 } from "../utils/keyboardFeedback.ts";
 import type { HapticLevel, KeyboardFeedbackPrefs, KeySoundStyle } from "../utils/keyboardFeedback.ts";
-// @ts-ignore Pure JS icon helper without TypeScript declarations.
-import { icon } from "../utils/icons.js";
+import { icon } from "../utils/icons.ts";
 import { ensurePinia } from "./pinia.ts";
 import { stampPrefsUpdated } from "./companionSync.ts";
 import {

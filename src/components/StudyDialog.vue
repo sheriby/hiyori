@@ -1,14 +1,14 @@
-<script setup>
+<script setup lang="ts">
 import { computed, nextTick, ref, watch } from "vue";
 import AppIcon from "./AppIcon.vue";
 import { useDialogFocus } from "../composables/useDialogFocus.ts";
-import { storyClipId, storyRef } from "../stores/courseStore.js";
+import { storyClipId, storyRef } from "../stores/courseStore.ts";
 import { uiState } from "../stores/useAppStore.ts";
 import { stopSound } from "../stores/useAudioStore.ts";
-import { storyNames } from "../services/readerViews.js";
-import { aud, mixedText, passageText, sourceUrl } from "../utils/text.js";
+import { storyNames } from "../services/readerViews.ts";
+import { aud, mixedText, passageText, sourceUrl } from "../utils/text.ts";
 
-const dialogRef = ref(null);
+const dialogRef = ref<HTMLDialogElement | null>(null);
 const payload = computed(() => uiState.studyDialog);
 const {
   captureTrigger,
@@ -20,7 +20,7 @@ const {
 const isApple =
   typeof navigator !== "undefined" &&
   /Mac|iPhone|iPad|iPod/i.test(
-    navigator.userAgentData?.platform ||
+    (navigator as any).userAgentData?.platform ||
       navigator.platform ||
       navigator.userAgent ||
       "",
@@ -70,7 +70,7 @@ const shortcutGroups = computed(() => [
   },
 ]);
 
-const titles = {
+const titles: Record<string, string> = {
   spoken: "口语对照",
   reply: "接话练习",
   tips: "学习提示",
@@ -107,7 +107,7 @@ const replyData = computed(() => {
   const [j, task] = prompt;
   const lines = scene.lines;
   const role = scene.roles?.[j + 1] || storyNames[(j + 1) % 2];
-  const display = (jp) =>
+  const display = (jp: string) =>
     "<span>" + passageText(jp, [], uiState.showRuby) + "</span>";
   return {
     promptHtml: mixedText(scene.cue ? "你是" + role + "，" + scene.cue : task),
@@ -168,7 +168,7 @@ function close() {
   restoreFocus();
 }
 
-function onBackdrop(e) {
+function onBackdrop(e: MouseEvent) {
   if (e.target === dialogRef.value) close();
 }
 

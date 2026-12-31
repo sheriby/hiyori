@@ -1,10 +1,10 @@
-<script setup>
+<script setup lang="ts">
 import { computed } from "vue";
 import AppIcon from "./AppIcon.vue";
-import { packForStage, STAGES } from "../stores/courseStore.js";
+import { packForStage, STAGES } from "../stores/courseStore.ts";
 import { db, progressVersion, uiState } from "../stores/useAppStore.ts";
 import { buildTopicsListModel } from "../utils/studyPackFormat.ts";
-import { mixedText } from "../utils/text.js";
+import { mixedText } from "../utils/text.ts";
 import { getWordGuideData, hasWordGuide } from "../domain/wordGuide.ts";
 
 const props = defineProps({

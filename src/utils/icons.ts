@@ -1,4 +1,4 @@
-export const paths = {
+export const paths: Record<string, string> = {
   grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
   library: '<path d="M3 4h4v16H3zM10 4h4v16h-4zM16 5l4-1 3 15-4 1z"/>',
   pen: '<path d="m14 5 5 5M3 21l5-1L21 7a2 2 0 0 0-4-4L4 16z"/>',
@@ -31,7 +31,7 @@ export const paths = {
     '<circle cx="5" cy="5" r="2"/><circle cx="19" cy="19" r="2"/><path d="M8 5h7a4 4 0 0 1 0 8H9a3 3 0 0 0 0 6h7"/>',
 };
 
-export function icon(k) {
+export function icon(k: string): string {
   return (
     '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">' +
     (paths[k] || "") +

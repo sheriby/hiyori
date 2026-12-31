@@ -15,7 +15,7 @@ import {
   ruby,
   shuffled,
   today,
-} from "../../utils/text.js";
+} from "../../utils/text.ts";
 import {
   allStageWords,
   CLOZE,
@@ -38,7 +38,7 @@ import {
   PLAN,
   sections,
   WORDS,
-} from "../../stores/courseStore.js";
+} from "../../stores/courseStore.ts";
 import {
   activity,
   db,
@@ -63,7 +63,7 @@ import {
   applicationQuestions,
   packQuestions,
   passageQuestions,
-} from "../../services/studyFlow.js";
+} from "../../services/studyFlow.ts";
 import {
   storyFeedback,
   storyFeedbackData,
@@ -81,14 +81,16 @@ import {
   stageLeeches,
   stageMistakes,
   stageWeakSummary,
-} from "./quizPool.js";
+  type QuizResultAction,
+} from "./quizPool.ts";
+import type { OwnerKey } from "../../stores/courseStore.ts";
 
-export const quizNames = {
+export const quizNames: Record<string, string> = {
   ...poolQuizNames,
   pack: "词包速测",
 };
 
-export function buildQuizResultActions(arg, part = "") {
+export function buildQuizResultActions(arg: string, part = ""): QuizResultAction[] {
   if (arg === "pack") {
     const emptyPack =
       uiState.quiz?.type === "pack" && !(uiState.quiz.qs?.length > 0);
@@ -102,7 +104,7 @@ export function buildQuizResultActions(arg, part = "") {
         },
       ];
     }
-    const actions = [];
+    const actions: QuizResultAction[] = [];
     if (stageMistakes(stageRef.value).length) {
       actions.push({
         type: "button",
@@ -141,16 +143,16 @@ export {
   storyFeedbackData,
 };
 
-export function scoped(k, i) {
+export function scoped(k: OwnerKey, i: number): boolean {
   if (k === "w") {
     const s = owners.w[i];
-    const ctx = packForStage(s)?.contextual || (s === 0 ? N5_CONTEXTUAL : []);
+    const ctx: number[] = packForStage(s)?.contextual || (s === 0 ? N5_CONTEXTUAL : []);
     if (ctx.includes(i)) return false;
   }
   return owners[k][i] === stageRef.value;
 }
 
-export function explainFocus(i) {
+export function explainFocus(i: number): string {
   const [line, token] = FOCUS[i],
     [cueLine, cue, note] = CUES[i];
   if (line === cueLine && (cue.includes(token) || token.includes(cue)))
@@ -158,22 +160,29 @@ export function explainFocus(i) {
   return GRAMMAR[LESSONS[i][2]][1];
 }
 
-export function mkQ(type, i, r = Math.random, katakana = false, lesson = null) {
+export function mkQ(
+  type: string,
+  i: number,
+  r: () => number = Math.random,
+  katakana = false,
+  lesson: number | null = null,
+): any {
   if (["read", "focus", "listen"].includes(type) && episodes(i).length) {
-    const kindMatch = {
+    const kindMatchMap: Record<string, (k: string) => boolean> = {
       read: (k) => k === "阅读理解" || k === "阅读",
       focus: (k) =>
         k === "语法" || k === "词汇与语法" || k === "句序排序",
       listen: (k) => k === "听力",
-    }[type];
+    };
+    const kindMatch = kindMatchMap[type];
     const all = packQuestions(i, 4);
-    let pool = kindMatch ? all.filter((q) => kindMatch(q.kind)) : all;
+    let pool = kindMatch ? all.filter((q: any) => kindMatch(q.kind)) : all;
     if (!pool.length && type === "read") {
       // TRY! N4/N3/N2 reading comprehension passages live in unit review papers (n = 5).
-      pool = packQuestions(i, 5).filter((q) => kindMatch(q.kind));
+      pool = packQuestions(i, 5).filter((q: any) => kindMatch(q.kind));
       if (!pool.length) {
         const stageLessons = inStage("l", owners.l[i] ?? stageRef.value);
-        const seen = new Set();
+        const seen = new Set<string>();
         for (const li of stageLessons) {
           for (const q of packQuestions(li, 5)) {
             if (kindMatch(q.kind) && !seen.has(q.id)) {
@@ -187,12 +196,12 @@ export function mkQ(type, i, r = Math.random, katakana = false, lesson = null) {
     const src = pool.length ? pool : all;
     return src.length ? src[Math.floor(r() * src.length)] : null;
   }
-  let stem,
-    ans,
-    opts,
-    why,
+  let stem = "",
+    ans = "",
+    opts: string[] = [],
+    why = "",
     reading = "",
-    media = null;
+    media: number | null = null;
   if (type === "kana") {
     const k = kana.flat()[i];
     stem = "「" + (katakana ? k.k : k.h) + "」的罗马音是？";
@@ -201,11 +210,11 @@ export function mkQ(type, i, r = Math.random, katakana = false, lesson = null) {
       ans,
       ...shuffled(
         [
-          ...new Set(
+          ...new Set<string>(
             kana
               .flat()
-              .map((x) => x.r)
-              .filter((n) => n !== ans),
+              .map((x: any) => x.r)
+              .filter((n: string) => n !== ans),
           ),
         ],
         r,
@@ -220,16 +229,16 @@ export function mkQ(type, i, r = Math.random, katakana = false, lesson = null) {
     const w = WORDS[i];
     stem = "「" + w[0] + "」是什么意思？";
     ans = w[2];
-    const meanings = new Set([ans]);
-    const addFrom = (ids) => {
+    const meanings = new Set<string>([ans]);
+    const addFrom = (ids: number[]) => {
       for (const other of shuffled(ids, r)) {
         if (WORDS[other][0] !== w[0]) meanings.add(WORDS[other][2]);
         if (meanings.size === 3) break;
       }
     };
-    if (lessonWords[lesson]) {
+    if (lesson != null && lessonWords[lesson]) {
       addFrom(
-        PLAN[lesson].find(([ws]) => ws.includes(i))?.[0] || lessonWords[lesson],
+        PLAN[lesson].find(([ws]: [number[]]) => ws.includes(i))?.[0] || lessonWords[lesson],
       );
     }
     if (meanings.size < 3) addFrom(inStage("w", owners.w[i]));
@@ -260,7 +269,7 @@ export function mkQ(type, i, r = Math.random, katakana = false, lesson = null) {
     const l = LESSONS[i];
     [stem, opts, why] = type === "listen" ? LISTEN[i] : l.slice(4);
     ans = opts[0];
-    if (type === "read") reading = l[3].map((x) => ruby(x[0])).join("<br>");
+    if (type === "read") reading = l[3].map((x: any) => ruby(x[0])).join("<br>");
     else media = i;
   }
   if (type === "point") {
@@ -288,7 +297,7 @@ export function mkQ(type, i, r = Math.random, katakana = false, lesson = null) {
       ans,
       ...shuffled(
         [
-          ...new Set(
+          ...new Set<string>(
             GRAMMAR.filter(
               (v, idx) => owners.g[idx] === owners.g[i] && v[2] !== ans,
             ).map((v) => v[2]),
@@ -313,7 +322,7 @@ export function mkQ(type, i, r = Math.random, katakana = false, lesson = null) {
   };
 }
 
-export function unitQuiz(i) {
+export function unitQuiz(i: number): any[] {
   if (episodes(i).length) return packQuestions(i, 5);
   const group = Math.floor(i / 3) * 3;
   const units = [group, group + 1, group + 2];
@@ -325,17 +334,17 @@ export function unitQuiz(i) {
   ]);
   const links = units
     .map((j) => (typeof RECALL !== "undefined" ? RECALL : undefined)?.[j]?.[0])
-    .filter((j) => j < group);
-  const earlier = links.length ? links : db.done.filter((j) => j < group);
+    .filter((j): j is number => typeof j === "number" && j < group);
+  const earlier = links.length ? links : (db?.done || []).filter((j) => j < group);
   if (earlier.length) qs.push(mkQ("focus", pickOne(earlier)));
   return shuffled(qs);
 }
 
-export function dailyKey(s = stageRef.value) {
+export function dailyKey(s = stageRef.value): string {
   return s ? today() + "-s" + s : today();
 }
 
-function guideCheckQuestion(gi, ci, r = Math.random) {
+function guideCheckQuestion(gi: number, ci: number, r: () => number = Math.random) {
   const entry = getGrammarEntry(localId("g", gi), owners.g[gi] ?? 0);
   const check = entry?.checks?.[ci];
   if (!check) return null;
@@ -352,7 +361,11 @@ function guideCheckQuestion(gi, ci, r = Math.random) {
   };
 }
 
-function buildPackQuizQuestions(packId, stage = stageRef.value, r = Math.random) {
+function buildPackQuizQuestions(
+  packId: string | number | undefined,
+  stage = stageRef.value,
+  r: () => number = Math.random,
+) {
   const s = stage >= 0 && stage <= 3 ? stage : 0;
   const wOff = offsets[s]?.w || 0;
   const allIds = allStageWords(s);
@@ -368,7 +381,7 @@ function buildPackQuizQuestions(packId, stage = stageRef.value, r = Math.random)
     s,
     wOff,
   );
-  if (!pack || !pack.ids.length) return { pack: null, questions: [] };
+  if (!pack || !pack.ids.length) return { pack: null, questions: [] as any[] };
   const validPackIds = pack.ids.filter(
     (id) => Array.isArray(WORDS[id]) && WORDS[id][0] && WORDS[id][2],
   );
@@ -385,8 +398,8 @@ function buildPackQuizQuestions(packId, stage = stageRef.value, r = Math.random)
       Boolean(kanaStr) && jp !== kanaStr && /\p{Script=Han}/u.test(jp);
     const askReading = hasKanji && idx % 3 === 2;
     const ans = askReading ? kanaStr : zh;
-    const optsSet = new Set([ans]);
-    const collectDistractors = (pool) => {
+    const optsSet = new Set<string>([ans]);
+    const collectDistractors = (pool: number[]) => {
       for (const otherId of shuffled(pool, r)) {
         if (optsSet.size >= 4) break;
         const row = WORDS[otherId];
@@ -420,8 +433,8 @@ function buildPackQuizQuestions(packId, stage = stageRef.value, r = Math.random)
   return { pack, questions };
 }
 
-export function startQuiz(type, specific) {
-  const sizes = {
+export function startQuiz(type: string, specific?: string | number): void {
+  const sizes: Record<string, number> = {
     kana: kana.flat().length,
     focus: LESSONS.length,
     word: WORDS.length,
@@ -430,14 +443,15 @@ export function startQuiz(type, specific) {
     listen: LESSONS.length,
     point: GRAMMAR.length,
   };
-  let qs = [];
-  let packMeta = null;
+  let qs: any[] = [];
+  let packMeta: any = null;
+  const specStr = specific == null ? "" : String(specific);
   if (type === "pack") {
     const built = buildPackQuizQuestions(specific, stageRef.value);
     packMeta = built.pack;
     qs = built.questions;
-  } else if (type === "read" && specific !== "" && episodes(+specific).length) {
-    qs = packQuestions(+specific, 4);
+  } else if (type === "read" && specStr !== "" && episodes(+specStr).length) {
+    qs = packQuestions(+specStr, 4);
   } else if (type === "revisit") {
     qs = dueGrammar()
       .filter((g) => owners.g[g] === stageRef.value)
@@ -447,14 +461,14 @@ export function startQuiz(type, specific) {
           return mkQ("point", g);
         }
         const c = CLOZE.findIndex((row) => row[2] === g);
-        return c >= 0 && db.grammarReview[g].level % 2 === 0
+        return c >= 0 && (db?.grammarReview[g]?.level ?? 0) % 2 === 0
           ? mkQ("grammar", c)
           : mkQ("point", g);
       })
       .filter(Boolean);
   } else if (
     type === "grammar" &&
-    (specific === "" || specific === undefined) &&
+    specStr === "" &&
     Object.keys(getGrammarGuideMap(stageRef.value)).length > 0
   ) {
     const ids = shuffled(Object.keys(getGrammarGuideMap(stageRef.value)).map(Number)).slice(0, 5);
@@ -466,16 +480,16 @@ export function startQuiz(type, specific) {
         return guideCheckQuestion(gi + (offsets[stageRef.value]?.g || 0), ci);
       })
       .filter(Boolean);
-  } else if (type === "unit" && LESSONS[specific]) qs = unitQuiz(+specific);
+  } else if (type === "unit" && LESSONS[+specStr]) qs = unitQuiz(+specStr);
   else if (type === "wrong") {
     qs = shuffled(stageMistakes(stageRef.value))
       .slice(0, 10)
       .map((q) => ({ ...q, opts: shuffled(q.opts) }));
   } else if (type === "weak-target") {
     const plan = buildWeakTargetPlan(stageRef.value, 8);
-    const seenIds = new Set();
+    const seenIds = new Set<string>();
     for (const item of plan) {
-      let q = null;
+      let q: any = null;
       if (item.kind === "mistake" && item.q) {
         q = { ...item.q, opts: shuffled(item.q.opts) };
       } else if (item.kind === "grammar") {
@@ -500,16 +514,17 @@ export function startQuiz(type, specific) {
     const r = () =>
       (n = (Math.imul(1664525, n) + 1013904223) >>> 0) / 4294967296;
     const dKey = dailyKey(stageRef.value);
-    pruneOldDailyPlans(db.daily);
-    let plan = db.daily[dKey];
+    const dailyMap = db?.daily || {};
+    pruneOldDailyPlans(dailyMap);
+    let plan = dailyMap[dKey];
     if (!plan?.questions || (plan.stage !== stageRef.value && !plan.completed)) {
-      const pick = (items) =>
+      const pick = <T>(items: readonly T[] | undefined): T | undefined =>
         items?.length ? items[Math.floor(r() * items.length)] : undefined;
       const cur = nextUnit(stageRef.value);
-      const stageDone = db.done.filter((i) => owners.l[i] === stageRef.value);
+      const stageDone = (db?.done || []).filter((i) => owners.l[i] === stageRef.value);
       const pool = [...new Set([...stageDone, cur])];
       const older = pool.filter((i) => i !== cur);
-      const past = older.length ? pick(older) : cur;
+      const past = (older.length ? pick(older) : cur) ?? cur;
       const stageDue = dueWords().filter((w) => owners.w[w] === stageRef.value);
       const familiar = passed(past).flatMap(
         (idx) => sections[past]?.[idx]?.words || [],
@@ -517,7 +532,7 @@ export function startQuiz(type, specific) {
       const patterns = passed(past).flatMap(
         (idx) => sections[past]?.[idx]?.grammar || [],
       );
-      const words = stageDue.length
+      const words: number[] = stageDue.length
         ? stageDue
         : familiar.length
           ? familiar
@@ -526,7 +541,7 @@ export function startQuiz(type, specific) {
             : courseWords(past).length
               ? courseWords(past)
               : inStage("w", stageRef.value);
-      const grammarPool = patterns.length
+      const grammarPool: number[] = patterns.length
         ? patterns
         : PLAN[past]?.[0]?.[1]?.length
           ? PLAN[past][0][1]
@@ -535,15 +550,17 @@ export function startQuiz(type, specific) {
             : courseGrammar(cur).length
               ? courseGrammar(cur)
               : inStage("g", stageRef.value);
+      const pickedWord = pick(words);
+      const pickedGrammar = pick(grammarPool);
       const rawQuestions = [
-        words.length ? mkQ("word", pick(words), r) : null,
+        pickedWord != null ? mkQ("word", pickedWord, r) : null,
         mkQ("focus", cur, r),
-        grammarPool.length ? mkQ("point", pick(grammarPool), r) : null,
+        pickedGrammar != null ? mkQ("point", pickedGrammar, r) : null,
         mkQ("read", cur, r),
         mkQ("listen", past, r),
       ].filter(Boolean);
-      const seenIds = new Set();
-      const questions = [];
+      const seenIds = new Set<string>();
+      const questions: any[] = [];
       for (const q of rawQuestions) {
         if (!seenIds.has(q.id)) {
           seenIds.add(q.id);
@@ -565,24 +582,26 @@ export function startQuiz(type, specific) {
       );
       if (misses.length && questions.length > 2) questions[2] = pick(misses);
       plan = { stage: stageRef.value, questions, completed: !!plan?.completed };
-      db.daily[dKey] = plan;
-      save();
+      if (db) {
+        db.daily[dKey] = plan;
+        save();
+      }
     }
     qs = plan.questions;
-  } else if (type === "kana" && /^[012]-[01]$/.test(specific)) {
-    const [group, script] = specific.split("-").map(Number);
+  } else if (type === "kana" && /^[012]-[01]$/.test(specStr)) {
+    const [group, script] = specStr.split("-").map(Number);
     const offset = kana.slice(0, group).flat().length;
     const subset = kana[group]
-      .map((item, j) => j)
-      .filter((j) => db.heard.includes(kana[group][j].id + "-" + script));
+      .map((_: any, j: number) => j)
+      .filter((j: number) => (db?.heard || []).includes(kana[group][j].id + "-" + script));
     const ids = subset.length >= 5 ? subset : range(kana[group].length);
     qs = shuffled(ids)
       .slice(0, 5)
       .map((i) => mkQ("kana", offset + i, Math.random, script === 1));
   } else if (sizes[type]) {
     const ids =
-      specific !== "" && specific !== undefined
-        ? [Number(specific)]
+      specStr !== ""
+        ? [Number(specStr)]
         : shuffled(
             range(sizes[type]).filter(
               (i) => type === "kana" || scoped(kindOf[type], i),
@@ -591,7 +610,7 @@ export function startQuiz(type, specific) {
     qs = ids
       .filter((i) => Number.isInteger(i) && i >= 0 && i < sizes[type])
       .map((i) => mkQ(type, i));
-    if (type === "point" && specific !== "" && qs.length) {
+    if (type === "point" && specStr !== "" && qs.length) {
       const gi = qs[0].i;
       const entry = getGrammarEntry(localId("g", gi), owners.g[gi] ?? 0);
       if (entry?.checks?.length) {
@@ -603,7 +622,7 @@ export function startQuiz(type, specific) {
         if (gap !== -1) qs.push(mkQ("grammar", gap));
       }
     }
-    if (type === "read" && specific !== "" && qs.length) {
+    if (type === "read" && specStr !== "" && qs.length) {
       const lesson = qs[0].i;
       qs = [
         mkQ("listen", lesson),
@@ -622,7 +641,7 @@ export function startQuiz(type, specific) {
     answers: [],
     date: type === "daily" ? dailyKey(stageRef.value) : today(),
     ...(type === "pack"
-      ? { packId: String(specific || ""), packTitle: packMeta?.title || "" }
+      ? { packId: specStr, packTitle: packMeta?.title || "" }
       : {}),
   };
 }
@@ -649,9 +668,9 @@ export function ensureQuizSession(arg = uiState.arg, part = uiState.part) {
   return uiState.quiz;
 }
 
-export function recordAnswer(j) {
+export function recordAnswer(j: number): void {
   const z = uiState.quiz;
-  if (!z || !Array.isArray(z.qs)) return;
+  if (!z || !Array.isArray(z.qs) || !db) return;
   const q = z.qs[z.idx];
   if (!q || z.answers[z.idx] !== undefined || q.opts[j] === undefined) return;
   const a = q.opts[j];
@@ -688,7 +707,7 @@ export function recordAnswer(j) {
   syncViewEffects();
 }
 
-export function advanceQuiz(afterGroupFn) {
+export function advanceQuiz(afterGroupFn?: (lessonId: number) => void): boolean {
   const z = uiState.quiz;
   if (!z || z.answers[z.idx] === undefined) return false;
   if (z.type === "group") {
@@ -696,7 +715,7 @@ export function advanceQuiz(afterGroupFn) {
     return true;
   }
   z.idx++;
-  if (uiState.arg === "read" && uiState.part !== "" && LESSONS[uiState.part]) {
+  if (db && uiState.arg === "read" && uiState.part !== "" && LESSONS[+uiState.part]) {
     const i = +uiState.part;
     if (z.idx === z.qs.length) {
       const completesMain =
@@ -715,7 +734,7 @@ export function advanceQuiz(afterGroupFn) {
     save();
   }
   stopSound();
-  if (z.idx === z.qs.length && uiState.arg === "daily") {
+  if (db && z.idx === z.qs.length && uiState.arg === "daily") {
     if (db.daily[z.date]) db.daily[z.date].completed = true;
     save();
   }
@@ -723,19 +742,19 @@ export function advanceQuiz(afterGroupFn) {
   return true;
 }
 
-export function groupTest(i, n) {
+export function groupTest(i: number, n: number) {
   if (episodes(i).length) {
     const packed = packQuestions(i, n);
     if (packed.length) {
-      return { type: "group", qs: packed, idx: 0, answers: [] };
+      return { type: "group", qs: packed, idx: 0, answers: [] as string[] };
     }
-    const [ids = [], gs = []] = PLAN[i]?.[n] || [[], []];
+    const [ids = [], gs = []]: [number[], number[]] = PLAN[i]?.[n] || [[], []];
     const wordQs = shuffled([...ids])
       .slice(0, 2)
       .map((w) => {
         const q = mkQ("word", w, Math.random, false, i);
         const alternatives = [
-          ...new Set(
+          ...new Set<string>(
             ids
               .filter((id) => WORDS[id]?.[0] !== WORDS[w]?.[0])
               .map((id) => WORDS[id]?.[2])
@@ -747,10 +766,10 @@ export function groupTest(i, n) {
         }
         return { ...q, kind: "词汇" };
       });
-    const grammarQs = [];
+    const grammarQs: any[] = [];
     if (gs.length) {
       const targetGrammar = 3;
-      const seenChecks = new Set();
+      const seenChecks = new Set<string>();
       for (let k = 0; k < targetGrammar; k++) {
         const g = gs[k % gs.length];
         const entry = getGrammarEntry(localId("g", g), owners.g[g] ?? 0);
@@ -770,7 +789,7 @@ export function groupTest(i, n) {
       type: "group",
       qs: [...wordQs, ...grammarQs].filter(Boolean),
       idx: 0,
-      answers: [],
+      answers: [] as string[],
     };
   }
   const { scene } = sections[i][n];
@@ -779,13 +798,13 @@ export function groupTest(i, n) {
       type: "group",
       qs: applicationQuestions(i, n, scene),
       idx: 0,
-      answers: [],
+      answers: [] as string[],
     };
-  const [ids, gs] = PLAN[i][n];
+  const [ids, gs]: [number[], number[]] = PLAN[i][n];
   const qs = ids.map((w) => {
     const q = mkQ("word", w, Math.random, false, i);
     const alternatives = [
-      ...new Set(
+      ...new Set<string>(
         ids
           .filter((id) => WORDS[id][0] !== WORDS[w][0])
           .map((id) => WORDS[id][2])
@@ -797,7 +816,7 @@ export function groupTest(i, n) {
     q.passage = passageId(i, n);
     const entry = (
       typeof MAIN_SCENES !== "undefined" ? MAIN_SCENES : undefined
-    )?.[q.passage]?.extensions?.find((item) => item.id === w);
+    )?.[q.passage]?.extensions?.find((item: any) => item.id === w);
     if (entry) {
       q.stem = entry.prompt;
       q.opts = shuffled(entry.choices);
@@ -814,14 +833,22 @@ export function groupTest(i, n) {
     type: "group",
     qs: [...passageQuestions(i, n), ...shuffled(qs)],
     idx: 0,
-    answers: [],
+    answers: [] as string[],
   };
 }
 
-export function episodeQuiz(i) {
-  const result = [],
+export function episodeQuiz(i: number) {
+  const result: any[] = [],
     scenes = episodes(i);
-  function add(n, j, kind, stem, options, reading = "", grammar = null) {
+  function add(
+    n: number,
+    j: number,
+    kind: string,
+    stem: string,
+    options: string[],
+    reading = "",
+    grammar: number | null = null,
+  ) {
     const s = i * 6 + n;
     result.push({
       id: "episode-" + i + "-" + result.length,
@@ -839,11 +866,11 @@ export function episodeQuiz(i) {
       why: grammar == null ? scenes[n].label : scenes[n].tip,
     });
   }
-  const mistakes = (rows, j, col) =>
+  const mistakes = (rows: any[], j: number, col: number): string[] =>
     shuffled(
-      [...new Set(rows.map((r) => r[col]))].filter((t) => t !== rows[j][col]),
+      [...new Set<string>(rows.map((r) => r[col]))].filter((t) => t !== rows[j][col]),
     ).slice(0, 2);
-  scenes.forEach(({ lines, check, focus }, n) => {
+  scenes.forEach(({ lines, check, focus }: any, n: number) => {
     if (check) {
       const [j, stem, ...opts] = check;
       add(
@@ -855,7 +882,7 @@ export function episodeQuiz(i) {
         lines
           .slice(Math.max(0, j - 2), j + 1)
           .map(
-            ([jp], a) =>
+            ([jp]: [string], a: number) =>
               (scenes[n].roles?.[Math.max(0, j - 2) + a] ||
                 storyNames[(Math.max(0, j - 2) + a) % 2]) +
               "　" +
@@ -868,18 +895,18 @@ export function episodeQuiz(i) {
         lines[hear][1],
         ...mistakes(lines, hear, 1),
       ]);
-      const a = lines.findIndex(([, , hits]) =>
-        Object.values(hits).some((x) => x.length >= 2),
+      const a = lines.findIndex(([, , hits]: any) =>
+        Object.values(hits).some((x: any) => x.length >= 2),
       );
       const [jp, zh, hits] = lines[a],
-        key = Object.values(hits).find((t) => t.length >= 2);
-      const distractors = shuffled(
+        key = Object.values(hits).find((t: any) => t.length >= 2) as string;
+      const distractors = shuffled<string>(
         PLAN[i][n][0]
-          .map((w) => WORDS[w][0])
+          .map((w: number) => WORDS[w][0])
           .filter(
-            (t) =>
+            (t: string) =>
               !plain(jp).includes(t) &&
-              !Object.keys(hits).some((w) => WORDS[w][0] === t),
+              !Object.keys(hits).some((w) => WORDS[+w][0] === t),
           ),
       );
       add(
@@ -890,8 +917,8 @@ export function episodeQuiz(i) {
         [key, ...distractors.slice(0, 2)],
         esc(zh),
       );
-      focus.forEach((term, k) => {
-        const row = lines.findIndex(([l]) => plain(l).includes(term));
+      focus.forEach((term: string, k: number) => {
+        const row = lines.findIndex(([l]: [string]) => plain(l).includes(term));
         add(
           n,
           row,
@@ -933,7 +960,7 @@ export function episodeQuiz(i) {
 }
 
 export function firstQuiz() {
-  return FIRST_CHECK.map(([kind, s, j, stem, options, why, grammar], idx) => {
+  return FIRST_CHECK.map(([kind, s, j, stem, options, why, grammar]: any[], idx: number) => {
     const [jp] = STORIES[s].lines[j];
     return {
       id: "first-day-" + idx,

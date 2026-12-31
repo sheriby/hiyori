@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 import { computed, onBeforeUnmount, watch } from "vue";
 import {
   audioState,
@@ -14,17 +14,24 @@ import {
   toggleShadowingPause,
 } from "../../stores/useAudioStore.ts";
 
-const props = defineProps({
-  clips: { type: Array, default: () => [] },
-  speed: { type: Number, default: null },
-  compact: { type: Boolean, default: false },
-});
+const props = withDefaults(
+  defineProps<{
+    clips?: string[];
+    speed?: number | null;
+    compact?: boolean;
+  }>(),
+  {
+    clips: () => [],
+    speed: null,
+    compact: false,
+  },
+);
 
-const emit = defineEmits(["speed-change"]);
+const emit = defineEmits<{ (e: "speed-change", rate: number): void }>();
 
-let releaseScope = null;
+let releaseScope: (() => void) | null = null;
 
-function syncScope(list) {
+function syncScope(list: string[]) {
   releaseScope?.();
   releaseScope =
     Array.isArray(list) && list.length > 0 ? registerShadowingScope(list) : null;
@@ -41,7 +48,7 @@ onBeforeUnmount(() => {
   releaseScope = null;
 });
 
-const formatSpeed = (rate) => (rate === 1 ? "1.0×" : rate + "×");
+const formatSpeed = (rate: number) => (rate === 1 ? "1.0×" : rate + "×");
 
 const isLocalPlaying = computed(
   () =>
@@ -87,7 +94,7 @@ function onToggleShadowing() {
   setShadowingEnabled(!shadowingState.enabled);
 }
 
-function onSelectMultiplier(mult) {
+function onSelectMultiplier(mult: number) {
   setShadowingGap(mult);
   if (!shadowingState.enabled) setShadowingEnabled(true);
 }
@@ -123,7 +130,7 @@ function onCycleSpeed() {
           data-do="shadow-toggle"
           data-shortcut="shadow-toggle"
           data-vue-managed="1"
-          :aria-pressed="String(shadowingState.enabled)"
+          :aria-pressed="shadowingState.enabled"
           :aria-label="shadowingState.enabled ? '关闭影读留白（快捷键 G）' : '开启影读留白（快捷键 G）'"
           @click.stop="onToggleShadowing"
         >影读</button>
@@ -133,7 +140,7 @@ function onCycleSpeed() {
           data-do="loop-single"
           data-shortcut="loop-toggle"
           data-vue-managed="1"
-          :aria-pressed="String(audioState.loopSingleClip)"
+          :aria-pressed="audioState.loopSingleClip"
           :aria-label="audioState.loopSingleClip ? '关闭单句复读（快捷键 L）' : '开启单句复读（快捷键 L）'"
           @click.stop="onToggleLoop"
         >单句复读</button>
@@ -142,7 +149,7 @@ function onCycleSpeed() {
           class="shadow-pill"
           data-do="speed-cycle"
           data-vue-managed="1"
-          :aria-pressed="String(liveSpeed !== 1)"
+          :aria-pressed="liveSpeed !== 1"
           :aria-label="'切换播放语速，当前 ' + formatSpeed(liveSpeed)"
           @click.stop="onCycleSpeed"
         >语速 {{ formatSpeed(liveSpeed) }}</button>
@@ -160,7 +167,7 @@ function onCycleSpeed() {
           type="button"
           class="shadow-seg-btn"
           :data-gap-mult="m"
-          :aria-pressed="String(shadowingState.gapMultiplier === m)"
+          :aria-pressed="shadowingState.gapMultiplier === m"
           :aria-label="'影读留白倍率 ' + formatSpeed(m)"
           @click.stop="onSelectMultiplier(m)"
         >{{ formatSpeed(m) }}</button>
@@ -188,7 +195,7 @@ function onCycleSpeed() {
         <button
           type="button"
           class="shadow-pause-btn"
-          :aria-pressed="String(shadowingState.paused)"
+          :aria-pressed="shadowingState.paused"
           :aria-label="shadowingState.paused ? '继续跟读留白倒计时' : '暂停跟读留白倒计时'"
           @click.stop="toggleShadowingPause"
         >{{ shadowingState.paused ? "继续" : "暂停" }}</button>

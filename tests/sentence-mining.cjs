@@ -201,7 +201,7 @@ assert.equal(
 );
 
 // 1f. dictionaryData.js must NOT silently overwrite/evict oldest contexts at cap (2000)
-const dictDataMod = require("../src/features/dictionary/dictionaryData.js");
+const dictDataMod = require("../src/features/dictionary/dictionaryData.ts");
 assert.equal(dictDataMod.MAX_CONTEXTS, 2000, "dictionaryData.MAX_CONTEXTS must be 2000");
 {
   const fullDb = { lexicon: { history: [], contexts: {} } };

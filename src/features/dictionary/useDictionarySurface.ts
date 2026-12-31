@@ -1,31 +1,31 @@
 // Composable managing search, selection, mobile views, history debounce, and lifecycle cleanup.
 import { nextTick, onUnmounted, ref } from "vue";
 import { db, save } from "../../stores/useAppStore.ts";
-import { fetchLexicon, isCompactLexicon, isOfflineMode } from "./dictionaryApi.js";
-import { clearHistory, rememberEntry } from "./dictionaryData.js";
+import { fetchLexicon, isCompactLexicon, isOfflineMode } from "./dictionaryApi.ts";
+import { clearHistory, rememberEntry } from "./dictionaryData.ts";
 
 export function useDictionarySurface() {
   const inputValue = ref("");
   const searchedQuery = ref("");
-  const mobileView = ref("start");
-  const results = ref([]);
+  const mobileView = ref<"start" | "list" | "detail">("start");
+  const results = ref<any[]>([]);
   const contrast = ref("");
-  const entry = ref(null);
-  const selectedId = ref(null);
+  const entry = ref<any | null>(null);
+  const selectedId = ref<number | null>(null);
   const notFound = ref(false);
   const searchError = ref("");
   const detailError = ref("");
 
-  const inputRef = ref(null);
-  const gridRef = ref(null);
-  const detailRef = ref(null);
+  const inputRef = ref<HTMLInputElement | null>(null);
+  const gridRef = ref<HTMLElement | null>(null);
+  const detailRef = ref<HTMLElement | null>(null);
 
   let requestSeq = 0;
-  let searchTimer = null;
-  let recordTimer = null;
+  let searchTimer: ReturnType<typeof setTimeout> | undefined;
+  let recordTimer: ReturnType<typeof setTimeout> | undefined;
   let active = true;
 
-  function setMobileView(view) {
+  function setMobileView(view: "start" | "list" | "detail") {
     if (!isCompactLexicon()) return;
     mobileView.value = view;
     if (gridRef.value) gridRef.value.scrollTop = 0;
@@ -58,7 +58,7 @@ export function useDictionarySurface() {
     }
   }
 
-  async function show(id, remember) {
+  async function show(id: number, remember: boolean) {
     const request = ++requestSeq;
     detailError.value = "";
     notFound.value = false;
@@ -94,7 +94,7 @@ export function useDictionarySurface() {
     }
   }
 
-  async function search(term, remember, id, reading) {
+  async function search(term: string, remember: boolean, id?: number, reading?: string) {
     const query = String(term ?? "").trim();
     const request = ++requestSeq;
     searchedQuery.value = query;
@@ -117,7 +117,7 @@ export function useDictionarySurface() {
       if (!active || request !== requestSeq) return;
       if (reading) {
         id =
-          data.items.find((t) => t.kana === reading && t.word === query)?.id ||
+          data.items.find((t: any) => t.kana === reading && t.word === query)?.id ||
           id;
       }
       results.value = data.items;
@@ -140,7 +140,7 @@ export function useDictionarySurface() {
     }
   }
 
-  function openQuery(query = "", id, reading) {
+  function openQuery(query = "", id?: number, reading?: string) {
     clearTimeout(searchTimer);
     clearTimeout(recordTimer);
     const text = String(query ?? "");
@@ -152,7 +152,7 @@ export function useDictionarySurface() {
     search(text, true, id, reading);
   }
 
-  function onInput(value, isComposing = false) {
+  function onInput(value: string, isComposing = false) {
     inputValue.value = value;
     clearTimeout(searchTimer);
     requestSeq++;
@@ -167,11 +167,11 @@ export function useDictionarySurface() {
     search(inputValue.value, true);
   }
 
-  function selectEntry(id) {
+  function selectEntry(id: number | string) {
     show(Number(id), true);
   }
 
-  function moveSelection(delta) {
+  function moveSelection(delta: number) {
     const list = results.value;
     if (!list.length) return;
     const curIdx = list.findIndex((item) => item.id === selectedId.value);

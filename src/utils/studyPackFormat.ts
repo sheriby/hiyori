@@ -1,9 +1,9 @@
 // Pure study-pack view-model & formatting helpers extracted from legacy data/n5-study.js.
 // Erasable TypeScript syntax only (directly importable by Node 25 ESM tests).
 // Must NOT depend on studyFlow.js or access window at top level.
-import { aud, esc, mixedText, pad, passageText, ruby } from "./text.js";
-import { icon } from "./icons.js";
-import { LESSONS, offsets, packForStage } from "../stores/courseStore.js";
+import { aud, esc, mixedText, pad, passageText, ruby } from "./text.ts";
+import { icon } from "./icons.ts";
+import { LESSONS, offsets, packForStage } from "../stores/courseStore.ts";
 
 export interface TopicFormatters {
   esc: (v: unknown) => string;

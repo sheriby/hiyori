@@ -13,5 +13,5 @@
       "@/*": ["./src/*"]
     }
   },
-  "include": ["core/**/*.ts", "mobile/*.ts", "src/**/*.ts", "src/env.d.ts"]
+  "include": ["core/**/*.ts", "mobile/*.ts", "src/**/*.ts", "src/**/*.vue", "src/env.d.ts"]
 }

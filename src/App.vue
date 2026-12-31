@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { RouterView } from "vue-router";
 import AppHeader from "./components/AppHeader.vue";
@@ -13,7 +13,7 @@ import ConfirmDialog from "./components/ConfirmDialog.vue";
 import AppToast from "./components/AppToast.vue";
 import LexiconDialog from "./features/dictionary/LexiconDialog.vue";
 import { isStudyRoute } from "../core/navigation.ts";
-import { LESSONS, STAGES, unitName } from "./stores/courseStore.js";
+import { LESSONS, STAGES, unitName } from "./stores/courseStore.ts";
 import {
   platformMobileRef,
   stageLoadingRef,
@@ -24,7 +24,7 @@ import {
 const isStudy = computed(() => isStudyRoute(uiState.route, uiState.part));
 const routeAnnouncement = ref("");
 
-const ROUTE_LABELS = {
+const ROUTE_LABELS: Record<string, string> = {
   home: "首页",
   lessons: "课程",
   roadmap: "课程",
@@ -61,7 +61,7 @@ const STAGE_SCOPED_ROUTES = new Set([
   "guide",
 ]);
 
-const SUBROUTE_LABELS = {
+const SUBROUTE_LABELS: Record<string, string> = {
   verbs: "动词",
   adjectives: "形容词",
   traps: "易错特训",
@@ -72,7 +72,13 @@ const SUBROUTE_LABELS = {
   leech: "难词速清",
 };
 
-function buildAnnouncement(route, arg, part, stage, stageChanged) {
+function buildAnnouncement(
+  route: string,
+  arg: string,
+  part: string,
+  stage: number,
+  stageChanged: boolean,
+): string {
   const level = STAGES[stage] || "N5";
   const baseLabel = ROUTE_LABELS[route] || "学习总览";
   if (stageChanged) {

@@ -35,14 +35,14 @@ const requiredFiles = [
   "vite.config.mjs",
   "src/main.ts",
   "src/App.vue",
-  "src/bridge.js",
+  "src/bridge.ts",
   "src/domain/insights.ts",
   "src/domain/romaji.ts",
   "src/domain/review.ts",
   "src/domain/study.ts",
   "src/domain/drills.ts",
-  "src/utils/icons.js",
-  "src/utils/text.js",
+  "src/utils/icons.ts",
+  "src/utils/text.ts",
   "src/utils/dom.ts",
   "src/utils/romajiInput.ts",
   "src/utils/studyPackFormat.ts",
@@ -52,22 +52,22 @@ const requiredFiles = [
   "src/router/index.ts",
   "src/router/routeCoordinator.ts",
   "src/stores/pinia.ts",
-  "src/stores/courseStore.js",
+  "src/stores/courseStore.ts",
   "src/stores/useCourseStore.ts",
   "src/stores/useAppStore.ts",
   "src/stores/useAudioStore.ts",
   "src/stores/useSheetStore.ts",
-  "src/composables/useSegmentedSlider.js",
-  "src/composables/usePageBook.js",
+  "src/composables/useSegmentedSlider.ts",
+  "src/composables/usePageBook.ts",
   "src/services/storyExamples.ts",
-  "src/services/pagination.js",
-  "src/services/breakdown.js",
-  "src/services/studyFlow.js",
-  "src/services/readerViews.js",
-  "src/services/flashcards.js",
-  "src/services/drills.js",
+  "src/services/pagination.ts",
+  "src/services/breakdown.ts",
+  "src/services/studyFlow.ts",
+  "src/services/readerViews.ts",
+  "src/services/flashcards.ts",
+  "src/services/drills.ts",
   "src/services/keyboardShortcuts.ts",
-  "src/services/actions.js",
+  "src/services/actions.ts",
   "src/services/touch.ts",
   "src/components/AppIcon.vue",
   "src/components/AppHeader.vue",
@@ -84,7 +84,7 @@ const requiredFiles = [
   "src/components/TopicsList.vue",
   "src/components/study/FlowHeader.vue",
   "src/components/study/GlossaryPanel.vue",
-  "src/components/study/readerHelpers.js",
+  "src/components/study/readerHelpers.ts",
   "src/components/study/StoryReader.vue",
   "src/components/study/ListeningPlayer.vue",
   "src/components/study/PackGrammarSheet.vue",
@@ -97,18 +97,18 @@ const requiredFiles = [
   "src/views/SourcesView.vue",
   "src/views/TopicView.vue",
   "src/views/StudyLessonView.vue",
-  "src/features/dictionary/dictionaryData.js",
-  "src/features/dictionary/dictionaryApi.js",
-  "src/features/dictionary/dictionaryController.js",
-  "src/features/dictionary/dictionaryEvents.js",
-  "src/features/dictionary/useDictionarySurface.js",
+  "src/features/dictionary/dictionaryData.ts",
+  "src/features/dictionary/dictionaryApi.ts",
+  "src/features/dictionary/dictionaryController.ts",
+  "src/features/dictionary/dictionaryEvents.ts",
+  "src/features/dictionary/useDictionarySurface.ts",
   "src/features/dictionary/DictionarySurface.vue",
   "src/features/dictionary/LexiconDialog.vue",
   "src/features/dictionary/DictionaryView.vue",
   "src/features/flashcards/WordCard.vue",
   "src/features/flashcards/FlashcardView.vue",
   "src/features/drills/DrillView.vue",
-  "src/features/quiz/quizLogic.js",
+  "src/features/quiz/quizLogic.ts",
   "src/features/quiz/QuizQuestionCard.vue",
   "src/features/quiz/QuizView.vue",
 ];
@@ -315,7 +315,7 @@ for (const full of allSrcCodeFiles) {
     `${rel} must not contain circular bind*Hooks wiring`,
   );
 
-  if (rel.startsWith("src/platform/") || rel === "src/bridge.js" || rel === "src/env.d.ts") {
+  if (rel.startsWith("src/platform/") || rel === "src/bridge.ts" || rel === "src/env.d.ts") {
     continue;
   }
   const platformMatch = src.match(forbiddenPlatformGlobals);
@@ -363,12 +363,12 @@ for (const full of allVueFiles) {
   }
 }
 
-// 8. Verify minimal compatibility bridge (src/bridge.js: shrink-only, <= 160 lines)
-const bridgeSrc = fs.readFileSync(path.join(root, "src/bridge.js"), "utf8");
+// 8. Verify minimal compatibility bridge (src/bridge.ts: shrink-only, <= 160 lines)
+const bridgeSrc = fs.readFileSync(path.join(root, "src/bridge.ts"), "utf8");
 const bridgeLines = bridgeSrc.split("\n").length;
 assert.ok(
   bridgeLines <= 160,
-  `src/bridge.js is frozen (shrink-only); expected <= 160 lines, got ${bridgeLines}`,
+  `src/bridge.ts is frozen (shrink-only); expected <= 160 lines, got ${bridgeLines}`,
 );
 for (const symbol of [
   "db",
@@ -394,7 +394,7 @@ for (const symbol of [
 ]) {
   assert.ok(
     new RegExp(`\\b${symbol}\\b`).test(bridgeSrc),
-    `src/bridge.js must bridge ${symbol}`,
+    `src/bridge.ts must bridge ${symbol}`,
   );
 }
 for (const retiredSymbol of [
@@ -410,7 +410,7 @@ for (const retiredSymbol of [
 ]) {
   assert.ok(
     !new RegExp(`\\b${retiredSymbol}\\b`).test(bridgeSrc),
-    `src/bridge.js must not re-introduce retired bridge symbol ${retiredSymbol}`,
+    `src/bridge.ts must not re-introduce retired bridge symbol ${retiredSymbol}`,
   );
 }
 
@@ -669,7 +669,7 @@ assert.deepEqual(
 
 // 15b. Phase 4 reactivity & actions.js slimming guards:
 //      - Zero uiState.renderTick references anywhere in src/ code
-//      - src/services/actions.js must remain slim (<= 250 lines)
+//      - src/services/actions.ts must remain slim (<= 250 lines)
 const renderTickHits = [];
 for (const full of allSrcCodeFiles) {
   const rel = path.relative(root, full).replace(/\\/g, "/");
@@ -681,13 +681,48 @@ assert.deepEqual(
   [],
   `Retired renderTick must not be re-introduced (use granular reactive refs): ${renderTickHits.join(", ")}`,
 );
-const actionsFilePath = fs.existsSync(path.join(root, "src/services/actions.ts"))
-  ? path.join(root, "src/services/actions.ts")
-  : path.join(root, "src/services/actions.js");
+const actionsFilePath = path.join(root, "src/services/actions.ts");
 const actionsLines = fs.readFileSync(actionsFilePath, "utf8").split("\n").length;
 assert.ok(
   actionsLines <= 250,
-  `Global click dispatcher ${path.relative(root, actionsFilePath)} has ${actionsLines} lines (budget <= 250; move view handlers to Vue @click)`,
+  `Global click dispatcher src/services/actions.ts has ${actionsLines} lines (budget <= 250; move view handlers to Vue @click)`,
+);
+
+// 15c. Phase 6 100% TypeScript migration lock:
+//      - Zero .js files anywhere under src/
+//      - 100% of .vue SFCs under src/ declare <script setup lang="ts"> (or <script lang="ts">)
+//      - Zero @ts-ignore / @ts-expect-error escape hatches under src/
+const remainingSrcJs = collectFiles(path.join(root, "src"), ".js").map((f) =>
+  path.relative(root, f).replace(/\\/g, "/"),
+);
+assert.deepEqual(
+  remainingSrcJs,
+  [],
+  `src/ must be 100% TypeScript (0 .js files allowed): ${remainingSrcJs.join(", ")}`,
+);
+const nonTsVueSfcs = [];
+for (const full of allVueFiles) {
+  const rel = path.relative(root, full).replace(/\\/g, "/");
+  const src = fs.readFileSync(full, "utf8");
+  if (/<script\b/.test(src) && !/<script\b[^>]*\blang=["']ts["']/.test(src)) {
+    nonTsVueSfcs.push(rel);
+  }
+}
+assert.deepEqual(
+  nonTsVueSfcs,
+  [],
+  `All Vue SFCs under src/ must use lang="ts": ${nonTsVueSfcs.join(", ")}`,
+);
+const tsSuppressHits = [];
+for (const full of allSrcCodeFiles) {
+  const rel = path.relative(root, full).replace(/\\/g, "/");
+  const src = fs.readFileSync(full, "utf8");
+  if (/@ts-ignore\b|@ts-expect-error\b/.test(src)) tsSuppressHits.push(rel);
+}
+assert.deepEqual(
+  tsSuppressHits,
+  [],
+  `src/ must not contain @ts-ignore or @ts-expect-error suppressions: ${tsSuppressHits.join(", ")}`,
 );
 
 // 16. Guard against Vite 8 LightningCSS dropping standard properties when -webkit- variant comes after them.

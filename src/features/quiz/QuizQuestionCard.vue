@@ -1,9 +1,9 @@
-<script setup>
+<script setup lang="ts">
 import { computed, nextTick, ref, watch } from "vue";
 import AppIcon from "../../components/AppIcon.vue";
-import { mixedText, pad, passageText } from "../../utils/text.js";
+import { mixedText, pad, passageText } from "../../utils/text.ts";
 import { renderMaterials } from "../../utils/studyPackFormat.ts";
-import { LESSONS } from "../../stores/courseStore.js";
+import { LESSONS } from "../../stores/courseStore.ts";
 import { progressVersion, uiState } from "../../stores/useAppStore.ts";
 import {
   audioState,
@@ -11,8 +11,8 @@ import {
   sceneIds,
   voices,
 } from "../../stores/useAudioStore.ts";
-import { afterGroupAnswer, answerExplanation, passageExample } from "../../services/studyFlow.js";
-import { wordScene } from "../../services/readerViews.js";
+import { afterGroupAnswer, answerExplanation, passageExample } from "../../services/studyFlow.ts";
+import { wordScene } from "../../services/readerViews.ts";
 import {
   advanceQuiz,
   formatOptionHtml,
@@ -21,34 +21,27 @@ import {
   quizProgressLabel,
   recordAnswer,
   storyFeedbackData,
-} from "./quizLogic.js";
+} from "./quizLogic.ts";
 
-const props = defineProps({
-  quiz: {
-    type: Object,
-    required: true,
+const props = withDefaults(
+  defineProps<{
+    quiz: Record<string, any>;
+    arg?: string;
+    part?: string;
+    headingTitle?: string;
+    isMobile?: boolean;
+  }>(),
+  {
+    arg: "",
+    part: "",
+    headingTitle: "",
+    isMobile: false,
   },
-  arg: {
-    type: String,
-    default: "",
-  },
-  part: {
-    type: String,
-    default: "",
-  },
-  headingTitle: {
-    type: String,
-    default: "",
-  },
-  isMobile: {
-    type: Boolean,
-    default: false,
-  },
-});
+);
 
-const feedbackRef = ref(null);
-const nextDesktopRef = ref(null);
-const nextMobileRef = ref(null);
+const feedbackRef = ref<HTMLElement | null>(null);
+const nextDesktopRef = ref<HTMLElement | null>(null);
+const nextMobileRef = ref<HTMLElement | null>(null);
 
 const currentQ = computed(() => props.quiz?.qs?.[props.quiz.idx] || null);
 
@@ -148,14 +141,14 @@ const mediaLines = computed(() => {
   return LESSONS[q.media]?.[3] || [];
 });
 
-function optionClass(opt) {
+function optionClass(opt: string) {
   if (!answered.value) return "";
   if (opt === currentQ.value?.ans) return "good";
   if (opt === currentAnswer.value) return "bad";
   return "";
 }
 
-function isClipPlaying(clip) {
+function isClipPlaying(clip: string) {
   return (
     !audioState.activePreview &&
     Boolean(clip) &&
@@ -163,7 +156,7 @@ function isClipPlaying(clip) {
   );
 }
 
-function isDialogPlaying(media, slow = false) {
+function isDialogPlaying(media: number | null, slow = false) {
   if (media == null) return false;
   return (
     !audioState.activePreview &&
@@ -232,7 +225,7 @@ watch(
           class="btn"
           data-vue-managed="1"
           :class="{ playing: isClipPlaying(currentQ.clip) }"
-          :aria-pressed="String(isClipPlaying(currentQ.clip))"
+          :aria-pressed="isClipPlaying(currentQ.clip)"
           :data-do="'audio:' + currentQ.clip"
         >
           <AppIcon name="speaker" /> 重听原句
@@ -243,7 +236,7 @@ watch(
           title="自动朗读"
           data-do="auto-read"
           data-vue-managed="1"
-          :aria-pressed="String(audioState.autoRead)"
+          :aria-pressed="audioState.autoRead"
         >
           <AppIcon name="speaker" />{{ autoReadLabel }}
         </button>
@@ -255,7 +248,7 @@ watch(
           class="btn"
           data-vue-managed="1"
           :class="{ playing: isDialogPlaying(currentQ.media, false) }"
-          :aria-pressed="String(isDialogPlaying(currentQ.media, false))"
+          :aria-pressed="isDialogPlaying(currentQ.media, false)"
           :data-do="'dialog:' + currentQ.media"
         >
           <template v-if="isDialogPlaying(currentQ.media, false)">
@@ -270,7 +263,7 @@ watch(
           class="btn"
           data-vue-managed="1"
           :class="{ playing: isDialogPlaying(currentQ.media, true) }"
-          :aria-pressed="String(isDialogPlaying(currentQ.media, true))"
+          :aria-pressed="isDialogPlaying(currentQ.media, true)"
           :data-do="'slow:' + currentQ.media"
         >
           {{ isDialogPlaying(currentQ.media, true) ? "■ 停止播放" : "慢速 0.75×" }}
@@ -305,7 +298,7 @@ watch(
         <summary>先用日语回答，再查看选项</summary>
         <div class="options">
           <button
-            v-for="(opt, j) in currentQ.opts"
+            v-for="(opt, j) in (currentQ.opts as string[])"
             :key="j"
             type="button"
             class="option"
@@ -320,7 +313,7 @@ watch(
       </details>
       <div v-else class="options">
         <button
-          v-for="(opt, j) in currentQ.opts"
+          v-for="(opt, j) in (currentQ.opts as string[])"
           :key="j"
           type="button"
           class="option"
@@ -350,7 +343,7 @@ watch(
             class="linkbtn"
             data-vue-managed="1"
             :class="{ playing: isClipPlaying(focusClip) }"
-            :aria-pressed="String(isClipPlaying(focusClip))"
+            :aria-pressed="isClipPlaying(focusClip)"
             :data-do="'audio:' + focusClip"
             aria-label="重听原句"
           >
@@ -375,7 +368,7 @@ watch(
                 class="linkbtn"
                 data-vue-managed="1"
                 :class="{ playing: isClipPlaying(storyData.sourceLine.clip) }"
-                :aria-pressed="String(isClipPlaying(storyData.sourceLine.clip))"
+                :aria-pressed="isClipPlaying(storyData.sourceLine.clip)"
                 :data-do="'audio:' + storyData.sourceLine.clip"
                 aria-label="重听原句"
               >
@@ -402,7 +395,7 @@ watch(
                 class="linkbtn"
                 data-vue-managed="1"
                 :class="{ playing: isClipPlaying('l' + currentQ.media + '-' + line) }"
-                :aria-pressed="String(isClipPlaying('l' + currentQ.media + '-' + line))"
+                :aria-pressed="isClipPlaying('l' + currentQ.media + '-' + line)"
                 :data-do="'audio:l' + currentQ.media + '-' + line"
                 aria-label="重听原句"
               >

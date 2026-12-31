@@ -1,5 +1,5 @@
-<script setup>
-import { sources } from "../services/readerViews.js";
+<script setup lang="ts">
+import { sources } from "../services/readerViews.ts";
 
 const innerHtml = sources()
   .replace(/^<div class="narrow resources">/, "")

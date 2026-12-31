@@ -1,11 +1,11 @@
 // Slim Global Event Coordinator: cross-page audio/star/v-html delegation, lifecycle & lookup annotator.
-import { $, annotateJapanese } from "../utils/text.js";
+import { $, annotateJapanese } from "../utils/text.ts";
 import {
   passageClips,
   releaseLevels,
   resetCourseCaches,
   storyClips,
-} from "../stores/courseStore.js";
+} from "../stores/courseStore.ts";
 import {
   readerSettings,
   rememberLevel,
@@ -35,10 +35,10 @@ import {
   voices,
 } from "../stores/useAudioStore.ts";
 import { followLine } from "../utils/dom.ts";
-import { turnPage } from "./pagination.js";
-import { clearLine, inspectLine, selectBreakdownChunk } from "./breakdown.js";
-import { wordExamples } from "./studyFlow.js";
-import { openStudyTool, syncListening } from "./readerViews.js";
+import { turnPage } from "./pagination.ts";
+import { clearLine, inspectLine, selectBreakdownChunk } from "./breakdown.ts";
+import { wordExamples } from "./studyFlow.ts";
+import { openStudyTool, syncListening } from "./readerViews.ts";
 import { checkpoint, go, syncViewEffects } from "../router/routeCoordinator.ts";
 import { findVisibleSearchInput, readerKeys } from "./keyboardShortcuts.ts";
 
@@ -47,7 +47,7 @@ export { findVisibleSearchInput, readerKeys };
 const OBSERVER_SKIP_SELECTOR = "#toast, .toast, .dictate, .pitch-accent";
 let eventsBound = false;
 
-export function bindGlobalEvents() {
+export function bindGlobalEvents(): void {
   if (eventsBound) return;
   eventsBound = true;
 
@@ -56,27 +56,29 @@ export function bindGlobalEvents() {
 
   // Click dialogue line to inspect breakdown; click chunk tabs if not handled by Vue
   appEl?.addEventListener("click", (e) => {
-    const chunkBtn = e.target.closest(".detail-pane [data-chunk]");
+    const target = e.target as Element | null;
+    const chunkBtn = target?.closest<HTMLElement>(".detail-pane [data-chunk]");
     if (chunkBtn && uiState.chosenLine) {
-      selectBreakdownChunk(+chunkBtn.dataset.chunk);
+      selectBreakdownChunk(+chunkBtn.dataset.chunk!);
       return;
     }
-    const line = e.target.closest(".scene-lines[data-scene] .dialogline");
-    if (!line || e.target.closest("button") || window.getSelection()?.toString())
+    const line = target?.closest<HTMLElement>(".scene-lines[data-scene] .dialogline");
+    if (!line || target?.closest("button") || window.getSelection()?.toString())
       return;
-    const k = e.target.closest("[data-token]")?.dataset.token;
+    const k = target?.closest<HTMLElement>("[data-token]")?.dataset.token;
     inspectLine(
-      [...line.parentElement.children].indexOf(line),
+      [...(line.parentElement?.children || [])].indexOf(line),
       k == null ? -1 : +k,
     );
   });
 
   // Cross-page universal data-do delegation (audio, star, voices, reader toggles & v-html widgets)
   document.addEventListener("click", (e) => {
-    const el = e.target?.closest?.("[data-do]");
+    const target = e.target as Element | null;
+    const el = target?.closest?.<HTMLElement>("[data-do]");
     if (el?.getAttribute("aria-disabled") === "true") return;
-    if (!el) return;
-    const [action, id] = el.dataset.do.split(":");
+    if (!el || !el.dataset.do) return;
+    const [action, id = ""] = el.dataset.do.split(":");
     const n = Number(id);
     switch (action) {
       case "voices":
@@ -161,13 +163,13 @@ export function bindGlobalEvents() {
         clearLine();
         break;
       case "locate": {
-        const box = appEl?.querySelector(".scene-lines");
+        const box = appEl?.querySelector<HTMLElement>(".scene-lines");
         stopSound();
-        const line = box?.children[n];
-        if (line) {
+        const line = box?.children[n] as HTMLElement | undefined;
+        if (box && line) {
           followLine(box, line);
           line.classList.add("current");
-          el.parentElement.classList.add("linked");
+          el.parentElement?.classList.add("linked");
         }
         break;
       }
@@ -203,8 +205,8 @@ export function bindGlobalEvents() {
     }
   });
 
-  const shouldSkipAnnotation = (node) => {
-    const el = node?.nodeType === 1 ? node : node?.parentElement || null;
+  const shouldSkipAnnotation = (node: Node | null): boolean => {
+    const el = node?.nodeType === 1 ? (node as Element) : node?.parentElement || null;
     return Boolean(el?.closest?.(OBSERVER_SKIP_SELECTOR));
   };
   const japaneseObserver = new MutationObserver((records) => {

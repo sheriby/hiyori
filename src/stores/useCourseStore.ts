@@ -4,8 +4,7 @@
 import { markRaw } from "vue";
 import { defineStore } from "pinia";
 import { ensurePinia } from "./pinia.ts";
-// @ts-ignore Pure JS course data store kept untouched for Node VM tests.
-import * as rawCourse from "./courseStore.js";
+import * as rawCourse from "./courseStore.ts";
 
 export interface CourseDataModule {
   STAGES: readonly string[];

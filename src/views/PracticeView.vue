@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 import { computed, onUnmounted, ref } from "vue";
 import AppIcon from "../components/AppIcon.vue";
 import { Drills } from "../domain/drills.ts";
@@ -27,15 +27,15 @@ import {
   skillsDue,
   stageDrillModes,
   stageDrillStats,
-} from "../services/drills.js";
-import { isPreviewStage, onStageLoaded, owners, STAGES } from "../stores/courseStore.js";
+} from "../services/drills.ts";
+import { isPreviewStage, onStageLoaded, owners, STAGES } from "../stores/courseStore.ts";
 import {
   dailyKey,
   quizNames,
   stageLeeches,
   stageMistakes,
   stageWeakSummary,
-} from "../features/quiz/quizLogic.js";
+} from "../features/quiz/quizLogic.ts";
 
 const stagePackTick = ref(0);
 const offStageLoaded =
@@ -71,7 +71,7 @@ function loadKanaLabSummary() {
 
 const dojoStats = ref(loadDojoStats());
 const kanaLabStats = ref(loadKanaLabSummary());
-function onDojoStorage(e) {
+function onDojoStorage(e: StorageEvent) {
   if (e.key === DOJO_STATS_STORAGE_KEY || e.key === null) {
     dojoStats.value = loadDojoStats();
   }
@@ -95,8 +95,8 @@ const dojoWeakCount = computed(() => pickWeakForms(dojoStats.value).length);
 const savedWordIds = computed(() => {
   void progressVersion.value;
   void stagePackTick.value;
-  const seen = new Set();
-  const ids = [];
+  const seen = new Set<number | string>();
+  const ids: Array<number | string> = [];
   for (const key of db?.stars || []) {
     if (typeof key !== "string") continue;
     if (/^w\d+$/.test(key)) {
@@ -158,7 +158,7 @@ const dailyData = computed(() => {
     (g) => owners.g[g] === stageRef.value,
   ).length;
   const wrong = stageMistakes(stageRef.value).length;
-  const completed = !!db.daily[dailyKey(stageRef.value)]?.completed;
+  const completed = !!db?.daily[dailyKey(stageRef.value)]?.completed;
   const reviewLinks = [
     ...(words ? [{ href: "#flash/due", title: wordMobileTitle, count: wordMobileCount, icon: "cards" }] : []),
     ...(grammar ? [{ href: "#quiz/revisit", title: "到期语法", count: grammar, icon: "grammar" }] : []),
@@ -186,7 +186,7 @@ const drillData = computed(() => {
   const due = skillsDue(s).length;
   const weakCount = stageWeakSummary(s).total;
   const leechCount = stageLeeches(s, 6).length;
-  const symbols = {
+  const symbols: Record<string, string> = {
     hear: "headphones",
     recall: "cards",
     particle: "pen",

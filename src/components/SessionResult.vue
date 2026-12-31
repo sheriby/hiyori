@@ -1,19 +1,19 @@
-<script setup>
+<script setup lang="ts">
 import { computed } from "vue";
 import AppIcon from "./AppIcon.vue";
 import { pickCompletionNote } from "../domain/studyCelebration.ts";
-import { mixedText, pad, passageText } from "../utils/text.js";
-import { LESSONS } from "../stores/courseStore.js";
+import { mixedText, pad, passageText } from "../utils/text.ts";
+import { LESSONS } from "../stores/courseStore.ts";
 import { db, stageRef } from "../stores/useAppStore.ts";
 import { audioState, sceneIds, toggleAudio } from "../stores/useAudioStore.ts";
-import { answerExplanation } from "../services/studyFlow.js";
+import { answerExplanation } from "../services/studyFlow.ts";
 
-function renderQuizText(text) {
+function renderQuizText(text: unknown): string {
   const s = String(text || "");
   return /\{[^|{}]+\|[^{}]+\}/.test(s) ? passageText(s) : mixedText(s);
 }
 
-function decodeHtmlEntities(s) {
+function decodeHtmlEntities(s: unknown): string {
   return String(s || "")
     .replace(/&#39;/g, "'")
     .replace(/&quot;/g, '"')
@@ -22,7 +22,7 @@ function decodeHtmlEntities(s) {
     .replace(/&amp;/g, "&");
 }
 
-function renderReadingHtml(rawReading) {
+function renderReadingHtml(rawReading: unknown): string {
   if (!rawReading) return "";
   return String(rawReading)
     .split(/<br\s*\/?>/gi)
@@ -38,39 +38,38 @@ function renderReadingHtml(rawReading) {
     .join("<br>");
 }
 
-const props = defineProps({
-  session: {
-    type: Object,
-    required: true,
+const props = withDefaults(
+  defineProps<{
+    session: Record<string, any>;
+    training?: boolean;
+    emptyTitle?: string;
+    actions: Array<Record<string, any>>;
+    kind?: string;
+    stage?: number;
+  }>(),
+  {
+    training: false,
+    emptyTitle: "暂时没有到期训练",
+    kind: "",
+    stage: undefined,
   },
-  training: {
-    type: Boolean,
-    default: false,
-  },
-  emptyTitle: {
-    type: String,
-    default: "暂时没有到期训练",
-  },
-  actions: {
-    type: Array,
-    required: true,
-  },
-  kind: {
-    type: String,
-    default: "",
-  },
-  stage: {
-    type: Number,
-    default: undefined,
-  },
-});
+);
 
 const total = computed(() => props.session?.qs?.length || 0);
 
 const errors = computed(() => {
-  const qs = props.session?.qs || [];
-  const answers = props.session?.answers || [];
-  const list = [];
+  const qs: any[] = props.session?.qs || [];
+  const answers: any[] = props.session?.answers || [];
+  const list: Array<{
+    index: number;
+    num: string;
+    prompt: string;
+    reading: string;
+    clip: string;
+    input: any;
+    answer: any;
+    why: string;
+  }> = [];
   qs.forEach((q, i) => {
     const answer = props.training ? q.answer : q.ans;
     const input = props.training ? q.input : answers[i];
@@ -116,9 +115,9 @@ const completionNote = computed(() => {
   });
 });
 
-const normalizedActions = computed(() => {
+const normalizedActions = computed<Array<Record<string, any>>>(() => {
   if (!total.value) {
-    let list = props.actions.map((act) => ({ ...act }));
+    let list: Array<Record<string, any>> = props.actions.map((act) => ({ ...act }));
     if (props.training) {
       list = list.filter((act) => act.do !== "drill-again");
     }
@@ -128,7 +127,7 @@ const normalizedActions = computed(() => {
     return list;
   }
 
-  const list = props.actions.map((act) => ({
+  const list: Array<Record<string, any>> = props.actions.map((act) => ({
     ...act,
     primary: Boolean(act.primary),
   }));
@@ -157,9 +156,9 @@ const normalizedActions = computed(() => {
   return list;
 });
 
-const emit = defineEmits(["action"]);
+const emit = defineEmits<{ (e: "action", actDo: string): void }>();
 
-function isPlaying(clip) {
+function isPlaying(clip: string): boolean {
   return (
     !audioState.activePreview &&
     Boolean(clip) &&
@@ -167,7 +166,7 @@ function isPlaying(clip) {
   );
 }
 
-function hrefFor(href) {
+function hrefFor(href: unknown): string {
   const target = String(href || "");
   return target.startsWith("#") ? target : "#" + target;
 }
@@ -239,7 +238,7 @@ function hrefFor(href) {
                 :data-do="'audio:' + err.clip"
                 data-vue-managed="1"
                 aria-label="重听"
-                :aria-pressed="String(isPlaying(err.clip))"
+                :aria-pressed="isPlaying(err.clip)"
                 @click.stop="toggleAudio(err.clip.split(','))"
               ><AppIcon name="speaker" /></button>
             </div>

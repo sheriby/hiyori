@@ -2,7 +2,7 @@
 // Keeps cold start (#home / #lessons / #words / #vocab / #dojo / #kana-lab / #practice)
 // free of the 2.5 MB script while guaranteeing full morphological tokens on reading/study routes.
 import { ref } from "vue";
-import { resetTokenizerCache } from "./text.js";
+import { resetTokenizerCache } from "./text.ts";
 
 export const tokenIndexVersion = ref(0);
 let loadPromise: Promise<boolean> | null = null;

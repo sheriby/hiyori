@@ -1,19 +1,27 @@
-<script setup>
+<script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import AppIcon from "../components/AppIcon.vue";
 import GrammarChapterList from "../components/GrammarChapterList.vue";
 import TopicsList from "../components/TopicsList.vue";
 import WordCatalogList from "../components/WordCatalogList.vue";
 import WordPosBar from "../components/WordPosBar.vue";
-import { ext, mixedText, pad, passageText, plain, wordLabel } from "../utils/text.js";
+import { ext, mixedText, pad, passageText, plain, wordLabel } from "../utils/text.ts";
 import {
   allStageWords, chapters, courseGrammar, courseWords, ensureStageLoaded, episodes, GRAMMAR,
   inStage, isStageLoaded, kana, LESSONS, levelOf, localId, offsets, owners, packForStage, sections, STAGES, WORDS,
-} from "../stores/courseStore.js";
+} from "../stores/courseStore.ts";
 import { activity, db, finished, nextUnit, passed, platform, progressVersion, stageRef, uiState } from "../stores/useAppStore.ts";
 import { toggleAudio, updatePlayback } from "../stores/useAudioStore.ts";
-import { syncSlider } from "../composables/useSegmentedSlider.js";
-import { classifyWord, conjugateAdj, conjugateVerb, hasWordGuide, verbDictForm } from "../domain/wordGuide.ts";
+import { syncSlider } from "../composables/useSegmentedSlider.ts";
+import {
+  classifyWord,
+  conjugateAdj,
+  conjugateVerb,
+  hasWordGuide,
+  verbDictForm,
+  type AdjSubKind,
+  type VerbSubKind,
+} from "../domain/wordGuide.ts";
 import { N4_DIALOGUE_WORD_IDS } from "../domain/levels/n4/wordGuide.ts";
 import { getGrammarChapters, getGrammarEntry, hasGrammarGuide } from "../domain/grammarGuide/index.ts";
 import { countMasteredKana, KANA_TOTAL } from "../domain/kanaLab.ts";
@@ -37,20 +45,20 @@ const wordSubFilter = ref("all");
 const wordScope = ref("core");
 const grammarChapterFilter = ref("all");
 const activePage = ref(0);
-const pageHeights = ref({});
+const pageHeights = ref<Record<number, number>>({});
 
-function onKanaClick(id) {
+function onKanaClick(id: string) {
   const key = id + "-" + uiState.kType;
-  if (!db.heard.includes(key)) db.heard.push(key);
+  if (db && !db.heard.includes(key)) db.heard.push(key);
   activity();
   toggleAudio([id]);
 }
-const tabbarRef = ref(null);
-const pageEls = new Map();
-let pageObserver = null;
-const loadMoreRef = ref(null);
-let loadMoreObserver = null;
-const searchInputRef = ref(null);
+const tabbarRef = ref<HTMLElement | null>(null);
+const pageEls = new Map<number, HTMLElement>();
+let pageObserver: IntersectionObserver | null = null;
+const loadMoreRef = ref<HTMLElement | null>(null);
+let loadMoreObserver: IntersectionObserver | null = null;
+const searchInputRef = ref<HTMLInputElement | null>(null);
 const searchText = ref(uiState.query || "");
 const searchAllStages = ref(false);
 const crossStagesLoading = ref(false);
@@ -64,7 +72,7 @@ const searchPlaceholder = computed(() =>
       ? "搜索词汇、假名或罗马音…"
       : "搜索语法、罗马音或释义…",
 );
-async function toggleSearchAllStages(nextVal) {
+async function toggleSearchAllStages(nextVal?: boolean) {
   const target = typeof nextVal === "boolean" ? nextVal : !searchAllStages.value;
   searchAllStages.value = target;
   if (!target) return;
@@ -80,9 +88,10 @@ async function toggleSearchAllStages(nextVal) {
 watch(() => uiState.query, (val) => {
   if ((val || "") !== searchText.value.trim()) searchText.value = val || "";
 });
-function onSearchInput(e) {
-  searchText.value = e.target.value;
-  uiState.query = e.target.value.trim();
+function onSearchInput(e: Event) {
+  const val = (e.target as HTMLInputElement).value;
+  searchText.value = val;
+  uiState.query = val.trim();
 }
 function clearSearch() {
   searchText.value = "";
@@ -90,10 +99,11 @@ function clearSearch() {
   searchInputRef.value?.focus();
 }
 
-function setPageEl(idx, el) {
-  if (el) {
-    pageEls.set(idx, el);
-    pageObserver?.observe(el);
+function setPageEl(idx: number, el: unknown) {
+  const htmlEl = el as HTMLElement | null;
+  if (htmlEl) {
+    pageEls.set(idx, htmlEl);
+    pageObserver?.observe(htmlEl);
   } else {
     const prev = pageEls.get(idx);
     if (prev) pageObserver?.unobserve(prev);
@@ -101,11 +111,11 @@ function setPageEl(idx, el) {
   }
 }
 
-function isPageMounted(idx) {
+function isPageMounted(idx: number) {
   return Math.abs(idx - activePage.value) <= 1;
 }
 
-function pagePlaceholderStyle(idx) {
+function pagePlaceholderStyle(idx: number): Record<string, string> | undefined {
   if (isPageMounted(idx)) return undefined;
   const h = pageHeights.value[idx];
   return h ? { minHeight: h + "px", height: h + "px" } : { minHeight: "1800px" };
@@ -124,16 +134,16 @@ function updateTabSlider() {
   const el = tabbarRef.value;
   if (!el) return;
   const main = el.closest("main");
-  const tabContent = [];
+  const tabContent: HTMLElement[] = [];
   if (main) {
     for (const c of main.children) {
       if (c.classList.contains("library-bar")) continue;
       if (c.id === "results" && c.querySelector(":scope > .library-tools")) {
         for (const sub of c.children) {
-          if (!sub.classList.contains("library-tools")) tabContent.push(sub);
+          if (!sub.classList.contains("library-tools")) tabContent.push(sub as HTMLElement);
         }
       } else {
-        tabContent.push(c);
+        tabContent.push(c as HTMLElement);
       }
     }
   }
@@ -145,8 +155,8 @@ const lessonUnits = computed(() => {
   if (uiState.route !== "lessons") return [];
   const keys = searchKeys.value;
   const targetStages = isCrossStageSearch.value ? [0, 1, 2, 3] : [stageRef.value];
-  const doneTopics = new Set(db.topics || []);
-  const units = [];
+  const doneTopics = new Set(db?.topics || []);
+  const units: any[] = [];
 
   for (const s of targetStages) {
     let ids = inStage("l", s);
@@ -161,7 +171,7 @@ const lessonUnits = computed(() => {
             ? episodes(i).flatMap((scene) => [
                 scene.label,
                 scene.title,
-                ...scene.lines.flatMap(([jp, zh]) => [jp, zh]),
+                ...scene.lines.flatMap(([jp, zh]: [string, string]) => [jp, zh]),
               ])
             : []),
         ].some((line) => {
@@ -180,9 +190,9 @@ const lessonUnits = computed(() => {
         .filter((i) => visible.has(i));
       if (!unitLessons.length) continue;
       const unitThemes = (pack?.themes || [])
-        .map((theme, themeIdx) => ({ theme, themeIdx }))
-        .filter(({ theme }) => theme.unit === n)
-        .map(({ theme, themeIdx }) => {
+        .map((theme: any, themeIdx: number) => ({ theme, themeIdx }))
+        .filter(({ theme }: any) => theme.unit === n)
+        .map(({ theme, themeIdx }: any) => {
           const themeKey = theme.storageId || theme.id;
           return {
             num: pad(themeIdx + 1),
@@ -298,9 +308,9 @@ function resetWordPaging() {
   activePage.value = 0;
   pageHeights.value = {};
 }
-function setWordScope(scope) { wordScope.value = scope === "all" ? "all" : "core"; resetWordPaging(); }
-function setWordPos(key) { wordPosFilter.value = key; wordSubFilter.value = "all"; resetWordPaging(); }
-function setWordSub(key) { wordSubFilter.value = key; resetWordPaging(); }
+function setWordScope(scope: string) { wordScope.value = scope === "all" ? "all" : "core"; resetWordPaging(); }
+function setWordPos(key: string) { wordPosFilter.value = key; wordSubFilter.value = "all"; resetWordPaging(); }
+function setWordSub(key: string) { wordSubFilter.value = key; resetWordPaging(); }
 
 const filteredWordIds = computed(() => {
   void progressVersion.value;
@@ -338,7 +348,7 @@ const wordPages = computed(() => {
   const showMeta =
     hasWordGuide(s) &&
     (wordPosFilter.value === "verb" || wordPosFilter.value === "adj");
-  const pages = [];
+  const pages: Array<{ idx: number; items: any[] }> = [];
   for (let start = 0; start < list.length; start += PAGE_SIZE) {
     const idx = pages.length;
     pages.push({
@@ -347,11 +357,12 @@ const wordPages = computed(() => {
         ? list.slice(start, start + PAGE_SIZE).map((i) => {
             const [jp, kanaStr, gloss] = WORDS[i];
             const cls = showMeta ? classifyWord(s, localId("w", i), WORDS[i]) : null;
-            let forms = [];
+            let forms: Array<{ key: string; value: string }> = [];
             if (cls?.pos === "verb" && cls.sub) {
-              const f = conjugateVerb(jp, kanaStr, cls.sub);
+              const verbSub = cls.sub as VerbSubKind;
+              const f = conjugateVerb(jp, kanaStr, verbSub);
               const first = jp.endsWith("ます")
-                ? { key: "辞书", value: verbDictForm(jp, cls.sub) }
+                ? { key: "辞书", value: verbDictForm(jp, verbSub) }
                 : { key: "ます", value: f.masu };
               forms = [
                 first,
@@ -360,7 +371,7 @@ const wordPages = computed(() => {
                 { key: "た", value: f.ta },
               ];
             } else if (cls?.pos === "adj" && cls.sub) {
-              const f = conjugateAdj(jp, kanaStr, cls.sub);
+              const f = conjugateAdj(jp, kanaStr, cls.sub as AdjSubKind);
               forms = [
                 { key: "否定", value: f.neg },
                 { key: "过去", value: f.past },
@@ -372,7 +383,7 @@ const wordPages = computed(() => {
               wordHtml: wordLabel(jp, jp, kanaStr),
               readingHtml: wordLabel(kanaStr, jp, kanaStr),
               gloss,
-              starred: db.stars.includes("w" + i),
+              starred: Boolean(db?.stars.includes("w" + i)),
               badge: isCrossStageSearch.value
                 ? [levelOf("w", i), cls?.badge].filter(Boolean).join(" · ")
                 : cls?.badge || "",
@@ -388,7 +399,7 @@ const wordPages = computed(() => {
 });
 
 const showN5GrammarChapters = computed(() => uiState.route === "grammar" && hasGrammarGuide(stageRef.value));
-function setGrammarChapter(chId) {
+function setGrammarChapter(chId: string) {
   grammarChapterFilter.value = chId;
   visibleLimit.value = chId === "all" ? PAGE_SIZE : 100;
   activePage.value = 0;
@@ -434,7 +445,7 @@ const filteredGrammarIds = computed(() => {
 const grammarDisplayOrder = computed(() =>
   new Map(stageGrammarChapters.value.flatMap((ch) => ch.ids).map((id, idx) => [id, idx + 1])),
 );
-function buildGrammarTile(i) {
+function buildGrammarTile(i: number) {
   const st = owners.g[i] ?? stageRef.value;
   const entry = getGrammarEntry(localId("g", i), st);
   const num = st === stageRef.value ? (grammarDisplayOrder.value.get(i) ?? localId("g", i) + 1) : localId("g", i) + 1;
@@ -452,7 +463,7 @@ function buildGrammarTile(i) {
 const grammarPages = computed(() => {
   void progressVersion.value;
   const list = filteredGrammarIds.value.slice(0, visibleLimit.value);
-  const pages = [];
+  const pages: Array<{ idx: number; items: ReturnType<typeof buildGrammarTile>[] }> = [];
   for (let start = 0; start < list.length; start += PAGE_SIZE) {
     const idx = pages.length;
     pages.push({
@@ -489,7 +500,7 @@ const grammarChapterSections = computed(() => {
         items,
       };
     })
-    .filter(Boolean);
+    .filter((x): x is NonNullable<typeof x> => x !== null);
 });
 
 const searchHitCount = computed(() =>
@@ -510,12 +521,13 @@ const kanaCells = computed(() => {
   void progressVersion.value;
   if (uiState.route !== "kana") return [];
   const { kGroup, kType } = uiState;
-  return kana[kGroup].map((k, j) => {
-    const column = kGroup === 0 ? { 35: 1, 36: 3, 37: 5, 43: 1, 44: 5, 45: 1 }[j] : null;
+  const colMap: Record<number, number> = { 35: 1, 36: 3, 37: 5, 43: 1, 44: 5, 45: 1 };
+  return kana[kGroup].map((k: any, j: number) => {
+    const column = kGroup === 0 ? colMap[j] : null;
     return {
       ...k,
       style: column ? { gridColumn: column } : undefined,
-      heard: db.heard.includes(k.id + "-" + kType),
+      heard: Boolean(db?.heard.includes(k.id + "-" + kType)),
       labelHtml: wordLabel(kType ? k.k : k.h),
     };
   });
@@ -560,11 +572,11 @@ function setupPageObserver() {
   pageObserver?.disconnect();
   pageObserver = new IntersectionObserver(
     (entries) => {
-      let bestIdx = null;
+      let bestIdx: number | null = null;
       let bestRatio = -1;
       for (const entry of entries) {
         if (!entry.isIntersecting) continue;
-        const idx = Number(entry.target.dataset.pageIdx);
+        const idx = Number((entry.target as HTMLElement).dataset.pageIdx);
         if (Number.isInteger(idx) && entry.intersectionRatio >= bestRatio) {
           bestRatio = entry.intersectionRatio;
           bestIdx = idx;
@@ -668,7 +680,7 @@ onBeforeUnmount(() => {
         type="button"
         class="catalog-scope-pill"
         :class="{ active: searchAllStages }"
-        :aria-pressed="String(searchAllStages)"
+        :aria-pressed="searchAllStages"
         :title="searchAllStages ? '当前：跨 N5–N2 全级别搜索' : '切换为跨 N5–N2 全级别搜索'"
         @click="toggleSearchAllStages()"
       >全级别</button>

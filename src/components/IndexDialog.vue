@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 import { computed, nextTick, ref, watch } from "vue";
 import AppIcon from "./AppIcon.vue";
 import {
@@ -7,18 +7,18 @@ import {
   LESSONS,
   sections,
   WORDS,
-} from "../stores/courseStore.js";
+} from "../stores/courseStore.ts";
 import {
   nextGroup,
   passed,
   progressVersion,
   uiState,
 } from "../stores/useAppStore.ts";
-import { selectSectionGroup, stepUrl } from "../services/studyFlow.js";
-import { mixedText, pad, passageText, wordLabel } from "../utils/text.js";
+import { selectSectionGroup, stepUrl } from "../services/studyFlow.ts";
+import { mixedText, pad, passageText, wordLabel } from "../utils/text.ts";
 import { useDialogFocus } from "../composables/useDialogFocus.ts";
 
-const dialogRef = ref(null);
+const dialogRef = ref<HTMLDialogElement | null>(null);
 const {
   captureTrigger,
   clearTrigger,
@@ -133,7 +133,7 @@ watch(
         if (next.mode === "group") {
           const activeCard = d.querySelectorAll(".related")[nextGroup(next.lesson)];
           activeCard?.scrollIntoView({ block: "nearest" });
-          const target = activeCard?.querySelector("button");
+          const target = activeCard?.querySelector<HTMLElement>("button");
           if (target) {
             target.focus({ preventScroll: true });
           } else {
@@ -162,7 +162,7 @@ function closeForNavigation() {
   close();
 }
 
-function onBackdrop(e) {
+function onBackdrop(e: MouseEvent) {
   if (e.target === dialogRef.value) close();
 }
 

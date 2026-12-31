@@ -4,7 +4,7 @@ import { createApp } from "vue";
 import App from "./App.vue";
 import { pinia } from "./stores/pinia.ts";
 import { createAppRouter, resolveStagesForSegments } from "./router/index.ts";
-import { ensureStageLoaded, GRAMMAR, LESSONS } from "./stores/courseStore.js";
+import { ensureStageLoaded, GRAMMAR, LESSONS } from "./stores/courseStore.ts";
 import { stageFromLevelName } from "./domain/levels/stageMeta.ts";
 import {
   bindTimeTracking,
@@ -19,11 +19,11 @@ import { closeSheet } from "./stores/useSheetStore.ts";
 import { initRouteCoordinator, syncRouteState } from "./router/routeCoordinator.ts";
 import { ensureN5ContentLoaded } from "./utils/n5ContentLoader.ts";
 import { ensurePassagesLoaded } from "./utils/passageLoader.ts";
-import { bindGlobalEvents } from "./services/actions.js";
+import { bindGlobalEvents } from "./services/actions.ts";
 import { initTouch } from "./services/touch.ts";
-import { bindDictionaryEvents } from "./features/dictionary/dictionaryEvents.js";
-import { closeLexiconDialog } from "./features/dictionary/dictionaryController.js";
-import { installBridge } from "./bridge.js";
+import { bindDictionaryEvents } from "./features/dictionary/dictionaryEvents.ts";
+import { closeLexiconDialog } from "./features/dictionary/dictionaryController.ts";
+import { installBridge } from "./bridge.ts";
 
 function detectInitialStages(): number[] {
   const stages = new Set<number>();

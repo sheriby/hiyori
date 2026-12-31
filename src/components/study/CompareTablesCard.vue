@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useId, watch } from "vue";
 import AppIcon from "../AppIcon.vue";
-import { mixedText, plain } from "../../utils/text.js";
+import { mixedText, plain } from "../../utils/text.ts";
 import type { TryCompareTable } from "../../domain/levels/shared/tryTypes.ts";
 
 const props = withDefaults(

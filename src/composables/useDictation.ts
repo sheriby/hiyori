@@ -1,8 +1,30 @@
-import { computed, nextTick, ref, watch } from "vue";
+import { computed, nextTick, ref, watch, type ComputedRef, type Ref } from "vue";
 import { Drills } from "../domain/drills.ts";
 import { clean } from "../domain/study.ts";
 import { convertRomaji } from "../domain/romaji.ts";
 import { bindRomajiInput } from "../utils/romajiInput.ts";
+
+export interface UseDictationOptions {
+  rootRef: Ref<HTMLElement | null>;
+  dictateInputRef: Ref<HTMLTextAreaElement | HTMLInputElement | null>;
+  lines: Ref<any[]> | ComputedRef<any[]>;
+  idx: Ref<number> | ComputedRef<number>;
+  storyIndex: Ref<number> | ComputedRef<number>;
+  chunkTexts?: Ref<string[] | undefined> | ComputedRef<string[] | undefined>;
+  platform: { setupRomajiPad(input: HTMLInputElement | HTMLTextAreaElement): void };
+  platformMobileRef: Ref<boolean> | ComputedRef<boolean>;
+  uiState: any;
+  activity: () => void;
+  stopSound: () => void;
+  selectSentence: (index: number) => void;
+  onPlay: (mode?: string) => void;
+}
+
+export interface DictationDiffChunk {
+  kind: string;
+  text: string;
+  [key: string]: any;
+}
 
 export function useDictation({
   rootRef,
@@ -18,20 +40,20 @@ export function useDictation({
   stopSound,
   selectSentence,
   onPlay,
-}) {
+}: UseDictationOptions) {
   const dictateText = ref("");
-  const dictateSlotValues = ref([]);
+  const dictateSlotValues = ref<string[]>([]);
   const activeSlotIndex = ref(0);
   const activeSlotCursor = ref(0);
   const dictateFocused = ref(false);
   const dictateResult = ref("");
-  const dictateOk = ref(null);
-  const dictateDiff = ref([]);
-  let advanceTimer = null;
-  let resetRomaji = null;
+  const dictateOk = ref<boolean | null>(null);
+  const dictateDiff = ref<DictationDiffChunk[]>([]);
+  let advanceTimer: ReturnType<typeof setTimeout> | null = null;
+  let resetRomaji: (((() => void) & { dispose?: () => void }) | null) = null;
   let composingJustEnded = false;
-  let composingEndTimer = null;
-  let boundCompositionEl = null;
+  let composingEndTimer: ReturnType<typeof setTimeout> | null = null;
+  let boundCompositionEl: HTMLTextAreaElement | HTMLInputElement | null = null;
 
   function onNativeCompositionEnd() {
     composingJustEnded = true;
@@ -88,18 +110,12 @@ export function useDictation({
     }
   }
 
-  function resizeDictate() {
-    // Dictation uses a visually hidden absolute-inset proxy textarea behind
-    // `.dictate-guide`; mutating inline height on every keystroke triggers
-    // forced synchronous layout reflow without changing visual geometry.
-  }
-
   function currentRawSlots() {
     const src = lines.value[idx.value]?.[0] || "";
     return src ? Drills.dictationWordSlots(src, chunkTexts?.value) : [];
   }
 
-  function ensureSlotValues(count) {
+  function ensureSlotValues(count: number) {
     if (dictateSlotValues.value.length !== count) {
       dictateSlotValues.value = Array.from(
         { length: count },
@@ -115,7 +131,7 @@ export function useDictation({
     dictateText.value = dictateSlotValues.value.join("");
   }
 
-  function focusSlotInput(val, pos = val.length) {
+  function focusSlotInput(val: string, pos = val.length) {
     const el = dictateInputRef.value;
     const clampedPos = Math.max(0, Math.min(val.length, pos));
     activeSlotCursor.value = clampedPos;
@@ -126,7 +142,7 @@ export function useDictation({
     el.focus({ preventScroll: true });
   }
 
-  function finalizeSlot(si) {
+  function finalizeSlot(si: number) {
     const cur = dictateSlotValues.value[si];
     if (!cur || !/[a-zA-ZＡ-Ｚａ-ｚ]/.test(cur)) return;
     const rawSlots = currentRawSlots();
@@ -148,7 +164,7 @@ export function useDictation({
     dictateFocused.value = false;
   }
 
-  function selectDictateSlot(si, charPos) {
+  function selectDictateSlot(si: number, charPos?: number) {
     const rawSlots = currentRawSlots();
     if (!rawSlots.length) return;
     ensureSlotValues(rawSlots.length);
@@ -162,8 +178,8 @@ export function useDictation({
     scrollActiveSlotIntoView();
   }
 
-  function slotPosFromClientX(slotEl, clientX) {
-    const chEls = slotEl?.querySelectorAll?.(".d-ch");
+  function slotPosFromClientX(slotEl: EventTarget | null, clientX: number): number {
+    const chEls = (slotEl as HTMLElement | null)?.querySelectorAll?.(".d-ch");
     if (!chEls?.length) return 0;
     for (let i = 0; i < chEls.length; i++) {
       const rect = chEls[i].getBoundingClientRect();
@@ -172,12 +188,12 @@ export function useDictation({
     return chEls.length;
   }
 
-  function onSlotMouseDown(si, event) {
+  function onSlotMouseDown(si: number, event: MouseEvent) {
     const pos = slotPosFromClientX(event.currentTarget, event.clientX);
     selectDictateSlot(si, pos);
   }
 
-  function onSlotClick(si, event) {
+  function onSlotClick(si: number, event: MouseEvent) {
     const pos = slotPosFromClientX(event.currentTarget, event.clientX);
     selectDictateSlot(si, pos);
   }
@@ -192,7 +208,7 @@ export function useDictation({
     );
   }
 
-  function applySlotInput(rawVal, meta = { pending: false }) {
+  function applySlotInput(rawVal: string, meta: { pending?: boolean } = { pending: false }) {
     clearStaleDiff();
     const rawSlots = currentRawSlots();
     if (!rawSlots.length) {
@@ -275,11 +291,13 @@ export function useDictation({
     }
   }
 
-  function onDictateInput(event) {
-    if (!event.isComposing) return;
+  function onDictateInput(event: Event) {
+    const ie = event as InputEvent;
+    if (!ie.isComposing) return;
     clearStaleDiff();
     const rawSlots = currentRawSlots();
-    const val = event.target.value;
+    const target = event.target as HTMLTextAreaElement | HTMLInputElement;
+    const val = target.value;
     if (!rawSlots.length) {
       dictateText.value = val;
       return;
@@ -289,11 +307,11 @@ export function useDictation({
     syncJoinedDictateText();
     activeSlotCursor.value = Math.max(
       0,
-      Math.min(val.length, event.target.selectionStart ?? val.length),
+      Math.min(val.length, target.selectionStart ?? val.length),
     );
   }
 
-  function onDictateKeydown(event) {
+  function onDictateKeydown(event: KeyboardEvent) {
     if (event.isComposing || event.keyCode === 229 || composingJustEnded) return;
     const el = dictateInputRef.value;
     const cur = dictateSlotValues.value[activeSlotIndex.value] || "";
@@ -464,10 +482,10 @@ export function useDictation({
     dictateText.value = useRaw ? rawJoined : converted;
     const ok = diff.ok;
     dictateOk.value = ok;
-    dictateDiff.value = ok ? [] : diff.chunks;
+    dictateDiff.value = ok ? [] : (diff.chunks as DictationDiffChunk[]);
     if (!ok) {
-      const hasWrong = diff.chunks.some((c) => c.kind === "wrong");
-      const hasMiss = diff.chunks.some((c) => c.kind === "miss");
+      const hasWrong = diff.chunks.some((c: any) => c.kind === "wrong");
+      const hasMiss = diff.chunks.some((c: any) => c.kind === "miss");
       if (hasWrong && hasMiss) {
         dictateResult.value = `匹配 ${diff.percent}% · 红字有误，＿ 处漏字（标点不计）`;
       } else if (hasWrong) {
@@ -515,7 +533,7 @@ export function useDictation({
       0,
       Math.min(rawSlots.length - 1, activeSlotIndex.value),
     );
-    return rawSlots.map((slot, si) => {
+    return rawSlots.map((slot: any, si: number) => {
       const filled = vals[si] || "";
       const chars = [...filled];
       const isActive = si === curIdx;

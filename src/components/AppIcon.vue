@@ -1,6 +1,6 @@
-<script setup>
+<script setup lang="ts">
 import { computed } from "vue";
-import { paths } from "../utils/icons.js";
+import { paths } from "../utils/icons.ts";
 
 const props = defineProps({
   name: {

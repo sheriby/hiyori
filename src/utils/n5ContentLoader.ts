@@ -2,8 +2,7 @@
 // Keeps cold start (#home / #lessons / #words / #grammar / #practice / #vocab / #dojo / #kana-lab)
 // powered by lightweight data/n5-meta.js while hydrating full N5 content in-place when study routes open.
 import { ref } from "vue";
-// @ts-ignore Pure JS course store migrated in Phase 6.
-import { notifyContentHydrated, resetCourseCaches } from "../stores/courseStore.js";
+import { notifyContentHydrated, resetCourseCaches } from "../stores/courseStore.ts";
 
 export const n5ContentVersion = ref(0);
 let loadPromise: Promise<boolean> | null = null;

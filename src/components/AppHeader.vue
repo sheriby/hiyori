@@ -1,10 +1,10 @@
-<script setup>
+<script setup lang="ts">
 import { computed } from "vue";
 import markCatUrl from "@assets/mark-cat.svg";
 import hiyoriWordmarkUrl from "@assets/hiyori.svg";
 import AppIcon from "./AppIcon.vue";
 import { NAV_ITEMS, navSection } from "../../core/navigation.ts";
-import { ACTIVE_STAGES, isPreviewStage, STAGES } from "../stores/courseStore.js";
+import { ACTIVE_STAGES, isPreviewStage, STAGES } from "../stores/courseStore.ts";
 import {
   platformMobileRef,
   stageLoadingRef,
@@ -13,7 +13,7 @@ import {
 } from "../stores/useAppStore.ts";
 import { stopSound, voiceDialogState } from "../stores/useAudioStore.ts";
 import { openSettingsSheet, sheetState } from "../stores/useSheetStore.ts";
-import { quickLookup } from "../features/dictionary/dictionaryController.js";
+import { quickLookup } from "../features/dictionary/dictionaryController.ts";
 
 const emit = defineEmits(["open-stage", "open-theme"]);
 
@@ -33,7 +33,7 @@ function openTheme() {
   emit("open-theme");
 }
 
-function onDictClick(e) {
+function onDictClick(e: MouseEvent) {
   if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return;
   e.preventDefault();
   quickLookup();

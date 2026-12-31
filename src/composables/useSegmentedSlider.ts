@@ -1,9 +1,9 @@
 // Shared segmented-control sliding thumb animator for mobile tab bars and rule sliders.
 // Extracted from mobile/shell.js so CatalogView.vue and legacy shell hooks share one memory map.
 
-const sliderMemory = new Map();
+const sliderMemory = new Map<string, number>();
 
-function prefersReduced() {
+function prefersReduced(): boolean {
   return (
     typeof matchMedia === "function" &&
     matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -12,24 +12,24 @@ function prefersReduced() {
 
 /**
  * Position (and smoothly animate) the `.seg-thumb` indicator inside a segmented bar.
- *
- * @param {HTMLElement | null} el - Segmented container element.
- * @param {string} itemSel - Selector for segment items within `el`.
- * @param {string} activeSel - Selector matching the currently active segment item.
- * @param {string} key - Stable key used to remember the previous active index across renders.
- * @param {HTMLElement[]} [contentNodes=[]] - Optional content nodes to nudge horizontally on change.
  */
-export function syncSlider(el, itemSel, activeSel, key, contentNodes = []) {
+export function syncSlider(
+  el: HTMLElement | null,
+  itemSel: string,
+  activeSel: string,
+  key: string,
+  contentNodes: Array<HTMLElement | null | undefined> = [],
+): void {
   if (!el) {
     sliderMemory.delete(key);
     return;
   }
-  const items = [...el.querySelectorAll(itemSel)];
+  const items = [...el.querySelectorAll<HTMLElement>(itemSel)];
   const activeIdx = items.findIndex((n) => n.matches(activeSel));
   if (!items.length || activeIdx < 0) return;
 
   el.dataset.slider = "1";
-  let thumb = el.querySelector(":scope > .seg-thumb");
+  let thumb = el.querySelector<HTMLElement>(":scope > .seg-thumb");
   if (!thumb) {
     thumb = document.createElement("i");
     thumb.className = "seg-thumb";
@@ -76,10 +76,8 @@ export function syncSlider(el, itemSel, activeSel, key, contentNodes = []) {
 
 /**
  * Remove remembered slider positions whose keys satisfy `predicate` (or all keys if omitted).
- *
- * @param {(key: string) => boolean} [predicate]
  */
-export function pruneSliders(predicate) {
+export function pruneSliders(predicate?: (key: string) => boolean): void {
   for (const key of [...sliderMemory.keys()]) {
     if (!predicate || predicate(key)) {
       sliderMemory.delete(key);

@@ -1,7 +1,7 @@
-<script setup>
+<script setup lang="ts">
 import { computed, ref } from "vue";
 import AppIcon from "./AppIcon.vue";
-import { ACTIVE_STAGES, STAGES } from "../stores/courseStore.js";
+import { ACTIVE_STAGES, STAGES } from "../stores/courseStore.ts";
 import * as AppStore from "../stores/useAppStore.ts";
 import {
   db,
@@ -16,7 +16,7 @@ const WELCOME_KEY = "hiyori-welcomed";
 const GOAL_KEY = "hiyori-daily-goal";
 const GOALS = [15, 20, 30];
 
-function readStorage(key) {
+function readStorage(key: string): string | null {
   try {
     return localStorage.getItem(key);
   } catch {
@@ -24,7 +24,7 @@ function readStorage(key) {
   }
 }
 
-function writeStorage(key, value) {
+function writeStorage(key: string, value: string): void {
   try {
     localStorage.setItem(key, value);
   } catch {
@@ -51,7 +51,7 @@ const startOptions = computed(() => {
   return opts;
 });
 
-function hasEntries(val) {
+function hasEntries(val: unknown): boolean {
   if (!val) return false;
   if (Array.isArray(val)) return val.length > 0;
   if (typeof val === "object") return Object.keys(val).length > 0;
@@ -104,7 +104,7 @@ const isFreshUser = computed(() => {
 
 const visible = computed(() => !dismissed.value && isFreshUser.value);
 
-function applyGoal(goal) {
+function applyGoal(goal: number) {
   pickedGoal.value = goal;
   if (typeof AppStore.setDailyGoal === "function") {
     AppStore.setDailyGoal(goal);
@@ -166,7 +166,7 @@ function startLearning() {
           type="button"
           class="welcome-pill"
           role="radio"
-          :aria-checked="String(pickedStart === opt.id)"
+          :aria-checked="pickedStart === opt.id"
           @click="pickedStart = opt.id"
         >
           {{ opt.label }}
@@ -182,7 +182,7 @@ function startLearning() {
             type="button"
             class="welcome-pill"
             role="radio"
-            :aria-checked="String(pickedGoal === g)"
+            :aria-checked="pickedGoal === g"
             @click="applyGoal(g)"
           >
             {{ g }}词

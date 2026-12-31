@@ -1,10 +1,10 @@
-<script setup>
+<script setup lang="ts">
 import { onMounted, onUnmounted, ref, watch } from "vue";
 import AppIcon from "./AppIcon.vue";
 import { closeSheet, sheetState } from "../stores/useSheetStore.ts";
 import { useDialogFocus } from "../composables/useDialogFocus.ts";
 
-const dialogRef = ref(null);
+const dialogRef = ref<HTMLDialogElement | null>(null);
 const {
   captureTrigger,
   focusInitial,
@@ -52,17 +52,18 @@ watch(
   { flush: "post" },
 );
 
-function runItem(item) {
+function runItem(item: { action?: unknown }) {
   const prevSeq = sheetState.seq;
   sheetState.open = false;
   const d = dialogRef.value;
   if (d?.open) {
     d.close();
   }
-  if (typeof item.action === "function") {
-    item.action();
-  } else if (item.action && typeof item.action.click === "function") {
-    item.action.click();
+  const act = item.action as (() => void) | HTMLElement | null | undefined;
+  if (typeof act === "function") {
+    act();
+  } else if (act && typeof act.click === "function") {
+    act.click();
   }
   // If action synchronously invoked showSheet(), sheetState.seq > prevSeq and
   // sheetState.open === true; the post-flush watcher reopens the native dialog
@@ -73,7 +74,7 @@ function runItem(item) {
   restoreFocus();
 }
 
-function onBackdrop(e) {
+function onBackdrop(e: MouseEvent) {
   if (e.target === dialogRef.value) {
     closeSheet();
   }

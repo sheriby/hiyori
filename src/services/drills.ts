@@ -1,5 +1,5 @@
 // Cross-Stage (N5–N2) Skill Drills (Dictation, Recall, Particle, Word Order, Verb Conjugation).
-import { $, range, shuffled } from "../utils/text.js";
+import { $, range, shuffled } from "../utils/text.ts";
 import { Review } from "../domain/review.ts";
 import { Drills } from "../domain/drills.ts";
 import { Romaji } from "../domain/romaji.ts";
@@ -8,6 +8,7 @@ import {
   conjugateVerb,
   getWordGuideData,
   verbDictForm,
+  type VerbSubKind,
 } from "../domain/wordGuide.ts";
 import { generateDojoSession } from "../domain/conjugationDojo.ts";
 import {
@@ -21,7 +22,7 @@ import {
   PLAN,
   vocabMap,
   WORDS,
-} from "../stores/courseStore.js";
+} from "../stores/courseStore.ts";
 import {
   activity,
   db,
@@ -35,23 +36,23 @@ import {
 import { stopSound } from "../stores/useAudioStore.ts";
 import { syncViewEffects } from "../router/routeCoordinator.ts";
 
-function normalizeStage(stage) {
+function normalizeStage(stage: number): number {
   return Number.isInteger(stage) && stage >= 0 && stage <= 3 ? stage : 0;
 }
 
-export function stageDrillModes(stage = stageRef.value) {
+export function stageDrillModes(stage: number = stageRef.value) {
   const s = normalizeStage(stage);
   return Drills.stageDrillModes(s, !isPreviewStage(s));
 }
 
-export function stageDrillStats(stage = stageRef.value) {
+export function stageDrillStats(stage: number = stageRef.value) {
   const s = normalizeStage(stage);
   const stageWordIds = inStage("w", s);
   const allWordIds = allStageWords(s);
   const reviewedWords = allWordIds.filter((w) => Boolean(db?.review?.[w])).length;
   const dueSkills = skillsDue(s).length;
   const guide = getWordGuideData(s);
-  const verbIds = new Set();
+  const verbIds = new Set<number>();
   for (const g of guide.verbSceneGroups) for (const id of g.ids) verbIds.add(id);
   for (const g of guide.verbPairGroups) {
     for (const p of g.pairs) {
@@ -71,22 +72,23 @@ export function stageDrillStats(stage = stageRef.value) {
   };
 }
 
-export function skillsDue(stage = stageRef.value) {
+export function skillsDue(stage: number = stageRef.value): Array<{ mode: "hear" | "recall"; w: number }> {
   const s = normalizeStage(stage);
-  return ["hear", "recall"]
+  if (!db) return [];
+  return (["hear", "recall"] as const)
     .flatMap((mode) =>
-      Review.due(db.skills[mode])
+      Review.due(db!.skills[mode])
         .filter((w) => owners.w[w] === s)
         .map((w) => ({ mode, w })),
     )
-    .sort((a, b) => db.skills[a.mode][a.w].due - db.skills[b.mode][b.w].due);
+    .sort((a, b) => db!.skills[a.mode][a.w].due - db!.skills[b.mode][b.w].due);
 }
 
-export function drillWord({ mode, w }) {
+export function drillWord({ mode, w }: { mode: string; w: number }): any {
   return HiyoriCore.wordQuestion(mode, w, WORDS[w]);
 }
 
-export function arrangeFrame(q) {
+export function arrangeFrame(q: any): any {
   if (q.mode === "order") {
     q.tiles = shuffled(q.parts);
     if (q.tiles.join("") === q.answer) q.tiles.reverse();
@@ -94,7 +96,7 @@ export function arrangeFrame(q) {
   return q;
 }
 
-function buildStageWordRows(s) {
+function buildStageWordRows(s: number): any[] {
   const off = offsets[s]?.w || 0;
   const ids = inStage("w", s);
   const maxLocal = ids.reduce((m, id) => Math.max(m, id - off), -1);
@@ -107,7 +109,7 @@ function buildStageWordRows(s) {
   return rows;
 }
 
-export function newDrill(mode, stage = stageRef.value) {
+export function newDrill(mode: string, stage: number = stageRef.value) {
   const explicitLesson = mode === "lesson" && /^\d+$/.test(String(uiState.part));
   const s = explicitLesson
     ? normalizeStage(owners.l[+uiState.part] ?? stage)
@@ -115,16 +117,16 @@ export function newDrill(mode, stage = stageRef.value) {
   const i = explicitLesson ? +uiState.part : nextUnit(s);
   const localI = localId("l", i);
   const stageLessons = inStage("l", s);
-  const stageDeck =
+  const stageDeck: number[] =
     s === 0
-      ? PLAN.slice(0, N5_LESSONS.length).flatMap((groups) =>
-          groups.flatMap(([ws]) => ws),
+      ? PLAN.slice(0, N5_LESSONS.length).flatMap((groups: any[]) =>
+          groups.flatMap(([ws]: [number[]]) => ws),
         )
       : inStage("w", s);
   const uniqueStageDeck = [...new Set(stageDeck)].filter(
     (w) => owners.w[w] === s,
   );
-  const known = uniqueStageDeck.filter((w) => db.review[w]);
+  const known = uniqueStageDeck.filter((w) => db?.review[w]);
   const lessonPool = courseWords(i).filter((w) => owners.w[w] === s);
   const pool = [
     ...new Set([
@@ -133,10 +135,10 @@ export function newDrill(mode, stage = stageRef.value) {
       ...(known.length + lessonPool.length < 10 ? uniqueStageDeck : []),
     ]),
   ];
-  let qs = [];
+  let qs: any[] = [];
   if (mode === "lesson") {
     const words = shuffled(lessonPool.length ? lessonPool : pool).slice(0, 4);
-    const wordMode = (j) =>
+    const wordMode = (j: number) =>
       s === 0 ? (j % 2 ? "recall" : "hear") : "recall";
     qs = words.map((w, j) => drillWord({ mode: wordMode(j), w }));
     qs.splice(2, 0, Drills.frameForStage(s, localI, "particle"));
@@ -144,12 +146,13 @@ export function newDrill(mode, stage = stageRef.value) {
   } else if (mode === "due") {
     qs = skillsDue(s).slice(0, 10).map(drillWord);
   } else if (["hear", "recall"].includes(mode)) {
-    const due = Review.due(db.skills[mode]).filter((w) => owners.w[w] === s);
+    const skillMap = db?.skills[mode] || {};
+    const due = Review.due(skillMap).filter((w) => owners.w[w] === s);
     const ids = [
       ...new Set([
         ...due,
-        ...shuffled(known.filter((w) => !db.skills[mode][w])),
-        ...shuffled(pool.filter((w) => !db.skills[mode][w])),
+        ...shuffled(known.filter((w) => !skillMap[w])),
+        ...shuffled(pool.filter((w) => !skillMap[w])),
         ...shuffled(pool),
       ]),
     ];
@@ -174,7 +177,7 @@ export function newDrill(mode, stage = stageRef.value) {
       const forms = ["ます形", "ない形", "て形", "た形"];
       const through = Math.max(
         localI,
-        ...db.done
+        ...(db?.done || [])
           .filter((id) => owners.l[id] === 0 && N5_LESSONS[id])
           .map((id) => localId("l", id)),
       );
@@ -193,20 +196,21 @@ export function newDrill(mode, stage = stageRef.value) {
             .flatMap((lessonId) => courseWords(lessonId)),
         ]),
       ].filter((w) => owners.w[w] === 0);
-      const verbEntries = [];
-      const seenDict = new Set();
+      const verbEntries: Array<{ dict: string; xs: string[]; reads: string[] }> = [];
+      const seenDict = new Set<string>();
       for (const w of learnedIds) {
         const row = WORDS[w];
         if (!row) continue;
         const cls = classifyN5Word(w, row);
         if (cls.pos !== "verb" || !cls.sub) continue;
-        const dict = verbDictForm(row[0], cls.sub);
+        const verbSub = cls.sub as VerbSubKind;
+        const dict = verbDictForm(row[0], verbSub);
         if (seenDict.has(dict)) continue;
         seenDict.add(dict);
-        const conj = conjugateVerb(row[0], row[1], cls.sub);
+        const conj = conjugateVerb(row[0], row[1], verbSub);
         const xs = [conj.masu, conj.nai, conj.te, conj.ta];
         const kana = row[1] || dict;
-        let reads;
+        let reads: string[];
         if (dict === "来る" || dict.endsWith("来る")) {
           const pre = kana.endsWith("きます")
             ? kana.slice(0, -3)
@@ -231,20 +235,20 @@ export function newDrill(mode, stage = stageRef.value) {
         } else if (dict === "ある" || kana === "ある") {
           reads = ["あります", "ない", "あって", "あった"];
         } else {
-          const dictKana = verbDictForm(kana, cls.sub);
-          const kc = conjugateVerb(dictKana, dictKana, cls.sub);
+          const dictKana = verbDictForm(kana, verbSub);
+          const kc = conjugateVerb(dictKana, dictKana, verbSub);
           reads = [kc.masu, kc.nai, kc.te, kc.ta];
         }
         verbEntries.push({ dict, xs, reads });
       }
-      const learnedSpellings = new Set(
+      const learnedSpellings = new Set<string>(
         learnedIds.map((w) => WORDS[w]?.[0]).filter(Boolean),
       );
       for (const [v, ...xs] of Drills.verbs) {
         if (!learnedSpellings.has(v) || seenDict.has(v)) continue;
         seenDict.add(v);
         const w = vocabMap.get(v);
-        const kanaText = WORDS[w]?.[1];
+        const kanaText = w != null ? WORDS[w]?.[1] : undefined;
         const prefix = v.slice(0, -1);
         const reads = xs.map((x, k) =>
           v === "来る"
@@ -277,19 +281,20 @@ export function newDrill(mode, stage = stageRef.value) {
     qs = Drills.practiceFramesForStage(
       s,
       localI,
-      mode,
+      mode as "particle" | "order",
       shuffled(range(localI)),
     ).map(arrangeFrame);
   }
   return { mode, stage: s, qs, idx: 0, score: 0, used: [] };
 }
 
-export function moveDrillTile(button, index, place) {
+export function moveDrillTile(_button: unknown, index: number, place: boolean): void {
   HiyoriCore.moveTile(uiState.drill, index, place);
 }
 
-export function checkDrill(skip) {
-  const rawInput = $("#app")?.querySelector(".drill-input")?.value ?? "";
+export function checkDrill(skip?: boolean): void {
+  const inputEl = $("#app")?.querySelector<HTMLInputElement | HTMLTextAreaElement>(".drill-input");
+  const rawInput = inputEl?.value ?? "";
   const curQ = uiState.drill?.qs?.[uiState.drill.idx];
   const value =
     curQ && (curQ.mode === "particle" || curQ.mode === "verb")
@@ -303,9 +308,9 @@ export function checkDrill(skip) {
     Drills.accepts,
   );
   if (result === "empty") toast("先输入答案");
-  if (result !== "graded") return;
+  if (result !== "graded" || !uiState.drill) return;
   const q = uiState.drill.qs[uiState.drill.idx];
-  if (q.w != null) {
+  if (q.w != null && db) {
     trackWord(q.w, q.ok);
     schedule(db.skills[q.mode], q.w, q.ok);
   }

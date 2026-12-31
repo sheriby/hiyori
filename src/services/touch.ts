@@ -1,5 +1,5 @@
 // Mobile touch swipe navigation & reader tab auto-centering.
-import { selectPattern } from "./readerViews.js";
+import { selectPattern } from "./readerViews.ts";
 import { uiState } from "../stores/useAppStore.ts";
 import { platformAdapter } from "../platform/adapter.ts";
 

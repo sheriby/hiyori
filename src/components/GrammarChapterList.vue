@@ -1,25 +1,25 @@
-<script setup>
+<script setup lang="ts">
 import AppIcon from "./AppIcon.vue";
-import { mixedText } from "../utils/text.js";
+import { mixedText } from "../utils/text.ts";
 import {
   clockMinuteRef,
   db,
   progressVersion,
 } from "../stores/useAppStore.ts";
 
-defineProps({
-  tabs: { type: Array, required: true },
-  activeFilter: { type: String, required: true },
-  sections: { type: Array, required: true },
-});
+defineProps<{
+  tabs: Array<{ id: string; label: string; count: number }>;
+  activeFilter: string;
+  sections: Array<Record<string, any>>;
+}>();
 
-const emit = defineEmits(["update:filter"]);
+const emit = defineEmits<{ (e: "update:filter", id: string): void }>();
 
-function chapterMastered(ch) {
+function chapterMastered(ch: Record<string, any>): number {
   void progressVersion.value;
   void clockMinuteRef.value;
   const rev = db?.grammarReview;
-  const ids = Array.isArray(ch?.ids) ? ch.ids : [];
+  const ids: number[] = Array.isArray(ch?.ids) ? ch.ids : [];
   if (!rev || !ids.length) return ch?.done || 0;
   const now = Date.now();
   let count = 0;
@@ -32,7 +32,7 @@ function chapterMastered(ch) {
   return count;
 }
 
-function chapterPct(ch) {
+function chapterPct(ch: Record<string, any>): number {
   const total = Number(ch?.total) || ch?.ids?.length || 0;
   if (!total) return 0;
   return Math.min(100, Math.round((chapterMastered(ch) / total) * 100));
@@ -53,7 +53,7 @@ function chapterPct(ch) {
       role="tab"
       class="grammar-ch-pill"
       :class="{ active: activeFilter === tab.id }"
-      :aria-selected="String(activeFilter === tab.id)"
+      :aria-selected="activeFilter === tab.id"
       @click="emit('update:filter', tab.id)"
     >
       <span v-html="mixedText(tab.label)"></span>

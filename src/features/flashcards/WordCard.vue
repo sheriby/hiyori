@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import AppIcon from "../../components/AppIcon.vue";
 import ConjugationStrip from "../../components/ConjugationStrip.vue";
@@ -11,9 +11,11 @@ import {
   conjugateVerb,
   hasWordGuide,
   verbDictForm,
+  type AdjSubKind,
+  type VerbSubKind,
 } from "../../domain/wordGuide.ts";
-import { esc, passageText, wordLabel } from "../../utils/text.js";
-import { levelOf, localId, owners, WORDS } from "../../stores/courseStore.js";
+import { esc, passageText, wordLabel } from "../../utils/text.ts";
+import { levelOf, localId, owners, WORDS } from "../../stores/courseStore.ts";
 import {
   cardClip,
   db,
@@ -23,41 +25,30 @@ import {
   uiState,
 } from "../../stores/useAppStore.ts";
 import { audioState, isPreviewClip } from "../../stores/useAudioStore.ts";
-import { grade, gradeRating } from "../../services/flashcards.js";
-import { learnNext, revealSectionCard } from "../../services/studyFlow.js";
+import { grade, gradeRating } from "../../services/flashcards.ts";
+import { learnNext, revealSectionCard } from "../../services/studyFlow.ts";
 import { syncViewEffects } from "../../router/routeCoordinator.ts";
-import { extraQueue, lexiconCard } from "../dictionary/dictionaryData.js";
+import { extraQueue, lexiconCard } from "../dictionary/dictionaryData.ts";
 
-const props = defineProps({
-  wordId: {
-    type: [Number, String],
-    required: true,
+const props = withDefaults(
+  defineProps<{
+    wordId: number | string;
+    revealed?: boolean;
+    action?: string;
+    exampleHtml?: string;
+    extension?: Record<string, any> | null;
+    mobile?: boolean;
+    cardMode?: string;
+  }>(),
+  {
+    revealed: false,
+    action: "grade",
+    exampleHtml: "",
+    extension: null,
+    mobile: undefined,
+    cardMode: "normal",
   },
-  revealed: {
-    type: Boolean,
-    default: false,
-  },
-  action: {
-    type: String,
-    default: "grade",
-  },
-  exampleHtml: {
-    type: String,
-    default: "",
-  },
-  extension: {
-    type: Object,
-    default: null,
-  },
-  mobile: {
-    type: Boolean,
-    default: undefined,
-  },
-  cardMode: {
-    type: String,
-    default: "normal",
-  },
-});
+);
 
 const isMobile = computed(() => {
   if (props.mobile !== undefined) return props.mobile;
@@ -71,8 +62,9 @@ const entryId = computed(() => (isExternal.value ? clip.value.slice(1) : ""));
 const entry = computed(() => {
   void progressVersion.value;
   return (
-    (isExternal.value ? lexiconCard(db, props.wordId) : WORDS[props.wordId]) ||
-    ["", "", ""]
+    (isExternal.value
+      ? lexiconCard(db, String(props.wordId))
+      : WORDS[Number(props.wordId)]) || ["", "", ""]
   );
 });
 
@@ -87,7 +79,7 @@ const showReading = computed(
 );
 
 const levelLabel = computed(() =>
-  isExternal.value ? "词典" : levelOf("w", props.wordId),
+  isExternal.value ? "词典" : levelOf("w", Number(props.wordId)),
 );
 
 const wordHtml = computed(() =>
@@ -158,8 +150,8 @@ const isMiningAudioPlaying = computed(
   () =>
     Boolean(miningContext.value?.canPlay) &&
     !audioState.activePreview &&
-    (audioState.activeClip === miningContext.value.clip ||
-      audioState.activeAudio === miningContext.value.clip),
+    (audioState.activeClip === miningContext.value?.clip ||
+      audioState.activeAudio === miningContext.value?.clip),
 );
 
 const useRate4 = computed(() => props.revealed && props.action === "grade");
@@ -182,7 +174,7 @@ const rateButtons = computed(() => {
   ];
 });
 
-function onRate(rating) {
+function onRate(rating: number) {
   gradeRating(rating);
 }
 
@@ -201,7 +193,7 @@ function onLeftAction() {
   }
 }
 
-function onGradeAction(outcome) {
+function onGradeAction(outcome: number) {
   if (props.action === "learn") learnNext(+uiState.part, outcome);
   else if (uiState.flash) grade(outcome);
 }
@@ -216,9 +208,10 @@ const conjItems = computed(() => {
   const kanaStr = reading.value;
   const cls = classifyWord(ownerStage, localId("w", props.wordId), entry.value);
   if (cls.pos === "verb" && cls.sub) {
-    const f = conjugateVerb(jp, kanaStr, cls.sub);
+    const verbSub = cls.sub as VerbSubKind;
+    const f = conjugateVerb(jp, kanaStr, verbSub);
     const first = jp.endsWith("ます")
-      ? { key: "辞书", value: verbDictForm(jp, cls.sub) }
+      ? { key: "辞书", value: verbDictForm(jp, verbSub) }
       : { key: "ます", value: f.masu };
     return [
       first,
@@ -228,7 +221,7 @@ const conjItems = computed(() => {
     ];
   }
   if (cls.pos === "adj" && cls.sub) {
-    const f = conjugateAdj(jp, kanaStr, cls.sub);
+    const f = conjugateAdj(jp, kanaStr, cls.sub as AdjSubKind);
     return [
       { key: "否定", value: f.neg },
       { key: "过去", value: f.past },
@@ -288,7 +281,7 @@ const swipeTracking = ref(false);
 let swipeStartX = 0;
 let swipeStartY = 0;
 let swipeLocked = false;
-let swipePointerId = null;
+let swipePointerId: number | null = null;
 
 watch(() => [props.wordId, props.revealed], () => {
   swipeX.value = 0;
@@ -297,9 +290,10 @@ watch(() => [props.wordId, props.revealed], () => {
   swipePointerId = null;
 });
 
-function onCardPointerDown(e) {
+function onCardPointerDown(e: PointerEvent) {
+  const target = e.target as Element | null;
   if (!useRate4.value || e.button > 0) return;
-  if (e.target?.closest?.("button, a, input, textarea, details, summary")) return;
+  if (target?.closest?.("button, a, input, textarea, details, summary")) return;
   swipePointerId = e.pointerId;
   swipeStartX = e.clientX;
   swipeStartY = e.clientY;
@@ -308,7 +302,7 @@ function onCardPointerDown(e) {
   swipeX.value = 0;
 }
 
-function onCardPointerMove(e) {
+function onCardPointerMove(e: PointerEvent) {
   if (!swipeTracking.value || e.pointerId !== swipePointerId) return;
   const dx = e.clientX - swipeStartX;
   const dy = e.clientY - swipeStartY;
@@ -327,7 +321,7 @@ function onCardPointerMove(e) {
   swipeX.value = Math.max(-120, Math.min(120, dx));
 }
 
-function finishSwipe(e) {
+function finishSwipe(e: PointerEvent) {
   if (!swipeTracking.value || (e && e.pointerId !== swipePointerId)) return;
   const dx = swipeX.value;
   swipeTracking.value = false;
@@ -368,7 +362,7 @@ const swipeCardStyle = computed(() =>
       :class="{ on: isStarred }"
       :data-do="'star:' + clip"
       :aria-label="isStarred ? '取消收藏' : '收藏'"
-      :aria-pressed="String(isStarred)"
+      :aria-pressed="isStarred"
     ><AppIcon name="bookmark" /></button>
   </div>
   <div
@@ -402,7 +396,7 @@ const swipeCardStyle = computed(() =>
             :data-do="'audio:' + clip"
             data-vue-managed="1"
             aria-label="播放发音听辨词卡"
-            :aria-pressed="String(isAudioPlaying)"
+            :aria-pressed="isAudioPlaying"
           >
             <AppIcon name="speaker" />
             <span>{{ isAudioPlaying ? "正在朗读…" : "点击听读音" }}</span>
@@ -433,7 +427,7 @@ const swipeCardStyle = computed(() =>
                 :data-do="'audio:' + clip"
                 data-vue-managed="1"
                 aria-label="播放发音"
-                :aria-pressed="String(isAudioPlaying)"
+                :aria-pressed="isAudioPlaying"
               ><AppIcon name="speaker" /></button>
             </div>
           </template>
@@ -451,7 +445,7 @@ const swipeCardStyle = computed(() =>
                 :data-do="'audio:' + clip"
                 data-vue-managed="1"
                 aria-label="播放发音"
-                :aria-pressed="String(isAudioPlaying)"
+                :aria-pressed="isAudioPlaying"
               ><AppIcon name="speaker" /></button>
               <button
                 type="button"
@@ -459,7 +453,7 @@ const swipeCardStyle = computed(() =>
                 :class="{ on: isStarred }"
                 :data-do="'star:' + clip"
                 :aria-label="isStarred ? '取消收藏' : '收藏'"
-                :aria-pressed="String(isStarred)"
+                :aria-pressed="isStarred"
               ><AppIcon name="bookmark" /></button>
             </div>
           </template>
@@ -488,7 +482,7 @@ const swipeCardStyle = computed(() =>
                 :data-do="'audio:' + miningContext.clip"
                 data-vue-managed="1"
                 aria-label="播放采词原句"
-                :aria-pressed="String(isMiningAudioPlaying)"
+                :aria-pressed="isMiningAudioPlaying"
               ><AppIcon name="speaker" /></button>
             </div>
             <small v-if="miningContext.zh">{{ miningContext.zh }}</small>

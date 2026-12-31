@@ -1,4 +1,4 @@
-import { icon } from "../../utils/icons.js";
+import { icon } from "../../utils/icons.ts";
 import {
   esc,
   ext,
@@ -7,7 +7,7 @@ import {
   passageText,
   plain,
   sourceUrl,
-} from "../../utils/text.js";
+} from "../../utils/text.ts";
 import {
   courseWords,
   CUES,
@@ -26,20 +26,47 @@ import {
   storyRef,
   storyWords,
   WORDS,
-} from "../../stores/courseStore.js";
+} from "../../stores/courseStore.ts";
 import { rubyModes } from "../../stores/useAppStore.ts";
 import { sceneIds, speakerRole } from "../../stores/useAudioStore.ts";
-import { sentenceHTML } from "../../services/breakdown.js";
-import { listeningCue, storyNames } from "../../services/readerViews.js";
-import { flowLabels, stepUrl } from "../../services/studyFlow.js";
+import { sentenceHTML } from "../../services/breakdown.ts";
+import { listeningCue, storyNames } from "../../services/readerViews.ts";
+import { flowLabels, stepUrl } from "../../services/studyFlow.ts";
 
-export function resolveActiveClipsKey(mode, storyIndex, lessonId, passageK) {
+export type ReaderMode = "story" | "lesson" | "passage";
+
+export interface SectionAction {
+  action: string;
+  label: string;
+  arrow?: boolean;
+}
+
+export interface ReaderSceneProps {
+  mode: ReaderMode;
+  lessonId: number;
+  storyIndex: number;
+  sectionIndex: number;
+  sectionAction?: SectionAction | null;
+  hideChapterBar?: boolean;
+}
+
+export function resolveActiveClipsKey(
+  mode: ReaderMode,
+  storyIndex: number,
+  lessonId: number,
+  passageK: number,
+): string {
   if (mode === "story") return storyClips(storyIndex).join(",");
   if (mode === "lesson") return sceneIds(lessonId).join(",");
   return passageK >= 0 ? passageClips(passageK).join(",") : "";
 }
 
-export function buildTitleHtml(mode, story, lessonId, showRuby) {
+export function buildTitleHtml(
+  mode: ReaderMode,
+  story: any,
+  lessonId: number,
+  showRuby: boolean,
+): string {
   if (mode === "story") {
     return story ? passageText(story.title, [], showRuby) : "";
   }
@@ -50,13 +77,17 @@ export function buildTitleHtml(mode, story, lessonId, showRuby) {
   return "";
 }
 
-export function buildPassageGrammarHeader(mode, lessonId, sectionIndex) {
+export function buildPassageGrammarHeader(
+  mode: ReaderMode,
+  lessonId: number,
+  sectionIndex: number,
+): string {
   if (mode !== "passage") return "";
-  const gs = PLAN[lessonId]?.[sectionIndex]?.[1] || [];
+  const gs: number[] = PLAN[lessonId]?.[sectionIndex]?.[1] || [];
   return gs.map((g) => GRAMMAR[g]?.[0] || "").join("　");
 }
 
-export function buildSectionActionHtml(sectionAction) {
+export function buildSectionActionHtml(sectionAction?: SectionAction | null): string {
   if (!sectionAction) return "";
   const withArrow =
     sectionAction.arrow ??
@@ -68,11 +99,11 @@ export function buildSectionActionHtml(sectionAction) {
 }
 
 export function buildNextChapterLink(
-  mode,
-  storyIndex,
-  storyLessonId,
-  local,
-  storyRoute,
+  mode: ReaderMode,
+  storyIndex: number,
+  storyLessonId: number,
+  local: number,
+  storyRoute: string,
   epCount = 6,
 ) {
   if (mode !== "story") return null;
@@ -92,14 +123,14 @@ export function buildNextChapterLink(
   };
 }
 
-export function buildLessonNextLink(lessonId) {
+export function buildLessonNextLink(lessonId: number) {
   return {
     href: "#" + stepUrl(lessonId, 2),
     label: flowLabels[2],
   };
 }
 
-export function resolveSceneMeta(props) {
+export function resolveSceneMeta(props: ReaderSceneProps) {
   const {
     mode,
     lessonId,
@@ -152,9 +183,14 @@ export function resolveSceneMeta(props) {
 }
 
 export function resolveViewMeta(
-  props,
-  sceneMeta,
-  { route, showRuby, rubyMode, isMobile },
+  props: ReaderSceneProps,
+  sceneMeta: ReturnType<typeof resolveSceneMeta>,
+  {
+    route,
+    showRuby,
+    rubyMode,
+    isMobile,
+  }: { route: string; showRuby: boolean; rubyMode: number; isMobile: boolean },
 ) {
   const storyRoute = route === "listen" ? "listen" : "lesson";
   const nextChapterLink = buildNextChapterLink(
@@ -186,7 +222,11 @@ export function resolveViewMeta(
   };
 }
 
-export function isChainPlaying(audioState, clipsKey, targetRate) {
+export function isChainPlaying(
+  audioState: { activePreview?: unknown; activeAudio?: string; activeRate?: number },
+  clipsKey: string,
+  targetRate: number,
+): boolean {
   return (
     !audioState.activePreview &&
     !!clipsKey &&
@@ -195,7 +235,10 @@ export function isChainPlaying(audioState, clipsKey, targetRate) {
   );
 }
 
-export function isClipPlaying(audioState, clip) {
+export function isClipPlaying(
+  audioState: { activePreview?: unknown; activeClip?: string; activeAudio?: string },
+  clip: string,
+): boolean {
   return (
     !audioState.activePreview &&
     !!clip &&
@@ -203,7 +246,7 @@ export function isClipPlaying(audioState, clip) {
   );
 }
 
-export function resolveSpeakerAvatar(speakerName, isReading) {
+export function resolveSpeakerAvatar(speakerName: string, isReading: boolean): string {
   return !isReading && typeof HIYORI_META !== "undefined"
     ? HIYORI_META.avatarFor(speakerName) || ""
     : "";
@@ -217,13 +260,21 @@ export function buildRenderedLines({
   passageK,
   passageIsDialog,
   showRuby,
+}: {
+  mode: ReaderMode;
+  story: any;
+  storyIndex: number;
+  lessonId: number;
+  passageK: number;
+  passageIsDialog: boolean;
+  showRuby: boolean;
 }) {
   if (mode === "story") {
     if (!story?.lines) return [];
     const clips = storyClips(storyIndex);
     const isReading = Boolean(story.reading);
     let prevSpeaker = "";
-    return story.lines.map(([, zh], j) => {
+    return story.lines.map(([, zh]: [string, string], j: number) => {
       const turn = isReading ? "read" : (story.turns?.[j] ?? j % 2);
       const isChatDialogue = !isReading && (turn === 0 || turn === 1);
       const speakerName = isReading
@@ -249,8 +300,8 @@ export function buildRenderedLines({
   }
 
   if (mode === "lesson") {
-    const lines = LESSONS[lessonId]?.[3] || [];
-    return lines.map(([jp, zh], j) => ({
+    const lines: any[] = LESSONS[lessonId]?.[3] || [];
+    return lines.map(([jp, zh]: [string, string], j: number) => ({
       key: `l-${lessonId}-${j}`,
       turnClass: "",
       isChatDialogue: false,
@@ -266,10 +317,10 @@ export function buildRenderedLines({
   }
 
   const k = passageK;
-  const lines = (typeof PASSAGES !== "undefined" ? PASSAGES[k] : null) || [];
+  const lines: any[] = (typeof PASSAGES !== "undefined" ? PASSAGES[k] : null) || [];
   const focus =
     (typeof PASSAGE_FOCUS !== "undefined" ? PASSAGE_FOCUS[k] : []) || [];
-  return lines.map(([jp, zh], j) => ({
+  return lines.map(([jp, zh]: [string, string], j: number) => ({
     key: `p-${k}-${j}`,
     turnClass: "",
     isChatDialogue: false,
@@ -284,7 +335,7 @@ export function buildRenderedLines({
   }));
 }
 
-export function findLineIndex(lines, jp, w) {
+export function findLineIndex(lines: any[], jp: string, w?: number | null): number {
   const match = w != null ? lines.findIndex(([, , hits]) => hits?.[w]) : -1;
   if (match >= 0) return match;
   return jp ? lines.findIndex(([text]) => plain(text).includes(jp)) : -1;
@@ -297,15 +348,22 @@ export function buildGlossaryItems({
   lessonId,
   sectionIndex,
   passageK,
+}: {
+  mode: ReaderMode;
+  story: any;
+  storyIndex: number;
+  lessonId: number;
+  sectionIndex: number;
+  passageK: number;
 }) {
   if (mode === "story") {
     if (!story?.lines) return [];
     const n = storyIndex;
     const storyStage = storyRef(n)?.pack?.stage ?? 0;
     const hideAudio = isPreviewStage(storyStage);
-    const lines = story.lines;
-    const ids = new Set(
-      lines.flatMap(([, , hits]) => Object.keys(hits || {}).map(Number)),
+    const lines: any[] = story.lines;
+    const ids = new Set<number>(
+      lines.flatMap(([, , hits]: any) => Object.keys(hits || {}).map(Number)),
     );
     if (!story.tasks && n >= 6) {
       for (const w of courseWords(Math.floor(n / 6))) {
@@ -313,7 +371,7 @@ export function buildGlossaryItems({
         if (
           word &&
           word.length >= 2 &&
-          lines.some(([jp]) => plain(jp).includes(word))
+          lines.some(([jp]: [string]) => plain(jp).includes(word))
         ) {
           ids.add(w);
         }
@@ -326,7 +384,7 @@ export function buildGlossaryItems({
         if (
           word &&
           word.length >= 2 &&
-          lines.some(([jp]) => plain(jp).includes(word))
+          lines.some(([jp]: [string]) => plain(jp).includes(word))
         ) {
           ids.add(w);
         }
@@ -340,29 +398,31 @@ export function buildGlossaryItems({
       isWord: true,
     }));
     const known = new Set([...ids].map((w) => WORDS[w]?.[0]));
-    const rawExtras =
+    const rawExtras: any[] =
       storyStage === 0
         ? (typeof FIRST_GLOSS !== "undefined" ? FIRST_GLOSS : undefined)?.[n] ??
           (typeof STORY_GLOSS !== "undefined" ? STORY_GLOSS : []).filter(
-            ([term]) =>
-              !known.has(term) && lines.some(([jp]) => plain(jp).includes(term)),
+            ([term]: [string]) =>
+              !known.has(term) && lines.some(([jp]: [string]) => plain(jp).includes(term)),
           )
         : [];
-    const extraEntries = rawExtras.map(([jp, kana, zh, w = null, clip]) => ({
-      jp,
-      kana,
-      zh,
-      w,
-      clip: hideAudio ? null : clip !== undefined ? clip : w == null ? null : "w" + w,
-      line: findLineIndex(lines, jp, w),
-      isWord: w != null,
-    }));
+    const extraEntries = rawExtras.map(
+      ([jp, kana, zh, w = null, clip]: [string, string, string, number | null, string | null | undefined]) => ({
+        jp,
+        kana,
+        zh,
+        w,
+        clip: hideAudio ? null : clip !== undefined ? clip : w == null ? null : "w" + w,
+        line: findLineIndex(lines, jp, w),
+        isWord: w != null,
+      }),
+    );
     return [...wordEntries, ...extraEntries];
   }
 
   if (mode === "lesson") {
-    const lines = LESSONS[lessonId]?.[3] || [];
-    const terms = lessonWords[lessonId] || [];
+    const lines: any[] = LESSONS[lessonId]?.[3] || [];
+    const terms: number[] = lessonWords[lessonId] || [];
     return terms.map((w) => ({
       w,
       line: findLineIndex(lines, WORDS[w]?.[0] || "", w),
@@ -371,8 +431,8 @@ export function buildGlossaryItems({
   }
 
   const k = passageK;
-  const lines = (typeof PASSAGES !== "undefined" ? PASSAGES[k] : null) || [];
-  const ws = PLAN[lessonId]?.[sectionIndex]?.[0] || [];
+  const lines: any[] = (typeof PASSAGES !== "undefined" ? PASSAGES[k] : null) || [];
+  const ws: number[] = PLAN[lessonId]?.[sectionIndex]?.[0] || [];
   const ids = ws.filter((id) => lines.some((row) => row[2]?.[id]));
   return ids.map((w) => ({
     w,
@@ -381,12 +441,12 @@ export function buildGlossaryItems({
   }));
 }
 
-export function buildGlossaryCueHtml(mode, lessonId) {
+export function buildGlossaryCueHtml(mode: ReaderMode, lessonId: number): string {
   if (mode !== "lesson") return "";
   return CUES[lessonId] ? listeningCue(lessonId) : "";
 }
 
-export function buildLessonSourceLinksHtml(lessonId) {
+export function buildLessonSourceLinksHtml(lessonId: number): string {
   if (!(owners.l[lessonId] < 2)) return "";
   const ref = lessonId + 1;
   const unit = pad(ref % 100);
@@ -407,10 +467,14 @@ export function buildLessonSourceLinksHtml(lessonId) {
   );
 }
 
-export function buildGlossaryFooterHtml(mode, lessonId, sectionIndex) {
+export function buildGlossaryFooterHtml(
+  mode: ReaderMode,
+  lessonId: number,
+  sectionIndex: number,
+): string {
   if (mode === "lesson") return buildLessonSourceLinksHtml(lessonId);
   if (mode === "passage") {
-    const gs = PLAN[lessonId]?.[sectionIndex]?.[1] || [];
+    const gs: number[] = PLAN[lessonId]?.[sectionIndex]?.[1] || [];
     return gs
       .map(
         (g) =>
@@ -421,7 +485,14 @@ export function buildGlossaryFooterHtml(mode, lessonId, sectionIndex) {
   return "";
 }
 
-export function buildGlossaryData(params) {
+export function buildGlossaryData(params: {
+  mode: ReaderMode;
+  story: any;
+  storyIndex: number;
+  lessonId: number;
+  sectionIndex: number;
+  passageK: number;
+}) {
   return {
     items: buildGlossaryItems(params),
     cueHtml: buildGlossaryCueHtml(params.mode, params.lessonId),

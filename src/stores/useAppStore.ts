@@ -17,14 +17,10 @@ import {
 import { platformAdapter } from "../platform/adapter.ts";
 import { Insights } from "../domain/insights.ts";
 import { Review, type FsrsRating } from "../domain/review.ts";
-// @ts-ignore Pure JS icon helper without declaration file.
-import { icon } from "../utils/icons.js";
-// @ts-ignore Pure JS text/date helpers without declaration file.
-import { $, day, today } from "../utils/text.js";
-// @ts-ignore Pure JS dictionary data helpers without declaration file.
-import { dueLexiconCards, extraQueue } from "../features/dictionary/dictionaryData.js";
-// @ts-ignore Pure JS course data store; W3-02 adds optional async ensureStageLoaded/isStageLoaded.
-import * as CourseStore from "./courseStore.js";
+import { icon } from "../utils/icons.ts";
+import { $, day, today } from "../utils/text.ts";
+import { dueLexiconCards, extraQueue } from "../features/dictionary/dictionaryData.ts";
+import * as CourseStore from "./courseStore.ts";
 import {
   ACTIVE_STAGES, CLOZE, coursePacks, episodes, GRAMMAR, inStage, LESSONS,
   lessonLengths, offsets, owners, PLAN, sections, STAGES, WORDS,
@@ -53,7 +49,7 @@ export interface UiState {
   customFlashIds: Array<number | string>;
   quiz: Record<string, any> | null;
   drill: Record<string, any> | null;
-  chosenLine: number | null; patternIndex: number; lastSceneIndex: number;
+  chosenLine: { s: number; j: number; k: number } | null; patternIndex: number; lastSceneIndex: number;
   browsingSection: { i: number; n: number } | null;
   previewReading: boolean; scene: number;
   breakdown: Record<string, any> | null;

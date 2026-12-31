@@ -1,38 +1,42 @@
-import { icon } from "./icons.js";
+import { icon } from "./icons.ts";
 import { Hiyori } from "../domain/study.ts";
 
-export const $ = (s) => document.querySelector(s);
+export type HighlightTerm = string | { at: number; len: number };
+export type RubyPredicate = boolean | ((token: any) => boolean);
 
-export const esc = (v) =>
-  String(v).replace(
-    /[&<>"']/g,
-    (c) =>
-      ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#39;",
-      })[c],
-  );
+const ESC_MAP: Record<string, string> = {
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  '"': "&quot;",
+  "'": "&#39;",
+};
 
-export const plain = (s) => String(s || "").replace(/\{([^|{}]+)\|[^{}]+\}/g, "$1");
+export const $ = (s: string): Element | null => document.querySelector(s);
 
-export const ruby = (s) =>
+export const esc = (v: unknown): string =>
+  String(v).replace(/[&<>"']/g, (c) => ESC_MAP[c] || c);
+
+export const plain = (s: unknown): string =>
+  String(s || "").replace(/\{([^|{}]+)\|[^{}]+\}/g, "$1");
+
+export const ruby = (s: unknown): string =>
   esc(s).replace(/\{([^|{}]+)\|([^{}]+)\}/g, "<ruby>$1<rt>$2</rt></ruby>");
 
-export const pad = (n) => String(n).padStart(2, "0");
+export const pad = (n: number | string): string => String(n).padStart(2, "0");
 
-export const day = (d) =>
+export const day = (d: Date): string =>
   [d.getFullYear(), pad(d.getMonth() + 1), pad(d.getDate())].join("-");
 
-export const today = () => day(new Date());
+export const today = (): string => day(new Date());
 
-export const indexDay = () => Math.floor(Date.parse(today() + "T00:00:00Z") / 86400000);
+export const indexDay = (): number =>
+  Math.floor(Date.parse(today() + "T00:00:00Z") / 86400000);
 
-export const range = (n) => Array.from({ length: n }, (_, i) => i);
+export const range = (n: number): number[] =>
+  Array.from({ length: n }, (_, i) => i);
 
-export function shuffled(a, r = Math.random) {
+export function shuffled<T>(a: readonly T[], r: () => number = Math.random): T[] {
   const b = [...a];
   for (let i = b.length - 1; i > 0; i--) {
     const j = Math.floor(r() * (i + 1));
@@ -41,9 +45,10 @@ export function shuffled(a, r = Math.random) {
   return b;
 }
 
-export const pickOne = (a) => a[Math.floor(Math.random() * a.length)];
+export const pickOne = <T>(a: readonly T[]): T =>
+  a[Math.floor(Math.random() * a.length)];
 
-export const btn = (label, act, kind = "") =>
+export const btn = (label: string, act: string, kind = ""): string =>
   '<button class="btn ' +
   kind +
   '" data-do="' +
@@ -52,10 +57,10 @@ export const btn = (label, act, kind = "") =>
   label +
   "</button>";
 
-export const link = (label, url, cls = "btn") =>
+export const link = (label: string, url: string, cls = "btn"): string =>
   '<a class="' + cls + '" href="#' + url + '">' + label + "</a>";
 
-export const head = (name, en, right = "") =>
+export const head = (name: string, en: string, right = ""): string =>
   '<div class="titleline"><div class="heading"><h1>' +
   name +
   '</h1><span class="en">' +
@@ -64,18 +69,19 @@ export const head = (name, en, right = "") =>
   right +
   "</div>";
 
-export const back = (label, route) => link(icon("arrow") + label, route, "back");
+export const back = (label: string, route: string): string =>
+  link(icon("arrow") + label, route, "back");
 
 export const sourceUrl = "https://www.irodori.jpf.go.jp";
 
-export const ext = (label, url) =>
+export const ext = (label: string, url: string): string =>
   '<a href="' +
   url +
   '" target="_blank" rel="noopener noreferrer">' +
   label +
   " ↗</a>";
 
-export const aud = (id, label = "播放发音") =>
+export const aud = (id: string, label = "播放发音"): string =>
   '<button class="linkbtn" data-do="audio:' +
   id +
   '" aria-label="' +
@@ -84,51 +90,61 @@ export const aud = (id, label = "播放发音") =>
   icon("speaker") +
   "</button>";
 
-export function wordLabel(label, word = label, reading = "", entry = "") {
+export function wordLabel(
+  label: string,
+  word: string = label,
+  reading = "",
+  entry = "",
+): string {
   if (!label) return "";
   return `<bdi data-word="${esc(word)}"${reading ? ' data-reading="' + esc(reading) + '"' : ""}${entry ? ' data-entry="' + esc(entry) + '"' : ""}>${esc(label)}</bdi>`;
 }
 
-let _studyTokens = null;
+let _studyTokens: ((text: string) => any[]) | null = null;
 let _studyTokensFromIndex = false;
-let _vocabHas = () => false;
+let _vocabHas: (text: string) => boolean = () => false;
 const EMPTY_TOKEN_INDEX = { tokens: [], lines: [], extra: [] };
 
-export function bindVocabLookup(fn) {
+export function bindVocabLookup(fn: (text: string) => boolean): void {
   _vocabHas = fn;
   _studyTokens = null;
   _studyTokensFromIndex = false;
 }
 
-export function resetTokenizerCache() {
+export function resetTokenizerCache(): void {
   _studyTokens = null;
   _studyTokensFromIndex = false;
 }
 
-export function getStudyTokens() {
+export function getStudyTokens(): (text: string) => any[] {
   const hasGlobal = typeof TOKEN_INDEX !== "undefined" && Boolean(TOKEN_INDEX);
   if (!_studyTokens || (hasGlobal && !_studyTokensFromIndex)) {
     _studyTokensFromIndex = hasGlobal;
     _studyTokens = Hiyori.createTokenizer(
       hasGlobal ? TOKEN_INDEX : EMPTY_TOKEN_INDEX,
-      (text) => _vocabHas(text),
+      (text: string) => _vocabHas(text),
     );
   }
-  return _studyTokens;
+  return _studyTokens!;
 }
 
-export function passageText(jp, terms = [], withRuby = true, sceneTokens) {
+export function passageText(
+  jp: string,
+  terms: readonly HighlightTerm[] = [],
+  withRuby: RubyPredicate = true,
+  sceneTokens?: any[],
+): string {
   if (!jp) return "";
   const text = plain(jp);
   const tokens = sceneTokens ?? getStudyTokens()(text);
   const ranges = terms
-    .map((t) =>
+    .map((t): [number, number] =>
       t && typeof t === "object"
         ? [t.at, t.len]
         : [text.indexOf(t), String(t).length],
     )
     .filter(([i, len]) => i >= 0 && len > 0);
-  const marked = ({ offset, text: pieceText }) =>
+  const marked = ({ offset, text: pieceText }: { offset: number; text: string }) =>
     ranges.some(([at, len]) => offset < at + len && offset + pieceText.length > at);
   let out = "",
     active = false;
@@ -153,7 +169,7 @@ export function passageText(jp, terms = [], withRuby = true, sceneTokens) {
   return out + (active ? "</mark>" : "");
 }
 
-export function mixedText(text) {
+export function mixedText(text: unknown): string {
   const clean = String(text ?? "")
     .replace(/`([^`]+)`/g, "$1")
     .replace(/\*\*([^*]+)\*\*/g, "\u0001$1\u0002")
@@ -179,19 +195,19 @@ export function mixedText(text) {
 const skipLookup =
   'script,style,svg,textarea,input,select,option,[contenteditable],ruby,[data-word],[data-no-lookup],a,button,summary,label,[role="button"],[role="link"],[role="tab"],[role="option"],[data-do],[data-lookup],[data-lex]';
 
-export function annotateJapanese(root) {
+export function annotateJapanese(root: Node | null | undefined): void {
   if (!root || (root.nodeType !== Node.ELEMENT_NODE && root.nodeType !== Node.TEXT_NODE))
     return;
-  if (
-    !root.isConnected ||
-    (root.nodeType === 3 ? root.parentElement : root)?.closest(skipLookup)
-  )
-    return;
-  const nodes = [];
-  if (root.nodeType === 3) nodes.push(root);
+  const hostEl =
+    root.nodeType === Node.TEXT_NODE
+      ? (root as Text).parentElement
+      : (root as Element);
+  if (!root.isConnected || hostEl?.closest(skipLookup)) return;
+  const nodes: Text[] = [];
+  if (root.nodeType === Node.TEXT_NODE) nodes.push(root as Text);
   else {
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-    while (walker.nextNode()) nodes.push(walker.currentNode);
+    while (walker.nextNode()) nodes.push(walker.currentNode as Text);
   }
   for (const node of nodes) {
     if (!/[ぁ-ゖァ-ヶ]/u.test(node.data) || node.parentElement?.closest(skipLookup))
@@ -204,7 +220,11 @@ export function annotateJapanese(root) {
   }
 }
 
-export function chunkRubyHTML(jp, chunks, showRuby = true) {
+export function chunkRubyHTML(
+  jp: string,
+  chunks: ReadonlyArray<{ text: string }>,
+  showRuby = true,
+): string[] {
   const units = [...jp.matchAll(/\{([^|{}]+)\|([^{}]+)\}|./gu)].map(
     ([src, base, kana]) => ({ src, text: base ?? src, kana }),
   );

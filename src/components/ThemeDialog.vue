@@ -1,10 +1,16 @@
-<script setup>
+<script setup lang="ts">
 import { nextTick, ref, watch } from "vue";
-import { icon } from "../utils/icons.js";
+import { icon } from "../utils/icons.ts";
 import { uiState } from "../stores/useAppStore.ts";
 import { useDialogFocus } from "../composables/useDialogFocus.ts";
 
-const dialogRef = ref(null);
+interface ThemeChoice {
+  name: string;
+  selected: boolean;
+  choose: () => void;
+}
+
+const dialogRef = ref<HTMLDialogElement | null>(null);
 const {
   captureTrigger,
   focusInitial,
@@ -13,7 +19,7 @@ const {
 } = useDialogFocus(dialogRef, {
   initialFocusSelector: 'button[aria-pressed="true"], .voice-close',
 });
-const choices = ref([]);
+const choices = ref<ThemeChoice[]>([]);
 const iconClose = icon("close");
 const iconCheck = icon("check");
 
@@ -37,7 +43,7 @@ watch(
   { flush: "sync" },
 );
 
-function pick(choice) {
+function pick(choice: ThemeChoice) {
   choice.choose();
   close();
 }
@@ -48,7 +54,7 @@ function close() {
   restoreFocus();
 }
 
-function onBackdrop(e) {
+function onBackdrop(e: MouseEvent) {
   if (e.target === dialogRef.value) close();
 }
 
@@ -81,7 +87,7 @@ function onNativeClose() {
       v-for="choice in choices"
       :key="choice.name"
       type="button"
-      :aria-pressed="String(choice.selected)"
+      :aria-pressed="choice.selected"
       @click="pick(choice)"
     >
       {{ choice.name }}

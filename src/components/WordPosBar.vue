@@ -1,22 +1,44 @@
-<script setup>
+<script setup lang="ts">
 import AppIcon from "./AppIcon.vue";
 
-defineProps({
-  posTabs: { type: Array, required: true },
-  subTabs: { type: Array, required: true },
-  posFilter: { type: String, required: true },
-  subFilter: { type: String, required: true },
-  scope: { type: String, default: "core" },
-  coreCount: { type: Number, default: 0 },
-  allCount: { type: Number, default: 0 },
-  learnedCount: { type: Number, default: 0 },
-  levelLabel: { type: String, default: "N5" },
-  coreLabel: { type: String, default: "课内核心" },
-  flashAllHref: { type: String, default: "#flash/all-n5" },
-  showVerbTrain: { type: Boolean, default: true },
-});
+interface PosTabItem {
+  key: string;
+  label: string;
+  count?: number;
+}
 
-const emit = defineEmits(["update:pos", "update:sub", "update:scope"]);
+withDefaults(
+  defineProps<{
+    posTabs: PosTabItem[];
+    subTabs: PosTabItem[];
+    posFilter: string;
+    subFilter: string;
+    scope?: string;
+    coreCount?: number;
+    allCount?: number;
+    learnedCount?: number;
+    levelLabel?: string;
+    coreLabel?: string;
+    flashAllHref?: string;
+    showVerbTrain?: boolean;
+  }>(),
+  {
+    scope: "core",
+    coreCount: 0,
+    allCount: 0,
+    learnedCount: 0,
+    levelLabel: "N5",
+    coreLabel: "课内核心",
+    flashAllHref: "#flash/all-n5",
+    showVerbTrain: true,
+  },
+);
+
+const emit = defineEmits<{
+  (e: "update:pos", key: string): void;
+  (e: "update:sub", key: string): void;
+  (e: "update:scope", scope: string): void;
+}>();
 </script>
 
 <template>
@@ -37,7 +59,7 @@ const emit = defineEmits(["update:pos", "update:sub", "update:scope"]);
         role="tab"
         class="word-scope-btn"
         :class="{ active: scope === 'core' }"
-        :aria-selected="String(scope === 'core')"
+        :aria-selected="scope === 'core'"
         @click="emit('update:scope', 'core')"
       >
         {{ coreLabel }}
@@ -48,7 +70,7 @@ const emit = defineEmits(["update:pos", "update:sub", "update:scope"]);
         role="tab"
         class="word-scope-btn"
         :class="{ active: scope === 'all' }"
-        :aria-selected="String(scope === 'all')"
+        :aria-selected="scope === 'all'"
         @click="emit('update:scope', 'all')"
       >
         全部 {{ levelLabel }}
@@ -63,7 +85,7 @@ const emit = defineEmits(["update:pos", "update:sub", "update:scope"]);
         role="tab"
         class="word-pos-pill"
         :class="{ active: posFilter === t.key }"
-        :aria-selected="String(posFilter === t.key)"
+        :aria-selected="posFilter === t.key"
         @click="emit('update:pos', t.key)"
       >
         {{ t.label }}

@@ -1,28 +1,29 @@
-<script setup>
+<script setup lang="ts">
 import { computed, onUnmounted, ref } from "vue";
 import AppIcon from "../components/AppIcon.vue";
 import WelcomeSheet from "../components/WelcomeSheet.vue";
 import { Insights } from "../domain/insights.ts";
 import { Review } from "../domain/review.ts";
-import { day, indexDay, mixedText, passageText, plain, range, wordLabel } from "../utils/text.js";
-import { dailyKey, stageMistakes } from "../features/quiz/quizLogic.js";
+import { day, indexDay, mixedText, passageText, plain, range, wordLabel } from "../utils/text.ts";
+import { dailyKey, stageMistakes } from "../features/quiz/quizLogic.ts";
 import {
   ACTIVE_STAGES, allStageWords, chapters, GRAMMAR, inStage, isPreviewStage,
   LESSONS, localId, owners, sections, STAGES, unitName, WORDS,
-} from "../stores/courseStore.js";
+  type OwnerKey,
+} from "../stores/courseStore.ts";
 import {
   clockMinuteRef, dailyGoalKey, dailyReviewSummary, db, dueGrammar, finished,
   nextGroup, nextStep, nextUnit, passed, platform, platformMobileRef, progressVersion,
   reviewDoneKey, selectStage, setDailyGoal, stageLoadingRef, stageRef,
   studyTimes, uiState,
 } from "../stores/useAppStore.ts";
-import { applicationTitle, flowLabels, stepUrl } from "../services/studyFlow.js";
-import { skillsDue } from "../services/drills.js";
+import { applicationTitle, flowLabels, stepUrl } from "../services/studyFlow.ts";
+import { skillsDue } from "../services/drills.ts";
 
-function sectionLabel(i) {
+function sectionLabel(i: number) {
   const n = nextGroup(i);
   if (n < 0 || !sections[i]?.[n]) return "继续学习";
-  const session = db.groups[i]?.sessions[n];
+  const session = db?.groups[i]?.sessions[n];
   const { words, scene } = sections[i][n];
   const phase =
     session?.phase === "comprehension"
@@ -47,7 +48,7 @@ function sectionLabel(i) {
 
 const isMobile = computed(() => platformMobileRef.value || platform.mobile);
 
-function hasLessonWork(i) {
+function hasLessonWork(i: number) {
   return (
     passed(i).length > 0 ||
     Object.values(db?.groups[i]?.sessions || {}).some(HiyoriCore.hasSectionWork)
@@ -135,7 +136,7 @@ const heroData = computed(() => {
   };
 });
 
-function onHeroPrimaryClick(e) {
+function onHeroPrimaryClick(e: MouseEvent) {
   if (heroData.value.unavailable) {
     e.preventDefault();
     selectStage(stageRef.value);
@@ -220,7 +221,7 @@ const reviewTasks = computed(() => {
     {
       ic: "pen",
       name: "每日巩固",
-      count: db.daily[dailyKey(s)]?.completed ? "已完成" : "5 道题",
+      count: db?.daily[dailyKey(s)]?.completed ? "已完成" : "5 道题",
       url: "quiz/daily",
     },
   ];
@@ -229,7 +230,7 @@ const reviewTasks = computed(() => {
 const RING_CIRC = +(2 * Math.PI * 11).toFixed(2);
 const goalSyncTick = ref(0);
 
-function onGoalStorage(e) {
+function onGoalStorage(e: StorageEvent) {
   if (e.key === dailyGoalKey && e.newValue != null) {
     setDailyGoal(Number(e.newValue));
   }
@@ -281,7 +282,7 @@ const dailyAllDone = computed(() => {
 const WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];
 const selectedForecastIdx = ref(-1);
 
-function toggleForecastDay(idx) {
+function toggleForecastDay(idx: number) {
   selectedForecastIdx.value = selectedForecastIdx.value === idx ? -1 : idx;
 }
 
@@ -335,13 +336,13 @@ const dailyPhrase = computed(() => {
 
 const selectedHeatDate = ref("");
 
-function toggleHeatCell(cell) {
+function toggleHeatCell(cell: { date: string; future?: boolean }) {
   if (!cell || cell.future) return;
   selectedHeatDate.value =
     selectedHeatDate.value === cell.date ? "" : cell.date;
 }
 
-function onHeatKeydown(e, cell) {
+function onHeatKeydown(e: KeyboardEvent, cell: { date: string; future?: boolean }) {
   if (e.key === "Enter" || e.key === " ") {
     e.preventDefault();
     toggleHeatCell(cell);
@@ -356,8 +357,8 @@ const activityData = computed(() => {
   void clockMinuteRef.value;
   const now = new Date();
   const key = day(now);
-  const { cells, streak, todayActive } = Insights.calendar(db.days, studyTimes, +now, day);
-  const minutes = (ms) =>
+  const { cells, streak, todayActive } = Insights.calendar(db?.days || {}, studyTimes, +now, day);
+  const minutes = (ms: number) =>
     ms < 60000 ? "不足 1 分钟" : Math.floor(ms / 60000) + " 分钟";
   return {
     streak,
@@ -394,9 +395,14 @@ const progressRows = computed(() => {
   for (const id of units) {
     if (finished(id)) unitMastered++;
     else if (hasLessonWork(id)) unitLearning++;
-    else if (db.groups[id] && Object.keys(db.groups[id].sessions || {}).length > 0) unitTouched++;
+    else if (db?.groups[id] && Object.keys(db.groups[id].sessions || {}).length > 0) unitTouched++;
   }
-  const makeRow = (name, url, counts, isUnit = false) => {
+  const makeRow = (
+    name: string,
+    url: string,
+    counts: { total: number; mastered: number; learning: number; touched: number },
+    isUnit = false,
+  ) => {
     const { total, mastered, learning, touched } = counts;
     const detail = isUnit
       ? learning
@@ -417,14 +423,14 @@ const progressRows = computed(() => {
   return {
     stageName: STAGES[s],
     rows: [
-      makeRow("单词", "words", Insights.progress(allStageWords(s), db.review)),
+      makeRow("单词", "words", Insights.progress(allStageWords(s), db?.review || {})),
       makeRow(
         "语法",
         "grammar",
         Insights.progress(
           inStage("g", s),
-          db.grammarReview,
-          new Set(db.points),
+          db?.grammarReview || {},
+          new Set(db?.points || []),
         ),
       ),
       makeRow(
@@ -445,8 +451,8 @@ const progressRows = computed(() => {
 const weakItems = computed(() => {
   void progressVersion.value;
   const s = stageRef.value;
-  return Object.entries(db.weak || {})
-    .filter(([key]) => owners[key[0]]?.[+key.slice(1)] === s)
+  return Object.entries(db?.weak || {})
+    .filter(([key]) => owners[key[0] as OwnerKey]?.[+key.slice(1)] === s)
     .sort((a, b) => b[1].misses - a[1].misses)
     .slice(0, 6)
     .map(([key, stat]) => {
@@ -462,7 +468,7 @@ const weakItems = computed(() => {
         misses: stat.misses,
       };
     })
-    .filter(Boolean);
+    .filter((x): x is NonNullable<typeof x> => x !== null);
 });
 </script>
 
@@ -638,7 +644,7 @@ const weakItems = computed(() => {
                   :data-selected="selectedHeatDate === cell.date ? 'true' : undefined"
                   :title="cell.title"
                   :aria-label="cell.title"
-                  :aria-pressed="String(selectedHeatDate === cell.date)"
+                  :aria-pressed="selectedHeatDate === cell.date"
                   :aria-current="cell.isToday ? 'date' : undefined"
                   @click="toggleHeatCell(cell)"
                   @keydown="onHeatKeydown($event, cell)"
@@ -705,7 +711,7 @@ const weakItems = computed(() => {
               :class="{ 'is-today': d.idx === 0, 'is-empty': d.count === 0 }"
               :title="d.detail"
               :aria-label="d.detail"
-              :aria-pressed="String(selectedForecastIdx === d.idx)"
+              :aria-pressed="selectedForecastIdx === d.idx"
               @click="toggleForecastDay(d.idx)"
             >
               <span class="forecast-track" aria-hidden="true">

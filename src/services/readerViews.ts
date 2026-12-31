@@ -9,7 +9,7 @@ import {
   passageText,
   sourceUrl,
   wordLabel,
-} from "../utils/text.js";
+} from "../utils/text.ts";
 import {
   CUES,
   GRAMMAR,
@@ -18,7 +18,7 @@ import {
   storyClipId,
   storyRef,
   WORDS,
-} from "../stores/courseStore.js";
+} from "../stores/courseStore.ts";
 import {
   selectListeningSentence,
   uiState,
@@ -38,7 +38,7 @@ export {
 } from "./storyExamples.ts";
 import { storyNames } from "./storyExamples.ts";
 
-export function listeningCue(i) {
+export function listeningCue(i: number): string {
   const [line, expression, hint] = CUES[i];
   return (
     '<details class="phonetics"><summary>口语拆解</summary><p><strong lang="ja">' +
@@ -51,11 +51,11 @@ export function listeningCue(i) {
   );
 }
 
-export function replyPractice(n) {
+export function replyPractice(n: number): string {
   const scene = storyRef(n)?.story;
   const prompt = scene?.reply;
   if (!prompt) return "";
-  const display = (jp) =>
+  const display = (jp: string) =>
     "<span>" + passageText(jp, [], uiState.showRuby) + "</span>";
   const [j, task] = prompt,
     lines = scene.lines;
@@ -65,31 +65,31 @@ export function replyPractice(n) {
     <details><summary>参考回答</summary><p lang="ja">${display(lines[j + 1][0])}${aud(storyClipId(n, j + 1), "听参考回答")}</p><small>${esc(lines[j + 1][1])}</small></details></div>`;
 }
 
-export function openStudyTool(tool, n) {
+export function openStudyTool(tool: string, n: number): void {
   stopSound();
   uiState.studyDialog = { tool, n };
 }
 
-export function selectPattern(index) {
+export function selectPattern(index: number): void {
   uiState.patternIndex = index;
   stopSound();
   syncViewEffects();
 }
 
-export function selectSentence(index) {
+export function selectSentence(index: number): void {
   selectListeningSentence(index, () => {
     if (!audioState.activeClip) prepareChapter();
   });
 }
 
-export function syncListening() {
+export function syncListening(): void {
   if (!uiState.listening) return;
   const { ids } = uiState.listening;
   const playing = audioState.activePreview ? -1 : ids.indexOf(audioState.activeClip);
   if (playing >= 0) selectSentence(playing);
 }
 
-export function sources() {
+export function sources(): string {
   const wordCount = owners.w.reduce((n, s) => n + (s != null ? 1 : 0), 0);
   return (
     '<div class="narrow resources">' +

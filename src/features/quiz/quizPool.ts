@@ -1,6 +1,6 @@
 // Pure Quiz Formatting, Stage-Isolation Helpers, and Result Action Builders.
 import { Review } from "../../domain/review.ts";
-import { esc, mixedText, passageText, shuffled } from "../../utils/text.js";
+import { esc, mixedText, passageText, shuffled } from "../../utils/text.ts";
 import {
   allStageWords,
   kindOf,
@@ -11,7 +11,8 @@ import {
   owners,
   packForStage,
   sections,
-} from "../../stores/courseStore.js";
+  type OwnerKey,
+} from "../../stores/courseStore.ts";
 import {
   db,
   dueGrammar,
@@ -22,9 +23,17 @@ import {
   stageRef,
   studied,
 } from "../../stores/useAppStore.ts";
-import { stepUrl } from "../../services/studyFlow.js";
+import { stepUrl } from "../../services/studyFlow.ts";
 
-export const quizNames = {
+export interface QuizResultAction {
+  type: "button" | "link";
+  label: string;
+  do?: string;
+  href?: string;
+  primary?: boolean;
+}
+
+export const quizNames: Record<string, string> = {
   story: "情景练习",
   revisit: "语法复习",
   dictation: "听音补词",
@@ -43,14 +52,14 @@ export const quizNames = {
   "weak-target": "薄弱靶向速清",
 };
 
-export function resolveQuestionKind(type) {
+export function resolveQuestionKind(type: string): OwnerKey | null {
   return (
     kindOf[type] ||
     (["story", "dictation", "meaning"].includes(type) ? "l" : null)
   );
 }
 
-export function pruneOldDailyPlans(dailyMap, maxAgeDays = 14) {
+export function pruneOldDailyPlans(dailyMap: Record<string, any> | null | undefined, maxAgeDays = 14): void {
   if (!dailyMap || typeof dailyMap !== "object") return;
   const cutoff = Date.now() - maxAgeDays * 86400000;
   for (const key of Object.keys(dailyMap)) {
@@ -61,8 +70,8 @@ export function pruneOldDailyPlans(dailyMap, maxAgeDays = 14) {
   }
 }
 
-export function stageMistakes(stage = stageRef.value) {
-  return Object.values(db.mistakes).filter((m) => {
+export function stageMistakes(stage: number = stageRef.value): any[] {
+  return Object.values(db?.mistakes || {}).filter((m: any) => {
     if (!m || typeof m !== "object") return false;
     if (m.type === "kana") return stage === 0;
     const k = resolveQuestionKind(m.type);
@@ -70,19 +79,19 @@ export function stageMistakes(stage = stageRef.value) {
   });
 }
 
-export function stageLeeches(stage = stageRef.value, threshold = 6) {
+export function stageLeeches(stage: number = stageRef.value, threshold = 6) {
   if (!db?.review) return [];
   return Review.detectLeeches(db.review, allStageWords(stage), threshold);
 }
 
-export function stageWeakSummary(stage = stageRef.value) {
+export function stageWeakSummary(stage: number = stageRef.value) {
   const mistakes = stageMistakes(stage);
-  const seenMistakeWords = new Set(
+  const seenMistakeWords = new Set<number>(
     mistakes
       .filter((m) => m.type === "word" && typeof m.i === "number")
       .map((m) => m.i),
   );
-  const seenMistakeGrammar = new Set(
+  const seenMistakeGrammar = new Set<number>(
     mistakes
       .filter((m) => m.type === "point" && typeof m.i === "number")
       .map((m) => m.i),
@@ -91,8 +100,8 @@ export function stageWeakSummary(stage = stageRef.value) {
     (g) => owners.g[g] === stage && !seenMistakeGrammar.has(g),
   );
   const leeches = stageLeeches(stage, 6);
-  const weakWordIds = [];
-  const seenWords = new Set(seenMistakeWords);
+  const weakWordIds: number[] = [];
+  const seenWords = new Set<number>(seenMistakeWords);
   for (const item of leeches) {
     if (typeof item.id === "number" && !seenWords.has(item.id)) {
       seenWords.add(item.id);
@@ -100,7 +109,7 @@ export function stageWeakSummary(stage = stageRef.value) {
     }
   }
   const trackedWeak = Object.entries(db?.weak || {})
-    .filter(([key, rec]) => {
+    .filter(([key, rec]: [string, any]) => {
       if (!key.startsWith("w") || !rec) return false;
       const wid = Number(key.slice(1));
       if (!Number.isInteger(wid) || owners.w[wid] !== stage || seenWords.has(wid))
@@ -109,7 +118,7 @@ export function stageWeakSummary(stage = stageRef.value) {
       const hits = Number(rec.correct ?? rec.hit ?? 0);
       return misses >= 2 || (misses > 0 && misses >= hits);
     })
-    .sort(([, a], [, b]) => {
+    .sort(([, a]: [string, any], [, b]: [string, any]) => {
       const aMiss = Number(a.misses ?? a.miss ?? 0);
       const bMiss = Number(b.misses ?? b.miss ?? 0);
       return bMiss - aMiss;
@@ -130,26 +139,35 @@ export function stageWeakSummary(stage = stageRef.value) {
   };
 }
 
-export function buildWeakTargetPlan(stage = stageRef.value, limit = 8) {
+export type WeakTargetPlanItem =
+  | { kind: "mistake"; q: any }
+  | { kind: "grammar"; id: number }
+  | { kind: "word"; id: number };
+
+export function buildWeakTargetPlan(
+  stage: number = stageRef.value,
+  limit = 8,
+): WeakTargetPlanItem[] {
   const cap = Math.max(1, Math.min(20, Math.floor(Number(limit) || 8)));
   const { mistakes, dueGrammarIds, weakWordIds } = stageWeakSummary(stage);
-  const mPool = shuffled(mistakes).map((q) => ({ kind: "mistake", q }));
-  const gPool = shuffled(dueGrammarIds).map((id) => ({ kind: "grammar", id }));
-  const wPool = shuffled(weakWordIds).map((id) => ({ kind: "word", id }));
+  const mPool: WeakTargetPlanItem[] = shuffled(mistakes).map((q) => ({ kind: "mistake", q }));
+  const gPool: WeakTargetPlanItem[] = shuffled(dueGrammarIds).map((id) => ({ kind: "grammar", id }));
+  const wPool: WeakTargetPlanItem[] = shuffled(weakWordIds).map((id) => ({ kind: "word", id }));
 
-  const picked = [
+  const picked: WeakTargetPlanItem[] = [
     ...mPool.splice(0, Math.min(4, cap)),
     ...gPool.splice(0, Math.min(2, cap)),
     ...wPool.splice(0, Math.min(2, cap)),
   ];
   const overflow = [...mPool, ...gPool, ...wPool];
   while (picked.length < cap && overflow.length) {
-    picked.push(overflow.shift());
+    const next = overflow.shift();
+    if (next) picked.push(next);
   }
   return shuffled(picked.slice(0, cap));
 }
 
-function decodeHtmlEntities(s) {
+function decodeHtmlEntities(s: string): string {
   return String(s)
     .replace(/&#39;/g, "'")
     .replace(/&quot;/g, '"')
@@ -158,7 +176,7 @@ function decodeHtmlEntities(s) {
     .replace(/&amp;/g, "&");
 }
 
-export function formatQuizReading(rawReading) {
+export function formatQuizReading(rawReading: string | null | undefined): string {
   if (!rawReading) return "";
   return String(rawReading)
     .split(/<br\s*\/?>/gi)
@@ -186,7 +204,7 @@ export function formatQuizReading(rawReading) {
     .join("<br>");
 }
 
-export function formatOptionHtml(q, opt) {
+export function formatOptionHtml(q: any, opt: string): string {
   if (/\{[^|{}]+\|[^{}]+\}/.test(String(opt || ""))) {
     return passageText(opt);
   }
@@ -207,7 +225,7 @@ export function formatOptionHtml(q, opt) {
     : mixedText(opt);
 }
 
-export function quizProgressLabel(quiz, part = "", headingTitle = "") {
+export function quizProgressLabel(quiz: any, part = "", headingTitle = ""): string {
   const q = quiz?.qs?.[quiz.idx];
   if (!q) return "";
   const k = resolveQuestionKind(q.type);
@@ -218,7 +236,7 @@ export function quizProgressLabel(quiz, part = "", headingTitle = "") {
   return headingTitle && label === headingTitle ? "" : label;
 }
 
-export function quizNextLabel(quiz, isCorrect) {
+export function quizNextLabel(quiz: any, isCorrect: boolean): string {
   if (!quiz) return "下一题";
   if (quiz.idx + 1 === quiz.qs.length) {
     if (quiz.type === "group") {
@@ -229,8 +247,8 @@ export function quizNextLabel(quiz, isCorrect) {
   return "下一题";
 }
 
-export function buildQuizResultActions(arg, part = "") {
-  const actions = [];
+export function buildQuizResultActions(arg: string, part = ""): QuizResultAction[] {
+  const actions: QuizResultAction[] = [];
   if (arg === "revisit") {
     if (dueGrammar().some((g) => owners.g[g] === stageRef.value)) {
       actions.push({
@@ -280,21 +298,21 @@ export function buildQuizResultActions(arg, part = "") {
       href: "lesson/" + part,
     });
   }
-  if (arg === "read" && part !== "" && owners.l[part] === 0) {
+  if (arg === "read" && part !== "" && owners.l[+part] === 0) {
     actions.push({
       type: "link",
       label: "本课巩固",
       href: "train/lesson/" + part,
     });
   }
-  if (arg === "read" && part !== "" && LESSONS[part] && !studied(+part)) {
+  if (arg === "read" && part !== "" && LESSONS[+part] && !studied(+part)) {
     actions.push({
       type: "link",
       label:
         "继续本课词句 · " +
         passed(+part).length +
         "/" +
-        sections[part].length +
+        sections[+part].length +
         " 节",
       href: stepUrl(+part),
       primary: true,
@@ -304,7 +322,7 @@ export function buildQuizResultActions(arg, part = "") {
     actions.push({
       type: "link",
       label:
-        owners.l[+part + 1] === owners.l[part]
+        owners.l[+part + 1] === owners.l[+part]
           ? "下一课"
           : "进入 " + levelOf("l", +part + 1),
       href: stepUrl(+part + 1, nextStep(+part + 1)),

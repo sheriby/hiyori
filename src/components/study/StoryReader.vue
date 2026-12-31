@@ -1,14 +1,14 @@
-<script setup>
+<script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import AppIcon from "../AppIcon.vue";
 import SentenceBreakdown from "../SentenceBreakdown.vue";
 import GlossaryPanel from "./GlossaryPanel.vue";
 import ShadowingBar from "./ShadowingBar.vue";
-import { icon } from "../../utils/icons.js";
+import { icon } from "../../utils/icons.ts";
 import { tokenIndexVersion } from "../../utils/tokenLoader.ts";
 import { n5ContentVersion } from "../../utils/n5ContentLoader.ts";
 import { passageVersion } from "../../utils/passageLoader.ts";
-import { isPreviewStage, owners } from "../../stores/courseStore.js";
+import { isPreviewStage, owners } from "../../stores/courseStore.ts";
 import {
   cycleReaderFontScale,
   lastLocation,
@@ -28,35 +28,41 @@ import {
   updatePlayback,
   voices,
 } from "../../stores/useAudioStore.ts";
-import { clearLine, inspectLine } from "../../services/breakdown.js";
-import { followLine } from "../../services/pagination.js";
-import { openStudyTool } from "../../services/readerViews.js";
-import { runSectionPhase, togglePreviewReading } from "../../services/studyFlow.js";
-import { groupTest } from "../../features/quiz/quizLogic.js";
+import { clearLine, inspectLine } from "../../services/breakdown.ts";
+import { followLine } from "../../services/pagination.ts";
+import { openStudyTool } from "../../services/readerViews.ts";
+import { runSectionPhase, togglePreviewReading } from "../../services/studyFlow.ts";
+import { groupTest } from "../../features/quiz/quizLogic.ts";
 import {
   buildGlossaryData,
   buildRenderedLines,
   isClipPlaying,
   resolveSceneMeta,
   resolveViewMeta,
-} from "./readerHelpers.js";
+  type ReaderMode,
+  type SectionAction,
+} from "./readerHelpers.ts";
 
-const props = defineProps({
-  mode: {
-    type: String,
-    required: true,
-    validator: (v) => ["story", "lesson", "passage"].includes(v),
+const props = withDefaults(
+  defineProps<{
+    mode: ReaderMode;
+    lessonId: number;
+    storyIndex?: number;
+    sectionIndex?: number;
+    sectionAction?: (SectionAction & { primary?: boolean }) | null;
+    hideChapterBar?: boolean;
+  }>(),
+  {
+    storyIndex: 0,
+    sectionIndex: 0,
+    sectionAction: null,
+    hideChapterBar: false,
   },
-  lessonId: { type: Number, required: true },
-  storyIndex: { type: Number, default: 0 },
-  sectionIndex: { type: Number, default: 0 },
-  sectionAction: { type: Object, default: null },
-  hideChapterBar: { type: Boolean, default: false },
-});
+);
 
-const sceneLinesRef = ref(null);
-const storyTabsRef = ref(null);
-const introRef = ref(null);
+const sceneLinesRef = ref<HTMLElement | null>(null);
+const storyTabsRef = ref<HTMLElement | null>(null);
+const introRef = ref<HTMLElement | null>(null);
 const glossSheetOpen = ref(false);
 const locatedLine = ref(-1);
 const introCollapsible = ref(false);
@@ -66,7 +72,7 @@ const iconSpeaker = icon("speaker");
 const isMobile = computed(() => platformMobileRef.value);
 const readerFontScale = computed(() => readerSettings.fontScale || 1);
 const readerFontLabel = computed(() => READER_FONT_LABELS[readerFontScale.value] || "标准");
-const READER_FONT_COMPACT = { 0.9: "A−", 1: "Aa", 1.15: "A+", 1.3: "A++" };
+const READER_FONT_COMPACT: Record<number, string> = { 0.9: "A−", 1: "Aa", 1.15: "A+", 1.3: "A++" };
 const readerFontCompact = computed(() => READER_FONT_COMPACT[readerFontScale.value] || "Aa");
 const stageAudioAvailable = computed(
   () => !isPreviewStage(owners.l[props.lessonId] ?? 0),
@@ -102,8 +108,8 @@ const hasBreakdown = computed(
     uiState.breakdown.s === props.storyIndex,
 );
 
-const isLinePlaying = (clip) => isClipPlaying(audioState, clip);
-const isLineSelected = (j) =>
+const isLinePlaying = (clip: string) => isClipPlaying(audioState, clip);
+const isLineSelected = (j: number) =>
   props.mode === "story" &&
   uiState.chosenLine?.s === props.storyIndex &&
   uiState.chosenLine?.j === j;
@@ -154,7 +160,7 @@ function toggleIntro() {
   introExpanded.value = !introExpanded.value;
 }
 
-function onIntroKeydown(e) {
+function onIntroKeydown(e: KeyboardEvent) {
   if (!introCollapsible.value) return;
   if (e.key === "Enter" || e.key === " ") {
     e.preventDefault();
@@ -164,7 +170,7 @@ function onIntroKeydown(e) {
 
 function scrollActiveTabIntoView() {
   const tabs = storyTabsRef.value;
-  const active = tabs?.querySelector(".chosen");
+  const active = tabs?.querySelector<HTMLElement>(".chosen");
   if (!tabs || !active || !active.offsetParent) return;
   if (typeof active.scrollIntoView === "function") {
     active.scrollIntoView({ block: "nearest", inline: "center" });
@@ -189,17 +195,18 @@ function syncPickedTokens() {
   }
 }
 
-function onLineClick(e, j) {
+function onLineClick(e: MouseEvent, j: number) {
   if (props.mode !== "story") return;
+  const target = e.target as Element | null;
   if (
     e.detail >= 2 ||
-    e.target?.closest?.("button") ||
+    target?.closest?.("button") ||
     window.getSelection?.()?.toString()
   ) {
     return;
   }
   e.stopPropagation();
-  const tokenEl = e.target?.closest?.("[data-token]");
+  const tokenEl = target?.closest?.<HTMLElement>("[data-token]");
   const k = tokenEl?.dataset?.token != null ? +tokenEl.dataset.token : -1;
   locatedLine.value = -1;
   inspectLine(j, k);
@@ -210,14 +217,14 @@ function openGlossSheet() {
   glossSheetOpen.value = true;
 }
 
-function onChainButtonClick(e, slow) {
+function onChainButtonClick(e: MouseEvent, slow: boolean) {
   if ((slow && isSlowPlaying.value) || (!slow && isPlaying.value)) {
     e.stopPropagation();
     stopSound();
   }
 }
 
-function onLineAudioClick(e, j) {
+function onLineAudioClick(e: MouseEvent, j: number) {
   const clip = sceneClips.value[j];
   if (!clip) return;
   if (shadowingState.enabled && !audioState.loopSingleClip) {
@@ -247,13 +254,13 @@ function resetStoryShadowing() {
   if (shouldStop) stopSound();
 }
 
-function onLocate(lineIndex) {
+function onLocate(lineIndex: number) {
   const box = sceneLinesRef.value;
   stopSound();
   locatedLine.value = lineIndex;
   nextTick(() => {
-    const line = box?.children[lineIndex];
-    if (line) followLine(box, line);
+    const line = box?.children[lineIndex] as HTMLElement | undefined;
+    if (box && line) followLine(box, line);
   });
 }
 
@@ -320,7 +327,7 @@ watch(
     if (sceneClips.value.includes(clip)) {
       nextTick(() => {
         const box = sceneLinesRef.value;
-        const active = box?.querySelector(".current");
+        const active = box?.querySelector<HTMLElement>(".current");
         if (box && active) followLine(box, active, true);
       });
     }
@@ -374,7 +381,7 @@ onBeforeUnmount(() => resetStoryShadowing());
                   :class="{ playing: isPlaying }"
                   :data-do="'story:' + storyIndex"
                   data-vue-managed="1"
-                  :aria-pressed="String(isPlaying)"
+                  :aria-pressed="isPlaying"
                   @click="onChainButtonClick($event, false)"
                 >
                   <AppIcon :name="isPlaying ? 'stop' : 'play'" />
@@ -386,7 +393,7 @@ onBeforeUnmount(() => resetStoryShadowing());
                   :class="{ playing: isSlowPlaying }"
                   :data-do="'story-slow:' + storyIndex"
                   data-vue-managed="1"
-                  :aria-pressed="String(isSlowPlaying)"
+                  :aria-pressed="isSlowPlaying"
                   @click="onChainButtonClick($event, true)"
                 >
                   {{ isSlowPlaying ? "停止" : "慢速" }}
@@ -397,19 +404,19 @@ onBeforeUnmount(() => resetStoryShadowing());
                   type="button"
                   data-do="trans"
                   :title="(uiState.showTrans ? '隐藏' : '显示') + '译文'"
-                  :aria-pressed="String(uiState.showTrans)"
+                  :aria-pressed="uiState.showTrans"
                 >译文</button>
                 <button
                   type="button"
                   data-do="ruby"
                   :title="(readerSettings.mode !== 3 ? '隐藏' : '显示') + viewMeta.rubyLabel"
-                  :aria-pressed="String(readerSettings.mode !== 3)"
+                  :aria-pressed="readerSettings.mode !== 3"
                 >{{ viewMeta.rubyLabel }}</button>
                 <button
                   type="button"
                   class="reader-font-btn"
                   data-reader-font
-                  :aria-pressed="String(readerFontScale !== 1)"
+                  :aria-pressed="readerFontScale !== 1"
                   :title="`切换阅读字号（当前：${readerFontLabel}）`"
                   :aria-label="`阅读字号 ${readerFontLabel}`"
                   @click="cycleReaderFontScale"
@@ -424,7 +431,7 @@ onBeforeUnmount(() => resetStoryShadowing());
                   :class="{ playing: isPlaying }"
                   :data-do="'story:' + storyIndex"
                   data-vue-managed="1"
-                  :aria-pressed="String(isPlaying)"
+                  :aria-pressed="isPlaying"
                   @click="onChainButtonClick($event, false)"
                 >
                   <template v-if="isPlaying">■ 停止</template>
@@ -436,7 +443,7 @@ onBeforeUnmount(() => resetStoryShadowing());
                   :class="{ playing: isSlowPlaying }"
                   :data-do="'story-slow:' + storyIndex"
                   data-vue-managed="1"
-                  :aria-pressed="String(isSlowPlaying)"
+                  :aria-pressed="isSlowPlaying"
                   @click="onChainButtonClick($event, true)"
                 >
                   {{ isSlowPlaying ? "■ 停止" : "慢速" }}
@@ -447,19 +454,19 @@ onBeforeUnmount(() => resetStoryShadowing());
                   type="button"
                   data-do="trans"
                   :title="(uiState.showTrans ? '隐藏' : '显示') + '译文'"
-                  :aria-pressed="String(uiState.showTrans)"
+                  :aria-pressed="uiState.showTrans"
                 >译文</button>
                 <button
                   type="button"
                   data-do="ruby"
                   :title="(readerSettings.mode !== 3 ? '隐藏' : '显示') + viewMeta.rubyLabel"
-                  :aria-pressed="String(readerSettings.mode !== 3)"
+                  :aria-pressed="readerSettings.mode !== 3"
                 >{{ viewMeta.rubyLabel }}</button>
                 <button
                   type="button"
                   class="reader-font-btn"
                   data-reader-font
-                  :aria-pressed="String(readerFontScale !== 1)"
+                  :aria-pressed="readerFontScale !== 1"
                   :title="`切换阅读字号（当前：${readerFontLabel}）`"
                   :aria-label="`阅读字号 ${readerFontLabel}`"
                   @click="cycleReaderFontScale"
@@ -476,7 +483,7 @@ onBeforeUnmount(() => resetStoryShadowing());
             :class="{ collapsible: introCollapsible, expanded: introExpanded }"
             :role="introCollapsible ? 'button' : undefined"
             :tabindex="introCollapsible ? 0 : undefined"
-            :aria-expanded="introCollapsible ? String(introExpanded) : undefined"
+            :aria-expanded="introCollapsible ? introExpanded : undefined"
             :aria-label="introCollapsible ? (introExpanded ? '收起场景导语' : '展开场景导语') : undefined"
             @click="toggleIntro"
             @keydown="onIntroKeydown"
@@ -500,7 +507,7 @@ onBeforeUnmount(() => resetStoryShadowing());
                 :class="{ playing: isPlaying }"
                 :data-do="'dialog:' + lessonId"
                 data-vue-managed="1"
-                :aria-pressed="String(isPlaying)"
+                :aria-pressed="isPlaying"
                 @click="onChainButtonClick($event, false)"
               >
                 <template v-if="isPlaying">■ 停止播放</template>
@@ -512,7 +519,7 @@ onBeforeUnmount(() => resetStoryShadowing());
                 :class="{ playing: isSlowPlaying }"
                 :data-do="'slow:' + lessonId"
                 data-vue-managed="1"
-                :aria-pressed="String(isSlowPlaying)"
+                :aria-pressed="isSlowPlaying"
                 @click="onChainButtonClick($event, true)"
               >
                 {{ isSlowPlaying ? "■ 停止播放" : "慢速 0.75×" }}
@@ -547,7 +554,7 @@ onBeforeUnmount(() => resetStoryShadowing());
                 :class="{ playing: isPlaying }"
                 :data-do="'passage:' + sceneMeta.passageK"
                 data-vue-managed="1"
-                :aria-pressed="String(isPlaying)"
+                :aria-pressed="isPlaying"
                 @click="onChainButtonClick($event, false)"
               >
                 <template v-if="isPlaying">■ 停止播放</template>
@@ -559,7 +566,7 @@ onBeforeUnmount(() => resetStoryShadowing());
                 :class="{ playing: isSlowPlaying }"
                 :data-do="'passage-slow:' + sceneMeta.passageK"
                 data-vue-managed="1"
-                :aria-pressed="String(isSlowPlaying)"
+                :aria-pressed="isSlowPlaying"
                 @click="onChainButtonClick($event, true)"
               >
                 {{ isSlowPlaying ? "■ 停止播放" : "慢速" }}
@@ -595,7 +602,7 @@ onBeforeUnmount(() => resetStoryShadowing());
           :data-scene="mode === 'story' ? storyIndex : undefined"
         >
           <div
-            v-for="(row, j) in renderedLines"
+            v-for="(row, j) in (renderedLines as any[])"
             :key="row.key"
             class="dialogline"
             :class="[
@@ -620,7 +627,7 @@ onBeforeUnmount(() => resetStoryShadowing());
                 :class="{ 'guest-avatar': !row.avatar, playing: isLinePlaying(row.clip) }"
                 :data-do="'audio:' + row.clip"
                 :aria-label="row.speakerName + '，' + row.audioLabel"
-                :aria-pressed="String(isLinePlaying(row.clip))"
+                :aria-pressed="isLinePlaying(row.clip)"
                 @click="onLineAudioClick($event, j)"
               >
                 <img v-if="row.avatar" :src="row.avatar" alt="" />
@@ -657,7 +664,7 @@ onBeforeUnmount(() => resetStoryShadowing());
                 :class="{ playing: isLinePlaying(row.clip) }"
                 :data-do="'audio:' + row.clip"
                 :aria-label="row.audioLabel"
-                :aria-pressed="String(isLinePlaying(row.clip))"
+                :aria-pressed="isLinePlaying(row.clip)"
                 @click="onLineAudioClick($event, j)"
                 v-html="iconSpeaker"
               ></button>
@@ -673,7 +680,7 @@ onBeforeUnmount(() => resetStoryShadowing());
                 type="button"
                 class="touch-gloss"
                 aria-haspopup="dialog"
-                :aria-expanded="String(glossSheetOpen)"
+                :aria-expanded="glossSheetOpen"
                 @click="openGlossSheet"
               >速查</button>
               <button v-if="sceneMeta.story?.reply" type="button" :data-do="'reply:' + storyIndex" @click="openStudyTool('reply', storyIndex)">
@@ -684,7 +691,7 @@ onBeforeUnmount(() => resetStoryShadowing());
               </button>
             </div>
             <a
-              v-if="viewMeta.showPhoneNext"
+              v-if="viewMeta.showPhoneNext && viewMeta.nextChapterLink"
               class="phone-next"
               :href="viewMeta.nextChapterLink.href"
               :aria-label="viewMeta.nextChapterLink.label"
@@ -707,7 +714,7 @@ onBeforeUnmount(() => resetStoryShadowing());
                 type="button"
                 class="touch-gloss"
                 aria-haspopup="dialog"
-                :aria-expanded="String(glossSheetOpen)"
+                :aria-expanded="glossSheetOpen"
                 @click="openGlossSheet"
               >速查</button>
             </div>
@@ -722,7 +729,7 @@ onBeforeUnmount(() => resetStoryShadowing());
                 type="button"
                 class="touch-gloss"
                 aria-haspopup="dialog"
-                :aria-expanded="String(glossSheetOpen)"
+                :aria-expanded="glossSheetOpen"
                 @click="openGlossSheet"
               >速查</button>
             </div>

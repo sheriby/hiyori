@@ -14,8 +14,8 @@ import {
   passageText,
   plain,
   wordLabel,
-} from "../utils/text.js";
-import { icon } from "../utils/icons.js";
+} from "../utils/text.ts";
+import { icon } from "../utils/icons.ts";
 import { updatePlayback } from "../stores/useAudioStore.ts";
 import {
   extrasMap,
@@ -27,19 +27,32 @@ import {
   vocabMap,
   WORDS,
   wordSection,
-} from "../stores/courseStore.js";
+} from "../stores/courseStore.ts";
 import { db, readerSettings, star, uiState } from "../stores/useAppStore.ts";
 import { followLine } from "../utils/dom.ts";
 
 
-export function parseLine(s, j) {
+export interface ParsedToken {
+  t: string;
+  b: string;
+  p: string;
+  change: string;
+  w: number | undefined;
+  timing: string;
+  lesson: number | undefined;
+  note: string;
+  idx?: number;
+}
+
+export function parseLine(s: number, j: number): ParsedToken[] {
   const ref = storyRef(s);
+  if (!ref) return [];
   const story = ref.story;
   const hasTokens = typeof TOKEN_INDEX !== "undefined" && Boolean(TOKEN_INDEX);
   const useIndex = hasTokens && ref.pack?.stage === 0 && !story.tasks && Array.isArray(TOKEN_INDEX.lines[s]?.[j]);
-  const tokens = useIndex
-    ? TOKEN_INDEX.lines[s][j].map((key) => TOKEN_INDEX.tokens[key])
-    : getStudyTokens()(plain(story.lines[j][0])).map(({ t, b, p }) => [t, b, p]);
+  const tokens: [string, string, string][] = useIndex
+    ? TOKEN_INDEX.lines[s][j].map((key: number) => TOKEN_INDEX.tokens[key])
+    : getStudyTokens()(plain(story.lines[j][0])).map(({ t, b, p }: any) => [t, b, p]);
   const hits = story.lines[j][2] || {};
   return tokens.map(([t, b, p], k) => {
     const note = Hiyori.explain(tokens, k);
@@ -48,7 +61,7 @@ export function parseLine(s, j) {
       id !== undefined
         ? +id
         : ["助词", "助动", "标点", "前缀", "语气"].includes(p) ||
-            Hiyori.speech[t] ||
+            (Hiyori.speech as Record<string, unknown>)[t] ||
             [
               "心羽",
               "柚葉",
@@ -67,12 +80,12 @@ export function parseLine(s, j) {
             ].includes(t)
           ? undefined
           : vocabMap.get(b);
-    const [lesson, group] = wordSection(w) || [];
+    const [lesson, group] = (w != null ? wordSection(w) : undefined) || [];
     const timing =
       lesson == null
         ? ""
         : lesson > Math.floor(s / 6) ||
-            (lesson === Math.floor(s / 6) && group > s % 6)
+            (lesson === Math.floor(s / 6) && (group ?? 0) > s % 6)
           ? "预习"
           : lesson === Math.floor(s / 6) && group === s % 6
             ? "本节"
@@ -100,21 +113,22 @@ export function parseLine(s, j) {
       w,
       timing,
       lesson,
-      note: note || extrasMap.get(b) || WORDS[w]?.[2] || p || "",
+      note: note || extrasMap.get(b) || (w != null ? WORDS[w]?.[2] : "") || p || "",
     };
   });
 }
 
-function lineHighlightTerms(s, j, story, ref, plainJp) {
+function lineHighlightTerms(s: number, j: number, story: any, ref: any, plainJp: string) {
   return s >= 0 && s < 144 && s % 6 < 4
     ? extractDialogueHighlights(Math.floor(s / 6), s % 6, j, plainJp, 0)
     : ref.pack?.stage >= 1 && Array.isArray(story.grammar)
-      ? story.grammar.flatMap((g) => extractGrammarHighlights(localId("g", g), plainJp, ref.pack.stage))
+      ? story.grammar.flatMap((g: number) => extractGrammarHighlights(localId("g", g), plainJp, ref.pack.stage))
       : [story.focus || []].flat();
 }
 
-export function sentenceHTML(s, j) {
+export function sentenceHTML(s: number, j: number): string {
   const ref = storyRef(s);
+  if (!ref) return "";
   const story = ref.story;
   const plainJp = plain(story.lines[j][0]);
   const terms = lineHighlightTerms(s, j, story, ref, plainJp);
@@ -123,13 +137,16 @@ export function sentenceHTML(s, j) {
     terms,
     (token) =>
       readerSettings.mode !== 3 &&
-      (readerSettings.mode !== 1 || (db.review[token.w]?.level || 0) < 2),
+      (readerSettings.mode !== 1 || (db?.review[token.w]?.level || 0) < 2),
     parseLine(s, j),
   );
 }
 
-export function buildAuthoredChunks(authored, parsed) {
-  const ranges = [];
+export function buildAuthoredChunks(
+  authored: Array<[string, string, string, string?]>,
+  parsed: ParsedToken[],
+) {
+  const ranges: Array<[number, number, number]> = [];
   let pos = 0;
   for (let i = 0; i < parsed.length; i++) {
     const len = parsed[i].t.length;
@@ -159,22 +176,22 @@ export function buildAuthoredChunks(authored, parsed) {
   });
 }
 
-export function sentenceChunkTexts(s, j) {
+export function sentenceChunkTexts(s: number, j: number): string[] | null {
   const ref = storyRef(s);
   const story = ref?.story;
   if (!story?.lines?.[j]) return null;
   if (Array.isArray(story.chunks?.[j]) && story.chunks[j].length) {
-    return story.chunks[j].map((c) => c[0]);
+    return story.chunks[j].map((c: any[]) => c[0]);
   }
-  return Hiyori.chunkTokens(parseLine(s, j)).map((c) => c.text);
+  return Hiyori.chunkTokens(parseLine(s, j)).map((c: any) => c.text);
 }
 
-export function computeBreakdown(s, j, k = -1) {
+export function computeBreakdown(s: number, j: number, k = -1) {
   const ref = storyRef(s);
   if (!ref?.story?.lines?.[j]) return null;
   const story = ref.story;
   const parsed = parseLine(s, j);
-  const chunks = Array.isArray(story.chunks?.[j])
+  const chunks: any[] = Array.isArray(story.chunks?.[j])
     ? buildAuthoredChunks(story.chunks[j], parsed)
     : Hiyori.chunkTokens(parsed);
   let activeIdx =
@@ -184,7 +201,7 @@ export function computeBreakdown(s, j, k = -1) {
   const [jp, zh] = story.lines[j];
   const clip = storyClipId(s, j);
   const chunkHtmlList = chunkRubyHTML(jp, chunks, uiState.showRuby);
-  const rawTokens = pickedChunk?.tokens || [];
+  const rawTokens: ParsedToken[] = pickedChunk?.tokens || [];
   const activeTokens = (
     pickedChunk?.authored
       ? rawTokens.filter(
@@ -200,7 +217,7 @@ export function computeBreakdown(s, j, k = -1) {
       ? extractDialogueHighlights(Math.floor(s / 6), s % 6, j, plainJp, 0).length > 0
       : ref.pack?.stage >= 1 && Array.isArray(story.grammar)
         ? lineHighlightTerms(s, j, story, ref, plainJp).length > 0
-        : [story.focus || []].flat().some((t) => plainJp.includes(t));
+        : [story.focus || []].flat().some((t: string) => plainJp.includes(t));
   return {
     s,
     j,
@@ -239,11 +256,11 @@ export function computeBreakdown(s, j, k = -1) {
   };
 }
 
-export function renderBreakdownHTML(data) {
+export function renderBreakdownHTML(data: ReturnType<typeof computeBreakdown>): string {
   if (!data) return "";
   const flowHTML = data.chunks
     .map(
-      (c, ci) =>
+      (c: any, ci: number) =>
         `<button type="button" class="chunk role-${c.role}${ci === data.activeIdx ? " active" : ""}" data-chunk="${ci}" role="tab" aria-selected="${ci === data.activeIdx}"><span class="chunk-jp" lang="ja">${c.rubyHtml}</span><span class="chunk-bar" aria-hidden="true"></span><span class="chunk-tag">${esc(c.label)}</span></button>`,
     )
     .join("");
@@ -262,14 +279,14 @@ export function renderBreakdownHTML(data) {
  <div class="term-list"><div class="chunk-flow" role="tablist" aria-label="句子分段">${flowHTML}</div><div class="line-meaning">${esc(data.zh)}</div>${data.focus ? '<div class="focus-note">' + esc(data.tip) + "</div>" : ""}<div class="chunk-detail"><div class="chunk-detail-head"><span>分段详解 · ${esc(data.pickedChunk?.text || "")}</span></div>${chunkNoteHTML}${rows}</div></div>`;
 }
 
-export function inspectLine(j, k = -1) {
+export function inspectLine(j: number, k = -1): void {
   const appEl = $("#app");
-  const list = appEl?.querySelector(".scene-lines[data-scene]");
+  const list = appEl?.querySelector<HTMLElement>(".scene-lines[data-scene]");
   if (!list?.children[j]) return;
-  const s = +list.dataset.scene;
+  const s = +list.dataset.scene!;
   const line = list.children[j];
-  const panel = appEl.querySelector(".detail-pane");
-  const gloss = appEl.querySelector(".glossary");
+  const panel = appEl?.querySelector<HTMLElement>(".detail-pane");
+  const gloss = appEl?.querySelector<HTMLElement>(".glossary");
   const data = computeBreakdown(s, j, k);
   if (!data) return;
 
@@ -296,28 +313,28 @@ export function inspectLine(j, k = -1) {
         .forEach((x) => x.classList.add("picked"));
     }
   }
-  followLine(list, line);
+  followLine(list, line as HTMLElement);
   nextTick(updatePlayback);
 }
 
-export function selectBreakdownChunk(ci) {
+export function selectBreakdownChunk(ci: number): void {
   if (!uiState.chosenLine || !uiState.breakdown) return;
   const chunk = uiState.breakdown.chunks[ci];
   if (chunk) inspectLine(uiState.chosenLine.j, chunk.start);
 }
 
-export function clearLine() {
+export function clearLine(): void {
   uiState.chosenLine = null;
   uiState.breakdown = null;
   const appEl = $("#app");
-  const pane = appEl?.querySelector(".detail-pane");
+  const pane = appEl?.querySelector<HTMLElement>(".detail-pane");
   if (!pane) return;
   if (!pane.dataset.vueManaged) {
     pane.hidden = true;
-    const gloss = appEl.querySelector(".glossary");
+    const gloss = appEl?.querySelector<HTMLElement>(".glossary");
     if (gloss) gloss.hidden = false;
   }
   appEl
-    .querySelectorAll(".scene-lines .selected,.scene-lines .picked")
+    ?.querySelectorAll(".scene-lines .selected,.scene-lines .picked")
     .forEach((x) => x.classList.remove("selected", "picked"));
 }

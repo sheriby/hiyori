@@ -1,10 +1,10 @@
-<script setup>
+<script setup lang="ts">
 import { computed, watch } from "vue";
 import { useRouter } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import SessionResult from "../../components/SessionResult.vue";
 import QuizQuestionCard from "./QuizQuestionCard.vue";
-import { LESSONS, unitName } from "../../stores/courseStore.js";
+import { LESSONS, unitName } from "../../stores/courseStore.ts";
 import {
   db,
   platform,
@@ -12,19 +12,19 @@ import {
   progressVersion,
   uiState,
 } from "../../stores/useAppStore.ts";
-import { settings, showSheet } from "../../stores/useSheetStore.ts";
+import { settings, showSheet, type SheetItemTuple } from "../../stores/useSheetStore.ts";
 import {
   flowLabels,
   flowState,
   stepUrl,
   visited,
-} from "../../services/studyFlow.js";
+} from "../../services/studyFlow.ts";
 import {
   buildQuizResultActions,
   ensureQuizSession,
   quizNames,
   startQuiz,
-} from "./quizLogic.js";
+} from "./quizLogic.ts";
 import { go, syncRouteState, syncViewEffects } from "../../router/routeCoordinator.ts";
 import { goBackOr, resolveBackTarget } from "../../router/navHistory";
 
@@ -63,7 +63,7 @@ const lessonTitle = computed(() =>
 
 const isLessonStarred = computed(() => {
   void progressVersion.value;
-  return flow.value ? db.stars.includes("l" + flow.value.i) : false;
+  return flow.value ? Boolean(db?.stars.includes("l" + flow.value.i)) : false;
 });
 
 const flowTabs = computed(() => {
@@ -131,7 +131,7 @@ function handleBack() {
   goBackOr(router, backFallback.value.path);
 }
 
-function onResultAction(actDo) {
+function onResultAction(actDo: string) {
   if (actDo === "more-review") {
     startQuiz("revisit");
     syncRouteState(true);
@@ -156,9 +156,11 @@ function openCourseSheet() {
   if (!flow.value) return;
   const { i, step } = flow.value;
   const stepIcons = ["cards", "book", "grammar", "headphones", "test"];
-  const stages = flowLabels.map((label, j) => [
+  const stages: SheetItemTuple[] = flowLabels.map((label, j) => [
     label,
-    () => router.push("/" + stepUrl(i, j)),
+    () => {
+      void router.push("/" + stepUrl(i, j));
+    },
     stepIcons[j],
     j === step,
   ]);
@@ -167,7 +169,7 @@ function openCourseSheet() {
 
 function openMoreSheet() {
   if (!flow.value) return;
-  const items = [
+  const items: SheetItemTuple[] = [
     ["查词", document.querySelector(".flowhead [data-lookup]"), "search"],
     [
       "收藏本课",
@@ -188,7 +190,7 @@ function openMoreSheet() {
 </script>
 
 <template>
-  <div v-if="showFlowHead" class="flowhead narrow" data-vue-managed="1">
+  <div v-if="showFlowHead && flow" class="flowhead narrow" data-vue-managed="1">
     <div class="panel-head">
       <a class="back" href="#lessons">
         <AppIcon name="arrow" />{{ unitName(flow.i) }}
@@ -209,7 +211,7 @@ function openMoreSheet() {
         :class="{ on: isLessonStarred }"
         :data-do="'star:l' + flow.i"
         :aria-label="isLessonStarred ? '取消收藏' : '收藏'"
-        :aria-pressed="String(isLessonStarred)"
+        :aria-pressed="isLessonStarred"
       >
         <AppIcon name="bookmark" />
       </button>

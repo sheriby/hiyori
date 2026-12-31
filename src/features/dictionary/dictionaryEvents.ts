@@ -1,10 +1,10 @@
 // Global Dictionary Interaction Listeners (Touch Tap, Double-Click, [data-lookup], Cmd/Ctrl+K).
-import { openLexicon, quickLookup } from "./dictionaryController.js";
-import { sanitizeContext } from "./dictionaryData.js";
-import { plain } from "../../utils/text.js";
+import { openLexicon, quickLookup } from "./dictionaryController.ts";
+import { sanitizeContext, type MinedContext } from "./dictionaryData.ts";
+import { plain } from "../../utils/text.ts";
 
-const fromTouch = (e) =>
-  e.pointerType === "touch" || e.sourceCapabilities?.firesTouchEvents;
+const fromTouch = (e: MouseEvent): boolean =>
+  (e as any).pointerType === "touch" || Boolean((e as any).sourceCapabilities?.firesTouchEvents);
 
 const interactiveControl =
   'a,button,summary,label,input,textarea,select,[contenteditable=true],' +
@@ -60,18 +60,19 @@ const lookupText = [
 
 const SKIP_TEXT_SEL = "button,svg,.icon,.gp-pair-mark,.gp-ex-tag,.gp-demo-label,.speaker,rp";
 
-function extractNodeRubyText(node) {
+function extractNodeRubyText(node: Node | null): string {
   if (!node) return "";
   if (node.nodeType === 3) return node.nodeValue || "";
   if (node.nodeType !== 1) return "";
-  if (node.matches?.(SKIP_TEXT_SEL)) return "";
-  if (node.tagName === "RUBY") {
+  const el = node as Element;
+  if (el.matches?.(SKIP_TEXT_SEL)) return "";
+  if (el.tagName === "RUBY") {
     let base = "";
     let rt = "";
-    for (const child of node.childNodes) {
-      if (child.nodeType === 1 && child.tagName === "RT") {
+    for (const child of el.childNodes) {
+      if (child.nodeType === 1 && (child as Element).tagName === "RT") {
         rt += child.textContent || "";
-      } else if (child.nodeType === 1 && child.tagName === "RP") {
+      } else if (child.nodeType === 1 && (child as Element).tagName === "RP") {
         continue;
       } else {
         base += extractNodeRubyText(child);
@@ -81,22 +82,22 @@ function extractNodeRubyText(node) {
     rt = rt.trim();
     return base && rt ? `{${base}|${rt}}` : base;
   }
-  if (node.tagName === "BR") return " ";
+  if (el.tagName === "BR") return " ";
   let out = "";
-  for (const child of node.childNodes) {
+  for (const child of el.childNodes) {
     out += extractNodeRubyText(child);
   }
   return out;
 }
 
-function cleanNodePlain(node) {
+function cleanNodePlain(node: Element | null): string {
   if (!node) return "";
-  const copy = node.cloneNode(true);
+  const copy = node.cloneNode(true) as Element;
   copy.querySelectorAll?.("rt,rp,button,svg").forEach((n) => n.remove());
   return (copy.textContent || "").replace(/\s+/g, " ").trim();
 }
 
-function pickSentenceContaining(rubyText, word = "") {
+function pickSentenceContaining(rubyText: string, word = ""): string {
   const normalized = String(rubyText || "").replace(/\s+/g, " ").trim();
   if (!normalized) return "";
   if (normalized.length <= 90) return normalized;
@@ -111,18 +112,19 @@ function pickSentenceContaining(rubyText, word = "") {
   return (parts[0] || normalized).slice(0, 240);
 }
 
-function clipFromContainer(el) {
+function clipFromContainer(el: Element | null): string {
   if (!el) return "";
-  if (el.dataset?.clip) return el.dataset.clip;
-  const audioBtn = el.querySelector?.('[data-do^="audio:"]');
+  const htmlEl = el as HTMLElement;
+  if (htmlEl.dataset?.clip) return htmlEl.dataset.clip;
+  const audioBtn = el.querySelector<HTMLElement>('[data-do^="audio:"]');
   if (audioBtn?.dataset?.do) return audioBtn.dataset.do.slice(6);
-  const starBtn = el.querySelector?.('[data-do^="star:"]');
+  const starBtn = el.querySelector<HTMLElement>('[data-do^="star:"]');
   const starId = starBtn?.dataset?.do?.slice(5) || "";
   if (/^(?:(?:n\d+-)?s\d+-\d+|[lp]\d+-\d+)$/.test(starId)) return starId;
   return "";
 }
 
-function pageSourceLabel() {
+function pageSourceLabel(): string {
   const candidates = [
     ".story-head h2",
     ".ear-heading h2",
@@ -140,7 +142,7 @@ function pageSourceLabel() {
   return "";
 }
 
-export function extractLookupContext(targetEl, word = "") {
+export function extractLookupContext(targetEl: Element | null, word = ""): MinedContext | null {
   if (!targetEl || typeof targetEl.closest !== "function") return null;
   if (
     targetEl.closest(".lex-list, .lex-title, .lex-picks, .lex-reading, .lex-kanji, .saved-row-head")
@@ -148,7 +150,7 @@ export function extractLookupContext(targetEl, word = "") {
     return null;
   }
 
-  const explicit = targetEl.closest("[data-jp]");
+  const explicit = targetEl.closest<HTMLElement>("[data-jp]");
   if (explicit) {
     return sanitizeContext({
       jp: explicit.dataset.jp,
@@ -253,17 +255,17 @@ export function extractLookupContext(targetEl, word = "") {
   return null;
 }
 
-export function selectionText() {
+export function selectionText(): string {
   const s = window.getSelection();
   if (!s || !s.rangeCount || s.isCollapsed) return "";
   const frag = s.getRangeAt(0).cloneContents();
   frag.querySelectorAll("rt,button").forEach((n) => n.remove());
-  return frag.textContent.trim().slice(0, 64);
+  return (frag.textContent || "").trim().slice(0, 64);
 }
 
 let bound = false;
 
-export function bindDictionaryEvents() {
+export function bindDictionaryEvents(): void {
   if (bound) return;
   bound = true;
 
@@ -274,10 +276,11 @@ export function bindDictionaryEvents() {
     (e) => {
       if (!e.detail || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
       if (!fromTouch(e)) return;
-      const word = e.target?.closest?.("[data-word]");
+      const target = e.target as Element | null;
+      const word = target?.closest?.<HTMLElement>("[data-word]");
       if (
         !word?.closest(touchText) ||
-        e.target.closest(interactiveControl) ||
+        target?.closest(interactiveControl) ||
         word.closest(".scene-lines[data-scene] .dialogline")
       ) {
         return;
@@ -297,8 +300,9 @@ export function bindDictionaryEvents() {
 
   document.addEventListener("dblclick", (e) => {
     if (fromTouch(e)) return;
-    const token = e.target?.closest?.("[data-word]");
-    if (!token || e.target.closest(interactiveControl) || !token.closest(lookupText)) {
+    const target = e.target as Element | null;
+    const token = target?.closest?.<HTMLElement>("[data-word]");
+    if (!token || target?.closest(interactiveControl) || !token.closest(lookupText)) {
       return;
     }
     e.preventDefault();
@@ -314,14 +318,15 @@ export function bindDictionaryEvents() {
 
   document.addEventListener("click", (e) => {
     if (e.defaultPrevented) return;
-    const dictLink = e.target?.closest?.(".dict-link");
+    const target = e.target as Element | null;
+    const dictLink = target?.closest?.(".dict-link");
     if (dictLink) {
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       e.preventDefault();
       quickLookup();
       return;
     }
-    const lookup = e.target?.closest?.("[data-lookup]");
+    const lookup = target?.closest?.<HTMLElement>("[data-lookup]");
     if (!lookup) return;
     openLexicon(
       lookup.dataset.lookup,

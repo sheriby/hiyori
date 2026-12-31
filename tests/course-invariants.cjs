@@ -110,9 +110,9 @@ function checkCleanText(level, where, text) {
     vm.runInThisContext(fs.readFileSync(p, "utf8"), { filename: p });
   }
 
-  const studyFlow = await import(pathToFileURL(path.join(root, "src/services/studyFlow.js")).href);
+  const studyFlow = await import(pathToFileURL(path.join(root, "src/services/studyFlow.ts")).href);
   const courseStore = await import(pathToFileURL(path.join(root, "src/stores/useCourseStore.ts")).href);
-  const dictApi = await import(pathToFileURL(path.join(root, "src/features/dictionary/dictionaryApi.js")).href);
+  const dictApi = await import(pathToFileURL(path.join(root, "src/features/dictionary/dictionaryApi.ts")).href);
 
   // 1b. Permanent P0 guard (G6-05 4,109-word dictionary crash):
   // PLAN.length MUST equal owners.l.length (63) and EVERY word's wordSection / courseLocation / unitName

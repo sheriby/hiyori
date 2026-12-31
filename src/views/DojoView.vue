@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import AppIcon from "../components/AppIcon.vue";
@@ -14,17 +14,22 @@ import {
   recordDojoResult,
   sanitizeDojoStats,
   summarizeDojoMastery,
+  type DojoCategory,
+  type DojoCheckResult,
+  type DojoFormKey,
+  type DojoQuestion,
+  type DojoFormStats,
 } from "../domain/conjugationDojo.ts";
 import { pickCompletionNote } from "../domain/studyCelebration.ts";
 import { bindRomajiInput } from "../utils/romajiInput.ts";
-import { pad } from "../utils/text.js";
+import { pad } from "../utils/text.ts";
 import {
   inStage,
   offsets,
   onStageLoaded,
   STAGES,
   WORDS,
-} from "../stores/courseStore.js";
+} from "../stores/courseStore.ts";
 import {
   activity,
   platform,
@@ -41,11 +46,11 @@ import { goBackOr, resolveBackTarget } from "../router/navHistory";
 const route = useRoute();
 const router = useRouter();
 
-const rootRef = ref(null);
-const inputRef = ref(null);
-const feedbackRef = ref(null);
+const rootRef = ref<HTMLElement | null>(null);
+const inputRef = ref<HTMLInputElement | null>(null);
+const feedbackRef = ref<HTMLElement | null>(null);
 
-let romajiHandle = null;
+let romajiHandle: ((() => void) & { dispose?: () => void }) | null = null;
 const stagePackTick = ref(0);
 const offStageLoaded =
   typeof onStageLoaded === "function"
@@ -74,13 +79,13 @@ function handleBack() {
 }
 
 // ── Configuration State ─────────────────────────────────────
-const category = ref("all"); // "all" | "verb" | "adj"
-const selectedForms = ref([]); // DojoFormKey[]; empty => stage defaults
+const category = ref<DojoCategory>("all"); // "all" | "verb" | "adj"
+const selectedForms = ref<DojoFormKey[]>([]); // DojoFormKey[]; empty => stage defaults
 const trapOnly = ref(false);
 const count = ref(10);
 const COUNT_OPTIONS = [10, 15, 20];
 
-const CATEGORY_OPTIONS = [
+const CATEGORY_OPTIONS: Array<{ key: DojoCategory; label: string }> = [
   { key: "all", label: "综合" },
   { key: "verb", label: "动词" },
   { key: "adj", label: "形容词" },
@@ -90,10 +95,14 @@ const showVerbForms = computed(() => category.value !== "adj");
 const showAdjForms = computed(() => category.value !== "verb");
 
 // ── Per-Form Mastery Persistence (hiyori-dojo-stats) ────────
-const VERB_ONLY_SET = new Set(ALL_VERB_FORMS.filter((k) => !ALL_ADJ_FORMS.includes(k)));
-const ADJ_ONLY_SET = new Set(ALL_ADJ_FORMS.filter((k) => !ALL_VERB_FORMS.includes(k)));
+const VERB_ONLY_SET = new Set<string>(
+  ALL_VERB_FORMS.filter((k) => !(ALL_ADJ_FORMS as readonly string[]).includes(k)),
+);
+const ADJ_ONLY_SET = new Set<string>(
+  ALL_ADJ_FORMS.filter((k) => !(ALL_VERB_FORMS as readonly string[]).includes(k)),
+);
 
-function loadDojoStats() {
+function loadDojoStats(): DojoFormStats {
   if (typeof localStorage === "undefined") return {};
   try {
     const raw = localStorage.getItem(DOJO_STATS_STORAGE_KEY);
@@ -103,9 +112,9 @@ function loadDojoStats() {
   }
 }
 
-const dojoStats = ref(loadDojoStats());
+const dojoStats = ref<DojoFormStats>(loadDojoStats());
 
-function saveDojoStats(next, isReset = false) {
+function saveDojoStats(next: DojoFormStats, isReset = false) {
   const cleanStats = sanitizeDojoStats(next);
   dojoStats.value = cleanStats;
   if (typeof localStorage === "undefined") return;
@@ -117,7 +126,7 @@ function saveDojoStats(next, isReset = false) {
   else stampDojoUpdated();
 }
 
-function onStorageSync(e) {
+function onStorageSync(e: StorageEvent) {
   if (e.key === DOJO_STATS_STORAGE_KEY || e.key === null) dojoStats.value = loadDojoStats();
 }
 
@@ -139,7 +148,7 @@ function startWeakPreset() {
         ? "adj"
         : "all";
   trapOnly.value = false;
-  selectedForms.value = [...targets];
+  selectedForms.value = [...targets] as DojoFormKey[];
   startSession();
 }
 
@@ -156,16 +165,16 @@ async function resetDojoStats() {
   toast("已重置活用统计");
 }
 
-function toggleForm(key) {
+function toggleForm(key: DojoFormKey) {
   const set = new Set(selectedForms.value);
   if (set.has(key)) set.delete(key);
   else set.add(key);
   selectedForms.value = [...set];
 }
 
-function setCategory(next) {
+function setCategory(next: DojoCategory) {
   category.value = next;
-  const allowed = new Set([
+  const allowed = new Set<DojoFormKey>([
     ...(next !== "adj" ? VERB_FORM_SPECS.map((s) => s.key) : []),
     ...(next !== "verb" ? ADJ_FORM_SPECS.map((s) => s.key) : []),
   ]);
@@ -173,13 +182,19 @@ function setCategory(next) {
 }
 
 // ── Active Session State ────────────────────────────────────
-const phase = ref("setup"); // "setup" | "active" | "result"
+interface DojoRecordItem {
+  question: DojoQuestion;
+  input: string;
+  result: DojoCheckResult;
+}
+
+const phase = ref<"setup" | "active" | "result">("setup");
 const sessionSeq = ref(0);
-const questions = ref([]);
-const records = ref([]); // { question, input, result }
+const questions = ref<DojoQuestion[]>([]);
+const records = ref<DojoRecordItem[]>([]);
 const idx = ref(0);
 const composing = ref(false);
-const currentResult = ref(null);
+const currentResult = ref<DojoCheckResult | null>(null);
 const streak = ref(0);
 const bestStreak = ref(0);
 
@@ -246,7 +261,7 @@ const completionNote = computed(() => {
   });
 });
 
-function buildStageWordRows(s) {
+function buildStageWordRows(s: number) {
   void stagePackTick.value;
   const off = offsets[s]?.w || 0;
   const ids = inStage("w", s);
@@ -264,7 +279,7 @@ function buildStageWordRows(s) {
   return rows;
 }
 
-function beginWithQuestions(list) {
+function beginWithQuestions(list: DojoQuestion[]) {
   cleanupInputBindings();
   sessionSeq.value++;
   questions.value = list;
@@ -311,7 +326,7 @@ function openSetup() {
   phase.value = "setup";
 }
 
-function applyRoutePreset(arg) {
+function applyRoutePreset(arg: string) {
   if (arg === "verbs") {
     category.value = "verb";
     selectedForms.value = [];
@@ -346,7 +361,7 @@ watch(
 // ── Input, IME Composition & Grading ────────────────────────
 function cleanupInputBindings() {
   if (romajiHandle) {
-    romajiHandle.dispose();
+    romajiHandle.dispose?.();
     romajiHandle = null;
   }
   const root = rootRef.value;
@@ -427,7 +442,7 @@ function revealSkip() {
   });
 }
 
-function finalizeAnswer(shownInput, result) {
+function finalizeAnswer(shownInput: string, result: DojoCheckResult) {
   currentResult.value = result;
   if (result.ok) {
     streak.value++;
@@ -440,11 +455,13 @@ function finalizeAnswer(shownInput, result) {
       recordDojoResult(dojoStats.value, currentQ.value.form, Boolean(result.ok)),
     );
   }
-  records.value.push({
-    question: currentQ.value,
-    input: shownInput,
-    result,
-  });
+  if (currentQ.value) {
+    records.value.push({
+      question: currentQ.value,
+      input: shownInput,
+      result,
+    });
+  }
   activity();
 }
 
@@ -467,13 +484,13 @@ function handleFormSubmit() {
   else submitAnswer();
 }
 
-function onInputEnter(e) {
+function onInputEnter(e: KeyboardEvent) {
   if (e.isComposing || e.keyCode === 229 || composing.value) return;
   e.preventDefault();
   handleFormSubmit();
 }
 
-function onGlobalKeydown(e) {
+function onGlobalKeydown(e: KeyboardEvent) {
   if (phase.value !== "active") return;
   if (e.repeat) return;
   if (e.isComposing || e.keyCode === 229 || composing.value) return;
@@ -485,8 +502,9 @@ function onGlobalKeydown(e) {
     return;
   }
   if (e.code !== "Enter") return;
-  if (e.target === inputRef.value) return;
-  if (e.target?.closest?.("a,button")) return;
+  const target = e.target as Element | null;
+  if (target === inputRef.value) return;
+  if (target?.closest?.("a,button")) return;
   e.preventDefault();
   handleFormSubmit();
 }
@@ -577,7 +595,7 @@ onBeforeUnmount(() => {
             role="tab"
             class="dojo-seg-btn"
             :class="{ active: category === opt.key }"
-            :aria-selected="String(category === opt.key)"
+            :aria-selected="category === opt.key"
             @click="setCategory(opt.key)"
           >
             {{ opt.label }}
@@ -599,11 +617,11 @@ onBeforeUnmount(() => {
             type="button"
             class="dojo-chip"
             :class="{ active: selectedForms.includes(spec.key) }"
-            :aria-pressed="String(selectedForms.includes(spec.key))"
+            :aria-pressed="selectedForms.includes(spec.key)"
             @click="toggleForm(spec.key)"
           >
             <span>{{ spec.label }}</span>
-            <span v-if="masteryByKey[spec.key]?.total >= 3 && masteryByKey[spec.key]?.rate !== null" class="dojo-form-acc" :class="{ 'is-weak': masteryByKey[spec.key].isWeak }">{{ Math.round(masteryByKey[spec.key].rate * 100) }}%</span>
+            <span v-if="(masteryByKey[spec.key]?.total ?? 0) >= 3 && masteryByKey[spec.key]?.rate !== null" class="dojo-form-acc" :class="{ 'is-weak': masteryByKey[spec.key]?.isWeak }">{{ Math.round((masteryByKey[spec.key]?.rate ?? 0) * 100) }}%</span>
           </button>
         </div>
       </div>
@@ -620,11 +638,11 @@ onBeforeUnmount(() => {
             type="button"
             class="dojo-chip"
             :class="{ active: selectedForms.includes(spec.key) }"
-            :aria-pressed="String(selectedForms.includes(spec.key))"
+            :aria-pressed="selectedForms.includes(spec.key)"
             @click="toggleForm(spec.key)"
           >
             <span>{{ spec.label }}</span>
-            <span v-if="masteryByKey[spec.key]?.total >= 3 && masteryByKey[spec.key]?.rate !== null" class="dojo-form-acc" :class="{ 'is-weak': masteryByKey[spec.key].isWeak }">{{ Math.round(masteryByKey[spec.key].rate * 100) }}%</span>
+            <span v-if="(masteryByKey[spec.key]?.total ?? 0) >= 3 && masteryByKey[spec.key]?.rate !== null" class="dojo-form-acc" :class="{ 'is-weak': masteryByKey[spec.key]?.isWeak }">{{ Math.round((masteryByKey[spec.key]?.rate ?? 0) * 100) }}%</span>
           </button>
         </div>
       </div>
@@ -634,7 +652,7 @@ onBeforeUnmount(() => {
           type="button"
           class="dojo-chip dojo-trap-toggle"
           :class="{ active: trapOnly }"
-          :aria-pressed="String(trapOnly)"
+          :aria-pressed="trapOnly"
           @click="trapOnly = !trapOnly"
         >
           仅练特殊一类与易错陷阱
@@ -646,7 +664,7 @@ onBeforeUnmount(() => {
             type="button"
             class="dojo-count-btn"
             :class="{ active: count === n }"
-            :aria-pressed="String(count === n)"
+            :aria-pressed="count === n"
             @click="count = n"
           >
             {{ n }} 题
@@ -694,7 +712,7 @@ onBeforeUnmount(() => {
             class="linkbtn dojo-word-aud"
             :class="{ playing: isAudioPlaying }"
             aria-label="朗读原词发音"
-            :aria-pressed="String(isAudioPlaying)"
+            :aria-pressed="isAudioPlaying"
             @click="playCurrentWord"
           ><AppIcon name="speaker" /></button>
         </div>

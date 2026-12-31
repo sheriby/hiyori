@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 import {
   computed,
   nextTick,
@@ -12,14 +12,14 @@ import { useRouter } from "vue-router";
 import AppIcon from "../components/AppIcon.vue";
 import TopicsList from "../components/TopicsList.vue";
 import { goBackOr, resolveBackTarget } from "../router/navHistory";
-import { mixedText, pad, passageText, ruby } from "../utils/text.js";
+import { mixedText, pad, passageText, ruby } from "../utils/text.ts";
 import {
   audioKey,
   cleanPageTitle,
   renderTopicBlocks,
   shortTopicTab,
 } from "../utils/studyPackFormat.ts";
-import { isPreviewStage, offsets, packForStage, STAGES } from "../stores/courseStore.js";
+import { isPreviewStage, offsets, packForStage, STAGES } from "../stores/courseStore.ts";
 import {
   activity,
   db,
@@ -30,7 +30,7 @@ import {
   uiState,
 } from "../stores/useAppStore.ts";
 import { stopSound, updatePlayback } from "../stores/useAudioStore.ts";
-import { pruneSliders, syncSlider } from "../composables/useSegmentedSlider.js";
+import { pruneSliders, syncSlider } from "../composables/useSegmentedSlider.ts";
 
 const resolved = computed(() => {
   const explicitStage = STAGES.indexOf(String(uiState.arg || "").toUpperCase());
@@ -49,7 +49,7 @@ const topicState = reactive({
   stage: resolved.value.stage,
   idx: resolved.value.idx,
   page: 0,
-  answers: [],
+  answers: [] as Array<number | undefined>,
   submitted: false,
 });
 
@@ -76,8 +76,8 @@ watch(
 
 const stageAudioAvailable = computed(() => !isPreviewStage(topicState.stage));
 
-const sliderRef = ref(null);
-const bodyRef = ref(null);
+const sliderRef = ref<HTMLElement | null>(null);
+const bodyRef = ref<HTMLElement | null>(null);
 
 const pages = computed(() => theme.value?.pages || []);
 const totalPages = computed(() => pages.value.length);
@@ -109,7 +109,7 @@ const uniqueClips = computed(() => {
   const p = currentPage.value;
   if (!p || !stageAudioAvailable.value) return [];
   const audioMap = p.audioMap || {};
-  return (p.clips || []).filter((c) => {
+  return (p.clips || []).filter((c: any) => {
     const plain = String(c.jp || "")
       .replace(/\{([^|]+)\|[^}]+\}/g, "$1")
       .trim();
@@ -121,14 +121,14 @@ const hasClips = computed(() => !isQuiz.value && uniqueClips.value.length > 0);
 
 const quizScore = computed(() =>
   topicState.submitted
-    ? quizList.value.filter((q, k) => topicState.answers[k] === q.answer).length
+    ? quizList.value.filter((q: any, k: number) => topicState.answers[k] === q.answer).length
     : 0,
 );
 
 const allPicked = computed(
   () =>
     quizList.value.length > 0 &&
-    quizList.value.every((_, k) => topicState.answers[k] != null),
+    quizList.value.every((_: any, k: number) => topicState.answers[k] != null),
 );
 
 const unitLessonHref = computed(() => {
@@ -138,13 +138,13 @@ const unitLessonHref = computed(() => {
   return "#flash/lesson/" + (off + t.unit * 3);
 });
 
-function shortTab(title, i) {
+function shortTab(title: string, i: number) {
   return shortTopicTab(title, i);
 }
 
 function markTopicDone() {
   const t = theme.value;
-  if (!t) return;
+  if (!t || !db) return;
   db.topics ??= [];
   const key = t.storageId || t.id;
   if (!db.topics.includes(key)) {
@@ -154,7 +154,7 @@ function markTopicDone() {
   }
 }
 
-function goPage(pi) {
+function goPage(pi: number) {
   const maxPage = hasQuiz.value ? totalPages.value : Math.max(0, totalPages.value - 1);
   const next = Math.max(0, Math.min(maxPage, Number(pi) || 0));
   stopSound();
@@ -169,7 +169,7 @@ function goPage(pi) {
   });
 }
 
-function pickAnswer(qIdx, oIdx) {
+function pickAnswer(qIdx: number, oIdx: number) {
   if (topicState.submitted) return;
   stopSound();
   topicState.answers[qIdx] = oIdx;
@@ -205,7 +205,7 @@ function resetQuiz() {
   });
 }
 
-function choiceClass(q, qIdx, oIdx) {
+function choiceClass(q: any, qIdx: number, oIdx: number) {
   if (!topicState.submitted) return "";
   if (oIdx === q.answer) return "correct";
   if (oIdx === topicState.answers[qIdx]) return "incorrect";
@@ -297,17 +297,17 @@ onBeforeUnmount(() => {
         type="button"
         :data-do="'topic-page:' + pi"
         data-no-lookup
-        :aria-pressed="String(topicState.page === pi)"
-        @click.stop="goPage(pi)"
+        :aria-pressed="topicState.page === Number(pi)"
+        @click.stop="goPage(Number(pi))"
       >
-        {{ shortTab(p.title, pi) }}
+        {{ shortTab(p.title, Number(pi)) }}
       </button>
       <button
         v-if="hasQuiz"
         type="button"
         :data-do="'topic-page:' + totalPages"
         data-no-lookup
-        :aria-pressed="String(isQuiz)"
+        :aria-pressed="isQuiz"
         @click.stop="goPage(totalPages)"
       >
         速练
@@ -349,21 +349,21 @@ onBeforeUnmount(() => {
         </div>
 
         <section
-          v-for="(q, qIdx) in quizList"
+          v-for="(q, qIdx) in (quizList as any[])"
           :key="qIdx"
           class="lesson-rule"
         >
           <h3 v-html="pad(qIdx + 1) + '　' + mixedText(q.ask)"></h3>
           <div class="sheet-choices">
             <button
-              v-for="(opt, oIdx) in q.options"
+              v-for="(opt, oIdx) in (q.options as string[])"
               :key="oIdx"
               type="button"
               class="choice"
               :class="choiceClass(q, qIdx, oIdx)"
               :data-do="'topic-pick:' + qIdx + '-' + oIdx"
               :disabled="topicState.submitted"
-              :aria-pressed="String(topicState.answers[qIdx] === oIdx)"
+              :aria-pressed="topicState.answers[qIdx] === oIdx"
               @click.stop="pickAnswer(qIdx, oIdx)"
             >
               <b>{{ "ABCD"[oIdx] }}</b>

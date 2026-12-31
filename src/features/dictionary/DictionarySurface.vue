@@ -1,17 +1,17 @@
-<script setup>
+<script setup lang="ts">
 import { computed, nextTick, ref, watch } from "vue";
 import AppIcon from "../../components/AppIcon.vue";
 import PitchAccent from "../../components/PitchAccent.vue";
 import { Review } from "../../domain/review.ts";
 import { convertRomaji } from "../../domain/romaji.ts";
-import { aud, esc, mixedText, passageText, wordLabel } from "../../utils/text.js";
+import { aud, esc, mixedText, passageText, wordLabel } from "../../utils/text.ts";
 import { db, platformMobileRef, progressVersion, save, toast, uiState } from "../../stores/useAppStore.ts";
 import { isPreviewClip } from "../../stores/useAudioStore.ts";
 import { syncViewEffects } from "../../router/routeCoordinator.ts";
 import {
   clearLookupContext,
   lookupContextRef,
-} from "./dictionaryController.js";
+} from "./dictionaryController.ts";
 import {
   audioClipKey,
   cardKey,
@@ -22,7 +22,7 @@ import {
   isCompactLexicon,
   resolveEntryPitch,
   SAMPLES,
-} from "./dictionaryApi.js";
+} from "./dictionaryApi.ts";
 import { buildDictionaryConjugations } from "./dictionaryConjugation.ts";
 import {
   addEntryToReview,
@@ -37,19 +37,31 @@ import {
   MAX_CONTEXTS,
   sanitizeContext,
   saveEntryContext,
-} from "./dictionaryData.js";
+} from "./dictionaryData.ts";
 
-const props = defineProps({
-  mode: { type: String, default: "page" },
-  surface: { type: Object, required: true },
-  context: { type: Object, default: null },
-});
-const emit = defineEmits(["close", "expand"]);
+const props = withDefaults(
+  defineProps<{
+    mode?: string;
+    surface: Record<string, any>;
+    context?: Record<string, any> | null;
+  }>(),
+  {
+    mode: "page",
+    context: null,
+  },
+);
+const emit = defineEmits<{ (e: "close"): void; (e: "expand"): void }>();
 
-const bindInput = (el) => (props.surface.inputRef.value = el);
-const bindGrid = (el) => (props.surface.gridRef.value = el);
-const bindDetail = (el) => (props.surface.detailRef.value = el);
-const listRef = ref(null);
+const bindInput = (el: unknown) => {
+  props.surface.inputRef.value = el as HTMLInputElement | null;
+};
+const bindGrid = (el: unknown) => {
+  props.surface.gridRef.value = el as HTMLElement | null;
+};
+const bindDetail = (el: unknown) => {
+  props.surface.detailRef.value = el as HTMLElement | null;
+};
+const listRef = ref<HTMLElement | null>(null);
 
 const compact = computed(() => {
   void platformMobileRef.value;
@@ -111,7 +123,7 @@ watch(
       const box = listRef.value;
       if (!box) return;
       const targetId = String(id);
-      const activeRow = Array.from(box.querySelectorAll(".lex-row[data-id]")).find(
+      const activeRow = Array.from(box.querySelectorAll<HTMLElement>(".lex-row[data-id]")).find(
         (el) => el.dataset.id === targetId,
       );
       activeRow?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
@@ -164,7 +176,7 @@ const courseClocks = computed(() => {
 
 const hintHtml = computed(() => {
   const x = entry.value;
-  const hint = x && props.surface.results.value.find((t) => t.id === x.id)?.hint;
+  const hint = x && props.surface.results.value.find((t: any) => t.id === x.id)?.hint;
   if (!hint) return "";
   return `${mixedText(props.surface.searchedQuery.value)} → ${wordLabel(x.word, x.word, x.kana, x.id)}<br>${mixedText(hint)}`;
 });
@@ -177,7 +189,7 @@ const contrastHtml = computed(() => {
 const examplesHtml = computed(() => {
   const list = exampleList.value;
   if (!list.length) return "";
-  const row = ({ jp, zh, clip, url, name }) =>
+  const row = ({ jp, zh, clip, url, name }: { jp: string; zh: string; clip: string; url: string; name: string }) =>
     `<div class="lex-example"><a href="#${url}">${mixedText(name)} ↗</a><div lang="ja">${passageText(jp)}${aud(clip)}</div><small>${mixedText(zh)}</small></div>`;
   const more = list.length > 2 ? `<details><summary>更多例句</summary>${list.slice(2).map(row).join("")}</details>` : "";
   return `<h3>课文例句 · ${list.length}</h3>${list.slice(0, 2).map(row).join("")}${more}`;
@@ -188,7 +200,7 @@ const notesHtml = computed(() => {
   const note = x?.notes?.[0];
   if (!note) return "";
   const items = (x.notes[1] || [])
-    .map(([w, t, n]) => `<details><summary>${wordLabel(w)}　${mixedText(t || "")}</summary>${mixedText(n)}</details>`)
+    .map(([w, t, n]: [string, string, string]) => `<details><summary>${wordLabel(w)}　${mixedText(t || "")}</summary>${mixedText(n)}</details>`)
     .join("");
   return `<h3>近义辨析</h3>${mixedText(note)}${items}`;
 });
@@ -196,10 +208,10 @@ const notesHtml = computed(() => {
 const variantsHtml = computed(() => {
   const x = entry.value;
   if (!x?.variants || x.variants.length <= 2) return "";
-  return "<h3>写法与读音</h3>" + x.variants.map((t) => wordLabel(t, x.word, x.kana, x.id)).join("　");
+  return "<h3>写法与读音</h3>" + x.variants.map((t: string) => wordLabel(t, x.word, x.kana, x.id)).join("　");
 });
 
-function parseKunReading(raw) {
+function parseKunReading(raw: unknown) {
   const cleaned = String(raw || "")
     .trim()
     .replace(/^-+|-+$/g, "");
@@ -218,7 +230,7 @@ const kanjiCards = computed(() => {
   const list = entry.value?.kanji;
   if (!Array.isArray(list) || !list.length) return [];
   return list
-    .map(([literal, on, kun, strokes]) => {
+    .map(([literal, on, kun, strokes]: [unknown, unknown, unknown, unknown]) => {
       const ch = String(literal || "").trim();
       if (!ch) return null;
       const onList = Array.isArray(on)
@@ -228,7 +240,10 @@ const kanjiCards = computed(() => {
             .slice(0, 5)
         : [];
       const kunList = Array.isArray(kun)
-        ? kun.map(parseKunReading).filter(Boolean).slice(0, 5)
+        ? kun
+            .map(parseKunReading)
+            .filter((x): x is NonNullable<typeof x> => x !== null)
+            .slice(0, 5)
         : [];
       const count = Number(strokes);
       return {
@@ -238,19 +253,20 @@ const kanjiCards = computed(() => {
         kun: kunList,
       };
     })
-    .filter(Boolean);
+    .filter((x): x is NonNullable<typeof x> => x !== null);
 });
 
-const safeCount = (n) => Math.max(0, Math.floor(Number(n) || 0));
-const historyMetaHtml = (x) =>
+const safeCount = (n: unknown) => Math.max(0, Math.floor(Number(n) || 0));
+const historyMetaHtml = (x: any) =>
   `${wordLabel(x.kana, x.word, x.kana, x.id)} · ${esc(String(safeCount(x.count)))} 次`;
-const senseHtml = (zh, pos) => (pos ? `<small>${mixedText(pos)}</small>` : "") + mixedText(zh);
+const senseHtml = (zh: string, pos?: string) => (pos ? `<small>${mixedText(pos)}</small>` : "") + mixedText(zh);
 
-function onInput(e) {
+function onInput(e: Event) {
   clearLookupContext();
-  props.surface.onInput(e.target.value, e.isComposing);
+  const ie = e as InputEvent;
+  props.surface.onInput((e.target as HTMLInputElement).value, ie.isComposing);
 }
-function onKeydown(e) {
+function onKeydown(e: KeyboardEvent) {
   const composing = e.isComposing || e.keyCode === 229;
   if (e.key === "Escape" && props.mode === "dialog" && !composing) {
     e.preventDefault();
@@ -267,7 +283,7 @@ function onKeydown(e) {
     props.surface.onEnter(false);
   }
 }
-function onListKeydown(e) {
+function onListKeydown(e: KeyboardEvent) {
   if (compact.value || e.isComposing || e.keyCode === 229) return;
   const list = props.surface.results.value;
   if (!list.length) return;
@@ -282,20 +298,20 @@ function onListKeydown(e) {
     props.surface.selectEntry(list[list.length - 1].id);
   }
 }
-function onPickRecent(word, id) {
+function onPickRecent(word: string, id: number) {
   clearLookupContext();
   props.surface.openQuery(word, id);
 }
-function onPickSample(term) {
+function onPickSample(term: string) {
   clearLookupContext();
   props.surface.openQuery(term);
 }
-function lookupKanjiCompounds(literal) {
+function lookupKanjiCompounds(literal: string) {
   if (!literal) return;
   clearLookupContext();
   props.surface.openQuery(literal);
 }
-function notifyContextSaveResult(ok, successPrefix) {
+function notifyContextSaveResult(ok: boolean, successPrefix: string) {
   const cap = getContextCapacity(db);
   if (ok) {
     if (cap.count >= CONTEXT_WARN_THRESHOLD) {
@@ -345,10 +361,11 @@ function onRemoveSavedContext() {
     toast("已移除已存原句");
   }
 }
-function onSurfaceClick(e) {
-  const jump = e.target?.closest?.("a[href]");
+function onSurfaceClick(e: MouseEvent) {
+  const target = e.target as Element | null;
+  const jump = target?.closest?.<HTMLAnchorElement>("a[href]");
   if (!jump || e.metaKey || e.ctrlKey || jump.dataset.lex === "expand") return;
-  if (jump.hasAttribute("data-lex-group")) {
+  if (jump.hasAttribute("data-lex-group") && db) {
     const i = Number(jump.hash.split("/").at(-1));
     const group = (db.groups[i] ??= { passed: [], sessions: {} });
     group.active = Number(jump.dataset.lexGroup);
@@ -478,7 +495,7 @@ function onSurfaceClick(e) {
                 :class="{ on: isStarred }"
                 :data-do="'star:' + entryCardKey"
                 :aria-label="isStarred ? '取消收藏' : '收藏'"
-                :aria-pressed="String(isStarred)"
+                :aria-pressed="isStarred"
                 @click="onBeforeStar"
               >
                 <AppIcon name="bookmark" />

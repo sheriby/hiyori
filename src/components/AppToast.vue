@@ -1,14 +1,14 @@
-<script setup>
+<script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { toastState } from "../stores/useAppStore.ts";
 
-const toastRef = ref(null);
+const toastRef = ref<HTMLElement | null>(null);
 const supportsPopover =
   typeof HTMLElement !== "undefined" &&
   typeof HTMLElement.prototype.showPopover === "function";
 let hideTimer = 0;
 
-function syncPopover(visible) {
+function syncPopover(visible: boolean) {
   const el = toastRef.value;
   if (!el || !supportsPopover) return;
   if (hideTimer) {
@@ -35,7 +35,7 @@ function syncPopover(visible) {
 }
 
 watch(
-  () => [toastState.visible, toastState.text],
+  () => [toastState.visible, toastState.text] as const,
   ([visible]) => syncPopover(visible),
   { flush: "post" },
 );

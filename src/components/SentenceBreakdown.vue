@@ -1,21 +1,15 @@
-<script setup>
+<script setup lang="ts">
 import { computed } from "vue";
-import { icon } from "../utils/icons.js";
-import { mixedText, pad, wordLabel } from "../utils/text.js";
+import { icon } from "../utils/icons.ts";
+import { mixedText, pad, wordLabel } from "../utils/text.ts";
 import { db, progressVersion, uiState } from "../stores/useAppStore.ts";
 import { isPreviewClip } from "../stores/useAudioStore.ts";
-import { clearLine, selectBreakdownChunk } from "../services/breakdown.js";
+import { clearLine, selectBreakdownChunk } from "../services/breakdown.ts";
 
-const props = defineProps({
-  target: {
-    type: Object,
-    default: null,
-  },
-  inline: {
-    type: Boolean,
-    default: false,
-  },
-});
+const props = defineProps<{
+  target?: HTMLElement | string | null;
+  inline?: boolean;
+}>();
 
 const data = computed(() => uiState.breakdown);
 const iconSpeaker = icon("speaker");
@@ -23,7 +17,7 @@ const iconBookmark = icon("bookmark");
 const iconClose = icon("close");
 const iconSearch = icon("search");
 
-function isStarred(id) {
+function isStarred(id: string) {
   void progressVersion.value;
   return !!db?.stars?.includes(id);
 }
@@ -54,7 +48,7 @@ function isStarred(id) {
           :class="{ on: isStarred(data.clip) }"
           :data-do="'star:' + data.clip"
           :aria-label="isStarred(data.clip) ? '取消收藏' : '收藏'"
-          :aria-pressed="String(isStarred(data.clip))"
+          :aria-pressed="isStarred(data.clip)"
           v-html="iconBookmark"
         ></button>
         <button
@@ -79,8 +73,8 @@ function isStarred(id) {
           :class="['role-' + c.role, { active: ci === data.activeIdx }]"
           :data-chunk="ci"
           role="tab"
-          :aria-selected="String(ci === data.activeIdx)"
-          @click.stop="selectBreakdownChunk(ci)"
+          :aria-selected="ci === data.activeIdx"
+          @click.stop="selectBreakdownChunk(Number(ci))"
         >
           <span class="chunk-jp" lang="ja" v-html="c.rubyHtml"></span>
           <span class="chunk-bar" aria-hidden="true"></span>
@@ -129,7 +123,7 @@ function isStarred(id) {
                 :class="{ on: isStarred('w' + term.w) }"
                 :data-do="'star:w' + term.w"
                 :aria-label="isStarred('w' + term.w) ? '取消收藏' : '收藏'"
-                :aria-pressed="String(isStarred('w' + term.w))"
+                :aria-pressed="isStarred('w' + term.w)"
                 v-html="iconBookmark"
               ></button>
             </span>

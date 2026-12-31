@@ -1,17 +1,19 @@
-<script setup>
+<script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import AppIcon from "../components/AppIcon.vue";
 import { goBackOr } from "../router/navHistory";
 import ConjugationStrip from "../components/ConjugationStrip.vue";
-import { isPreviewStage, offsets, WORDS } from "../stores/courseStore.js";
+import { isPreviewStage, offsets, WORDS } from "../stores/courseStore.ts";
 import { db, progressVersion, stageRef, uiState } from "../stores/useAppStore.ts";
-import { wordLabel } from "../utils/text.js";
+import { wordLabel } from "../utils/text.ts";
 import {
   classifyWord,
   conjugateAdj,
   conjugateVerb,
   getWordGuideData,
+  type AdjSubKind,
+  type VerbSubKind,
 } from "../domain/wordGuide.ts";
 import { buildSearchKeys } from "../utils/searchKeys.ts";
 
@@ -50,7 +52,7 @@ const tabs = computed(() =>
 );
 
 const activeTab = ref(tabs.value[0][0]);
-const searchInputRef = ref(null);
+const searchInputRef = ref<HTMLInputElement | null>(null);
 const searchText = ref("");
 const searchQuery = ref("");
 
@@ -60,9 +62,10 @@ watch(kind, () => {
   searchQuery.value = "";
 });
 
-function onSearchInput(e) {
-  searchText.value = e.target.value;
-  searchQuery.value = e.target.value.trim().toLowerCase();
+function onSearchInput(e: Event) {
+  const val = (e.target as HTMLInputElement).value;
+  searchText.value = val;
+  searchQuery.value = val.trim().toLowerCase();
 }
 
 function clearSearch() {
@@ -73,13 +76,26 @@ function clearSearch() {
 
 const searchKeys = computed(() => buildSearchKeys(searchQuery.value));
 
-function matchesItem(item, keys) {
+interface GuideWordItem {
+  id: number;
+  jp: string;
+  kana: string;
+  gloss: string;
+  wordHtml: string;
+  readingHtml: string;
+  badge: string;
+  tricky: string;
+  forms: Array<{ key: string; value: string }>;
+  starred: boolean;
+}
+
+function matchesItem(item: GuideWordItem, keys: string[]): boolean {
   if (!keys.length) return true;
   const hay = `${item.jp || ""} ${item.kana || ""} ${item.gloss || ""}`.toLowerCase();
   return keys.some((k) => hay.includes(k));
 }
 
-function matchesPairRow(row, keys) {
+function matchesPairRow(row: { left: GuideWordItem; right: GuideWordItem; note: string }, keys: string[]): boolean {
   if (!keys.length) return true;
   const note = (row.note || "").toLowerCase();
   return (
@@ -89,20 +105,20 @@ function matchesPairRow(row, keys) {
   );
 }
 
-function matchesSuru([jp, kana, zh], keys) {
+function matchesSuru([jp, kana, zh]: [string, string, string], keys: string[]): boolean {
   if (!keys.length) return true;
   const hay = `${jp || ""} ${kana || ""} ${zh || ""}`.toLowerCase();
   return keys.some((k) => hay.includes(k));
 }
 
-function buildWordItem(localId) {
+function buildWordItem(localId: number): GuideWordItem {
   const id = localId + wordOffset.value;
   const entry = WORDS[id] || ["", "", ""];
   const [jp, kanaStr, gloss] = entry;
   const cls = classifyWord(activeStage.value, localId, entry);
-  let forms = [];
+  let forms: Array<{ key: string; value: string }> = [];
   if (cls.pos === "verb" && cls.sub) {
-    const f = conjugateVerb(jp, kanaStr, cls.sub);
+    const f = conjugateVerb(jp, kanaStr, cls.sub as VerbSubKind);
     forms = [
       { key: "ます", value: f.masu },
       { key: "て", value: f.te },
@@ -110,7 +126,7 @@ function buildWordItem(localId) {
       { key: "た", value: f.ta },
     ];
   } else if (cls.pos === "adj" && cls.sub) {
-    const f = conjugateAdj(jp, kanaStr, cls.sub);
+    const f = conjugateAdj(jp, kanaStr, cls.sub as AdjSubKind);
     forms = [
       { key: "否定", value: f.neg },
       { key: "过去", value: f.past },
@@ -127,7 +143,7 @@ function buildWordItem(localId) {
     badge: cls.badge || "",
     tricky: cls.tricky || "",
     forms,
-    starred: db.stars.includes("w" + id),
+    starred: Boolean(db?.stars.includes("w" + id)),
   };
 }
 
@@ -305,7 +321,7 @@ const godanTeRules = [
         role="tab"
         class="guide-tab"
         :class="{ active: activeTab === key }"
-        :aria-selected="String(activeTab === key)"
+        :aria-selected="activeTab === key"
         @click="activeTab = key"
       >
         {{ label }}
@@ -356,7 +372,7 @@ const godanTeRules = [
                 :class="{ on: w.starred }"
                 :data-do="'star:w' + w.id"
                 :aria-label="w.starred ? '取消收藏' : '收藏'"
-                :aria-pressed="String(w.starred)"
+                :aria-pressed="w.starred"
               >
                 <AppIcon name="bookmark" />
               </button>
@@ -409,7 +425,7 @@ const godanTeRules = [
                 :class="{ on: w.starred }"
                 :data-do="'star:w' + w.id"
                 :aria-label="w.starred ? '取消收藏' : '收藏'"
-                :aria-pressed="String(w.starred)"
+                :aria-pressed="w.starred"
               >
                 <AppIcon name="bookmark" />
               </button>
@@ -540,7 +556,7 @@ const godanTeRules = [
                 :class="{ on: w.starred }"
                 :data-do="'star:w' + w.id"
                 :aria-label="w.starred ? '取消收藏' : '收藏'"
-                :aria-pressed="String(w.starred)"
+                :aria-pressed="w.starred"
               >
                 <AppIcon name="bookmark" />
               </button>
@@ -588,7 +604,7 @@ const godanTeRules = [
                 :class="{ on: w.starred }"
                 :data-do="'star:w' + w.id"
                 :aria-label="w.starred ? '取消收藏' : '收藏'"
-                :aria-pressed="String(w.starred)"
+                :aria-pressed="w.starred"
               >
                 <AppIcon name="bookmark" />
               </button>
@@ -634,7 +650,7 @@ const godanTeRules = [
                 :class="{ on: w.starred }"
                 :data-do="'star:w' + w.id"
                 :aria-label="w.starred ? '取消收藏' : '收藏'"
-                :aria-pressed="String(w.starred)"
+                :aria-pressed="w.starred"
               >
                 <AppIcon name="bookmark" />
               </button>

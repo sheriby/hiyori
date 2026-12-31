@@ -28,7 +28,7 @@ import {
   type PitchClinicQuestion,
 } from "../domain/pitchClinic.ts";
 import { ensurePitchLoaded, getPitchTable, pitchVersion } from "../utils/pitch.ts";
-import { inStage, WORDS } from "../stores/courseStore.js";
+import { inStage, WORDS } from "../stores/courseStore.ts";
 import {
   createEmptyKanaLabStats,
   KANA_LAB_STATS_KEY,
