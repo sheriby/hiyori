@@ -37,6 +37,7 @@ const skipDataFiles = new Set([
   path.join("data", "advanced.js"),
   path.join("data", "n4.js"),
   path.join("data", "lessons.js"),
+  path.join("data", "n5.js"),
 ]);
 fs.cpSync(path.join(viteOut, "app"), path.join(out, "app"), { recursive: true });
 for (const file of [

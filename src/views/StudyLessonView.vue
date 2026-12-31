@@ -50,6 +50,7 @@ import { groupTest } from "../features/quiz/quizLogic.js";
 import { replyPractice, wordScene } from "../services/readerViews.js";
 import { go } from "../router/routeCoordinator.ts";
 import { tokenIndexVersion } from "../utils/tokenLoader.ts";
+import { n5ContentVersion } from "../utils/n5ContentLoader.ts";
 
 const vueRoute = useRoute();
 
@@ -224,6 +225,7 @@ const sectionProgressPercent = computed(() =>
 const sectionWordExample = computed(() => {
   void progressVersion.value;
   void tokenIndexVersion.value;
+  void n5ContentVersion.value;
   if (!sectionFlip.value || currentWordId.value == null) return "";
   const i = lessonId.value;
   const id = currentWordId.value;
@@ -292,6 +294,7 @@ const applicationReadingAction = computed(() => ({
 const applicationReplyHtml = computed(() => {
   void uiState.showRuby;
   void tokenIndexVersion.value;
+  void n5ContentVersion.value;
   return flashBodyKind.value === "app-reply"
     ? replyPractice(lessonId.value * 6 + flashSectionIdx.value)
     : "";

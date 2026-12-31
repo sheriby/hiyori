@@ -114,6 +114,7 @@ async function buildDesktop() {
     path.join(root, "data", "advanced.js"),
     path.join(root, "data", "n4.js"),
     path.join(root, "data", "lessons.js"),
+    path.join(root, "data", "n5.js"),
   ]);
   fs.cpSync(path.join(root, "data"), path.join(desktopOut, "data"), {
     recursive: true,

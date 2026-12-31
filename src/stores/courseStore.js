@@ -509,14 +509,27 @@ export const passageId = (i, n) => {
   return stagePassageBase[s] + localId("l", i) * groups + n;
 };
 export const passageClips = (k) =>
-  PASSAGES[k].map((_, j) => "p" + k + "-" + j);
+  typeof PASSAGES !== "undefined" && PASSAGES[k]
+    ? PASSAGES[k].map((_, j) => "p" + k + "-" + j)
+    : [];
 export const isDialogue = (k) =>
-  PASSAGES[k].every(([jp]) => jp.startsWith("「"));
+  typeof PASSAGES !== "undefined" && PASSAGES[k]
+    ? PASSAGES[k].every(([jp]) => jp.startsWith("「"))
+    : false;
 
-export const extensionWords = new Map(
-  (typeof STORIES !== "undefined" ? STORIES : []).flatMap((s) => (s.extensions || []).map((w) => [w.id, w])),
-);
+export const extensionWords = new Map();
+function rebuildExtensionWords() {
+  extensionWords.clear();
+  for (const s of typeof STORIES !== "undefined" ? STORIES : []) {
+    for (const w of s.extensions || []) extensionWords.set(w.id, w);
+  }
+}
+rebuildExtensionWords();
+
 export function extensionFor(id, lesson) {
+  if (!extensionWords.size && typeof STORIES !== "undefined") {
+    rebuildExtensionWords();
+  }
   const entry = extensionWords.get(id);
   if (entry && (lesson == null || episodes(lesson).some((s) => s.extensions?.includes(entry)))) {
     return entry;
@@ -581,6 +594,16 @@ export function storyWords() {
 export function resetCourseCaches() {
   storyIndex = null;
   sectionIndex = null;
+  rebuildExtensionWords();
+}
+
+export function notifyContentHydrated() {
+  stagePackVersion++;
+  for (const fn of stageLoadListeners) {
+    try {
+      fn(0);
+    } catch {}
+  }
 }
 
 export const extrasMap = new Map(

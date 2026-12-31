@@ -459,4 +459,127 @@ function emitLevelRuntime(dir) {
   );
 }
 
-module.exports = { buildLevelPack, emitLevelRuntime };
+function readPassageLengths() {
+  const vm = require("node:vm");
+  const passagesPath = path.resolve(__dirname, "..", "data/passages.js");
+  if (!fs.existsSync(passagesPath)) return [];
+  const src = fs.readFileSync(passagesPath, "utf8");
+  const arr = vm.runInNewContext("const STORIES=[];\n" + src + "\nPASSAGES;");
+  return Array.isArray(arr) ? arr.map((rows) => (Array.isArray(rows) ? rows.length : 0)) : [];
+}
+
+function emitN5Split(dir) {
+  const { pack, plan, catalog, cues, listen, supplements, extras, wordOverrides } =
+    buildLevelPack(dir);
+  const common = readData("lessons");
+  const wordOverridesCode = Object.entries(wordOverrides)
+    .map(([id, row]) => `N5_WORDS[${id}]=${JSON.stringify(row)};`)
+    .join("");
+  const themeStubs = (pack.themes || []).map(({ pages, ...rest }) => {
+    const clipIds = [];
+    for (const page of pages || []) {
+      for (const clip of page.clips || []) if (clip?.id) clipIds.push(clip.id);
+      for (const id of Object.values(page.audioMap || {})) if (id) clipIds.push(id);
+    }
+    return {
+      ...rest,
+      clipIds,
+      pages: [],
+    };
+  });
+  const storyStubs = (pack.stories || []).map((s) => ({
+    label: s.label,
+    lesson: s.lesson,
+    section: s.section,
+    ...(s.reading ? { reading: true } : {}),
+    ...(s.speaking ? { speaking: true } : {}),
+    grammar: s.grammar,
+    linesCount: Array.isArray(s.lines) ? s.lines.length : 0,
+    lines: [],
+    rules: [],
+    tasks: [],
+    sources: [],
+    extensions: [],
+  }));
+  const reviewStubs = (pack.reviews || []).map((r) => ({
+    unit: r.unit,
+    title: r.title,
+    questionCount: Array.isArray(r.questions) ? r.questions.length : 0,
+    questions: [],
+  }));
+  const metaAssignments = {
+    N5_GLOSS_LESSON: pack.glossLesson,
+    N5_CONTEXTUAL: pack.contextual,
+    N5_AUDIO: pack.audio,
+    N5_THEMES: themeStubs,
+    N5_UNITS: pack.units,
+    N5_LESSONS: catalog,
+    STORIES: storyStubs,
+    N5_SPOKEN: [],
+    FIRST_GLOSS: pack.stories.map(() => []),
+    STORY_GLOSS: [],
+    N5_PAPERS: [],
+    N5_REVIEWS: reviewStubs,
+    N5_WARMUP: pack.warmup,
+    PASSAGE_LENGTHS: readPassageLengths(),
+  };
+  const registerPack =
+    `var COURSE_PACKS = typeof COURSE_PACKS !== "undefined" ? COURSE_PACKS : {};\n` +
+    `COURSE_PACKS[0] = {` +
+    `level:${JSON.stringify(pack.level)},stage:0,version:${JSON.stringify(pack.version)},prefix:${JSON.stringify(pack.prefix)},` +
+    `title:${JSON.stringify(pack.title)},lessonCount:${pack.lessonCount},units:N5_UNITS,lessonTitles:${JSON.stringify(pack.lessonTitles)},` +
+    `covers:${JSON.stringify(pack.covers)},themes:N5_THEMES,stories:STORIES,papers:N5_PAPERS,reviews:N5_REVIEWS,` +
+    `audio:N5_AUDIO,contextual:N5_CONTEXTUAL,glossLesson:N5_GLOSS_LESSON,warmup:N5_WARMUP,__contentLoaded:false` +
+    `};`;
+
+  const meta = [
+    common,
+    wordOverridesCode,
+    ...Object.entries(metaAssignments).map(
+      ([key, value]) => "const " + key + "=" + JSON.stringify(value) + ";",
+    ),
+    registerPack,
+    "N5_GRAMMAR.push(..." + JSON.stringify(supplements) + ");",
+    "for (const groups of PLAN.slice(18)) for (const row of groups) row[1]=row[1].map(g=>g+" + supplements.length + ");",
+    "ADDITIONS.push(..." + JSON.stringify(extras) + ");",
+    ...Object.entries({ PLAN: plan, N5_CUES: cues, N5_LISTEN: listen }).map(
+      ([key, rows]) => key + ".splice(0,18,..." + JSON.stringify(rows) + ");",
+    ),
+    "for(const rows of [FOCUS,PAIRS,RECALL]) rows.splice(0,18,...Array(24).fill(null));",
+    "for(const [i,row] of RECALL.entries()) if(row){" +
+      "if(row[0]>=18) row[0]+=6; else {" +
+      "const g=[57,62,78,3,42,57,42,30,42,32,43,38,15,19,32,39,48,39][i-24]??39;" +
+      "row[0]=PLAN.findIndex(groups=>groups.some(([,gs])=>gs.includes(g))); row[2]=0; row[3]=g; }};",
+  ].join("\n");
+
+  const contentPayload = {
+    stories: pack.stories,
+    themes: pack.themes,
+    papers: pack.papers,
+    reviews: pack.reviews,
+  };
+  const content =
+    `(function(full){\n` +
+    `  if (typeof STORIES !== "undefined") {\n` +
+    `    for (var i = 0; i < full.stories.length; i++) {\n` +
+    `      if (STORIES[i]) Object.assign(STORIES[i], full.stories[i]);\n` +
+    `      else STORIES[i] = full.stories[i];\n` +
+    `    }\n` +
+    `  }\n` +
+    `  if (typeof N5_THEMES !== "undefined") {\n` +
+    `    for (var j = 0; j < full.themes.length; j++) {\n` +
+    `      if (N5_THEMES[j]) Object.assign(N5_THEMES[j], full.themes[j]);\n` +
+    `      else N5_THEMES[j] = full.themes[j];\n` +
+    `    }\n` +
+    `  }\n` +
+    `  if (typeof N5_PAPERS !== "undefined") N5_PAPERS.splice(0, N5_PAPERS.length, ...full.papers);\n` +
+    `  if (typeof N5_REVIEWS !== "undefined") N5_REVIEWS.splice(0, N5_REVIEWS.length, ...full.reviews);\n` +
+    `  if (typeof COURSE_PACKS !== "undefined" && COURSE_PACKS[0]) {\n` +
+    `    COURSE_PACKS[0].__contentLoaded = true;\n` +
+    `  }\n` +
+    `})(${JSON.stringify(contentPayload)});\n`;
+
+  return { meta, content };
+}
+
+module.exports = { buildLevelPack, emitLevelRuntime, emitN5Split };

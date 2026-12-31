@@ -6,6 +6,8 @@ import GlossaryPanel from "./GlossaryPanel.vue";
 import ShadowingBar from "./ShadowingBar.vue";
 import { icon } from "../../utils/icons.js";
 import { tokenIndexVersion } from "../../utils/tokenLoader.ts";
+import { n5ContentVersion } from "../../utils/n5ContentLoader.ts";
+import { passageVersion } from "../../utils/passageLoader.ts";
 import { isPreviewStage, owners } from "../../stores/courseStore.js";
 import {
   cycleReaderFontScale,
@@ -111,6 +113,8 @@ const renderedLines = computed(() => {
   void uiState.showRuby;
   void progressVersion.value;
   void tokenIndexVersion.value;
+  void n5ContentVersion.value;
+  void passageVersion.value;
   return buildRenderedLines({
     mode: props.mode,
     story: sceneMeta.value.story,

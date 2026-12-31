@@ -197,7 +197,7 @@ const lessonUnits = computed(() => {
         num: pad(n + 1),
         name,
         reviewHref: "#quiz/unit/" + (offsets[s].l + n * 3),
-        hasReview: pack ? Boolean(pack.reviews?.[n]?.questions?.length) : true,
+        hasReview: pack ? Boolean(pack.reviews?.[n]?.questions?.length || pack.reviews?.[n]?.questionCount) : true,
         themes: unitThemes,
         lessons: unitLessons.map((i) => {
           const done = finished(i);

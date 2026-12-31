@@ -125,6 +125,7 @@ declare const N5_THEMES: any;
 declare const STORIES: any;
 declare const PASSAGES: any;
 declare const PASSAGE_FOCUS: any;
+declare const PASSAGE_LENGTHS: number[];
 declare const PAIRS: any;
 declare const RECALL: any;
 declare const KANA_GROUPS: any;

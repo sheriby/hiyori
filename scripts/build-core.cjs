@@ -1,6 +1,6 @@
 const fs = require("node:fs");
 const path = require("node:path");
-const { emitLevelRuntime } = require("./level-runtime.cjs");
+const { emitLevelRuntime, emitN5Split } = require("./level-runtime.cjs");
 const meta = require("../data/course-meta.js");
 
 require("esbuild").buildSync({
@@ -24,4 +24,9 @@ for (const [level, dir] of Object.entries(sources)) {
     path.resolve(__dirname, "..", outName),
     emitLevelRuntime(dir),
   );
+  if (key === "n5") {
+    const split = emitN5Split(dir);
+    fs.writeFileSync(path.resolve(__dirname, "../data/n5-meta.js"), split.meta);
+    fs.writeFileSync(path.resolve(__dirname, "../data/n5-content.js"), split.content);
+  }
 }

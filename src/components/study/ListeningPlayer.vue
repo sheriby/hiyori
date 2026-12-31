@@ -6,6 +6,8 @@ import ShadowingBar from "./ShadowingBar.vue";
 import { useDictation } from "../../composables/useDictation.js";
 import { sentenceChunkTexts } from "../../services/breakdown.js";
 import { esc, pad, passageText } from "../../utils/text.js";
+import { n5ContentVersion } from "../../utils/n5ContentLoader.ts";
+import { passageVersion } from "../../utils/passageLoader.ts";
 import {
   coverStyle,
   episodes,
@@ -79,7 +81,9 @@ function initListening() {
   const n = i * 6 + local;
   const st = storyRef(n)?.story || null;
   const k = props.session && !st ? passageId(i, local) : null;
-  const lines = st?.lines ?? (k != null ? PASSAGES[k] : LESSONS[i]?.[3] || []);
+  const lines =
+    st?.lines ??
+    (k != null && typeof PASSAGES !== "undefined" ? PASSAGES[k] || [] : LESSONS[i]?.[3] || []);
   const ids = st ? storyClips(n) : k != null ? passageClips(k) : sceneIds(i);
   const start = props.session
     ? props.session.sentence
@@ -127,6 +131,8 @@ watch(
     () => props.session,
     () => route.params.sentence,
     () => route.fullPath,
+    () => n5ContentVersion.value,
+    () => passageVersion.value,
   ],
   initListening,
   { immediate: true, flush: "sync" },

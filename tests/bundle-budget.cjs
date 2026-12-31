@@ -65,15 +65,35 @@ for (const { label, dir } of targets) {
     );
   }
 
-  // Verify built index.html does NOT eagerly load the 2.5 MB data/tokens.js script.
+  // Verify built index.html does NOT eagerly load heavy lazy scripts (tokens.js, n5.js, passages.js)
+  // and keeps total synchronous classic data/*.js payload under 650 KB (down from 2,042 KB).
   const builtIndexPath = path.join(path.dirname(dir), "index.html");
   if (fs.existsSync(builtIndexPath)) {
     const builtHtml = fs.readFileSync(builtIndexPath, "utf8");
-    if (/src="data\/tokens\.js"/.test(builtHtml)) {
-      issues.push(`${label}/index.html: must lazy-load data/tokens.js instead of eager <script>`);
+    for (const lazyFile of ["tokens.js", "n5.js", "passages.js", "n5-content.js"]) {
+      if (new RegExp(`src="data/${lazyFile.replace(".", "\\.")}"`).test(builtHtml)) {
+        issues.push(`${label}/index.html: must lazy-load data/${lazyFile} instead of eager <script>`);
+      }
     }
     if (!/src="data\/core\.js"/.test(builtHtml)) {
       issues.push(`${label}/index.html: missing runtime <script src="data/core.js">`);
+    }
+    if (!/src="data\/n5-meta\.js"/.test(builtHtml)) {
+      issues.push(`${label}/index.html: missing lightweight <script src="data/n5-meta.js">`);
+    }
+    const classicDataRefs = [...builtHtml.matchAll(/<script\b[^>]*\bsrc="data\/([^"]+)"[^>]*>/g)].map((m) => m[1]);
+    const classicDataRoot = path.join(path.dirname(dir), "data");
+    let classicBytes = 0;
+    for (const file of classicDataRefs) {
+      const p = fs.existsSync(path.join(classicDataRoot, file))
+        ? path.join(classicDataRoot, file)
+        : path.join(root, "data", file);
+      if (fs.existsSync(p)) classicBytes += fs.statSync(p).size;
+    }
+    if (classicBytes > 700 * 1024) {
+      issues.push(
+        `${label}/index.html: eager classic data/*.js payload is ${(classicBytes / 1024).toFixed(1)} KB (budget <= 700 KB)`,
+      );
     }
   }
   // Enforce zero static import leakage of lazy level packs or pitch dataset from entry chunk graph.

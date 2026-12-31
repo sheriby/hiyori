@@ -224,8 +224,7 @@ const allowedIndexDataScripts = new Set([
   "levels",
   "context",
   "plan",
-  "n5",
-  "passages",
+  "n5-meta",
   "voices",
 ]);
 const indexDataScriptRefs = [...indexHtml.matchAll(/<script\b[^>]*\bsrc="data\/([^"]+)"[^>]*>/g)].map((m) => m[1]);
@@ -236,6 +235,14 @@ assert.ok(
 assert.ok(
   !indexDataScriptRefs.includes("tokens.js"),
   "index.html must lazy-load 2.5 MB data/tokens.js on demand instead of blocking cold start",
+);
+assert.ok(
+  !indexDataScriptRefs.includes("n5.js"),
+  "index.html must load lightweight data/n5-meta.js instead of monolithic 1.38 MB data/n5.js",
+);
+assert.ok(
+  !indexDataScriptRefs.includes("passages.js"),
+  "index.html must lazy-load 175 KB data/passages.js on demand instead of blocking cold start",
 );
 for (const fileName of indexDataScriptRefs) {
   assert.ok(

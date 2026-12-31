@@ -347,7 +347,11 @@ export function pruneDailyHistory(
 
 export function initProgress(): ProgressHandle {
   const storyLines: Record<string, number[]> = {
-    s: (typeof STORIES !== "undefined" ? (STORIES as Array<{ lines: unknown[] }>) : []).map((s) => s.lines.length),
+    s: (
+      typeof STORIES !== "undefined"
+        ? (STORIES as Array<{ lines?: unknown[]; linesCount?: number }>)
+        : []
+    ).map((s) => s.linesCount ?? s.lines?.length ?? 0),
   };
   for (const p of Object.values(coursePacks()) as Array<{ prefix?: string; stories?: Array<{ lines?: unknown[] } | null> }>) {
     if (p?.prefix && p.stories?.length) {
@@ -359,7 +363,12 @@ export function initProgress(): ProgressHandle {
     sections: PLAN.map((rows: unknown[], i: number) => Math.max(rows.length, episodes(i).length)),
     lines: {
       ...storyLines,
-      p: (typeof PASSAGES !== "undefined" ? (PASSAGES as unknown[][]) : []).map((rows) => rows.length),
+      p:
+        typeof PASSAGES !== "undefined"
+          ? (PASSAGES as unknown[][]).map((rows) => rows.length)
+          : typeof PASSAGE_LENGTHS !== "undefined"
+            ? (PASSAGE_LENGTHS as number[])
+            : [],
       l: lessonLengths,
     },
   };

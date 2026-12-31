@@ -6,10 +6,12 @@ import {
 } from "vue-router";
 import { createSlashlessHashHistory, type SlashlessHashHistory } from "./hashHistory";
 import { attachNavHistory } from "./navHistory";
-import { ensureStageLoaded, owners } from "../stores/courseStore.js";
+import { ensureStageLoaded, owners, sections } from "../stores/courseStore.js";
 import { stageFromLevelName } from "../domain/levels/stageMeta.ts";
-import { stageRef } from "../stores/useAppStore.ts";
+import { groupSession, nextGroup, stageRef } from "../stores/useAppStore.ts";
 import { ensureTokensLoaded, isTokensLoaded } from "../utils/tokenLoader.ts";
+import { ensureN5ContentLoaded, isN5ContentLoaded } from "../utils/n5ContentLoader.ts";
+import { ensurePassagesLoaded, isPassagesLoaded } from "../utils/passageLoader.ts";
 import HomeView from "../views/HomeView.vue";
 import CatalogView from "../views/CatalogView.vue";
 import StudyLessonView from "../views/StudyLessonView.vue";
@@ -169,6 +171,26 @@ const TOKEN_INDEX_ROUTES = new Set([
   "train",
 ]);
 
+const N5_CONTENT_AWAIT_ROUTES = new Set([
+  "lesson",
+  "listen",
+  "point",
+  "topic",
+  "quiz",
+  "train",
+]);
+
+const N5_CONTENT_PREFETCH_ROUTES = new Set(["flash", "saved", "dictionary"]);
+const PASSAGES_PREFETCH_ROUTES = new Set([
+  "lesson",
+  "listen",
+  "point",
+  "flash",
+  "quiz",
+  "saved",
+  "dictionary",
+]);
+
 export function createAppRouter(options?: AppRouterOptions): AppRouterBundle {
   const history = createSlashlessHashHistory();
   const router = createRouter({ history, routes });
@@ -187,8 +209,38 @@ export function createAppRouter(options?: AppRouterOptions): AppRouterBundle {
     if (route === "dojo") {
       for (const s of resolveActiveStagesForDojo()) neededStages.add(s);
     }
+    const blockingLoads: Promise<unknown>[] = [];
     if (neededStages.size) {
-      await Promise.all([...neededStages].map((s) => loadStage(s).catch(() => {})));
+      blockingLoads.push(
+        ...[...neededStages].map((s) => loadStage(s).catch(() => {})),
+      );
+    }
+    const flashNeedsContentNow = (() => {
+      if (route !== "flash") return false;
+      if (rawArg !== "lesson" && routeName !== "flash-lesson") return false;
+      const lessonIdx = Number(rawPart);
+      if (!Number.isInteger(lessonIdx) || lessonIdx < 0) return false;
+      const secIdx = nextGroup(lessonIdx);
+      const sec = secIdx >= 0 ? sections[lessonIdx]?.[secIdx] : null;
+      const sess = secIdx >= 0 ? groupSession(lessonIdx) : null;
+      if (!sec || !sess) return true;
+      return Boolean(
+        sec.scene ||
+          sess.quiz ||
+          sess.phase ||
+          (sess.pos ?? 0) >= (sec.words?.length ?? 0),
+      );
+    })();
+    if ((N5_CONTENT_AWAIT_ROUTES.has(route) || flashNeedsContentNow) && !isN5ContentLoaded()) {
+      blockingLoads.push(ensureN5ContentLoaded().catch(() => {}));
+    } else if (N5_CONTENT_PREFETCH_ROUTES.has(route) && !isN5ContentLoaded()) {
+      void ensureN5ContentLoaded().catch(() => {});
+    }
+    if (PASSAGES_PREFETCH_ROUTES.has(route) && !isPassagesLoaded()) {
+      void ensurePassagesLoaded().catch(() => {});
+    }
+    if (blockingLoads.length) {
+      await Promise.all(blockingLoads);
     }
     if (TOKEN_INDEX_ROUTES.has(route) && !isTokensLoaded()) {
       void ensureTokensLoaded().catch(() => {});

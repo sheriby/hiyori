@@ -17,6 +17,8 @@ import {
 import { closeVoiceDialog } from "./stores/useAudioStore.ts";
 import { closeSheet } from "./stores/useSheetStore.ts";
 import { initRouteCoordinator, syncRouteState } from "./router/routeCoordinator.ts";
+import { ensureN5ContentLoaded } from "./utils/n5ContentLoader.ts";
+import { ensurePassagesLoaded } from "./utils/passageLoader.ts";
 import { bindGlobalEvents } from "./services/actions.js";
 import { initTouch } from "./services/touch.ts";
 import { bindDictionaryEvents } from "./features/dictionary/dictionaryEvents.js";
@@ -59,6 +61,21 @@ function detectInitialStages(): number[] {
   return [...stages];
 }
 
+function detectInitialHashRoute(): string {
+  if (typeof location !== "undefined" && location.hash) {
+    return location.hash.replace(/^#/, "").split("?")[0].replace(/^\/+/, "").split("/")[0] || "home";
+  }
+  if (typeof localStorage !== "undefined") {
+    try {
+      const desk = JSON.parse(localStorage.getItem("hiyori-desk") || "null");
+      if (typeof desk?.hash === "string") {
+        return desk.hash.replace(/^#/, "").split("?")[0].replace(/^\/+/, "").split("/")[0] || "home";
+      }
+    } catch {}
+  }
+  return "home";
+}
+
 async function bootstrap(): Promise<void> {
   const isMobileBuild = import.meta.env.MODE === "mobile";
   let mobileMod: {
@@ -77,10 +94,20 @@ async function bootstrap(): Promise<void> {
   }
 
   const initialStages = detectInitialStages();
-  if (initialStages.length) {
-    await Promise.all(
-      initialStages.map((s) => ensureStageLoaded(s).catch(() => {})),
-    );
+  const initialRoute = detectInitialHashRoute();
+  const preloads: Promise<unknown>[] = initialStages.map((s) =>
+    ensureStageLoaded(s).catch(() => {}),
+  );
+  if (["lesson", "listen", "point", "topic", "quiz", "train", "flash"].includes(initialRoute)) {
+    preloads.push(ensureN5ContentLoaded().catch(() => {}));
+  } else if (["saved", "dictionary"].includes(initialRoute)) {
+    void ensureN5ContentLoaded().catch(() => {});
+  }
+  if (["lesson", "listen", "point", "flash", "quiz", "saved", "dictionary"].includes(initialRoute)) {
+    void ensurePassagesLoaded().catch(() => {});
+  }
+  if (preloads.length) {
+    await Promise.all(preloads);
   }
 
   initProgress();

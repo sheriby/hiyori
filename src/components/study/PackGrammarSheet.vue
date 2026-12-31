@@ -33,6 +33,7 @@ import {
   uiState,
 } from "../../stores/useAppStore.ts";
 import { audioState, stopSound } from "../../stores/useAudioStore.ts";
+import { n5ContentVersion } from "../../utils/n5ContentLoader.ts";
 import { runSectionPhase } from "../../services/studyFlow.js";
 import { groupTest } from "../../features/quiz/quizLogic.js";
 import { pruneSliders, syncSlider } from "../../composables/useSegmentedSlider.js";
@@ -76,9 +77,18 @@ const packSection = computed(() =>
     ? props.section
     : 0,
 );
-const sectionEpisodes = computed(() => episodes(props.lessonId));
-const packStory = computed(() => sectionEpisodes.value[packSection.value] || null);
-const packRules = computed(() => packStory.value?.rules || []);
+const sectionEpisodes = computed(() => {
+  void n5ContentVersion.value;
+  return episodes(props.lessonId);
+});
+const packStory = computed(() => {
+  void n5ContentVersion.value;
+  return sectionEpisodes.value[packSection.value] || null;
+});
+const packRules = computed(() => {
+  void n5ContentVersion.value;
+  return packStory.value?.rules || [];
+});
 
 watch(
   [

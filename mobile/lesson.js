@@ -25,34 +25,62 @@ export function lessonFiles(i, prefs = voices) {
       : []),
     ...sceneIds(i),
     ...(eps.length ? [] : PLAN[i].flatMap((_, n) => passageClips(passageId(i, n)))),
-    ...eps.flatMap((ep, j) => ep.lines.map((_, lineIdx) => `${prefix}s${local * 6 + j}-${lineIdx}`)),
+    ...eps.flatMap((ep, j) => {
+      const count = ep.lines?.length || ep.linesCount || 0;
+      return Array.from({ length: count }, (_, lineIdx) => `${prefix}s${local * 6 + j}-${lineIdx}`);
+    }),
   ];
   if (pack && eps.length) {
     const unitIdx = Math.floor(local / 3);
     const unitThemes = (pack.themes || []).filter((t) => t.unit === unitIdx);
     if (local % 3 === 0 && unitThemes.length) {
       for (const theme of unitThemes) {
-        for (const page of theme.pages) {
-          for (const clip of page.clips || []) ids.push(clip.id);
-          for (const id of Object.values(page.audioMap || {})) ids.push(id);
+        if (theme.pages?.length) {
+          for (const page of theme.pages) {
+            for (const clip of page.clips || []) ids.push(clip.id);
+            for (const id of Object.values(page.audioMap || {})) ids.push(id);
+          }
+        } else if (theme.clipIds?.length) {
+          ids.push(...theme.clipIds);
         }
       }
     }
     for (const word of pack.contextual || []) {
       if (pack.glossLesson?.[word] === i) ids.push("w" + word);
     }
-    for (let n = 0; n < 6; n++) {
-      if (n < 4) {
-        (eps[n]?.rules || []).forEach((rule, k) =>
-          rule.examples.forEach((_, j) => ids.push(`${prefix}e${local * 6 + n}-${k}-${j}`)),
+    if (pack.__contentLoaded === false && pack.audio) {
+      const eRe = new RegExp(`^${prefix}e(\\d+)-`);
+      const tRe = new RegExp(`^${prefix}t(\\d+)-`);
+      for (const key of Object.keys(pack.audio)) {
+        const em = eRe.exec(key);
+        if (em) {
+          if (Math.floor(Number(em[1]) / 6) === local) ids.push(key);
+          continue;
+        }
+        const tm = tRe.exec(key);
+        if (tm) {
+          const slot = Math.floor(Number(tm[1]) / 20);
+          const n = slot % 6;
+          const group = Math.floor(slot / 6);
+          if ((n === 5 && group === unitIdx) || (n < 5 && group === local)) {
+            ids.push(key);
+          }
+        }
+      }
+    } else {
+      for (let n = 0; n < 6; n++) {
+        if (n < 4) {
+          (eps[n]?.rules || []).forEach((rule, k) =>
+            rule.examples.forEach((_, j) => ids.push(`${prefix}e${local * 6 + n}-${k}-${j}`)),
+          );
+        }
+        const paper = n === 5 ? pack.reviews?.[unitIdx] : n === 4 ? pack.papers?.[local] : null;
+        const tasks = paper?.questions ?? eps[n]?.tasks ?? [];
+        const group = n === 5 ? unitIdx : local;
+        tasks.forEach((q, k) =>
+          q.turns?.forEach((_, j) => ids.push(`${prefix}t${(group * 6 + n) * 20 + k}-${j}`)),
         );
       }
-      const paper = n === 5 ? pack.reviews?.[unitIdx] : n === 4 ? pack.papers?.[local] : null;
-      const tasks = paper?.questions ?? eps[n]?.tasks ?? [];
-      const group = n === 5 ? unitIdx : local;
-      tasks.forEach((q, k) =>
-        q.turns?.forEach((_, j) => ids.push(`${prefix}t${(group * 6 + n) * 20 + k}-${j}`)),
-      );
     }
   }
   return [

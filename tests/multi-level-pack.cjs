@@ -423,7 +423,10 @@ ${r1AnsRows}
   const indexHtml = fs.readFileSync(path.join(root, "index.html"), "utf8");
   const scriptFiles = Array.from(indexHtml.matchAll(/src="data\/(.+?)\.js"/g), (m) => m[1]);
   const readData = (name) => fs.readFileSync(path.join(root, "data", name + ".js"), "utf8");
-  const baseScripts = scriptFiles.slice(scriptFiles.indexOf("words"), scriptFiles.indexOf("passages"));
+  const baseScripts = [
+    ...scriptFiles.slice(scriptFiles.indexOf("words"), scriptFiles.indexOf("voices")),
+    "n5-content",
+  ];
 
   const sandbox = {
     route: "topic",

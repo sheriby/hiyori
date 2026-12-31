@@ -44,6 +44,8 @@ import {
   savedRowInnerHtml,
 } from "../features/dictionary/dictionaryData.js";
 import { buildSearchKeys, rubyToKana } from "../utils/searchKeys.ts";
+import { n5ContentVersion } from "../utils/n5ContentLoader.ts";
+import { passageVersion } from "../utils/passageLoader.ts";
 
 const categories = { "": "全部", w: "词汇", g: "语法", l: "课文", s: "句子" };
 const levelOptions = [
@@ -145,6 +147,8 @@ function contextSearchText(ctx) {
 const savedRows = computed(() => {
   void progressVersion.value;
   void stageTick.value;
+  void n5ContentVersion.value;
+  void passageVersion.value;
   return (db?.stars || [])
     .map((key) => {
       if (typeof key !== "string" || !key) return null;
