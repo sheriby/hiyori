@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import WordCard from "./WordCard.vue";
@@ -21,8 +21,8 @@ import {
   toast,
   uiState,
 } from "../../stores/useAppStore.ts";
-import { audioState, playCurrent } from "../../stores/useAudioStore.ts";
-import { startFlash, undoFlash } from "../../services/flashcards.js";
+import { audioState, isPreviewClip, playCurrent } from "../../stores/useAudioStore.ts";
+import { startFlash, undoDepth, undoFlash } from "../../services/flashcards.js";
 import { wordScene } from "../../services/readerViews.js";
 import { extraQueue } from "../dictionary/dictionaryData.js";
 
@@ -168,7 +168,23 @@ const headingTitle = computed(() =>
 
 const hasCards = computed(() => Boolean(flash.value?.ids?.length));
 const hasAgain = computed(() => Boolean(flash.value?.again?.length));
-const canUndo = computed(() => Boolean(flash.value?.undo));
+const undoCount = computed(() => undoDepth(flash.value));
+const canUndo = computed(() => undoCount.value > 0);
+const cardMode = ref("normal");
+const canListenMode = computed(
+  () => Boolean(currentClip.value) && !isPreviewClip(currentClip.value),
+);
+const effectiveCardMode = computed(() =>
+  cardMode.value === "listen" && !canListenMode.value ? "normal" : cardMode.value,
+);
+const CARD_MODE_OPTIONS = computed(() => [
+  { key: "normal", label: "认词" },
+  { key: "reverse", label: "反向" },
+  ...(canListenMode.value ? [{ key: "listen", label: "听音" }] : []),
+]);
+function setCardMode(mode) {
+  cardMode.value = mode;
+}
 const reviewSummary = computed(() => {
   void progressVersion.value;
   return dailyReviewSummary(activeStage.value);
@@ -423,13 +439,27 @@ const currentExtension = computed(() => {
             >{{ opt }}</button>
           </div>
         </div>
+        <div class="mode-bar" role="group" aria-label="词卡回忆模式">
+          <div class="goal-pills">
+            <button
+              v-for="m in CARD_MODE_OPTIONS"
+              :key="m.key"
+              type="button"
+              class="goal-pill"
+              :class="{ active: effectiveCardMode === m.key }"
+              :data-card-mode="m.key"
+              :aria-pressed="String(effectiveCardMode === m.key)"
+              @click="setCardMode(m.key)"
+            >{{ m.label }}</button>
+          </div>
+        </div>
         <button
           v-if="canUndo"
           type="button"
           class="btn flash-undo"
           title="撤销上一步 · ⌘Z"
           @click="onUndo"
-        >撤销</button>
+        >{{ undoCount > 1 ? `撤销 (${undoCount})` : "撤销" }}</button>
         <button
           type="button"
           class="btn autoread"
@@ -450,6 +480,7 @@ const currentExtension = computed(() => {
         <WordCard
           :word-id="currentId"
           :revealed="Boolean(flash.flip)"
+          :card-mode="effectiveCardMode"
           action="grade"
           :example-html="exampleHtml"
           :extension="currentExtension"
@@ -461,7 +492,8 @@ const currentExtension = computed(() => {
 </template>
 
 <style scoped lang="scss">
-.goal-bar {
+.goal-bar,
+.mode-bar {
   display: inline-flex;
   align-items: center;
   gap: 6px;

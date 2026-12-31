@@ -8,6 +8,7 @@ export interface RomajiInputHandle {
   (): void;
   reset(): void;
   dispose(): void;
+  setKatakana(enabled: boolean): void;
 }
 
 const PENDING_LATIN_RE = /[a-zA-ZＡ-Ｚａ-ｚ]/;
@@ -21,8 +22,12 @@ export function bindRomajiInput(
   // directly in the input, so committed kana (e.g. nn -> ん) never glues to
   // subsequent keystrokes.
   let composing = false;
+  let kataMode = katakana;
   input.autocapitalize = "none";
   input.setAttribute("autocorrect", "off");
+  if (!input.dataset.kanaMode) {
+    input.dataset.kanaMode = kataMode ? "katakana" : "hiragana";
+  }
 
   function onCompositionStart() {
     composing = true;
@@ -60,7 +65,13 @@ export function bindRomajiInput(
     }
     const left = input.value.slice(0, cursor);
     const right = input.value.slice(cursor);
-    const display = convertRomaji(left, katakana, true);
+    const useKata =
+      input.dataset.kanaMode === "katakana"
+        ? true
+        : input.dataset.kanaMode === "hiragana"
+          ? false
+          : kataMode;
+    const display = convertRomaji(left, useKata, true);
     if (display !== left) {
       input.value = display + right;
       input.setSelectionRange(display.length, display.length);
@@ -77,6 +88,11 @@ export function bindRomajiInput(
     composing = false;
   }
 
+  function setKatakana(enabled: boolean) {
+    kataMode = Boolean(enabled);
+    input.dataset.kanaMode = kataMode ? "katakana" : "hiragana";
+  }
+
   function dispose() {
     composing = false;
     input.removeEventListener("compositionstart", onCompositionStart);
@@ -84,6 +100,6 @@ export function bindRomajiInput(
     input.removeEventListener("input", onInput);
   }
 
-  const handle = Object.assign(() => reset(), { reset, dispose });
+  const handle = Object.assign(() => reset(), { reset, dispose, setKatakana });
   return handle;
 }

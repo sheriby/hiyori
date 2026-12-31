@@ -229,12 +229,15 @@ const allowedIndexDataScripts = new Set([
   "n5",
   "passages",
   "voices",
-  "tokens",
 ]);
 const indexDataScriptRefs = [...indexHtml.matchAll(/<script\b[^>]*\bsrc="data\/([^"]+)"[^>]*>/g)].map((m) => m[1]);
 assert.ok(
   indexDataScriptRefs.length > 0,
   "index.html must reference static curriculum data scripts under data/",
+);
+assert.ok(
+  !indexDataScriptRefs.includes("tokens.js"),
+  "index.html must lazy-load 2.5 MB data/tokens.js on demand instead of blocking cold start",
 );
 for (const fileName of indexDataScriptRefs) {
   assert.ok(
@@ -639,6 +642,35 @@ for (const pkgRel of ["src/package.json", "core/package.json"]) {
   assert.ok(fs.existsSync(full), `Missing ESM boundary file: ${pkgRel} (eliminates MODULE_TYPELESS_PACKAGE_JSON warnings)`);
   const parsed = JSON.parse(fs.readFileSync(full, "utf8"));
   assert.equal(parsed.type, "module", `${pkgRel} must declare "type": "module"`);
+}
+
+// 15. P2 architecture debt freeze guards:
+//     - Zero innerHTML mutations in src/stores/ (all audio/app button states must be Vue-reactive)
+//     - Freeze historical _wave*.scss patch files (zero new _waveN.scss files allowed)
+const storeFiles = collectFiles(path.join(root, "src/stores"), (n) => /\.(?:ts|js)$/.test(n));
+for (const full of storeFiles) {
+  const rel = path.relative(root, full).replace(/\\/g, "/");
+  const clean = stripComments(fs.readFileSync(full, "utf8"));
+  assert.ok(!/\binnerHTML\b/.test(clean), `${rel} must not mutate DOM innerHTML directly`);
+}
+const waveScssFiles = collectFiles(path.join(root, "src/styles"), (n) => /^_wave\d+\.scss$/.test(n))
+  .map((f) => path.basename(f))
+  .sort();
+assert.deepEqual(
+  waveScssFiles,
+  ["_wave10.scss", "_wave11.scss", "_wave8.scss"],
+  `Frozen _waveN.scss patch debt must not grow (use scoped SFC styles or semantic partials): ${waveScssFiles.join(", ")}`,
+);
+
+// 16. Guard against Vite 8 LightningCSS dropping standard properties when -webkit- variant comes after them.
+const reversedPrefixRe = /(?:^|[;\s])(backdrop-filter|box-decoration-break|mask-image)\s*:[^;]+;\s*-webkit-\1\s*:/;
+for (const full of [...allScss, ...allVueFiles]) {
+  const rel = path.relative(root, full).replace(/\\/g, "/");
+  const raw = fs.readFileSync(full, "utf8");
+  assert.ok(
+    !reversedPrefixRe.test(raw),
+    `${rel} puts -webkit- prefix after standard property (LightningCSS will strip the standard declaration)`,
+  );
 }
 
 console.log(

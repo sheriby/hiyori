@@ -138,15 +138,20 @@
   #app .story-head {
     gap: 6px;
   }
+  #app .story-head .story-actions,
+  #app .story-head .read-controls,
+  #app .story-head .read-switches {
+    gap: 4px;
+  }
   #app .story-head .btn[data-do^="story:"] {
     min-width: 0;
-    padding: 0 10px;
+    padding: 0 9px;
     font-size: 12px;
   }
   #app .story-head .btn,
   #app .read-switches button {
     min-width: 0;
-    padding: 0 8px;
+    padding: 0 7px;
     font-size: 12px;
   }
 }

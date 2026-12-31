@@ -50,6 +50,12 @@ export interface PitchClinicCompareClip {
   readonly clip: string;
 }
 
+export interface DynamicPitchPool {
+  readonly totalWords: number;
+  readonly byClass: Record<PitchClassKey, readonly PitchSampleWord[]>;
+  readonly extraHomophones: readonly PitchHomophonePair[];
+}
+
 export interface PitchClinicQuestion {
   readonly id: string;
   readonly kind: PitchQuizKind;
@@ -218,7 +224,170 @@ const AUDIBLE_CLASS_OPTIONS: Record<AudiblePitchClassKey, { label: string; sub: 
   nakadaka: { label: "中高型 ②〜", sub: "低 → 高↓ → 低（词中先升后降）" },
 };
 
-const CIRCLED_NUM = ["⓪", "①", "②", "③", "④", "⑤"];
+const CIRCLED_NUM = ["⓪", "①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨"];
+const SMALL_YOON_RE = /^[ゃゅょぁぃぅぇぉゎャュョァィゥェォヮ]$/;
+
+function splitKanaMorae(kana: string): string[] {
+  const clean = String(kana || "").replace(/[^ぁ-んァ-ヶー]/g, "");
+  const out: string[] = [];
+  for (const ch of clean) {
+    if (SMALL_YOON_RE.test(ch) && out.length > 0) out[out.length - 1] += ch;
+    else out.push(ch);
+  }
+  return out;
+}
+
+function classifyPitchAccent(accent: number, moraCount: number): PitchClassKey | null {
+  if (moraCount < 2 || accent < 0 || accent > moraCount) return null;
+  if (accent === 0) return "heiban";
+  if (accent === 1) return "atamadaka";
+  if (accent === moraCount) return "odaka";
+  return "nakadaka";
+}
+
+function buildContourText(morae: readonly string[], accent: number): string {
+  const n = morae.length;
+  return morae
+    .map((m, idx) => {
+      if (accent === 0) return `${m}(${idx === 0 ? "低" : "高"})`;
+      if (accent === 1) return `${m}(${idx === 0 ? "高↓" : "低"})`;
+      if (idx === 0) return `${m}(低)`;
+      if (idx < accent - 1) return `${m}(高)`;
+      if (idx === accent - 1) return `${m}(高↓)`;
+      return `${m}(低)`;
+    })
+    .join("");
+}
+
+function patternSummary(pitchClass: PitchClassKey, accent: number): string {
+  const badge = CIRCLED_NUM[accent] || `${accent}型`;
+  if (pitchClass === "heiban") return `低→高（${badge} 平板）`;
+  if (pitchClass === "atamadaka") return `高↓→低（${badge} 頭高）`;
+  if (pitchClass === "nakadaka") return `低→高↓→低（${badge} 中高）`;
+  return `低→高↓（${badge} 尾高）`;
+}
+
+/**
+ * Dynamically expand the Pitch Clinic pool across all verified N5 words present in both
+ * `pitch.json` and the bundled N5 SBV2 audio manifest (hundreds of real words, zero TTS).
+ * Pure domain function: accepts word rows, pitch map, and allowed clip IDs as parameters.
+ */
+export function buildDynamicPitchPool(
+  words: ReadonlyArray<readonly [string, string, string] | null | undefined>,
+  pitchMap: Readonly<Record<string, number>> | null | undefined,
+  validClips?: ReadonlySet<string> | null,
+): DynamicPitchPool {
+  const byClass: Record<PitchClassKey, PitchSampleWord[]> = {
+    heiban: [],
+    atamadaka: [],
+    nakadaka: [],
+    odaka: [],
+  };
+  if (!pitchMap || !Array.isArray(words) || !words.length) {
+    return { totalWords: 0, byClass, extraHomophones: [] };
+  }
+
+  const seenClip = new Set<string>();
+  const byKana = new Map<string, Array<{ sample: PitchSampleWord; pitchClass: PitchClassKey }>>();
+
+  for (let i = 0; i < words.length; i++) {
+    const row = words[i];
+    if (!row || !row[0] || !row[1]) continue;
+    const clip = `w${i}`;
+    if (seenClip.has(clip)) continue;
+    if (validClips && !validClips.has(clip)) continue;
+
+    const word = String(row[0]).trim();
+    const kana = String(row[1]).trim();
+    const zh = String(row[2] || "").trim();
+    if (!word || !kana || !zh) continue;
+    if (/[〜～・\s/／（）()]/.test(word) || /[〜～・\s/／（）()]/.test(kana)) continue;
+
+    const accent =
+      Object.prototype.hasOwnProperty.call(pitchMap, `${word}|${kana}`)
+        ? pitchMap[`${word}|${kana}`]
+        : Object.prototype.hasOwnProperty.call(pitchMap, `${kana}|${kana}`)
+          ? pitchMap[`${kana}|${kana}`]
+          : undefined;
+    if (typeof accent !== "number" || !Number.isInteger(accent)) continue;
+
+    const morae = splitKanaMorae(kana);
+    const pitchClass = classifyPitchAccent(accent, morae.length);
+    if (!pitchClass) continue;
+
+    seenClip.add(clip);
+    const sample: PitchSampleWord = {
+      word,
+      kana,
+      zh,
+      accent,
+      moraCount: morae.length,
+      contourText: buildContourText(morae, accent),
+      clip,
+    };
+    byClass[pitchClass].push(sample);
+
+    const bucket = byKana.get(kana) || [];
+    bucket.push({ sample, pitchClass });
+    byKana.set(kana, bucket);
+  }
+
+  const curatedReadings = new Set(PITCH_HOMOPHONE_PAIRS.map((p) => p.reading));
+  const extraHomophones: PitchHomophonePair[] = [];
+  for (const [reading, entries] of byKana.entries()) {
+    if (curatedReadings.has(reading) || entries.length < 2) continue;
+    // Find a pair with audibly distinct single-word contours (exclude Heiban vs Odaka neutralization).
+    let chosenPair: [{ sample: PitchSampleWord; pitchClass: PitchClassKey }, { sample: PitchSampleWord; pitchClass: PitchClassKey }] | null = null;
+    for (let a = 0; a < entries.length && !chosenPair; a++) {
+      for (let b = a + 1; b < entries.length; b++) {
+        const ea = entries[a];
+        const eb = entries[b];
+        if (ea.sample.accent === eb.sample.accent) continue;
+        const pairClasses = new Set([ea.pitchClass, eb.pitchClass]);
+        if (pairClasses.size === 2 && pairClasses.has("heiban") && pairClasses.has("odaka")) continue;
+        chosenPair = [ea, eb];
+        break;
+      }
+    }
+    if (!chosenPair) continue;
+    const [left, right] = chosenPair;
+    const bL = CIRCLED_NUM[left.sample.accent] || `${left.sample.accent}型`;
+    const bR = CIRCLED_NUM[right.sample.accent] || `${right.sample.accent}型`;
+    extraHomophones.push({
+      id: `dyn-${left.sample.clip}-${right.sample.clip}`,
+      reading,
+      title: `${left.sample.word} ${bL} vs ${right.sample.word} ${bR}`,
+      tip: `两词读音同为「${reading}」，但音调核位置不同：「${left.sample.word}」${left.sample.contourText}，「${right.sample.word}」${right.sample.contourText}。`,
+      listenCue: "专注听重音降调发生在第几拍",
+      audibleInIsolation: true,
+      left: {
+        word: left.sample.word,
+        kana: left.sample.kana,
+        zh: left.sample.zh,
+        accent: left.sample.accent,
+        pitchClass: left.pitchClass,
+        pattern: patternSummary(left.pitchClass, left.sample.accent),
+        clip: left.sample.clip,
+      },
+      right: {
+        word: right.sample.word,
+        kana: right.sample.kana,
+        zh: right.sample.zh,
+        accent: right.sample.accent,
+        pitchClass: right.pitchClass,
+        pattern: patternSummary(right.pitchClass, right.sample.accent),
+        clip: right.sample.clip,
+      },
+    });
+  }
+
+  const totalWords =
+    byClass.heiban.length +
+    byClass.atamadaka.length +
+    byClass.nakadaka.length +
+    byClass.odaka.length;
+  return { totalWords, byClass, extraHomophones };
+}
 
 function shuffleWith<T>(list: readonly T[], rng: () => number): T[] {
   const out = [...list];
@@ -364,13 +533,16 @@ function makeOdakaParticleQuestion(item: OdakaSeed, idx: number, rng: () => numb
 export function buildPitchClinicQuiz(
   count = 10,
   rng: () => number = Math.random,
+  dynamicPool?: DynamicPitchPool | null,
 ): PitchClinicQuestion[] {
   const safeCount = Math.max(1, Math.min(20, Math.floor(count || 10)));
-  const audiblePairs = shuffleWith(
-    PITCH_HOMOPHONE_PAIRS.filter((p) => p.audibleInIsolation),
-    rng,
-  );
-  const homoCount = Math.min(audiblePairs.length, Math.max(1, Math.round(safeCount * 0.5)));
+  const useDynamic = Boolean(dynamicPool && dynamicPool.totalWords > 30);
+  const allAudiblePairs = [
+    ...PITCH_HOMOPHONE_PAIRS.filter((p) => p.audibleInIsolation),
+    ...(useDynamic && dynamicPool ? dynamicPool.extraHomophones : []),
+  ];
+  const audiblePairs = shuffleWith(allAudiblePairs, rng);
+  const homoCount = Math.min(audiblePairs.length, Math.max(1, Math.round(safeCount * (useDynamic ? 0.3 : 0.5))));
   const odakaCount = safeCount >= 5 ? Math.min(2, Math.max(1, Math.round(safeCount * 0.2))) : 0;
   const classCount = Math.max(0, safeCount - homoCount - odakaCount);
 
@@ -381,10 +553,14 @@ export function buildPitchClinicQuiz(
   const audibleGuides = PITCH_CLASS_GUIDES.filter(
     (g): g is PitchClassGuide & { readonly key: AudiblePitchClassKey } => g.key !== "odaka",
   );
-  const classBuckets = shuffleWith(audibleGuides, rng).map((guide) => ({
-    guide,
-    samples: shuffleWith(guide.samples, rng),
-  }));
+  const classBuckets = shuffleWith(audibleGuides, rng).map((guide) => {
+    const dynSamples = useDynamic && dynamicPool ? dynamicPool.byClass[guide.key] : [];
+    const poolSamples = dynSamples.length >= 4 ? dynSamples : guide.samples;
+    return {
+      guide,
+      samples: shuffleWith(poolSamples, rng),
+    };
+  });
   const classQuestions: PitchClinicQuestion[] = [];
   let round = 0;
   while (classQuestions.length < classCount) {
@@ -403,24 +579,34 @@ export function buildPitchClinicQuiz(
 
   const odakaGuide = PITCH_CLASS_GUIDES.find((g) => g.key === "odaka");
   const hanaPair = PITCH_HOMOPHONE_PAIRS.find((p) => p.id === "hana");
-  const odakaSeeds: OdakaSeed[] = [
-    ...(odakaGuide?.samples || []).map((s) => ({
-      word: s.word,
-      kana: s.kana,
-      zh: s.zh,
-      accent: s.accent,
-      clip: s.clip,
-    })),
-    ...(hanaPair
-      ? [{
-          word: hanaPair.right.word,
-          kana: hanaPair.right.kana,
-          zh: hanaPair.right.zh,
-          accent: hanaPair.right.accent,
-          clip: hanaPair.right.clip,
-        }]
-      : []),
-  ];
+  const dynOdaka = useDynamic && dynamicPool ? dynamicPool.byClass.odaka : [];
+  const odakaSeeds: OdakaSeed[] =
+    dynOdaka.length >= 4
+      ? dynOdaka.map((s) => ({
+          word: s.word,
+          kana: s.kana,
+          zh: s.zh,
+          accent: s.accent,
+          clip: s.clip,
+        }))
+      : [
+          ...(odakaGuide?.samples || []).map((s) => ({
+            word: s.word,
+            kana: s.kana,
+            zh: s.zh,
+            accent: s.accent,
+            clip: s.clip,
+          })),
+          ...(hanaPair
+            ? [{
+                word: hanaPair.right.word,
+                kana: hanaPair.right.kana,
+                zh: hanaPair.right.zh,
+                accent: hanaPair.right.accent,
+                clip: hanaPair.right.clip,
+              }]
+            : []),
+        ];
   const odakaQuestions = shuffleWith(odakaSeeds, rng)
     .slice(0, odakaCount)
     .map((seed, idx) => makeOdakaParticleQuestion(seed, idx, rng));

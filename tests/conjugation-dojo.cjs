@@ -515,3 +515,21 @@ const weakOrder = pickWeakForms({
 assert.deepEqual(weakOrder, ["ta", "nai", "te", "adverb", "potential"]);
 assert.deepEqual(pickWeakForms({}), []);
 console.log("Wave 8A Dojo mastery stats & weak-form analytics OK");
+
+// 5. P1-C: N5 Dojo questions include verified SBV2 word audio clip ("w<id>"); N4–N2 remain silent (no TTS fallback).
+{
+  const n5Words = require("node:vm").runInNewContext(
+    require("node:fs").readFileSync(require("node:path").join(__dirname, "../data/words.js"), "utf8") + "\nN5_WORDS",
+  );
+  const n5Qs = dojo.generateDojoSession({ stage: 0, count: 10, words: n5Words });
+  assert.ok(
+    n5Qs.some((q) => typeof q.clip === "string" && /^w\d+$/.test(q.clip)),
+    "N5 Dojo questions must expose verified SBV2 clip IDs (w<id>)",
+  );
+  const n4Qs = dojo.generateDojoSession({ stage: 1, count: 10 });
+  assert.ok(
+    n4Qs.every((q) => q.clip === undefined),
+    "N4 Dojo questions must NOT fabricate audio clips (N5-only audio boundary)",
+  );
+  console.log("P1-C Dojo N5-only audio binding OK");
+}

@@ -140,9 +140,7 @@ body:not(:has(main.study)) #nav {
   box-shadow:
     var(--shadow-floating),
     0 0 0 1px var(--floating-ring);
-  backdrop-filter: blur(22px) saturate(180%);
-  -webkit-backdrop-filter: blur(22px) saturate(180%);
-  background: var(--floating);
+  background: var(--floating-solid, var(--surface));
   border: none;
   z-index: var(--z-floating);
 }

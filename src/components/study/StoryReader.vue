@@ -7,9 +7,11 @@ import ShadowingBar from "./ShadowingBar.vue";
 import { icon } from "../../utils/icons.js";
 import { isPreviewStage, owners } from "../../stores/courseStore.js";
 import {
+  cycleReaderFontScale,
   lastLocation,
   platformMobileRef,
   progressVersion,
+  READER_FONT_LABELS,
   readerSettings,
   uiState,
 } from "../../stores/useAppStore.ts";
@@ -56,6 +58,10 @@ const introExpanded = ref(false);
 
 const iconSpeaker = icon("speaker");
 const isMobile = computed(() => platformMobileRef.value);
+const readerFontScale = computed(() => readerSettings.fontScale || 1);
+const readerFontLabel = computed(() => READER_FONT_LABELS[readerFontScale.value] || "标准");
+const READER_FONT_COMPACT = { 0.9: "A−", 1: "Aa", 1.15: "A+", 1.3: "A++" };
+const readerFontCompact = computed(() => READER_FONT_COMPACT[readerFontScale.value] || "Aa");
 const stageAudioAvailable = computed(
   () => !isPreviewStage(owners.l[props.lessonId] ?? 0),
 );
@@ -390,6 +396,15 @@ onBeforeUnmount(() => resetStoryShadowing());
                   :title="(readerSettings.mode !== 3 ? '隐藏' : '显示') + viewMeta.rubyLabel"
                   :aria-pressed="String(readerSettings.mode !== 3)"
                 >{{ viewMeta.rubyLabel }}</button>
+                <button
+                  type="button"
+                  class="reader-font-btn"
+                  data-reader-font
+                  :aria-pressed="String(readerFontScale !== 1)"
+                  :title="`切换阅读字号（当前：${readerFontLabel}）`"
+                  :aria-label="`阅读字号 ${readerFontLabel}`"
+                  @click="cycleReaderFontScale"
+                >{{ readerFontCompact }}</button>
               </div>
             </div>
             <div v-else class="read-controls">
@@ -431,6 +446,15 @@ onBeforeUnmount(() => resetStoryShadowing());
                   :title="(readerSettings.mode !== 3 ? '隐藏' : '显示') + viewMeta.rubyLabel"
                   :aria-pressed="String(readerSettings.mode !== 3)"
                 >{{ viewMeta.rubyLabel }}</button>
+                <button
+                  type="button"
+                  class="reader-font-btn"
+                  data-reader-font
+                  :aria-pressed="String(readerFontScale !== 1)"
+                  :title="`切换阅读字号（当前：${readerFontLabel}）`"
+                  :aria-label="`阅读字号 ${readerFontLabel}`"
+                  @click="cycleReaderFontScale"
+                >{{ readerFontCompact }}</button>
               </div>
             </div>
           </div>
@@ -491,6 +515,13 @@ onBeforeUnmount(() => resetStoryShadowing());
             <button type="button" class="btn" data-do="ruby">
               {{ uiState.showRuby ? "隐藏假名" : "显示假名" }}
             </button>
+            <button
+              type="button"
+              class="btn"
+              data-reader-font
+              :aria-label="`阅读字号 ${readerFontLabel}`"
+              @click="cycleReaderFontScale"
+            >字号 · {{ readerFontLabel }}</button>
           </div>
         </template>
 
@@ -531,6 +562,13 @@ onBeforeUnmount(() => resetStoryShadowing());
             <button type="button" class="btn" data-do="ruby">
               {{ uiState.showRuby ? "隐藏假名" : "显示假名" }}
             </button>
+            <button
+              type="button"
+              class="btn"
+              data-reader-font
+              :aria-label="`阅读字号 ${readerFontLabel}`"
+              @click="cycleReaderFontScale"
+            >字号 · {{ readerFontLabel }}</button>
           </div>
         </template>
 
@@ -543,7 +581,8 @@ onBeforeUnmount(() => resetStoryShadowing());
         <div
           ref="sceneLinesRef"
           class="scene-lines"
-          :class="{ 'hover-kana': viewMeta.isHoverKana }"
+          :class="{ 'hover-kana': viewMeta.isHoverKana, 'is-scaled': readerFontScale !== 1 }"
+          :style="{ '--reader-font-scale': String(readerFontScale) }"
           :data-scene="mode === 'story' ? storyIndex : undefined"
         >
           <div
@@ -707,3 +746,16 @@ onBeforeUnmount(() => resetStoryShadowing());
     </div>
   </div>
 </template>
+
+<style scoped lang="scss">
+.scene-lines.is-scaled {
+  :deep(.dialogline .jp) {
+    font-size: calc(1em * var(--reader-font-scale));
+    line-height: calc(1.9 + (var(--reader-font-scale) - 1) * 0.35);
+  }
+  :deep(.dialogline .hint) {
+    font-size: calc(0.88em * var(--reader-font-scale));
+    line-height: 1.6;
+  }
+}
+</style>

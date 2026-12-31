@@ -84,6 +84,15 @@ export function isPitchLoaded(): boolean {
   return pitchTable !== null;
 }
 
+export function getPitchTable(): PitchTable | null {
+  void pitchVersion.value;
+  if (pitchTable === null) {
+    const syncTable = loadPitchSyncInNode();
+    if (syncTable) pitchTable = syncTable;
+  }
+  return pitchTable;
+}
+
 export function onPitchLoaded(cb: () => void): () => void {
   if (pitchTable !== null) {
     cb();

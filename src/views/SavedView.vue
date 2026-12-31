@@ -1,6 +1,8 @@
 <script setup>
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import AppIcon from "../components/AppIcon.vue";
+import SavedTagBar from "../components/SavedTagBar.vue";
+import { allUsedTags, getItemTags } from "../stores/savedTags.ts";
 import {
   aud,
   esc,
@@ -27,39 +29,20 @@ import {
   db,
   platform,
   progressVersion,
+  save,
   star,
   toast,
   uiState,
 } from "../stores/useAppStore.ts";
 import { isPreviewClip, stopSound } from "../stores/useAudioStore.ts";
 import {
+  deleteEntryContext,
+  getContextCapacity,
   getEntryContext,
   lexiconCard,
   savedRowInnerHtml,
 } from "../features/dictionary/dictionaryData.js";
-import {
-  formatSavedMarkdown,
-  formatSavedTsv,
-  savedExportFilename,
-} from "../utils/savedExport.ts";
-import { convertRomaji } from "../domain/romaji.ts";
-
-const ROMAJI_QUERY_RE = /^[a-z'’-]+$/i;
-function buildSearchKeys(raw) {
-  const q = String(raw || "").trim().toLowerCase();
-  if (!q) return [];
-  const keys = [q];
-  if (q.length >= 2 && ROMAJI_QUERY_RE.test(q)) {
-    const hira = convertRomaji(q, false, false);
-    const kata = convertRomaji(q, true, false);
-    if (hira && hira !== q && !keys.includes(hira)) keys.push(hira);
-    if (kata && kata !== q && !keys.includes(kata)) keys.push(kata);
-  }
-  return keys;
-}
-function rubyToKana(str) {
-  return String(str || "").replace(/\{[^|}]+\|([^}]+)\}/g, "$1");
-}
+import { buildSearchKeys, rubyToKana } from "../utils/searchKeys.ts";
 
 const categories = { "": "全部", w: "词汇", g: "语法", l: "课文", s: "句子" };
 const levelOptions = [
@@ -72,6 +55,7 @@ const levelOptions = [
 ];
 const selectedGroup = ref("");
 const selectedLevel = ref("all");
+const selectedTag = ref("");
 const searchInputRef = ref(null);
 const searchText = ref("");
 const searchQuery = ref("");
@@ -189,14 +173,6 @@ const savedRows = computed(() => {
           context,
           haystack,
           innerHtml,
-          exportItem: {
-            word: plain(card[0] || ""),
-            reading: plain(card[1] || ""),
-            meaning: plain(card[2] || ""),
-            level: "词典",
-            quote: context ? plain(context.jp) : "",
-            quoteZh: context?.zh || "",
-          },
         };
       }
       if (/^[lp]\d+-\d+$/.test(key)) {
@@ -217,14 +193,6 @@ const savedRows = computed(() => {
           context: null,
           haystack: [plain(jp), rubyToKana(jp), jp, zh].join(" ").toLowerCase(),
           innerHtml: `<div><strong>${passageText(jp)}</strong><small class="reading">${esc(zh)}</small></div><span class="push"></span>${audioBtn}${star(key)}`,
-          exportItem: {
-            word: plain(jp),
-            reading: "",
-            meaning: zh || "",
-            level: lv,
-            quote: "",
-            quoteZh: "",
-          },
         };
       }
       const storyMatch = /^((?:n\d+-)?)s(\d+)-(\d+)$/.exec(key);
@@ -255,14 +223,6 @@ const savedRows = computed(() => {
             .join(" ")
             .toLowerCase(),
           innerHtml: `${link('<small class="tiny">' + pack.level + " · " + pad(Math.floor(s / 6) + 1) + " · " + st.label + "</small><strong>" + passageText(item[0], [], false) + '</strong><small class="reading">' + esc(item[1]) + "</small>", "listen/" + globalLesson + "/" + (s % 6) + "/" + j, "")}<span class="push"></span>${audioBtn}${star(key)}`,
-          exportItem: {
-            word: plain(item[0]),
-            reading: "",
-            meaning: item[1] || "",
-            level: pack.level || "N5",
-            quote: "",
-            quoteZh: "",
-          },
         };
       }
       const t = key[0],
@@ -313,14 +273,6 @@ const savedRows = computed(() => {
           '<span class="push"></span>' +
           (t === "w" ? audioBtn : "") +
           star(key),
-        exportItem: {
-          word: plain(title),
-          reading: t === "w" ? plain(entry[1] || "") : "",
-          meaning: t === "w" ? plain(entry[2] || "") : plain(sub),
-          level: lv || "N5",
-          quote: context ? plain(context.jp) : "",
-          quoteZh: context?.zh || "",
-        },
       };
     })
     .filter(Boolean);
@@ -359,30 +311,44 @@ const filterButtons = computed(() => {
 });
 
 const searchKeys = computed(() => buildSearchKeys(searchQuery.value));
+const tagOptions = computed(() => {
+  const live = new Set(savedRows.value.map((r) => r.key));
+  return allUsedTags(live);
+});
+function pickTag(tag) {
+  selectedTag.value = selectedTag.value === tag ? "" : tag;
+}
 
 const visibleRows = computed(() => {
   const keys = searchKeys.value;
   const group = activeGroup.value;
   const lv = selectedLevel.value;
+  const tag = selectedTag.value;
   return savedRows.value.filter((row) => {
     if (group && row.group !== group) return false;
     if (lv !== "all" && row.levelBucket !== lv) return false;
+    if (tag && !getItemTags(row.key).includes(tag)) return false;
     if (keys.length && !keys.some((k) => row.haystack.includes(k))) return false;
     return true;
   });
 });
-
-const filteredFlashIds = computed(() =>
-  visibleRows.value
-    .filter((row) => /^[wx]/.test(row.key))
-    .map((row) => (row.key[0] === "x" ? row.key : Number(row.key.slice(1)))),
-);
 
 const mistakeCount = computed(() => {
   void progressVersion.value;
   void uiState.renderTick;
   return Object.keys(db.mistakes).length;
 });
+const contextCap = computed(() => {
+  void progressVersion.value;
+  return getContextCapacity(db);
+});
+function removeRowContext(key) {
+  if (!key) return;
+  const ctxKey = key.startsWith("x") ? key.slice(1) : key;
+  if (deleteEntryContext(db, save, ctxKey)) {
+    toast("已移除已存原句");
+  }
+}
 
 function onSearchInput(e) {
   searchText.value = e.target.value;
@@ -410,113 +376,9 @@ function pickLevel(key) {
 function resetFilters() {
   selectedGroup.value = "";
   selectedLevel.value = "all";
+  selectedTag.value = "";
   searchText.value = "";
   searchQuery.value = "";
-}
-
-function startFilteredFlash() {
-  if (!filteredFlashIds.value.length) return;
-  stopSound();
-  uiState.customFlashIds = [...filteredFlashIds.value];
-  location.hash = "flash/custom";
-}
-
-async function copyTextWithFallback(text) {
-  if (
-    typeof navigator !== "undefined" &&
-    navigator.clipboard &&
-    typeof navigator.clipboard.writeText === "function"
-  ) {
-    try {
-      await navigator.clipboard.writeText(text);
-      return true;
-    } catch {
-      // Fall through to execCommand fallback
-    }
-  }
-  if (typeof document === "undefined") return false;
-  const area = document.createElement("textarea");
-  area.value = text;
-  area.setAttribute("readonly", "");
-  area.style.position = "fixed";
-  area.style.top = "-9999px";
-  area.style.opacity = "0";
-  document.body.appendChild(area);
-  area.select();
-  let copied = false;
-  try {
-    copied = document.execCommand("copy");
-  } catch {
-    copied = false;
-  } finally {
-    document.body.removeChild(area);
-  }
-  return copied;
-}
-
-const exporting = ref(false);
-
-async function copySavedMarkdown() {
-  if (exporting.value) return;
-  const items = visibleRows.value.map((row) => row.exportItem);
-  if (!items.length) return;
-  exporting.value = true;
-  try {
-    const md = formatSavedMarkdown(items);
-    const ok = await copyTextWithFallback(md);
-    toast(
-      ok
-        ? `已复制 ${items.length} 条 Markdown 复习表`
-        : "复制失败，请检查剪贴板权限",
-    );
-  } finally {
-    exporting.value = false;
-  }
-}
-
-async function exportSavedTsv() {
-  if (exporting.value) return;
-  const items = visibleRows.value.map((row) => row.exportItem);
-  if (!items.length) return;
-  exporting.value = true;
-  const filename = savedExportFilename("tsv");
-  const tsv = formatSavedTsv(items);
-  try {
-    if (
-      typeof window !== "undefined" &&
-      typeof window.mobileSync?.exportFile === "function"
-    ) {
-      const res = await window.mobileSync.exportFile(filename, tsv);
-      if (res?.saved) toast(`已导出 ${items.length} 条 TSV 复习表`);
-      return;
-    }
-    if (
-      typeof window !== "undefined" &&
-      typeof window.desktopExport?.exportFile === "function"
-    ) {
-      const res = await window.desktopExport.exportFile(filename, tsv);
-      if (res?.saved) {
-        toast(`已保存 TSV 复习表：${res.filename || filename}`);
-      }
-      return;
-    }
-    const blob = new Blob([tsv], {
-      type: "text/tab-separated-values;charset=utf-8",
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    toast(`已导出 ${items.length} 条 TSV 复习表`);
-  } catch (err) {
-    toast(err?.message || "导出 TSV 失败");
-  } finally {
-    exporting.value = false;
-  }
 }
 </script>
 
@@ -579,43 +441,36 @@ async function exportSavedTsv() {
           {{ lv.label }}
         </button>
       </div>
+      <div v-if="tagOptions.length" class="saved-levels saved-tag-filters" role="group" aria-label="标签筛选">
+        <button
+          type="button"
+          class="saved-level-pill"
+          :aria-pressed="String(selectedTag === '')"
+          @click="selectedTag = ''"
+        >全部标签</button>
+        <button
+          v-for="item in tagOptions"
+          :key="item.tag"
+          type="button"
+          class="saved-level-pill"
+          :aria-pressed="String(selectedTag === item.tag)"
+          @click="pickTag(item.tag)"
+        >{{ item.tag }} · {{ item.count }}</button>
+      </div>
     </div>
 
     <div class="saved-tools">
       <span v-if="savedRows.length" class="count">共 {{ visibleRows.length }} 项</span>
-      <div class="actions">
-        <button
-          v-if="filteredFlashIds.length"
-          type="button"
-          class="btn primary saved-flash-btn"
-          data-do="saved-flash-filtered"
-          @click="startFilteredFlash"
-        >
-          复习当前筛选词（{{ filteredFlashIds.length }}）
-        </button>
-        <a v-if="mistakeCount" class="btn" href="#quiz/wrong">
+      <span
+        v-if="contextCap.count > 0"
+        class="saved-cap-badge"
+        :class="{ warn: contextCap.nearLimit, full: contextCap.full }"
+        :title="`语境采句容量 ${contextCap.count} / ${contextCap.limit}`"
+      >采句 {{ contextCap.count }}/{{ contextCap.limit }}</span>
+      <div v-if="mistakeCount" class="actions">
+        <a class="btn" href="#quiz/wrong">
           错题本 · {{ mistakeCount }}
         </a>
-        <div v-if="visibleRows.length" class="saved-export-bar" data-no-lookup>
-          <button
-            type="button"
-            class="saved-export-btn"
-            data-export="md"
-            :disabled="exporting"
-            @click="copySavedMarkdown"
-          >
-            复制 Markdown
-          </button>
-          <button
-            type="button"
-            class="saved-export-btn"
-            data-export="tsv"
-            :disabled="exporting"
-            @click="exportSavedTsv"
-          >
-            导出 TSV
-          </button>
-        </div>
       </div>
     </div>
 
@@ -629,6 +484,7 @@ async function exportSavedTsv() {
         :data-level-bucket="row.levelBucket"
       >
         <div class="saved-row-head" v-html="row.innerHtml"></div>
+        <SavedTagBar :item-key="row.key" />
         <div v-if="row.context" class="mining-quote saved-row-quote">
           <div class="mining-quote-body">
             <div class="mining-quote-jp" lang="ja" v-html="passageText(row.context.jp)"></div>
@@ -644,6 +500,12 @@ async function exportSavedTsv() {
           >
             <AppIcon name="speaker" />
           </button>
+          <button
+            type="button"
+            class="saved-ctx-del"
+            aria-label="移除采词原句"
+            @click.stop="removeRowContext(row.key)"
+          >移除</button>
         </div>
       </div>
     </template>
@@ -779,6 +641,44 @@ async function exportSavedTsv() {
 
 .mining-quote-audio {
   flex: none;
+}
+
+.saved-cap-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  background: var(--surface-raised);
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+
+  &.warn {
+    background: var(--warm-soft);
+    color: var(--warm);
+  }
+
+  &.full {
+    background: var(--negative-soft);
+    color: var(--negative);
+  }
+}
+
+.saved-ctx-del {
+  flex: none;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--surface-raised);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-family: inherit;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--negative);
+    background: var(--negative-soft);
+  }
 }
 
 .saved-no-match {

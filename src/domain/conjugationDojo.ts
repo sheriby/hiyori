@@ -95,6 +95,8 @@ export interface DojoWordSeed {
 
 export interface DojoQuestion {
   id: string;
+  wordId?: number;
+  clip?: string;
   stage: DojoStage;
   category: "verb" | "adj";
   sub: VerbSubKind | AdjSubKind;
@@ -733,11 +735,17 @@ export function generateDojoSession(options: DojoSessionOptions = {}): DojoQuest
   }
 
   return picked.map(({ seed, form }, idx) => {
+    const clip =
+      stage === 0 && typeof seed.id === "number" && Number.isInteger(seed.id) && seed.id >= 0
+        ? "w" + seed.id
+        : undefined;
     if (seed.pos === "verb") {
       const vf = form as VerbFormKey;
       const res = conjugateVerbForm(seed.jp, seed.kana, seed.sub as VerbSubKind, vf);
       return {
         id: `dojo-${stage}-v-${idx}-${seed.jp}-${vf}`,
+        ...(typeof seed.id === "number" ? { wordId: seed.id } : {}),
+        ...(clip ? { clip } : {}),
         stage,
         category: "verb",
         sub: seed.sub,
@@ -757,6 +765,8 @@ export function generateDojoSession(options: DojoSessionOptions = {}): DojoQuest
     const res = conjugateAdjForm(seed.jp, seed.kana, seed.sub as AdjSubKind, af);
     return {
       id: `dojo-${stage}-a-${idx}-${seed.jp}-${af}`,
+      ...(typeof seed.id === "number" ? { wordId: seed.id } : {}),
+      ...(clip ? { clip } : {}),
       stage,
       category: "adj",
       sub: seed.sub,

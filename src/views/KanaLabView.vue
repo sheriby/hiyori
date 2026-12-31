@@ -5,7 +5,9 @@ import AppIcon from "../components/AppIcon.vue";
 import PitchAccent from "../components/PitchAccent.vue";
 import PitchClinicTab from "../components/study/PitchClinicTab.vue";
 import { goBackOr } from "../router/navHistory";
-import { activity, db, progressVersion, uiState } from "../stores/useAppStore.ts";
+import { activity, db, progressVersion, toast, uiState } from "../stores/useAppStore.ts";
+import { stampKanaLabReset, stampKanaLabUpdated } from "../stores/companionSync.ts";
+import { requestConfirm } from "../stores/useConfirmStore.ts";
 import { audioState, stopSound, toggleAudio } from "../stores/useAudioStore.ts";
 import {
   buildKanaLabQuiz,
@@ -20,9 +22,13 @@ import {
   type MinimalPairCategory,
 } from "../domain/kanaLab.ts";
 import {
+  buildDynamicPitchPool,
   buildPitchClinicQuiz,
+  type DynamicPitchPool,
   type PitchClinicQuestion,
 } from "../domain/pitchClinic.ts";
+import { ensurePitchLoaded, getPitchTable, pitchVersion } from "../utils/pitch.ts";
+import { inStage, WORDS } from "../stores/courseStore.js";
 import {
   createEmptyKanaLabStats,
   KANA_LAB_STATS_KEY,
@@ -65,12 +71,14 @@ function loadLabStats(): KanaLabStats {
   }
 }
 
-function saveLabStats(next: KanaLabStats): void {
+function saveLabStats(next: KanaLabStats, isReset = false): void {
   try {
     if (typeof localStorage !== "undefined") {
       localStorage.setItem(KANA_LAB_STATS_KEY, JSON.stringify(next));
     }
   } catch {}
+  if (isReset) stampKanaLabReset();
+  else stampKanaLabUpdated();
 }
 
 function resolveInitialTab(rawArg: unknown): LabTab {
@@ -95,9 +103,26 @@ const activeTab = ref<LabTab>(resolveInitialTab(initialArg));
 const scriptFilter = ref<"all" | KanaScript>("all");
 const pairCategory = ref<"all" | MinimalPairCategory>("all");
 
+void ensurePitchLoaded();
+
+const dynamicPitchPool = computed<DynamicPitchPool | null>(() => {
+  void pitchVersion.value;
+  const table = getPitchTable();
+  if (!table) return null;
+  const n5Ids = inStage("w", 0);
+  const validClips = new Set<string>(n5Ids.map((id: number) => `w${id}`));
+  const n5Words: Array<readonly [string, string, string] | null> = [];
+  for (const id of n5Ids) {
+    n5Words[id] = WORDS[id] || null;
+  }
+  return buildDynamicPitchPool(n5Words, table, validClips);
+});
+
 const quizMode = ref<ActiveQuizMode>(initialQuizMode);
 const quizQuestions = ref<LabQuestion[]>(
-  initialQuizMode === "pitch" ? buildPitchClinicQuiz(10) : buildKanaLabQuiz(initialQuizMode, 10),
+  initialQuizMode === "pitch"
+    ? buildPitchClinicQuiz(10, Math.random, dynamicPitchPool.value)
+    : buildKanaLabQuiz(initialQuizMode, 10),
 );
 const quizIndex = ref(0);
 const selectedIndex = ref<number | null>(null);
@@ -193,7 +218,7 @@ function startQuiz(mode: ActiveQuizMode, customQuestions?: LabQuestion[]): void 
   quizQuestions.value = customQuestions?.length
     ? customQuestions
     : mode === "pitch"
-      ? buildPitchClinicQuiz(10)
+      ? buildPitchClinicQuiz(10, Math.random, dynamicPitchPool.value)
       : buildKanaLabQuiz(mode, 10);
   quizIndex.value = 0;
   selectedIndex.value = null;
@@ -222,9 +247,18 @@ function chooseOption(idx: number): void {
   if (q.audioClip && !q.audioOnly) playClip(q.audioClip);
 }
 
-function resetLabStats(): void {
+async function resetLabStats(): Promise<void> {
+  const ok = await requestConfirm({
+    title: "重置实验室统计",
+    message: "确定清空形近辨认、听辨对立、音调诊所和平片互认的全部累计统计吗？此操作无法撤销。",
+    confirmText: "重置统计",
+    cancelText: "取消",
+    danger: true,
+  });
+  if (!ok) return;
   labStats.value = createEmptyKanaLabStats();
-  saveLabStats(labStats.value);
+  saveLabStats(labStats.value, true);
+  toast("已重置五十音实验室统计");
 }
 
 function nextQuestion(): void {
@@ -440,6 +474,7 @@ onBeforeUnmount(() => {
       :active-clip="audioState.activeClip"
       :active-audio="audioState.activeAudio"
       :active-preview="audioState.activePreview"
+      :pool-size="dynamicPitchPool?.totalWords"
       @play="playClip"
       @start-quiz="launchQuizTab('pitch')"
     />

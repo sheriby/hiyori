@@ -96,62 +96,6 @@
   outline-offset: 2px;
 }
 
-/* ── 2. W11-02: SavedView Corpus Export Bar ── */
-.saved-export-bar {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  min-width: 0;
-}
-.saved-export-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 40px;
-  padding: 0 14px;
-  border-radius: var(--radius-full);
-  border: 1px solid var(--line);
-  background: var(--surface-raised);
-  color: var(--text-secondary);
-  font-size: var(--font-size-sm);
-  font-weight: 580;
-  white-space: nowrap;
-  transition:
-    background-color var(--dur-fast) var(--ease-standard),
-    border-color var(--dur-fast) var(--ease-standard),
-    color var(--dur-fast) var(--ease-standard),
-    transform var(--dur-fast) var(--ease-standard);
-}
-.saved-export-btn :is(.icon, svg) {
-  width: 15px;
-  height: 15px;
-  flex: none;
-}
-@include hover-only {
-  .saved-export-btn:hover:not(:disabled) {
-    background: var(--accent-soft);
-    border-color: var(--border-accent);
-    color: var(--accent-text);
-  }
-}
-.saved-export-btn:active:not(:disabled) {
-  transform: scale(0.97);
-}
-.saved-export-btn:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-@include reduced-motion {
-  .saved-export-btn {
-    transition: none;
-  }
-  .saved-export-btn:active:not(:disabled) {
-    transform: none;
-  }
-}
-
 /* ── 3. W11-01: KanaLab Mastery Badge & Summary Strip ── */
 .lab-tab-acc {
   display: inline-flex;
@@ -269,15 +213,6 @@
     min-height: 40px;
     padding: 8px 6px;
     font-size: 12.5px;
-  }
-}
-@media (max-width: 374px) {
-  .saved-export-bar {
-    gap: 6px;
-  }
-  .saved-export-btn {
-    padding: 0 11px;
-    font-size: var(--font-size-caption);
   }
 }
 @media (max-width: 359px) {

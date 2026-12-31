@@ -5,8 +5,11 @@ import { esc, mixedText, passageText, plain, wordLabel } from "../../utils/text.
 import { GRAMMAR, isPreviewStage, offsets } from "../../stores/courseStore.js";
 import {
   activity,
+  cycleReaderFontScale,
   db,
   progressVersion,
+  READER_FONT_LABELS,
+  readerSettings,
   save,
   schedule,
 } from "../../stores/useAppStore.ts";
@@ -118,6 +121,8 @@ const localGrammarId = computed(() =>
 const showAudio = computed(() => !props.hideAudio && !isPreviewStage(props.stage));
 const entry = computed(() => getGrammarEntry(localGrammarId.value, props.stage));
 const chapter = computed(() => getGrammarChapter(localGrammarId.value, props.stage));
+const readerFontScale = computed(() => readerSettings.fontScale || 1);
+const readerFontLabel = computed(() => READER_FONT_LABELS[readerFontScale.value] || "标准");
 const row = computed(() => GRAMMAR[props.grammarId] || null);
 
 const isStarred = computed(() => {
@@ -359,7 +364,13 @@ const connectionRows = computed<ConnRow[]>(() =>
 </script>
 
 <template>
-  <div v-if="entry && row" ref="rootRef" class="gp-body" :class="{ 'is-embedded': embedded }">
+  <div
+    v-if="entry && row"
+    ref="rootRef"
+    class="gp-body"
+    :class="{ 'is-embedded': embedded, 'is-scaled': readerFontScale !== 1 }"
+    :style="{ '--reader-font-scale': String(readerFontScale) }"
+  >
     <!-- Borderless Typographic Hero -->
     <div class="gp-header">
       <div class="gp-title-row">
@@ -386,6 +397,13 @@ const connectionRows = computed<ConnRow[]>(() =>
         <span v-if="!embedded && chapter" class="gp-chapter-sub">
           第 {{ chapter.num }} 章 · {{ chapter.title }}
         </span>
+        <button
+          type="button"
+          class="gp-font-btn"
+          data-reader-font
+          :aria-label="`阅读字号 ${readerFontLabel}`"
+          @click="cycleReaderFontScale"
+        >字号 · {{ readerFontLabel }}</button>
       </div>
       <a
         v-if="embedded && packTheme"

@@ -13,6 +13,7 @@ const {
   PITCH_CLASS_GUIDES,
   PITCH_HOMOPHONE_PAIRS,
   ALL_PITCH_CLINIC_CLIPS,
+  buildDynamicPitchPool,
   buildPitchClinicQuiz,
 } = require("../src/domain/pitchClinic.ts");
 const n5AudioList = require("../assets/n5-audio.json");
@@ -169,6 +170,52 @@ for (let round = 0; round < 20; round++) {
 
 assert.ok(pitchClassChecked >= 20, `Expected >=20 pitch-class questions verified across 20 rounds, got ${pitchClassChecked}`);
 assert.ok(atsuiChecked >= 1, `Expected >=1 atsui homophone question verified across 20 rounds, got ${atsuiChecked}`);
+
+// 5. P1-C: Dynamic N5 pitch pool built from pitch.json + verified N5 SBV2 audio expands far beyond 30 static words
+{
+  const n5Words = require("node:vm").runInNewContext(
+    fs.readFileSync(path.join(root, "data/words.js"), "utf8") + "\nN5_WORDS",
+  );
+  const bundledWordClips = new Set(
+    n5AudioList
+      .map((p) => /^assets\/voices\/2\/(w\d+)\.mp3$/.exec(p)?.[1])
+      .filter(Boolean),
+  );
+  const pool = buildDynamicPitchPool(n5Words, pitchJson, bundledWordClips);
+  assert.ok(
+    pool.totalWords >= 400,
+    `Dynamic N5 pitch pool should expand to >= 400 verified words, got ${pool.totalWords}`,
+  );
+  for (const cls of ["heiban", "atamadaka", "nakadaka", "odaka"]) {
+    assert.ok(
+      pool.byClass[cls].length >= 20,
+      `Dynamic pool class "${cls}" expected >= 20 words, got ${pool.byClass[cls].length}`,
+    );
+  }
+  const seenDynamicClips = new Set();
+  for (let r = 0; r < 15; r++) {
+    const dynQs = buildPitchClinicQuiz(10, Math.random, pool);
+    assert.equal(dynQs.length, 10);
+    for (const q of dynQs) {
+      assert.ok(
+        bundledWordClips.has(q.audioClip),
+        `Dynamic quiz clip "${q.audioClip}" must exist in verified N5 audio manifest`,
+      );
+      seenDynamicClips.add(q.audioClip);
+      if (q.kind === "pitch-class") {
+        assert.equal(q.options.length, 3);
+        assert.ok(!q.options.some((o) => o.includes("尾高型")));
+      }
+    }
+  }
+  assert.ok(
+    seenDynamicClips.size > 40,
+    `15 dynamic rounds should sample > 40 unique N5 words (beyond static 30), got ${seenDynamicClips.size}`,
+  );
+  console.log(
+    `Dynamic Pitch Clinic pool OK: ${pool.totalWords} N5 verified words (H=${pool.byClass.heiban.length}, A=${pool.byClass.atamadaka.length}, N=${pool.byClass.nakadaka.length}, O=${pool.byClass.odaka.length}), ${seenDynamicClips.size} unique clips sampled`,
+  );
+}
 
 console.log(
   `Pitch Clinic OK: ${PITCH_CLASS_GUIDES.length} classes (16 words) + ${PITCH_HOMOPHONE_PAIRS.length} homophone pairs (14 words) = ${ALL_PITCH_CLINIC_CLIPS.length} verified clips & pitch.json matches, 20x10 quiz rounds + phonetics redlines passed (${pitchClassChecked} pitch-class, ${atsuiChecked} atsui)`,

@@ -421,8 +421,11 @@ const { chromium } = require("playwright");
         await savedSearch.fill("");
       }
 
-      // One-click review of filtered words -> #flash/custom -> WordCard displays .mining-quote on flip
-      const customReviewBtn = page.locator('a[href="#flash/custom"], button:has-text("复习")').first();
+      // Saved corpus flash review via PracticeView -> #flash/custom -> WordCard displays .mining-quote on flip
+      await page.evaluate(() => {
+        location.hash = "practice";
+      });
+      const customReviewBtn = page.locator('a[href="#flash/custom"]').first();
       await customReviewBtn.waitFor({ state: "visible" });
       await customReviewBtn.click();
       await page.waitForSelector(".word-card");
@@ -821,20 +824,14 @@ const { chromium } = require("playwright");
       await page.locator(".guide-row").first().waitFor({ state: "visible" });
       assert.equal(await page.locator(".guide-row").count(), wgInitialCount, "Clearing WordGuide search must restore full row list");
 
-      // ── Wave 11B-2: SavedView (#saved) .saved-export-bar Markdown copy & TSV export buttons ──
+      // ── SavedView (#saved) stays clean without review/Markdown/TSV action buttons ──
       await page.evaluate(() => {
         db.stars = [...new Set([...(db.stars || []), "w0", "w1"])];
         save();
         location.hash = "saved";
       });
-      const exportBar = page.locator(".saved-export-bar").first();
-      await exportBar.waitFor({ state: "visible" });
-      const mdBtn = exportBar.locator('[data-export="md"]').first();
-      const tsvBtn = exportBar.locator('[data-export="tsv"]').first();
-      await mdBtn.waitFor({ state: "visible" });
-      await tsvBtn.waitFor({ state: "visible" });
-      await mdBtn.click();
-      await tsvBtn.click();
+      await page.locator(".saved-row").first().waitFor({ state: "visible" });
+      assert.equal(await page.locator(".saved-export-bar, [data-do='saved-flash-filtered']").count(), 0, "SavedView must not render removed export or filtered-flash buttons");
 
       // ── Wave 12B-1 + 13B: 5 major reference pages romaji instant search (#words, #grammar, #vocab, #guide/adjectives, #saved) ──
       // 1) #words: taberu -> 食べる

@@ -26,6 +26,7 @@
   --font-size-body: 16px;
   --font-size-heading: 18px;
   --font-size-title: 22px;
+  --reader-font-scale: 1;
 
   /* ── 2. Spacing & Safe Area ────────────────────────────────── */
   --gap-xs: 4px;
@@ -83,6 +84,7 @@
   --surface-overlay: rgba(255, 255, 255, 0.88);
   --bar-glass: rgba(255, 255, 255, 0.84);
   --floating: rgba(255, 255, 255, 0.9);
+  --floating-solid: #ffffff;
   --floating-ring: rgba(25, 46, 70, 0.08);
   --backdrop: rgba(7, 19, 37, 0.4);
   --scrim: rgba(15, 29, 52, 0.32);
@@ -205,6 +207,7 @@
   --surface-overlay: rgba(28, 28, 30, 0.9);
   --bar-glass: rgba(11, 11, 13, 0.82);
   --floating: rgba(28, 28, 32, 0.9);
+  --floating-solid: #242428;
   --floating-ring: rgba(255, 255, 255, 0.16);
   --backdrop: rgba(0, 0, 0, 0.62);
   --scrim: rgba(0, 0, 0, 0.56);

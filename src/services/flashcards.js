@@ -48,6 +48,23 @@ function stageForWord(id) {
   return stageRef.value;
 }
 
+const MAX_UNDO_STACK = 20;
+
+function pushUndo(f, snap) {
+  if (!Array.isArray(f.undoStack)) f.undoStack = [];
+  f.undoStack.push(snap);
+  if (f.undoStack.length > MAX_UNDO_STACK) {
+    f.undoStack.splice(0, f.undoStack.length - MAX_UNDO_STACK);
+  }
+  f.undo = snap;
+}
+
+export function undoDepth(f = uiState.flash) {
+  if (!f) return 0;
+  if (Array.isArray(f.undoStack)) return f.undoStack.length;
+  return f.undo ? 1 : 0;
+}
+
 export function startFlash(mode) {
   if (mode === "course" && /^\d+$/.test(uiState.part) && PLAN[+uiState.part]) {
     const ids = [...new Set(courseWords(+uiState.part))];
@@ -257,7 +274,7 @@ export function gradeRating(rating) {
     f.again.push(i);
   }
 
-  f.undo = {
+  pushUndo(f, {
     id: i,
     outcome: isPass ? 1 : 0,
     rating: r,
@@ -268,7 +285,7 @@ export function gradeRating(rating) {
     prevWeak,
     countedDaily,
     stage: cardStage,
-  };
+  });
   f.idx++;
   f.flip = false;
   activity();
@@ -317,7 +334,7 @@ export function grade(outcome) {
     }
   }
 
-  f.undo = {
+  pushUndo(f, {
     id: i,
     outcome,
     prevIdx,
@@ -326,7 +343,7 @@ export function grade(outcome) {
     prevWeak,
     countedDaily,
     stage: cardStage,
-  };
+  });
   f.idx++;
   f.flip = false;
   activity();
@@ -336,7 +353,8 @@ export function grade(outcome) {
 
 export function undoFlash() {
   const f = uiState.flash;
-  const snap = f?.undo;
+  const stack = Array.isArray(f?.undoStack) ? f.undoStack : null;
+  const snap = stack?.length ? stack.pop() : f?.undo;
   if (!f || !snap || !db) return false;
   const { id, prevIdx, prevAgainLen, prevReview, prevWeak, countedDaily, stage } = snap;
   if (typeof id === "string") {
@@ -358,7 +376,7 @@ export function undoFlash() {
   f.again.length = prevAgainLen;
   f.idx = prevIdx;
   f.flip = true;
-  f.undo = null;
+  f.undo = stack?.length ? stack[stack.length - 1] : null;
   stopSound();
   save();
   toast(snap.outcome === 2 ? "已撤销“不再复习”标记" : "已撤销上一步评分");

@@ -31,6 +31,7 @@ const KEY_ARIA_LABELS = {
   "、": "日语顿号",
   "。": "日语句号",
   "⌫": "退格删除，长按连续删除",
+  カナ: "切换平假名与片假名输入",
   空格: "空格，确认或跳至下一词",
   收起: "收起内置罗马音键盘",
 };
@@ -109,6 +110,13 @@ export function setupRomajiPad(input) {
 
   function applyKey(label) {
     if (!input.isConnected) return;
+    if (label === "カナ") {
+      const nextKata = input.dataset.kanaMode !== "katakana";
+      input.dataset.kanaMode = nextKata ? "katakana" : "hiragana";
+      syncKanaModeButton();
+      input.focus({ preventScroll: true });
+      return;
+    }
     if (label === "收起") {
       input.blur();
       pad.hidden = true;
@@ -182,7 +190,7 @@ export function setupRomajiPad(input) {
     input.focus({ preventScroll: true });
   };
 
-  for (const keys of ["qwertyuiop", "asdfghjkl", "'zxcvbnm⌫", ["-", "、", "空格", "。", "收起"]]) {
+  for (const keys of ["qwertyuiop", "asdfghjkl", "'zxcvbnm⌫", ["カナ", "-", "、", "空格", "。", "收起"]]) {
     const row = document.createElement("div");
     for (const letter of keys) {
       const key = document.createElement("button");
@@ -199,6 +207,20 @@ export function setupRomajiPad(input) {
     }
     pad.append(row);
   }
+
+  const kanaModeBtn = pad.querySelector('button[value="カナ"]');
+  function syncKanaModeButton() {
+    if (!kanaModeBtn) return;
+    const isKata = input.dataset.kanaMode === "katakana";
+    kanaModeBtn.textContent = isKata ? "カナ" : "かな";
+    kanaModeBtn.classList.toggle("is-katakana", isKata);
+    kanaModeBtn.setAttribute("aria-pressed", String(isKata));
+    kanaModeBtn.setAttribute(
+      "aria-label",
+      isKata ? "当前片假名，点击切回平假名" : "当前平假名，点击切换片假名",
+    );
+  }
+  syncKanaModeButton();
 
   const savedSystem = safeGet(PREF_KEY) ?? safeGet(LEGACY_PREF_KEY);
   select(savedSystem === "true");
@@ -242,7 +264,7 @@ export function setupRomajiPad(input) {
     const kind =
       label === "⌫"
         ? "delete"
-        : key === toggle || label === "空格" || label === "收起" || label === "、" || label === "。"
+        : key === toggle || label === "カナ" || label === "空格" || label === "收起" || label === "、" || label === "。"
           ? "mod"
           : "key";
     triggerKeyFeedback(kind);

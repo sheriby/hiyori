@@ -131,3 +131,5 @@
   font-size: var(--font-size-caption); color: var(--text-muted); line-height: 1.45;
 }
 .celebration-speaker { font-weight: 600; color: var(--text-secondary); }
+.dojo-word-row { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.dojo-word-aud { flex: none; }

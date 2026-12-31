@@ -239,22 +239,33 @@
   font-size: 15px;
 }
 #app .romaji-pad > div:last-child .romaji-switch {
-  flex: 1.7;
+  flex: 1.45;
   background: var(--key-modifier);
 }
+#app .romaji-pad > div:last-child button[value="カナ"] {
+  flex: 1.35;
+  background: var(--key-modifier);
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: none;
+}
+#app .romaji-pad > div:last-child button[value="カナ"].is-katakana {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
 #app .romaji-pad > div:last-child button[value="-"] {
-  flex: 1;
+  flex: 0.9;
 }
 #app .romaji-pad > div:last-child button[value="、"],
 #app .romaji-pad > div:last-child button[value="。"] {
-  flex: 1.1;
+  flex: 0.95;
   font-size: 18px;
 }
 #app .romaji-pad > div:last-child button[value="空格"] {
-  flex: 3.2;
+  flex: 2.5;
 }
 #app .romaji-pad > div:last-child button[value="收起"] {
-  flex: 1.7;
+  flex: 1.45;
   color: var(--text-on-accent);
   background: var(--primary-fill);
 }

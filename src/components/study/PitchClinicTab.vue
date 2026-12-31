@@ -11,6 +11,7 @@ const props = defineProps<{
   activeClip: string;
   activeAudio: string;
   activePreview: string;
+  poolSize?: number;
 }>();
 
 const emit = defineEmits<{
@@ -113,7 +114,7 @@ function isPlaying(clip: string): boolean {
         @click="emit('start-quiz')"
       >
         <AppIcon name="headphones" />
-        开始 10 题真声听辨测
+        {{ poolSize && poolSize > 30 ? `开始 10 题真声听辨测（${poolSize} 词动态题库）` : "开始 10 题真声听辨测" }}
       </button>
     </div>
   </section>

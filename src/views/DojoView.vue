@@ -33,6 +33,9 @@ import {
   toast,
   uiState,
 } from "../stores/useAppStore.ts";
+import { stampDojoReset, stampDojoUpdated } from "../stores/companionSync.ts";
+import { requestConfirm } from "../stores/useConfirmStore.ts";
+import { audioState, isPreviewClip, stopSound, toggleAudio } from "../stores/useAudioStore.ts";
 import { goBackOr, resolveBackTarget } from "../router/navHistory";
 
 const route = useRoute();
@@ -105,7 +108,7 @@ function loadDojoStats() {
 
 const dojoStats = ref(loadDojoStats());
 
-function saveDojoStats(next) {
+function saveDojoStats(next, isReset = false) {
   const cleanStats = sanitizeDojoStats(next);
   dojoStats.value = cleanStats;
   if (typeof localStorage === "undefined") return;
@@ -113,6 +116,8 @@ function saveDojoStats(next) {
     if (!Object.keys(cleanStats).length) localStorage.removeItem(DOJO_STATS_STORAGE_KEY);
     else localStorage.setItem(DOJO_STATS_STORAGE_KEY, JSON.stringify(cleanStats));
   } catch {}
+  if (isReset) stampDojoReset();
+  else stampDojoUpdated();
 }
 
 function onStorageSync(e) {
@@ -141,8 +146,16 @@ function startWeakPreset() {
   startSession();
 }
 
-function resetDojoStats() {
-  saveDojoStats({});
+async function resetDojoStats() {
+  const ok = await requestConfirm({
+    title: "重置活用统计",
+    message: "确定清空所有变形项目的正确率与薄弱项记录吗？此操作无法撤销。",
+    confirmText: "重置统计",
+    cancelText: "取消",
+    danger: true,
+  });
+  if (!ok) return;
+  saveDojoStats({}, true);
   toast("已重置活用统计");
 }
 
@@ -174,6 +187,21 @@ const streak = ref(0);
 const bestStreak = ref(0);
 
 const currentQ = computed(() => questions.value[idx.value] || null);
+const currentAudioClip = computed(() => {
+  const clip = currentQ.value?.clip || "";
+  return clip && !isPreviewClip(clip) ? clip : "";
+});
+const isAudioPlaying = computed(
+  () =>
+    Boolean(currentAudioClip.value) &&
+    !audioState.activePreview &&
+    (audioState.activeClip === currentAudioClip.value ||
+      audioState.activeAudio === currentAudioClip.value),
+);
+function playCurrentWord() {
+  if (!currentAudioClip.value) return;
+  toggleAudio([currentAudioClip.value]);
+}
 const isLastQuestion = computed(
   () => questions.value.length > 0 && idx.value + 1 >= questions.value.length,
 );
@@ -425,6 +453,7 @@ function finalizeAnswer(shownInput, result) {
 
 function nextQuestion() {
   if (phase.value !== "active" || !currentResult.value) return;
+  stopSound();
   if (idx.value + 1 >= questions.value.length) {
     cleanupInputBindings();
     phase.value = "result";
@@ -475,6 +504,7 @@ onBeforeUnmount(() => {
   document.removeEventListener("keydown", onGlobalKeydown, true);
   window.removeEventListener("storage", onStorageSync);
   offStageLoaded?.();
+  stopSound();
   cleanupInputBindings();
 });
 </script>
@@ -659,7 +689,18 @@ onBeforeUnmount(() => {
           <span class="dojo-badge target">{{ currentQ.formLabel }}</span>
         </div>
 
-        <h2 class="dojo-word" lang="ja">{{ currentQ.dict }}</h2>
+        <div class="dojo-word-row">
+          <h2 class="dojo-word" lang="ja">{{ currentQ.dict }}</h2>
+          <button
+            v-if="currentAudioClip"
+            type="button"
+            class="linkbtn dojo-word-aud"
+            :class="{ playing: isAudioPlaying }"
+            aria-label="朗读原词发音"
+            :aria-pressed="String(isAudioPlaying)"
+            @click="playCurrentWord"
+          ><AppIcon name="speaker" /></button>
+        </div>
         <p class="dojo-meaning">
           <span v-if="currentQ.reading && currentQ.reading !== currentQ.dict" lang="ja">
             {{ currentQ.reading }}
