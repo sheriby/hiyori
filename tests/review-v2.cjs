@@ -188,4 +188,72 @@ assert.equal(
   assert.equal(noFuzzA.due, noFuzzB.due, "enableFuzz: false must produce identical deterministic due dates");
 }
 
-console.log("FSRS-6 2.0 OK: grade4(1..4), previewIntervals, 7d forecastDue (04:00 rollover), detectLeeches & fuzz verified");
+// 8. 20-case FSRS-6 golden determinism snapshot (locks bit-for-bit parity across ts-fsrs upgrades)
+{
+  const GOLDEN_BASE = Date.UTC(2026, 4, 10, 4, 0, 0);
+  const snap = (rec) => ({
+    level: rec.level,
+    due: rec.due,
+    state: rec.card.state,
+    stability: Number(rec.card.stability.toFixed(6)),
+    difficulty: Number(rec.card.difficulty.toFixed(6)),
+    reps: rec.card.reps,
+    lapses: rec.card.lapses,
+    scheduled_days: rec.card.scheduled_days,
+  });
+
+  const newCards = {};
+  const actual = [];
+  for (const r of [1, 2, 3, 4]) {
+    const rec = grade4(null, r, GOLDEN_BASE, { enableFuzz: false });
+    newCards[r] = rec;
+    actual.push({ name: `new_${r}`, ...snap(rec) });
+  }
+  let cur = newCards[3];
+  for (let i = 2; i <= 5; i++) {
+    cur = grade4(cur, 3, cur.due, { enableFuzz: false });
+    actual.push({ name: `good_r${i}`, ...snap(cur) });
+  }
+  const mature = cur;
+  actual.push({ name: "mature_hard", ...snap(grade4(mature, 2, mature.due, { enableFuzz: false })) });
+  actual.push({ name: "mature_easy", ...snap(grade4(mature, 4, mature.due, { enableFuzz: false })) });
+  const lapsedCard = grade4(mature, 1, mature.due, { enableFuzz: false });
+  actual.push({ name: "mature_lapse", ...snap(lapsedCard) });
+  actual.push({ name: "relearn_good", ...snap(grade4(lapsedCard, 3, lapsedCard.due, { enableFuzz: false })) });
+  actual.push({ name: "early_good", ...snap(grade4(newCards[3], 3, GOLDEN_BASE + Math.round(DAY * 0.5), { enableFuzz: false })) });
+  actual.push({ name: "overdue_good", ...snap(grade4(mature, 3, mature.due + 10 * DAY, { enableFuzz: false })) });
+  actual.push({ name: "legacy_l2", ...snap(grade4({ level: 2, due: GOLDEN_BASE }, 3, GOLDEN_BASE, { enableFuzz: false })) });
+  actual.push({ name: "legacy_l4_again", ...snap(grade4({ level: 4, due: GOLDEN_BASE }, 1, GOLDEN_BASE, { enableFuzz: false })) });
+  const m = master(null, GOLDEN_BASE);
+  const mAgain = grade4(m, 1, GOLDEN_BASE + DAY, { enableFuzz: false });
+  actual.push({ name: "master_again", ...snap(mAgain) });
+  actual.push({ name: "master_recover", ...snap(grade4(mAgain, 3, mAgain.due, { enableFuzz: false })) });
+  actual.push({ name: "fuzz_seed_1", ...snap(grade4(mature, 3, mature.due, { fuzzSeed: "hiyori-golden-1" })) });
+  actual.push({ name: "fuzz_seed_2", ...snap(grade4(mature, 4, mature.due, { fuzzSeed: "hiyori-golden-2" })) });
+
+  const EXPECTED_GOLDEN = [
+    { name: "new_1", level: 0, due: 1778386200000, state: 1, stability: 0.212, difficulty: 6.4133, reps: 1, lapses: 0, scheduled_days: 0 },
+    { name: "new_2", level: 1, due: 1778386500000, state: 1, stability: 1.2931, difficulty: 5.112171, reps: 1, lapses: 0, scheduled_days: 0 },
+    { name: "new_3", level: 1, due: 1778558400000, state: 2, stability: 2.3065, difficulty: 2.118104, reps: 1, lapses: 0, scheduled_days: 2 },
+    { name: "new_4", level: 1, due: 1779076800000, state: 2, stability: 8.2956, difficulty: 1, reps: 1, lapses: 0, scheduled_days: 8 },
+    { name: "good_r2", level: 2, due: 1779508800000, state: 2, stability: 10.964332, difficulty: 2.111214, reps: 2, lapses: 0, scheduled_days: 11 },
+    { name: "good_r3", level: 3, due: 1783483200000, state: 2, stability: 46.280215, difficulty: 2.104331, reps: 3, lapses: 0, scheduled_days: 46 },
+    { name: "good_r4", level: 4, due: 1797566400000, state: 2, stability: 162.862199, difficulty: 2.097455, reps: 4, lapses: 0, scheduled_days: 163 },
+    { name: "good_r5", level: 5, due: 1840507200000, state: 2, stability: 497.447205, difficulty: 2.090586, reps: 5, lapses: 0, scheduled_days: 497 },
+    { name: "mature_hard", level: 5, due: 1927512000000, state: 2, stability: 1007.483462, difficulty: 4.734591, reps: 6, lapses: 0, scheduled_days: 1007 },
+    { name: "mature_easy", level: 5, due: 2020737600000, state: 2, stability: 2085.81918, difficulty: 1, reps: 6, lapses: 0, scheduled_days: 2086 },
+    { name: "mature_lapse", level: 0, due: 1840507800000, state: 3, stability: 6.886189, difficulty: 7.385458, reps: 6, lapses: 1, scheduled_days: 0 },
+    { name: "relearn_good", level: 1, due: 1841112600000, state: 2, stability: 6.886189, difficulty: 7.373301, reps: 7, lapses: 1, scheduled_days: 7 },
+    { name: "early_good", level: 1, due: 1778688000000, state: 2, stability: 2.3065, difficulty: 2.111214, reps: 2, lapses: 0, scheduled_days: 3 },
+    { name: "overdue_good", level: 5, due: 1958702400000, state: 2, stability: 1357.664384, difficulty: 2.083724, reps: 6, lapses: 0, scheduled_days: 1358 },
+    { name: "legacy_l2", level: 3, due: 1779681600000, state: 2, stability: 14.954662, difficulty: 2.111214, reps: 2, lapses: 0, scheduled_days: 15 },
+    { name: "legacy_l4_again", level: 0, due: 1778386200000, state: 3, stability: 1.733953, difficulty: 7.394503, reps: 2, lapses: 1, scheduled_days: 0 },
+    { name: "master_again", level: 0, due: 1778472600000, state: 3, stability: 5.522337, difficulty: 7.02699, reps: 2, lapses: 1, scheduled_days: 0 },
+    { name: "master_recover", level: 1, due: 1778991000000, state: 2, stability: 5.522337, difficulty: 7.015191, reps: 3, lapses: 1, scheduled_days: 6 },
+    { name: "fuzz_seed_1", level: 5, due: 1958011200000, state: 2, stability: 1345.528776, difficulty: 2.083724, reps: 6, lapses: 0, scheduled_days: 1360 },
+    { name: "fuzz_seed_2", level: 5, due: 2026008000000, state: 2, stability: 2085.81918, difficulty: 1, reps: 6, lapses: 0, scheduled_days: 2147 },
+  ];
+  assert.deepEqual(actual, EXPECTED_GOLDEN, "20-case FSRS-6 golden determinism snapshot mismatch");
+}
+
+console.log("FSRS-6 2.0 OK: grade4(1..4), previewIntervals, 7d forecastDue (04:00 rollover), detectLeeches, fuzz & 20-case golden snapshot verified");

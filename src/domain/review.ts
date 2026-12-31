@@ -1,5 +1,13 @@
 // The stored form is JSON-safe. Keep legacy due timestamps until a card is graded.
-import { FSRS } from "./fsrs.js";
+import {
+  Rating,
+  State,
+  StrategyMode,
+  createEmptyCard,
+  fsrs,
+  type Grade,
+  type StepUnit,
+} from "ts-fsrs";
 
 export interface StoredFsrsCard {
   due: Date | string | number;
@@ -12,7 +20,6 @@ export interface StoredFsrsCard {
   lapses: number;
   state: number;
   last_review?: Date | string | number;
-  [key: string]: unknown;
 }
 
 export interface ReviewRecord {
@@ -76,24 +83,24 @@ export const FSRS_DEFAULT_PARAMS = Object.freeze({
   request_retention: 0.9,
   enable_fuzz: true,
   enable_short_term: true,
-  learning_steps: ["10m"],
-  relearning_steps: ["10m"],
+  learning_steps: ["10m"] as StepUnit[],
+  relearning_steps: ["10m"] as StepUnit[],
 });
 
-const fuzzedEngine = FSRS.fsrs({ ...FSRS_DEFAULT_PARAMS, enable_fuzz: true });
-const deterministicEngine = FSRS.fsrs({ ...FSRS_DEFAULT_PARAMS, enable_fuzz: false });
+const fuzzedEngine = fsrs({ ...FSRS_DEFAULT_PARAMS, enable_fuzz: true });
+const deterministicEngine = fsrs({ ...FSRS_DEFAULT_PARAMS, enable_fuzz: false });
 
-function runEngineNext(card: any, reviewDate: Date, rating: number, opts?: GradeOptions) {
+function runEngineNext(card: any, reviewDate: Date, rating: Grade, opts?: GradeOptions) {
   if (opts?.enableFuzz === false) {
     return deterministicEngine.next(card, reviewDate, rating);
   }
   if (opts?.fuzzSeed != null) {
     const seedStr = String(opts.fuzzSeed);
-    fuzzedEngine.useStrategy(FSRS.StrategyMode.SEED, () => seedStr);
+    fuzzedEngine.useStrategy(StrategyMode.SEED, () => seedStr);
     try {
       return fuzzedEngine.next(card, reviewDate, rating);
     } finally {
-      fuzzedEngine.clearStrategy(FSRS.StrategyMode.SEED);
+      fuzzedEngine.clearStrategy(StrategyMode.SEED);
     }
   }
   return fuzzedEngine.next(card, reviewDate, rating);
@@ -144,12 +151,12 @@ export function master(
   const due = safeNow + KNOWN_HORIZON_MS;
   const base: any = old?.card
     ? { ...old.card }
-    : FSRS.createEmptyCard(date);
+    : createEmptyCard(date);
   const prevStability = Number(base.stability);
   const prevDifficulty = Number(base.difficulty);
   const card: StoredFsrsCard = {
     ...base,
-    state: FSRS.State.Review,
+    state: State.Review,
     stability: Number.isFinite(prevStability) && prevStability > 0 ? Math.max(prevStability, 365) : 365,
     difficulty: Number.isFinite(prevDifficulty) && prevDifficulty >= 1 && prevDifficulty <= 10 ? prevDifficulty : 1,
     learning_steps: 0,
@@ -160,19 +167,19 @@ export function master(
   return { level: 5, due, known: true, card };
 }
 
-function resolveRating(okOrRating: boolean | number): number {
+function resolveRating(okOrRating: boolean | number): Grade {
   if (typeof okOrRating === "number") {
     if (
-      okOrRating === FSRS.Rating.Again ||
-      okOrRating === FSRS.Rating.Hard ||
-      okOrRating === FSRS.Rating.Good ||
-      okOrRating === FSRS.Rating.Easy
+      okOrRating === Rating.Again ||
+      okOrRating === Rating.Hard ||
+      okOrRating === Rating.Good ||
+      okOrRating === Rating.Easy
     ) {
       return okOrRating;
     }
-    return okOrRating > 0 ? FSRS.Rating.Good : FSRS.Rating.Again;
+    return okOrRating > 0 ? Rating.Good : Rating.Again;
   }
-  return okOrRating ? FSRS.Rating.Good : FSRS.Rating.Again;
+  return okOrRating ? Rating.Good : Rating.Again;
 }
 
 export function grade(
@@ -183,7 +190,7 @@ export function grade(
 ): GradedReviewRecord {
   const safeNow = Number.isFinite(now) ? now : Date.now();
   const rating = resolveRating(ok);
-  const isPass = rating !== FSRS.Rating.Again;
+  const isPass = rating !== Rating.Again;
 
   // Preserve permanently mastered status when re-confirmed as known;
   // only an explicit miss (Again) returns a mastered card to active review.
@@ -194,7 +201,7 @@ export function grade(
   const date = new Date(safeNow);
   let effectiveNow = safeNow;
   let oldDueMs = toTimestamp(old?.due);
-  let card: any = FSRS.createEmptyCard(date);
+  let card: any = createEmptyCard(date);
   let usedLegacy = false;
 
   if (old?.card) {
@@ -206,7 +213,7 @@ export function grade(
     const stability = Number(raw.stability);
     const difficulty = Number(raw.difficulty);
     const validState =
-      rawState === FSRS.State.New ||
+      rawState === State.New ||
       (lastRevMs !== null &&
         Number.isFinite(stability) &&
         stability > 0 &&
@@ -241,11 +248,11 @@ export function grade(
     oldDueMs = legacyDueMs;
     const syntheticReviewMs = Math.min(legacyDueMs, safeNow) - days * 86400000;
     card = deterministicEngine.next(
-      FSRS.createEmptyCard(new Date(syntheticReviewMs)),
+      createEmptyCard(new Date(syntheticReviewMs)),
       new Date(syntheticReviewMs),
-      FSRS.Rating.Good,
+      Rating.Good,
     ).card;
-    card.state = FSRS.State.Review;
+    card.state = State.Review;
     card.stability = days;
     card.scheduled_days = days;
     card.learning_steps = 0;
@@ -266,7 +273,7 @@ export function grade(
     !Number.isFinite(next.stability) ||
     !Number.isFinite(next.difficulty)
   ) {
-    next = runEngineNext(FSRS.createEmptyCard(date), date, rating, effectiveOpts).card;
+    next = runEngineNext(createEmptyCard(date), date, rating, effectiveOpts).card;
   }
 
   if (clockRolledBack && isPass && oldDueMs !== null && next.due.getTime() < oldDueMs) {
@@ -276,7 +283,7 @@ export function grade(
   let level = 0;
   if (isPass) {
     const wasReview =
-      old?.card && Number(old.card.state) === FSRS.State.Review;
+      old?.card && Number(old.card.state) === State.Review;
     const progressed =
       !wasReview ||
       next.elapsed_days >= 1 ||

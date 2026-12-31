@@ -38,7 +38,6 @@ const requiredFiles = [
   "src/bridge.js",
   "src/domain/insights.ts",
   "src/domain/romaji.ts",
-  "src/domain/fsrs.js",
   "src/domain/review.ts",
   "src/domain/study.ts",
   "src/domain/drills.ts",
@@ -121,11 +120,7 @@ for (const rel of requiredFiles) {
 }
 
 // 3. Enforce reasonable module size discipline (no new 1000+ line authored monoliths)
-const vendoredFiles = new Set([
-  "src/domain/fsrs.js", // Vendored ts-fsrs 5.2.3 library
-]);
 for (const rel of requiredFiles) {
-  if (vendoredFiles.has(rel)) continue;
   const lines = fs.readFileSync(path.join(root, rel), "utf8").split("\n").length;
   assert.ok(
     lines < 1000,
@@ -150,6 +145,7 @@ assert.ok(!mainTsSrc.includes("window.initHiyoriTouch"), "src/main.ts must not a
 // 5. Verify retired legacy files do NOT exist on disk (and retired data scripts are absent from index.html)
 const retiredLegacyFiles = [
   "src/main.js",
+  "src/domain/fsrs.js",
   "src/stores/progressStore.js",
   "src/stores/audioStore.js",
   "src/stores/sheetStore.js",
