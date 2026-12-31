@@ -8,8 +8,8 @@ import { createSlashlessHashHistory, type SlashlessHashHistory } from "./hashHis
 import { attachNavHistory } from "./navHistory";
 import { ensureStageLoaded, owners } from "../stores/courseStore.js";
 import { stageFromLevelName } from "../domain/levels/stageMeta.ts";
-import { stageRef } from "../stores/useAppStore.ts";
-import { ensureTokensLoaded } from "../utils/tokenLoader.ts";
+import { stageRef, uiState } from "../stores/useAppStore.ts";
+import { ensureTokensLoaded, isTokensLoaded } from "../utils/tokenLoader.ts";
 import HomeView from "../views/HomeView.vue";
 import CatalogView from "../views/CatalogView.vue";
 import StudyLessonView from "../views/StudyLessonView.vue";
@@ -187,15 +187,15 @@ export function createAppRouter(options?: AppRouterOptions): AppRouterBundle {
     if (route === "dojo") {
       for (const s of resolveActiveStagesForDojo()) neededStages.add(s);
     }
-    const tasks: Promise<unknown>[] = [];
     if (neededStages.size) {
-      tasks.push(...[...neededStages].map((s) => loadStage(s).catch(() => {})));
+      await Promise.all([...neededStages].map((s) => loadStage(s).catch(() => {})));
     }
-    if (TOKEN_INDEX_ROUTES.has(route)) {
-      tasks.push(ensureTokensLoaded().catch(() => false));
-    }
-    if (tasks.length) {
-      await Promise.all(tasks);
+    if (TOKEN_INDEX_ROUTES.has(route) && !isTokensLoaded()) {
+      void ensureTokensLoaded()
+        .then((loaded) => {
+          if (loaded) uiState.renderTick++;
+        })
+        .catch(() => {});
     }
 
     if (
