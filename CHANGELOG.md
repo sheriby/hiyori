@@ -2,6 +2,27 @@
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-31
+
+### Added
+
+- **WebDAV 静默自动云同步与实时进度合并**：新增「学习后自动同步（30 秒防抖）」开关与后台静默同步机制，并在 `useAppStore` 新增 `mergeLive()` 无刷新热合并远端进度，跨端学习无需频繁手动触发上传。
+- **Android Keystore 加密存储**：`StudyProgress.java` 接入 `AndroidKeyStore` AES-256-GCM 硬件/系统级加密密钥库，自动加密保存 WebDAV 账号凭证并无感迁移旧版明文配置。
+
+### Changed
+
+- **全仓 100% TypeScript 迁移与架构还债**：
+  - 将 `src/` 下剩余 22 个 `.js` 模块与 43 个非 TS Vue SFC 全部升级为 TypeScript（`<script setup lang="ts">`），将 `src/**/*.vue` 纳入 `tsconfig.json` 严格类型检查并清零全部 18 处 `@ts-ignore`，在 `tests/vue-architecture.cjs` 永久锁定 `0 .js` 与 `100% TS SFC` 门禁。
+  - 以官方 `ts-fsrs@5.2.3` 替换手拷编译版 2,085 行 `src/domain/fsrs.js`；彻底清除 `_wave8/10/11.scss`（1,067 行历史补丁样式，Web CSS 缩减 14.07 kB）；退役 `src/services/renderer.js` 与全部 66 处 `uiState.renderTick`，抽离 `keyboardShortcuts.ts` 并将 `actions.ts` 瘦身至 226 行。
+
+### Fixed
+
+- **练习结果页「再来一组」潜在崩溃修复**：修复 `DrillView.vue` 结果页点击「再来一组」误引用未定义 `modeKey` 变量的问题；同步修正 `useAppStore.ts` 中 `uiState.chosenLine` 类型错标。
+
+### Performance
+
+- **冷启动同步脚本再降 67.6%**：将 1,386 KB 的 `data/n5.js` 拆分为轻量元数据 `data/n5-meta.js`（180 KB）与按需懒加载正文 `data/n5-content.js`（1.2 MB），并将 175 KB 的 `data/passages.js` 改为阅读路由按需加载，首屏同步 classic 脚本总大小由 2,042 KB 降至 661.5 KB。详细说明见[版本说明](docs/releases/v0.6.1.md)。
+
 ## [0.6.0] - 2026-12-31
 
 ### Added
