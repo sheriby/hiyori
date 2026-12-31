@@ -28,6 +28,7 @@ import {
 import {
   db,
   platform,
+  platformMobileRef,
   progressVersion,
   save,
   star,
@@ -116,15 +117,12 @@ onBeforeUnmount(() => {
 });
 
 watch(
-  () => [progressVersion.value, uiState.renderTick, db?.stars?.length || 0],
+  () => [progressVersion.value, db?.stars?.length || 0],
   hydrateSavedStages,
   { immediate: true },
 );
 
-const isMobile = computed(() => {
-  void uiState.renderTick;
-  return platform.mobile;
-});
+const isMobile = computed(() => platformMobileRef.value || platform.mobile);
 
 function groupForKey(key) {
   if (typeof key !== "string" || !key) return "";
@@ -146,7 +144,6 @@ function contextSearchText(ctx) {
 
 const savedRows = computed(() => {
   void progressVersion.value;
-  void uiState.renderTick;
   void stageTick.value;
   return (db?.stars || [])
     .map((key) => {
@@ -335,7 +332,6 @@ const visibleRows = computed(() => {
 
 const mistakeCount = computed(() => {
   void progressVersion.value;
-  void uiState.renderTick;
   return Object.keys(db.mistakes).length;
 });
 const contextCap = computed(() => {

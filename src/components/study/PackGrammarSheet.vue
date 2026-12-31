@@ -33,6 +33,8 @@ import {
   uiState,
 } from "../../stores/useAppStore.ts";
 import { audioState, stopSound } from "../../stores/useAudioStore.ts";
+import { runSectionPhase } from "../../services/studyFlow.js";
+import { groupTest } from "../../features/quiz/quizLogic.js";
 import { pruneSliders, syncSlider } from "../../composables/useSegmentedSlider.js";
 import { getGrammarEntry } from "../../domain/grammarGuide/index.ts";
 import {
@@ -84,7 +86,7 @@ watch(
     packSection,
     () => props.session,
     () => route.params.rule,
-    () => uiState.renderTick,
+    () => route.fullPath,
   ],
   () => {
     const raw = props.session
@@ -445,6 +447,7 @@ function cellHtml(cell) {
         type="button"
         class="btn"
         data-do="section-reading"
+        @click="runSectionPhase('section-reading', groupTest)"
       >回到课文</button>
       <a
         v-else
@@ -466,12 +469,14 @@ function cellHtml(cell) {
         type="button"
         class="btn primary"
         data-do="section-listen"
+        @click="runSectionPhase('section-listen', groupTest)"
       >本节盲听<AppIcon name="arrow" /></button>
       <button
         v-else-if="session"
         type="button"
         class="btn primary"
         data-do="start-section"
+        @click="runSectionPhase('start-section', groupTest)"
       >本节测验<AppIcon name="arrow" /></button>
       <a
         v-else-if="stageAudioAvailable"

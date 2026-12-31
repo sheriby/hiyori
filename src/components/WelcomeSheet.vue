@@ -60,7 +60,6 @@ function hasEntries(val) {
 
 const isFreshUser = computed(() => {
   void progressVersion.value;
-  void uiState.renderTick;
   if (!db) return false;
   if (
     hasEntries(db.done) ||

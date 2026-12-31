@@ -5,9 +5,9 @@ import PitchAccent from "../../components/PitchAccent.vue";
 import { Review } from "../../domain/review.ts";
 import { convertRomaji } from "../../domain/romaji.ts";
 import { aud, esc, mixedText, passageText, wordLabel } from "../../utils/text.js";
-import { db, progressVersion, save, toast, uiState } from "../../stores/useAppStore.ts";
+import { db, platformMobileRef, progressVersion, save, toast, uiState } from "../../stores/useAppStore.ts";
 import { isPreviewClip } from "../../stores/useAudioStore.ts";
-import { render } from "../../services/renderer.js";
+import { syncViewEffects } from "../../router/routeCoordinator.ts";
 import {
   clearLookupContext,
   lookupContextRef,
@@ -52,7 +52,7 @@ const bindDetail = (el) => (props.surface.detailRef.value = el);
 const listRef = ref(null);
 
 const compact = computed(() => {
-  void uiState.renderTick;
+  void platformMobileRef.value;
   return isCompactLexicon();
 });
 const entry = computed(() => props.surface.entry.value);
@@ -354,7 +354,7 @@ function onSurfaceClick(e) {
     group.active = Number(jump.dataset.lexGroup);
     save();
     if (props.mode === "dialog") emit("close");
-    if (location.hash === jump.hash) render(false);
+    if (location.hash === jump.hash) syncViewEffects();
     return;
   }
   if (props.mode === "dialog" && jump.hash === location.hash) emit("close");

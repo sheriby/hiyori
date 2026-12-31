@@ -54,10 +54,7 @@ const offStageLoaded =
       })
     : null;
 
-const isMobile = computed(() => {
-  void uiState.renderTick;
-  return platformMobileRef.value || platform.mobile;
-});
+const isMobile = computed(() => platformMobileRef.value || platform.mobile);
 
 const activeStage = computed(() => {
   const s = stageRef.value;

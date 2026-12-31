@@ -23,13 +23,15 @@ import {
   buildQuizResultActions,
   ensureQuizSession,
   quizNames,
+  startQuiz,
 } from "./quizLogic.js";
+import { go, syncRouteState, syncViewEffects } from "../../router/routeCoordinator.ts";
 import { goBackOr, resolveBackTarget } from "../../router/navHistory";
 
 const router = useRouter();
 
 watch(
-  () => [uiState.route, uiState.arg, uiState.part, uiState.renderTick],
+  () => [uiState.route, uiState.arg, uiState.part],
   ([route, arg, part]) => {
     if (route !== "quiz") return;
     ensureQuizSession(arg, part);
@@ -37,15 +39,9 @@ watch(
   { immediate: true, flush: "sync" },
 );
 
-const isMobile = computed(() => {
-  void uiState.renderTick;
-  return platformMobileRef.value || platform.mobile;
-});
+const isMobile = computed(() => platformMobileRef.value || platform.mobile);
 
-const quiz = computed(() => {
-  void uiState.renderTick;
-  return uiState.quiz;
-});
+const quiz = computed(() => uiState.quiz);
 
 const currentQ = computed(() => {
   const z = quiz.value;
@@ -53,7 +49,9 @@ const currentQ = computed(() => {
 });
 
 const flow = computed(() => {
-  void uiState.renderTick;
+  void uiState.route;
+  void uiState.arg;
+  void uiState.part;
   return flowState();
 });
 
@@ -65,13 +63,11 @@ const lessonTitle = computed(() =>
 
 const isLessonStarred = computed(() => {
   void progressVersion.value;
-  void uiState.renderTick;
   return flow.value ? db.stars.includes("l" + flow.value.i) : false;
 });
 
 const flowTabs = computed(() => {
   void progressVersion.value;
-  void uiState.renderTick;
   if (!flow.value) return [];
   const { i, step } = flow.value;
   return flowLabels.map((label, j) => ({
@@ -104,7 +100,6 @@ const emptyResultTitle = computed(() => {
 
 const resultActions = computed(() => {
   void progressVersion.value;
-  void uiState.renderTick;
   return buildQuizResultActions(uiState.arg, uiState.part);
 });
 
@@ -134,6 +129,27 @@ const backTarget = computed(() =>
 
 function handleBack() {
   goBackOr(router, backFallback.value.path);
+}
+
+function onResultAction(actDo) {
+  if (actDo === "more-review") {
+    startQuiz("revisit");
+    syncRouteState(true);
+  } else if (actDo === "wrong") {
+    if (uiState.arg === "wrong") {
+      startQuiz("wrong");
+      syncViewEffects();
+    } else {
+      go("quiz/wrong");
+    }
+  } else if (actDo === "weak-target") {
+    if (uiState.arg === "weak-target") {
+      startQuiz("weak-target");
+      syncViewEffects();
+    } else {
+      go("quiz/weak-target");
+    }
+  }
 }
 
 function openCourseSheet() {
@@ -283,6 +299,7 @@ function openMoreSheet() {
       :training="false"
       :empty-title="emptyResultTitle"
       :actions="resultActions"
+      @action="onResultAction"
     />
   </div>
 </template>

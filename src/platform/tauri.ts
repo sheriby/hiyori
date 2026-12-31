@@ -129,7 +129,6 @@ function handleDesktopMenuAction(action: string): void {
     readerSettings.mode = nextMode;
     rememberReading();
     uiState.showRuby = nextMode !== 3;
-    uiState.renderTick++;
     const label =
       rubyModes[nextMode] || (uiState.showRuby ? "显示假名" : "隐藏假名");
     toast(`假名注音：${label}`);

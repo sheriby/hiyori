@@ -12,7 +12,7 @@ import {
 } from "../stores/courseStore.js";
 import {
   clockMinuteRef, dailyGoalKey, dailyReviewSummary, db, dueGrammar, finished,
-  nextGroup, nextStep, nextUnit, passed, platform, progressVersion,
+  nextGroup, nextStep, nextUnit, passed, platform, platformMobileRef, progressVersion,
   reviewDoneKey, selectStage, setDailyGoal, stageLoadingRef, stageRef,
   studyTimes, uiState,
 } from "../stores/useAppStore.ts";
@@ -45,10 +45,7 @@ function sectionLabel(i) {
   return "继续第 " + (n + 1) + " 节 · " + phase;
 }
 
-const isMobile = computed(() => {
-  void uiState.renderTick;
-  return platform.mobile;
-});
+const isMobile = computed(() => platformMobileRef.value || platform.mobile);
 
 function hasLessonWork(i) {
   return (
@@ -59,7 +56,6 @@ function hasLessonWork(i) {
 
 const heroData = computed(() => {
   void progressVersion.value;
-  void uiState.renderTick;
   void clockMinuteRef.value;
   const s = stageRef.value;
   const stageUnits = inStage("l", s);
@@ -153,7 +149,6 @@ function onHeroPrimaryClick(e) {
 
 const reviewTasks = computed(() => {
   void progressVersion.value;
-  void uiState.renderTick;
   void clockMinuteRef.value;
   const s = stageRef.value;
   const review = dailyReviewSummary(s);
@@ -254,7 +249,6 @@ onUnmounted(() => {
 
 const goalRing = computed(() => {
   void progressVersion.value;
-  void uiState.renderTick;
   void clockMinuteRef.value;
   void goalSyncTick.value;
   const review = dailyReviewSummary(stageRef.value);
@@ -278,7 +272,6 @@ const goalRingLabel = computed(() => {
 
 const dailyAllDone = computed(() => {
   void progressVersion.value;
-  void uiState.renderTick;
   void clockMinuteRef.value;
   const s = stageRef.value;
   const review = dailyReviewSummary(s);
@@ -294,7 +287,6 @@ function toggleForecastDay(idx) {
 
 const forecastData = computed(() => {
   void progressVersion.value;
-  void uiState.renderTick;
   void clockMinuteRef.value;
   const s = stageRef.value;
   const days = Review.forecastDue(db?.review, allStageWords(s), 7, Date.now());
@@ -324,7 +316,6 @@ const selectedForecastItem = computed(() => {
 
 const dailyPhrase = computed(() => {
   void progressVersion.value;
-  void uiState.renderTick;
   void clockMinuteRef.value;
   const s = stageRef.value;
   const stageGrammar = inStage("g", s);
@@ -362,7 +353,6 @@ function onHeatKeydown(e, cell) {
 
 const activityData = computed(() => {
   void progressVersion.value;
-  void uiState.renderTick;
   void clockMinuteRef.value;
   const now = new Date();
   const key = day(now);
@@ -395,7 +385,6 @@ const selectedHeatCell = computed(() => {
 
 const progressRows = computed(() => {
   void progressVersion.value;
-  void uiState.renderTick;
   void clockMinuteRef.value;
   const s = stageRef.value;
   const units = inStage("l", s);
@@ -455,7 +444,6 @@ const progressRows = computed(() => {
 
 const weakItems = computed(() => {
   void progressVersion.value;
-  void uiState.renderTick;
   const s = stageRef.value;
   return Object.entries(db.weak || {})
     .filter(([key]) => owners[key[0]]?.[+key.slice(1)] === s)

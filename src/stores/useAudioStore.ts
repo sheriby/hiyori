@@ -19,7 +19,6 @@ import { stampPrefsUpdated } from "./companionSync.ts";
 import {
   nextGroup,
   readJSON,
-  requestRender,
   resumeClip,
   selectListeningSentence,
   setResumeClip,
@@ -813,7 +812,8 @@ export function saveVoices(): void {
   if (audioState.activePreview) stopSound();
   dismissVoiceHash();
   audio.volume = voices.volume / 100;
-  requestRender(false);
+  updatePlayback();
+  playCurrent();
   toast("播放设置已保存");
 }
 

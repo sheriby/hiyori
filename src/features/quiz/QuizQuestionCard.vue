@@ -11,13 +11,15 @@ import {
   sceneIds,
   voices,
 } from "../../stores/useAudioStore.ts";
-import { answerExplanation, passageExample } from "../../services/studyFlow.js";
+import { afterGroupAnswer, answerExplanation, passageExample } from "../../services/studyFlow.js";
 import { wordScene } from "../../services/readerViews.js";
 import {
+  advanceQuiz,
   formatOptionHtml,
   formatQuizReading,
   quizNextLabel,
   quizProgressLabel,
+  recordAnswer,
   storyFeedbackData,
 } from "./quizLogic.js";
 
@@ -48,15 +50,9 @@ const feedbackRef = ref(null);
 const nextDesktopRef = ref(null);
 const nextMobileRef = ref(null);
 
-const currentQ = computed(() => {
-  void uiState.renderTick;
-  return props.quiz?.qs?.[props.quiz.idx] || null;
-});
+const currentQ = computed(() => props.quiz?.qs?.[props.quiz.idx] || null);
 
-const currentAnswer = computed(() => {
-  void uiState.renderTick;
-  return props.quiz?.answers?.[props.quiz.idx];
-});
+const currentAnswer = computed(() => props.quiz?.answers?.[props.quiz.idx]);
 
 const answered = computed(() => currentAnswer.value !== undefined);
 
@@ -66,7 +62,6 @@ const isCorrect = computed(
 
 const progressLabel = computed(() => {
   void progressVersion.value;
-  void uiState.renderTick;
   return quizProgressLabel(props.quiz, props.part, props.headingTitle);
 });
 
@@ -332,6 +327,7 @@ watch(
           :class="optionClass(opt)"
           :data-do="'answer:' + j"
           :aria-disabled="answered ? 'true' : undefined"
+          @click="!answered && recordAnswer(j)"
         >
           <b>{{ String.fromCharCode(65 + j) }}</b>
           <span v-html="formatOptionHtml(currentQ, opt)"></span>
@@ -424,6 +420,7 @@ watch(
         type="button"
         class="btn primary"
         data-do="next"
+        @click="advanceQuiz(afterGroupAnswer)"
       >
         {{ nextLabel }}
       </button>
@@ -435,6 +432,7 @@ watch(
       type="button"
       class="btn primary practice-actions"
       data-do="next"
+      @click="advanceQuiz(afterGroupAnswer)"
     >
       {{ nextLabel }}
     </button>

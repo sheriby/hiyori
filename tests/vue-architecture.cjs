@@ -50,6 +50,7 @@ const requiredFiles = [
   "src/platform/adapter.ts",
   "src/router/hashHistory.ts",
   "src/router/index.ts",
+  "src/router/routeCoordinator.ts",
   "src/stores/pinia.ts",
   "src/stores/courseStore.js",
   "src/stores/useCourseStore.ts",
@@ -65,7 +66,7 @@ const requiredFiles = [
   "src/services/readerViews.js",
   "src/services/flashcards.js",
   "src/services/drills.js",
-  "src/services/renderer.js",
+  "src/services/keyboardShortcuts.ts",
   "src/services/actions.js",
   "src/services/touch.ts",
   "src/components/AppIcon.vue",
@@ -146,6 +147,7 @@ assert.ok(!mainTsSrc.includes("window.initHiyoriTouch"), "src/main.ts must not a
 const retiredLegacyFiles = [
   "src/main.js",
   "src/domain/fsrs.js",
+  "src/services/renderer.js",
   "src/stores/progressStore.js",
   "src/stores/audioStore.js",
   "src/stores/sheetStore.js",
@@ -200,9 +202,9 @@ assert.ok(!appVueSrc.includes("<dialog"), "App.vue must not contain empty impera
 assert.ok(!appVueSrc.includes("<Teleport"), "App.vue must not rely on global study Teleports");
 assert.ok(appVueSrc.includes("<RouterView"), "App.vue must render routes via <RouterView>");
 
-const rendererSrc = fs.readFileSync(path.join(root, "src/services/renderer.js"), "utf8");
-assert.ok(!rendererSrc.includes("mountStudyNodes"), "renderer.js must not mount imperative innerHTML study nodes");
-assert.ok(!rendererSrc.includes("data-study-node"), "renderer.js must not inject data-study-node elements");
+const coordinatorSrc = fs.readFileSync(path.join(root, "src/router/routeCoordinator.ts"), "utf8");
+assert.ok(!coordinatorSrc.includes("mountStudyNodes"), "routeCoordinator.ts must not mount imperative innerHTML study nodes");
+assert.ok(!coordinatorSrc.includes("data-study-node"), "routeCoordinator.ts must not inject data-study-node elements");
 
 const breakdownSrc = fs.readFileSync(path.join(root, "src/components/SentenceBreakdown.vue"), "utf8");
 assert.ok(
@@ -656,6 +658,29 @@ assert.deepEqual(
   waveScssFiles,
   [],
   `Historical _waveN.scss patch files must remain at zero (use scoped SFC styles or semantic partials): ${waveScssFiles.join(", ")}`,
+);
+
+// 15b. Phase 4 reactivity & actions.js slimming guards:
+//      - Zero uiState.renderTick references anywhere in src/ code
+//      - src/services/actions.js must remain slim (<= 250 lines)
+const renderTickHits = [];
+for (const full of allSrcCodeFiles) {
+  const rel = path.relative(root, full).replace(/\\/g, "/");
+  const clean = stripComments(fs.readFileSync(full, "utf8"));
+  if (/\brenderTick\b/.test(clean)) renderTickHits.push(rel);
+}
+assert.deepEqual(
+  renderTickHits,
+  [],
+  `Retired renderTick must not be re-introduced (use granular reactive refs): ${renderTickHits.join(", ")}`,
+);
+const actionsFilePath = fs.existsSync(path.join(root, "src/services/actions.ts"))
+  ? path.join(root, "src/services/actions.ts")
+  : path.join(root, "src/services/actions.js");
+const actionsLines = fs.readFileSync(actionsFilePath, "utf8").split("\n").length;
+assert.ok(
+  actionsLines <= 250,
+  `Global click dispatcher ${path.relative(root, actionsFilePath)} has ${actionsLines} lines (budget <= 250; move view handlers to Vue @click)`,
 );
 
 // 16. Guard against Vite 8 LightningCSS dropping standard properties when -webkit- variant comes after them.

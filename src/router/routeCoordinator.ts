@@ -1,8 +1,12 @@
-// Route State Coordinator (100% declarative Vue 3 rendering — zero innerHTML mounting).
+// Vue Router Route Coordinator (declarative reactive sync — zero renderTick / zero innerHTML).
 import { nextTick } from "vue";
+import type { Router } from "vue-router";
+import type { SlashlessHashHistory } from "./hashHistory.ts";
 import { isStudyRoute } from "../../core/navigation.ts";
+// @ts-ignore Pure JS text helper migrated in Phase 6.
 import { $ } from "../utils/text.js";
 import { Drills } from "../domain/drills.ts";
+// @ts-ignore Pure JS course store migrated in Phase 6.
 import {
   episodes,
   GRAMMAR,
@@ -12,14 +16,15 @@ import {
   unitName,
 } from "../stores/courseStore.js";
 import {
-  db,
   filterRef,
+  groupSession,
   lastLocation,
+  nextGroup,
   nextUnit,
   platform,
+  progressVersion,
   readerSettings,
   setLastLocation,
-  setRenderer,
   setResumeClip,
   stageRef,
   syncTime,
@@ -35,47 +40,54 @@ import {
   updatePlayback,
   voiceFor,
 } from "../stores/useAudioStore.ts";
-import { inspectLine } from "./breakdown.js";
-import { flowState, stepUrl } from "./studyFlow.js";
-import { startFlash } from "./flashcards.js";
-import { newDrill } from "./drills.js";
+// @ts-ignore Pure JS services migrated in Phase 6.
+import { inspectLine } from "../services/breakdown.js";
+// @ts-ignore Pure JS services migrated in Phase 6.
+import { flowState, stepUrl } from "../services/studyFlow.js";
+// @ts-ignore Pure JS services migrated in Phase 6.
+import { startFlash } from "../services/flashcards.js";
+// @ts-ignore Pure JS services migrated in Phase 6.
+import { newDrill } from "../services/drills.js";
+// @ts-ignore Pure JS quiz logic migrated in Phase 6.
 import { ensureQuizSession } from "../features/quiz/quizLogic.js";
 
-let _router = null;
-let _history = null;
+let _router: Router | null = null;
+let _history: SlashlessHashHistory | null = null;
 
-export function initRenderer({ router, history }) {
-  if (router) _router = router;
-  if (history) _history = history;
-  setRenderer(render);
+export function initRouteCoordinator(opts: {
+  router?: Router;
+  history?: SlashlessHashHistory;
+}): void {
+  if (opts.router) _router = opts.router;
+  if (opts.history) _history = opts.history;
 }
 
-export function go(url) {
+export function go(url: string): void {
   const normalized = "/" + String(url || "").replace(/^#?\/?/, "");
   if (_router) {
     _history?.syncFromLocation();
-    if (_router.currentRoute.value.fullPath === normalized) render();
-    else _router.push(normalized);
+    if (_router.currentRoute.value.fullPath === normalized) syncRouteState(true);
+    else void _router.push(normalized);
     return;
   }
-  if (location.hash === "#" + url) render();
+  if (location.hash === "#" + url) syncRouteState(true);
   else location.hash = url;
 }
 
-export function checkpoint() {
-  const appEl = $("#app");
+export function checkpoint(): void {
+  const appEl = $("#app") as HTMLElement | null;
   if (!appEl?.classList.contains("study")) {
     try {
       localStorage.removeItem("hiyori-desk");
     } catch {}
     return;
   }
-  const list = appEl.querySelector(".scene-lines");
+  const list = appEl.querySelector<HTMLElement>(".scene-lines");
   const clip =
     !audioState.activePreview && audioState.activeClip.startsWith("s")
       ? audioState.activeClip
       : null;
-  let rc = null;
+  let rc: { id: string; at: number; actor: number | null; version: number } | null = null;
   if (clip) {
     rc = {
       id: clip,
@@ -85,9 +97,9 @@ export function checkpoint() {
     };
     setResumeClip(rc);
   }
-  if (uiState.drill?.qs[uiState.drill.idx] && appEl.querySelector(".drill-input")) {
-    uiState.drill.qs[uiState.drill.idx].input =
-      appEl.querySelector(".drill-input").value;
+  const drillInput = appEl.querySelector<HTMLInputElement>(".drill-input");
+  if (uiState.drill?.qs?.[uiState.drill.idx] && drillInput) {
+    uiState.drill.qs[uiState.drill.idx].input = drillInput.value;
   }
   const pos = {
     hash: location.hash,
@@ -113,17 +125,58 @@ export function checkpoint() {
   } catch {}
 }
 
+let effectsSeq = 0;
+
+/**
+ * Lightweight post-mutation side-effect flush (audio playback sync + chapter prep + mobile chrome).
+ * Vue reactivity already updates the DOM from Pinia / reactive uiState without full route re-render.
+ */
+export function syncViewEffects(): void {
+  const seq = ++effectsSeq;
+  nextTick(() => {
+    if (seq !== effectsSeq) return;
+    updatePlayback();
+    playCurrent();
+    prepareChapter();
+    platform.mount();
+  });
+}
+
 let renderSeq = 0;
 let lastFullHashPath = "";
 
-export function render(reset = true) {
+const VALID_ROUTES = new Set([
+  "home",
+  "dictionary",
+  "kana",
+  "topics",
+  "words",
+  "lessons",
+  "grammar",
+  "topic",
+  "train",
+  "dojo",
+  "kana-lab",
+  "practice",
+  "quiz",
+  "saved",
+  "flash",
+  "vocab",
+  "guide",
+  "sources",
+  "lesson",
+  "listen",
+  "point",
+]);
+
+export function syncRouteState(reset = true): void {
   const seq = ++renderSeq;
-  const appEl = $("#app");
+  const appEl = $("#app") as HTMLElement | null;
   if (!appEl) return;
 
   syncTime();
   const old = uiState.route + "/" + uiState.arg + "/" + uiState.part;
-  const previousLines = appEl.querySelector(".scene-lines");
+  const previousLines = appEl.querySelector<HTMLElement>(".scene-lines");
   const previousScroll = previousLines?.scrollTop;
   const previousView = appEl.lastElementChild?.className;
 
@@ -141,32 +194,9 @@ export function render(reset = true) {
   const openGallery = route === "voices";
   if (openGallery) route = "home";
 
-  const validRoutes = [
-    "home",
-    "dictionary",
-    "kana",
-    "topics",
-    "words",
-    "lessons",
-    "grammar",
-    "topic",
-    "train",
-    "dojo",
-    "kana-lab",
-    "practice",
-    "quiz",
-    "saved",
-    "flash",
-    "vocab",
-    "guide",
-    "sources",
-    "lesson",
-    "listen",
-    "point",
-  ];
   if (
-    !validRoutes.includes(route) ||
-    (["lesson", "listen"].includes(route) && (!/^\d+$/.test(arg) || !LESSONS[+arg])) ||
+    !VALID_ROUTES.has(route) ||
+    ((route === "lesson" || route === "listen") && (!/^\d+$/.test(arg) || !LESSONS[+arg])) ||
     (route === "point" && (!/^\d+$/.test(arg) || !GRAMMAR[+arg]))
   ) {
     route = "home";
@@ -236,8 +266,9 @@ export function render(reset = true) {
 
   if (route === "lesson" || route === "flash") {
     uiState.showTrans = readerSettings.translation;
-    if (episodes(route === "lesson" ? +arg : +part).length)
+    if (episodes(route === "lesson" ? +arg : +part).length) {
       uiState.showRuby = readerSettings.mode !== 3;
+    }
   }
 
   if (restore) {
@@ -245,20 +276,25 @@ export function render(reset = true) {
     setResumeClip(restore.audio?.version === 2 ? restore.audio : null);
     uiState.patternIndex = restore.pattern || 0;
     uiState.lastSceneIndex = restore.lastSceneIndex || 0;
-    uiState.drill = restore.drill;
-    uiState.flash = restore.flash;
-    uiState.quiz = restore.quiz;
+    if (restore.drill) uiState.drill = restore.drill;
+    if (restore.flash) uiState.flash = restore.flash;
+    if (restore.quiz) uiState.quiz = restore.quiz;
   }
 
   const flow = flowState();
-  uiState.activeFlow = !!flow;
+  uiState.activeFlow = Boolean(flow);
   uiState.scene = nextUnit();
   document.body.dataset.page = route;
 
   if (route === "home") filterRef.value = STAGES[stageRef.value];
 
-  // Synchronously seed reactive study sessions for study routes
-  if (route === "flash" && arg !== "lesson" && !uiState.flash) {
+  if (route === "flash" && arg === "lesson" && /^\d+$/.test(part)) {
+    const i = +part;
+    const n = nextGroup(i);
+    const b = n >= 0 ? groupSession(i) : null;
+    const scene = n >= 0 ? sections[i]?.[n]?.scene : null;
+    uiState.quiz = !b || (episodes(i).length && scene) ? null : b.quiz || null;
+  } else if (route === "flash" && arg !== "lesson" && !uiState.flash) {
     startFlash(arg);
   } else if (route === "train" && !uiState.drill) {
     const local =
@@ -280,12 +316,15 @@ export function render(reset = true) {
 
   if (reset && uiState.indexDialog) uiState.indexDialog = null;
 
-  uiState.renderTick++;
+  // Ensure external callers like window.render() flush computed views reading db.*
+  if (!baseChanged && !fullPathChanged) {
+    progressVersion.value++;
+  }
 
   nextTick(() => {
     if (seq !== renderSeq) return;
 
-    const content = appEl.lastElementChild;
+    const content = appEl.lastElementChild as HTMLElement | null;
     if (
       restore &&
       uiState.listening &&
@@ -295,32 +334,26 @@ export function render(reset = true) {
       uiState.listening.index = restore.index;
       uiState.listening.slow = restore.slow;
     }
-    if (
-      restore?.scene &&
-      restore.scene === appEl.querySelector(".scene-lines")?.dataset.scene
-    ) {
-      appEl.querySelector(".scene-lines").scrollTop = restore.scroll || 0;
+    const sceneLines = appEl.querySelector<HTMLElement>(".scene-lines");
+    if (restore?.scene && restore.scene === sceneLines?.dataset.scene && sceneLines) {
+      sceneLines.scrollTop = restore.scroll || 0;
     }
     if (
       uiState.chosenLine &&
-      uiState.chosenLine.s ===
-        Number(appEl.querySelector(".scene-lines")?.dataset.scene)
+      (uiState.chosenLine as any).s === Number(sceneLines?.dataset.scene)
     ) {
-      inspectLine(uiState.chosenLine.j, uiState.chosenLine.k);
+      inspectLine((uiState.chosenLine as any).j, (uiState.chosenLine as any).k);
     } else {
       uiState.chosenLine = null;
       uiState.breakdown = null;
     }
 
-    if (!reset && previousScroll) {
-      const lines = appEl.querySelector(".scene-lines");
+    if (!reset && previousScroll && sceneLines && previousLines) {
       if (
-        lines &&
-        previousLines &&
-        lines.closest("[data-book]")?.dataset.book ===
-          previousLines.closest("[data-book]")?.dataset.book
+        sceneLines.closest<HTMLElement>("[data-book]")?.dataset.book ===
+        previousLines.closest<HTMLElement>("[data-book]")?.dataset.book
       ) {
-        lines.scrollTop = previousScroll;
+        sceneLines.scrollTop = previousScroll;
       }
     }
 
@@ -328,7 +361,8 @@ export function render(reset = true) {
       previousView &&
       !(platform.mobile && content?.classList.contains("reader")) &&
       appEl.querySelector(".flowhead") &&
-      content?.className !== previousView &&
+      content &&
+      content.className !== previousView &&
       !matchMedia("(prefers-reduced-motion: reduce)").matches
     ) {
       content.animate(

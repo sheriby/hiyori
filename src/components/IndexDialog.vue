@@ -14,7 +14,7 @@ import {
   progressVersion,
   uiState,
 } from "../stores/useAppStore.ts";
-import { stepUrl } from "../services/studyFlow.js";
+import { selectSectionGroup, stepUrl } from "../services/studyFlow.js";
 import { mixedText, pad, passageText, wordLabel } from "../utils/text.js";
 import { useDialogFocus } from "../composables/useDialogFocus.ts";
 
@@ -254,7 +254,7 @@ function onClose() {
             lang="ja"
             v-html="gHtml"
           ></p>
-          <button type="button" class="btn" :data-do="'group:' + row.j">
+          <button type="button" class="btn" :data-do="'group:' + row.j" @click="selectSectionGroup(row.j)">
             {{ row.done ? "再练一次" : "进入本节" }}
           </button>
         </div>

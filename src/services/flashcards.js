@@ -20,7 +20,6 @@ import {
   filterRef,
   masterWord,
   recordDailyReview,
-  requestRender,
   save,
   scheduleWord,
   stageRef,
@@ -30,6 +29,7 @@ import {
   vocabBatchRef,
 } from "../stores/useAppStore.ts";
 import { stopSound } from "../stores/useAudioStore.ts";
+import { syncViewEffects } from "../router/routeCoordinator.ts";
 import { Review } from "../domain/review.ts";
 import { getVocabPack, selectVocabBatch } from "../domain/vocabBook.ts";
 import { N4_DIALOGUE_WORD_IDS } from "../domain/levels/n4/wordGuide.ts";
@@ -290,7 +290,7 @@ export function gradeRating(rating) {
   f.flip = false;
   activity();
   stopSound();
-  requestRender(false);
+  syncViewEffects();
 }
 
 export function grade(outcome) {
@@ -348,7 +348,7 @@ export function grade(outcome) {
   f.flip = false;
   activity();
   stopSound();
-  requestRender(false);
+  syncViewEffects();
 }
 
 export function undoFlash() {
@@ -380,6 +380,6 @@ export function undoFlash() {
   stopSound();
   save();
   toast(snap.outcome === 2 ? "已撤销“不再复习”标记" : "已撤销上一步评分");
-  requestRender(false);
+  syncViewEffects();
   return true;
 }

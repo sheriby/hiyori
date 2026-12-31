@@ -28,6 +28,9 @@ import {
 } from "../../stores/useAudioStore.ts";
 import { clearLine, inspectLine } from "../../services/breakdown.js";
 import { followLine } from "../../services/pagination.js";
+import { openStudyTool } from "../../services/readerViews.js";
+import { runSectionPhase, togglePreviewReading } from "../../services/studyFlow.js";
+import { groupTest } from "../../features/quiz/quizLogic.js";
 import {
   buildGlossaryData,
   buildRenderedLines,
@@ -669,10 +672,10 @@ onBeforeUnmount(() => resetStoryShadowing());
                 :aria-expanded="String(glossSheetOpen)"
                 @click="openGlossSheet"
               >速查</button>
-              <button v-if="sceneMeta.story?.reply" type="button" :data-do="'reply:' + storyIndex">
+              <button v-if="sceneMeta.story?.reply" type="button" :data-do="'reply:' + storyIndex" @click="openStudyTool('reply', storyIndex)">
                 接话练习
               </button>
-              <button v-if="sceneMeta.story?.tip" type="button" :data-do="'tips:' + storyIndex">
+              <button v-if="sceneMeta.story?.tip" type="button" :data-do="'tips:' + storyIndex" @click="openStudyTool('tips', storyIndex)">
                 提示
               </button>
             </div>
@@ -690,6 +693,7 @@ onBeforeUnmount(() => resetStoryShadowing());
               class="btn"
               :class="{ primary: sectionAction.primary }"
               :data-do="sectionAction.action"
+              @click="sectionAction.action === 'close-reading' ? togglePreviewReading(false) : runSectionPhase(sectionAction.action, groupTest)"
               v-html="sceneMeta.sectionActionHtml"
             ></button>
           </template>
@@ -724,6 +728,7 @@ onBeforeUnmount(() => resetStoryShadowing());
               class="btn"
               :class="{ primary: sectionAction.primary }"
               :data-do="sectionAction.action"
+              @click="sectionAction.action === 'close-reading' ? togglePreviewReading(false) : runSectionPhase(sectionAction.action, groupTest)"
               v-html="sceneMeta.sectionActionHtml"
             ></button>
           </template>

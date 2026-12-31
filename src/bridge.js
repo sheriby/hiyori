@@ -49,7 +49,7 @@ import {
 import { flowLabels, stepUrl } from "./services/studyFlow.js";
 import { drillWord, newDrill } from "./services/drills.js";
 import { groupTest, mkQ } from "./features/quiz/quizLogic.js";
-import { render } from "./services/renderer.js";
+import { syncRouteState as render } from "./router/routeCoordinator.ts";
 import { Review } from "./domain/review.ts";
 import { pointUrl } from "./utils/studyPackFormat.ts";
 

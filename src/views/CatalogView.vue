@@ -10,8 +10,8 @@ import {
   allStageWords, chapters, courseGrammar, courseWords, ensureStageLoaded, episodes, GRAMMAR,
   inStage, isStageLoaded, kana, LESSONS, levelOf, localId, offsets, owners, packForStage, sections, STAGES, WORDS,
 } from "../stores/courseStore.js";
-import { db, finished, nextUnit, passed, platform, progressVersion, stageRef, uiState } from "../stores/useAppStore.ts";
-import { updatePlayback } from "../stores/useAudioStore.ts";
+import { activity, db, finished, nextUnit, passed, platform, progressVersion, stageRef, uiState } from "../stores/useAppStore.ts";
+import { toggleAudio, updatePlayback } from "../stores/useAudioStore.ts";
 import { syncSlider } from "../composables/useSegmentedSlider.js";
 import { classifyWord, conjugateAdj, conjugateVerb, hasWordGuide, verbDictForm } from "../domain/wordGuide.ts";
 import { N4_DIALOGUE_WORD_IDS } from "../domain/levels/n4/wordGuide.ts";
@@ -38,6 +38,13 @@ const wordScope = ref("core");
 const grammarChapterFilter = ref("all");
 const activePage = ref(0);
 const pageHeights = ref({});
+
+function onKanaClick(id) {
+  const key = id + "-" + uiState.kType;
+  if (!db.heard.includes(key)) db.heard.push(key);
+  activity();
+  toggleAudio([id]);
+}
 const tabbarRef = ref(null);
 const pageEls = new Map();
 let pageObserver = null;
@@ -135,7 +142,6 @@ function updateTabSlider() {
 
 const lessonUnits = computed(() => {
   void progressVersion.value;
-  void uiState.renderTick;
   if (uiState.route !== "lessons") return [];
   const keys = searchKeys.value;
   const targetStages = isCrossStageSearch.value ? [0, 1, 2, 3] : [stageRef.value];
@@ -297,7 +303,7 @@ function setWordPos(key) { wordPosFilter.value = key; wordSubFilter.value = "all
 function setWordSub(key) { wordSubFilter.value = key; resetWordPaging(); }
 
 const filteredWordIds = computed(() => {
-  void uiState.renderTick;
+  void progressVersion.value;
   if (uiState.route !== "words") return [];
   const s = stageRef.value;
   const keys = searchKeys.value;
@@ -398,7 +404,7 @@ const grammarChapterTabs = computed(() =>
     : [],
 );
 const filteredGrammarIds = computed(() => {
-  void uiState.renderTick;
+  void progressVersion.value;
   if (uiState.route !== "grammar") return [];
   const s = stageRef.value;
   const keys = searchKeys.value;
@@ -502,7 +508,6 @@ const hasMore = computed(() =>
 
 const kanaCells = computed(() => {
   void progressVersion.value;
-  void uiState.renderTick;
   if (uiState.route !== "kana") return [];
   const { kGroup, kType } = uiState;
   return kana[kGroup].map((k, j) => {
@@ -610,7 +615,7 @@ onMounted(() => {
 });
 
 watch(
-  () => [uiState.route, uiState.renderTick],
+  () => [uiState.route, stageRef.value],
   () => {
     nextTick(updateTabSlider);
   },
@@ -681,6 +686,7 @@ onBeforeUnmount(() => {
           :data-do="'kt:' + idx"
           class="tab"
           :class="{ active: uiState.kType === idx }"
+          @click="uiState.kType = idx"
         >
           {{ label }}
         </button>
@@ -699,6 +705,7 @@ onBeforeUnmount(() => {
         :data-do="'kg:' + idx"
         class="tab"
         :class="{ active: uiState.kGroup === idx }"
+        @click="uiState.kGroup = idx"
       >
         {{ name }}
       </button>
@@ -717,6 +724,7 @@ onBeforeUnmount(() => {
         :class="{ heard: k.heard }"
         :data-do="'kana:' + k.id"
         lang="ja"
+        @click="onKanaClick(k.id)"
       >
         <span style="display: contents" v-html="k.labelHtml"></span>
         <small>{{ k.r }}</small>
@@ -793,6 +801,7 @@ onBeforeUnmount(() => {
             :class="{ current: item.current }"
             :data-do="'course-index:' + item.i"
             aria-haspopup="dialog"
+            @click="uiState.indexDialog = { mode: 'course', lesson: item.i }"
           >
             <span class="route-num">
               <AppIcon v-if="item.done" name="check" />

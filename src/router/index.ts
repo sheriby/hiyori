@@ -8,7 +8,7 @@ import { createSlashlessHashHistory, type SlashlessHashHistory } from "./hashHis
 import { attachNavHistory } from "./navHistory";
 import { ensureStageLoaded, owners } from "../stores/courseStore.js";
 import { stageFromLevelName } from "../domain/levels/stageMeta.ts";
-import { stageRef, uiState } from "../stores/useAppStore.ts";
+import { stageRef } from "../stores/useAppStore.ts";
 import { ensureTokensLoaded, isTokensLoaded } from "../utils/tokenLoader.ts";
 import HomeView from "../views/HomeView.vue";
 import CatalogView from "../views/CatalogView.vue";
@@ -191,11 +191,7 @@ export function createAppRouter(options?: AppRouterOptions): AppRouterBundle {
       await Promise.all([...neededStages].map((s) => loadStage(s).catch(() => {})));
     }
     if (TOKEN_INDEX_ROUTES.has(route) && !isTokensLoaded()) {
-      void ensureTokensLoaded()
-        .then((loaded) => {
-          if (loaded) uiState.renderTick++;
-        })
-        .catch(() => {});
+      void ensureTokensLoaded().catch(() => {});
     }
 
     if (

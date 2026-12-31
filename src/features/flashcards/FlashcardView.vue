@@ -17,10 +17,12 @@ import {
   platformMobileRef,
   progressVersion,
   setDailyGoal,
+  snoozeBacklog,
   stageRef,
   toast,
   uiState,
 } from "../../stores/useAppStore.ts";
+import { syncViewEffects } from "../../router/routeCoordinator.ts";
 import { audioState, isPreviewClip, playCurrent } from "../../stores/useAudioStore.ts";
 import { startFlash, undoDepth, undoFlash } from "../../services/flashcards.js";
 import { wordScene } from "../../services/readerViews.js";
@@ -29,7 +31,7 @@ import { extraQueue } from "../dictionary/dictionaryData.js";
 const router = useRouter();
 
 watch(
-  () => [uiState.route, uiState.arg, uiState.part, uiState.renderTick],
+  () => [uiState.route, uiState.arg, uiState.part],
   () => {
     if (uiState.route === "flash" && uiState.arg !== "lesson" && !uiState.flash) {
       startFlash(uiState.arg);
@@ -50,6 +52,28 @@ watch(
 
 function onUndo() {
   undoFlash();
+}
+
+function onNewFlash() {
+  startFlash(uiState.arg);
+  syncViewEffects();
+}
+
+function onRetryFlash() {
+  if (!uiState.flash) return;
+  uiState.flash = {
+    ...uiState.flash,
+    ids: [...uiState.flash.again],
+    idx: 0,
+    flip: false,
+    again: [],
+  };
+  syncViewEffects();
+}
+
+function onSnoozeDue() {
+  snoozeBacklog();
+  syncViewEffects();
 }
 
 function onSelectGoal(goal) {
@@ -88,10 +112,7 @@ onBeforeUnmount(() => {
   document.removeEventListener("keydown", onUndoKeydown);
 });
 
-const isMobile = computed(() => {
-  void uiState.renderTick;
-  return platformMobileRef.value || platform.mobile;
-});
+const isMobile = computed(() => platformMobileRef.value || platform.mobile);
 
 const flash = computed(() => uiState.flash);
 
@@ -362,12 +383,14 @@ const currentExtension = computed(() => {
           type="button"
           class="btn primary"
           data-do="retry-flash"
+          @click="onRetryFlash"
         >再练不熟的词</button>
         <button
           v-if="hasMoreDueToContinue"
           type="button"
           class="btn primary"
           data-do="new-flash"
+          @click="onNewFlash"
         >继续复习下一组</button>
         <a
           v-if="isEmptyLeech"
@@ -389,18 +412,21 @@ const currentExtension = computed(() => {
           type="button"
           class="btn"
           data-do="new-flash"
+          @click="onNewFlash"
         >继续加练一组</button>
         <button
           v-if="isDueGoalMet && reviewSummary.totalDue > 0"
           type="button"
           class="btn"
           data-do="snooze-due"
+          @click="onSnoozeDue"
         >顺延积压</button>
         <button
           v-if="(!flash?.mode || isVocabBook) && hasCards"
           type="button"
           class="btn"
           data-do="new-flash"
+          @click="onNewFlash"
         >下一组</button>
         <button
           v-if="canUndo"

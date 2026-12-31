@@ -26,7 +26,6 @@ import {
   activity,
   db,
   nextUnit,
-  requestRender,
   schedule,
   stageRef,
   toast,
@@ -34,6 +33,7 @@ import {
   uiState,
 } from "../stores/useAppStore.ts";
 import { stopSound } from "../stores/useAudioStore.ts";
+import { syncViewEffects } from "../router/routeCoordinator.ts";
 
 function normalizeStage(stage) {
   return Number.isInteger(stage) && stage >= 0 && stage <= 3 ? stage : 0;
@@ -311,5 +311,5 @@ export function checkDrill(skip) {
   }
   activity();
   stopSound();
-  requestRender(false);
+  syncViewEffects();
 }

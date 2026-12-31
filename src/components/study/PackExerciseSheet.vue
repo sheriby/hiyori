@@ -18,7 +18,7 @@ import {
 } from "../../stores/useAppStore.ts";
 import { audioState, stopSound } from "../../stores/useAudioStore.ts";
 import { finishSection } from "../../services/studyFlow.js";
-import { render } from "../../services/renderer.js";
+import { syncViewEffects } from "../../router/routeCoordinator.ts";
 
 const props = defineProps({
   lessonId: {
@@ -407,7 +407,7 @@ function onDone() {
   stopSound();
   finishSection(props.lessonId, props.section);
   activity();
-  render(false);
+  syncViewEffects();
 }
 </script>
 

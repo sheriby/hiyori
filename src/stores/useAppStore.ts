@@ -55,7 +55,7 @@ export interface UiState {
   drill: Record<string, any> | null;
   chosenLine: number | null; patternIndex: number; lastSceneIndex: number;
   browsingSection: { i: number; n: number } | null;
-  previewReading: boolean; scene: number; renderTick: number;
+  previewReading: boolean; scene: number;
   breakdown: Record<string, any> | null;
   stageDialogOpen: boolean; themeDialogOpen: boolean; backupDialogOpen: boolean;
   indexDialog: Record<string, any> | null; studyDialog: Record<string, any> | null;
@@ -74,7 +74,6 @@ export interface PlatformFacade {
   setupRomajiPad(input: HTMLInputElement | HTMLTextAreaElement): void;
 }
 
-type RenderFn = (reset?: boolean) => void;
 type TrackTimeFn = (now: number, active: boolean, interact?: boolean) => void;
 
 export const progressKey = "hiyori-progress-3";
@@ -277,7 +276,7 @@ export const uiState: UiState = reactive<UiState>({
   showTrans: false, showRuby: true, showScript: false,
   listening: null, flash: null, customFlashIds: [], quiz: null, drill: null,
   chosenLine: null, patternIndex: 0, lastSceneIndex: 0, browsingSection: null,
-  previewReading: false, scene: 0, renderTick: 0, breakdown: null,
+  previewReading: false, scene: 0, breakdown: null,
   stageDialogOpen: false, themeDialogOpen: false, backupDialogOpen: false,
   indexDialog: null, studyDialog: null, activeFlow: false,
 });
@@ -317,7 +316,6 @@ export const sectionQuizTargetRef: ShallowRef<HTMLElement | null> = shallowRef(n
 const courseStoreApi = CourseStore as Record<string, any>;
 if (typeof courseStoreApi.onStageLoaded === "function") {
   courseStoreApi.onStageLoaded(() => {
-    uiState.renderTick++;
     progressVersion.value++;
   });
 }
@@ -474,7 +472,6 @@ export function selectStage(s: number): void {
       history.replaceState(history.state, "", u.href);
     }
     uiState.scene = nextUnit(s);
-    uiState.renderTick++;
     progressVersion.value++;
   };
 
@@ -696,11 +693,6 @@ export function applyCompanionFromProgress(rawCompanion: unknown): void {
   applyCompanionToStorage(rawCompanion);
 }
 
-// Central renderer & listening sync (replaces bind*Hooks & bindAudioHooks)
-let _renderer: RenderFn = () => {};
-export function setRenderer(fn: RenderFn): void { _renderer = fn; }
-export function requestRender(reset = false): void { _renderer(reset); }
-
 export function selectListeningSentence(index: number, onPrepareChapter?: () => void): void {
   const cur = uiState.listening;
   if (!cur || cur.index === index || index < 0 || index >= cur.lines.length) return;
@@ -830,7 +822,7 @@ export const useAppStore = defineStore("app", () => {
     topicOf, trackWord, schedule, scheduleWord, masterWord, dueWords, dueCards, dueCardsForStage, cardClip,
     dueGrammar, passed, studied, finished, nextGroup, groupSession, rememberSection,
     nextUnit, nextStep, star, studyVisible, syncTime, studyInteraction, bindTimeTracking,
-    setRenderer, requestRender, selectListeningSentence,
+    selectListeningSentence,
   };
 });
 

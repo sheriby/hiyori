@@ -48,7 +48,6 @@ import {
   nextUnit,
   passed,
   rememberSection,
-  requestRender,
   save,
   schedule,
   scheduleWord,
@@ -58,6 +57,7 @@ import {
   uiState,
 } from "../../stores/useAppStore.ts";
 import { stopSound } from "../../stores/useAudioStore.ts";
+import { syncViewEffects } from "../../router/routeCoordinator.ts";
 import {
   advanceCourse,
   applicationQuestions,
@@ -685,7 +685,7 @@ export function recordAnswer(j) {
   if (a === q.ans) delete db.mistakes[q.id];
   else db.mistakes[q.id] = q;
   activity();
-  requestRender(false);
+  syncViewEffects();
 }
 
 export function advanceQuiz(afterGroupFn) {
@@ -719,7 +719,7 @@ export function advanceQuiz(afterGroupFn) {
     if (db.daily[z.date]) db.daily[z.date].completed = true;
     save();
   }
-  requestRender(false);
+  syncViewEffects();
   return true;
 }
 

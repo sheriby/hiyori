@@ -38,8 +38,9 @@ import {
   masterWord,
   nextGroup,
   passed,
+  platform,
   rememberSection,
-  requestRender,
+  save,
   schedule,
   scheduleWord,
   selectStage,
@@ -49,6 +50,7 @@ import {
   uiState,
 } from "../stores/useAppStore.ts";
 import { resetLastSpeak, stopSound } from "../stores/useAudioStore.ts";
+import { syncViewEffects } from "../router/routeCoordinator.ts";
 import { storyExample } from "./storyExamples.ts";
 
 
@@ -503,7 +505,7 @@ export function learnNext(i, outcome) {
   b.flip = false;
   stopSound();
   activity();
-  requestRender(false);
+  syncViewEffects();
 }
 
 export function advanceCourse(i) {
@@ -548,5 +550,55 @@ export function afterGroupAnswer(i) {
   }
   stopSound();
   activity();
-  requestRender(false);
+  syncViewEffects();
+}
+
+export function selectSectionGroup(n) {
+  uiState.indexDialog = null;
+  stopSound();
+  if (uiState.listening) platform.stop();
+  uiState.listening = null;
+  uiState.browsingSection = { i: +uiState.part, n };
+  uiState.previewReading = false;
+  uiState.showTrans = false;
+  uiState.showRuby = true;
+  syncViewEffects();
+  const appEl = document.querySelector("#app");
+  if (appEl) appEl.scrollTop = 0;
+}
+
+export function togglePreviewReading(open) {
+  uiState.previewReading = Boolean(open);
+  stopSound();
+  syncViewEffects();
+}
+
+export function revealSectionCard() {
+  const session = groupSession(+uiState.part);
+  if (!session) return;
+  session.flip = true;
+  save();
+  syncViewEffects();
+}
+
+export function runSectionPhase(action, groupTestFn) {
+  const i = +uiState.part;
+  const section = nextGroup(i);
+  const b = groupSession(i);
+  if (!b) return;
+  stopSound();
+  if (uiState.listening) platform.stop();
+  uiState.listening = null;
+  rememberSection(i);
+  if (action === "start-section") b.quiz = groupTestFn(i, section);
+  else b.phase = action.slice("section-".length);
+  if (action === "section-listen") {
+    for (const g of sections[i][section].grammar) {
+      if (!db.points.includes(g)) db.points.push(g);
+    }
+  }
+  activity();
+  syncViewEffects();
+  const appEl = document.querySelector("#app");
+  if (appEl) appEl.scrollTop = 0;
 }

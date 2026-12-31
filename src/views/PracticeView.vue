@@ -17,7 +17,9 @@ import {
   db,
   dueGrammar,
   platform,
+  platformMobileRef,
   progressVersion,
+  snoozeBacklog,
   stageRef,
   uiState,
 } from "../stores/useAppStore.ts";
@@ -92,7 +94,6 @@ const dojoWeakCount = computed(() => pickWeakForms(dojoStats.value).length);
 
 const savedWordIds = computed(() => {
   void progressVersion.value;
-  void uiState.renderTick;
   void stagePackTick.value;
   const seen = new Set();
   const ids = [];
@@ -131,14 +132,10 @@ function onOpenSavedReview() {
   }
 }
 
-const isMobile = computed(() => {
-  void uiState.renderTick;
-  return platform.mobile;
-});
+const isMobile = computed(() => platformMobileRef.value || platform.mobile);
 
 const dailyData = computed(() => {
   void progressVersion.value;
-  void uiState.renderTick;
   void stagePackTick.value;
   const review = dailyReviewSummary(stageRef.value);
   const words = review.totalDue;
@@ -183,7 +180,6 @@ const dailyData = computed(() => {
 
 const drillData = computed(() => {
   void progressVersion.value;
-  void uiState.renderTick;
   void stagePackTick.value;
   const s = stageRef.value;
   const stats = stageDrillStats(s);
@@ -212,7 +208,6 @@ const drillData = computed(() => {
 
 const practiceGroups = computed(() => {
   void progressVersion.value;
-  void uiState.renderTick;
   const previewNoAudio = isPreviewStage(stageRef.value);
   return [
     ["grammar", "grammar"],
@@ -243,6 +238,7 @@ const practiceGroups = computed(() => {
           type="button"
           class="btn"
           data-do="snooze-due"
+          @click="snoozeBacklog()"
         >
           顺延积压 · {{ dailyData.backlog }}
         </button>

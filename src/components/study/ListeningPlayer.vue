@@ -49,7 +49,8 @@ import {
   voices,
 } from "../../stores/useAudioStore.ts";
 import { platformAdapter } from "../../platform/adapter.ts";
-import { flowLabels, stepUrl } from "../../services/studyFlow.js";
+import { flowLabels, runSectionPhase, stepUrl } from "../../services/studyFlow.js";
+import { groupTest } from "../../features/quiz/quizLogic.js";
 
 const props = defineProps({
   lessonId: { type: Number, required: true },
@@ -125,7 +126,7 @@ watch(
     () => props.localSection,
     () => props.session,
     () => route.params.sentence,
-    () => uiState.renderTick,
+    () => route.fullPath,
   ],
   initListening,
   { immediate: true, flush: "sync" },
@@ -787,11 +788,12 @@ function onScreenListen() {
       </section>
 
       <div v-if="session" class="actions section-next">
-        <button type="button" class="btn" data-do="section-grammar">回看文法</button>
+        <button type="button" class="btn" data-do="section-grammar" @click="runSectionPhase('section-grammar', groupTest)">回看文法</button>
         <button
           type="button"
           class="btn primary"
           :data-do="hasReply ? 'section-reply' : 'start-section'"
+          @click="runSectionPhase(hasReply ? 'section-reply' : 'start-section', groupTest)"
         >{{ hasReply ? "接话练习" : "本节测验" }}<AppIcon name="arrow" /></button>
       </div>
       <div v-else class="actions section-next">

@@ -157,6 +157,8 @@ const normalizedActions = computed(() => {
   return list;
 });
 
+const emit = defineEmits(["action"]);
+
 function isPlaying(clip) {
   return (
     !audioState.activePreview &&
@@ -186,6 +188,7 @@ function hrefFor(href) {
             class="btn"
             :class="{ primary: act.primary }"
             :data-do="act.do"
+            @click="emit('action', act.do)"
           >{{ act.label }}</button>
           <a
             v-else
@@ -263,6 +266,7 @@ function hrefFor(href) {
             class="btn"
             :class="{ primary: act.primary }"
             :data-do="act.do"
+            @click="emit('action', act.do)"
           >{{ act.label }}</button>
           <a
             v-else

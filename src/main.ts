@@ -16,7 +16,7 @@ import {
 } from "./stores/useAppStore.ts";
 import { closeVoiceDialog } from "./stores/useAudioStore.ts";
 import { closeSheet } from "./stores/useSheetStore.ts";
-import { initRenderer, render } from "./services/renderer.js";
+import { initRouteCoordinator, syncRouteState } from "./router/routeCoordinator.ts";
 import { bindGlobalEvents } from "./services/actions.js";
 import { initTouch } from "./services/touch.ts";
 import { bindDictionaryEvents } from "./features/dictionary/dictionaryEvents.js";
@@ -97,7 +97,7 @@ async function bootstrap(): Promise<void> {
     closeVoiceDialog();
     closeLexiconDialog();
     closeSheet();
-    render(true);
+    syncRouteState(true);
   });
 
   const vueApp = createApp(App);
@@ -106,7 +106,7 @@ async function bootstrap(): Promise<void> {
   await router.isReady();
   vueApp.mount("#vue-root");
 
-  initRenderer({ router, history });
+  initRouteCoordinator({ router, history });
 
   if (isMobileBuild && mobileMod) {
     await mobileMod.initMobilePostMount();
@@ -120,7 +120,7 @@ async function bootstrap(): Promise<void> {
   bindGlobalEvents();
   initTouch();
   readyForRouteRender = true;
-  render(true);
+  syncRouteState(true);
   if (progress?.readOnly) toast("原进度无法读取，已暂停保存");
 }
 

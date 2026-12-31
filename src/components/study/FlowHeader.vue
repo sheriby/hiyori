@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref } from "vue";
+import { useRoute } from "vue-router";
 import AppIcon from "../AppIcon.vue";
 import {
   dialogueCount,
@@ -17,7 +18,7 @@ import {
 import { settings, showSheet } from "../../stores/useSheetStore.ts";
 import { stopSound } from "../../stores/useAudioStore.ts";
 import { clearLine } from "../../services/breakdown.js";
-import { go } from "../../services/renderer.js";
+import { go } from "../../router/routeCoordinator.ts";
 import { flowLabels, stepUrl, visited } from "../../services/studyFlow.js";
 import { pointUrl } from "../../utils/studyPackFormat.ts";
 import { pad } from "../../utils/text.js";
@@ -58,9 +59,9 @@ const unitLabel = computed(() =>
   LESSONS[props.lessonId] ? unitName(props.lessonId) : "",
 );
 
+const route = useRoute();
 const isStarred = computed(() => {
   void progressVersion.value;
-  void uiState.renderTick;
   return Boolean(db?.stars?.includes("l" + props.lessonId));
 });
 
@@ -68,7 +69,7 @@ const hasEpisodes = computed(() => episodes(props.lessonId).length > 0);
 const dlgCount = computed(() => dialogueCount(props.lessonId));
 
 const localSection = computed(() => {
-  void uiState.renderTick;
+  void route.fullPath;
   if (
     !hasEpisodes.value ||
     !(props.step === 1 || props.step === 2 || props.step === 3)
@@ -96,7 +97,6 @@ function tabDestination(j) {
 
 const flowTabs = computed(() => {
   void progressVersion.value;
-  void uiState.renderTick;
   const i = props.lessonId;
   const step = props.step;
   return flowLabels.map((label, j) => ({

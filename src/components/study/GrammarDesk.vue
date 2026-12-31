@@ -14,8 +14,8 @@ import {
 } from "../../stores/courseStore.js";
 import { db, platformMobileRef, progressVersion, uiState } from "../../stores/useAppStore.ts";
 import { audioState, isPreviewClip, stopSound } from "../../stores/useAudioStore.ts";
-import { applicationTitle, flowLabels, stepUrl } from "../../services/studyFlow.js";
-import { explainFocus } from "../../features/quiz/quizLogic.js";
+import { applicationTitle, flowLabels, runSectionPhase, stepUrl } from "../../services/studyFlow.js";
+import { explainFocus, groupTest } from "../../features/quiz/quizLogic.js";
 import { usePageBook } from "../../composables/usePageBook.js";
 
 const props = defineProps({
@@ -393,17 +393,18 @@ function audioAttrs(clipId, label = "播放发音") {
 
       <div v-if="!platformMobileRef" class="actions story-next">
         <template v-if="!showExplainNav">
-          <button type="button" class="btn" data-do="section-reading">回到课文</button>
+          <button type="button" class="btn" data-do="section-reading" @click="runSectionPhase('section-reading', groupTest)">回到课文</button>
           <button
             v-if="mode === 'application' && appData?.scene.reading"
             type="button"
             class="btn primary"
             data-do="start-section"
+            @click="runSectionPhase('start-section', groupTest)"
           >阅读理解</button>
-          <button v-else-if="!lessonHasAudio" type="button" class="btn primary" data-do="start-section">
+          <button v-else-if="!lessonHasAudio" type="button" class="btn primary" data-do="start-section" @click="runSectionPhase('start-section', groupTest)">
             本节测验<AppIcon name="arrow" />
           </button>
-          <button v-else type="button" class="btn primary" data-do="section-listen">
+          <button v-else type="button" class="btn primary" data-do="section-listen" @click="runSectionPhase('section-listen', groupTest)">
             本节盲听<AppIcon v-if="mode !== 'application'" name="arrow" />
           </button>
         </template>
@@ -472,17 +473,18 @@ function audioAttrs(clipId, label = "播放发音") {
 
     <div v-if="platformMobileRef" class="actions story-next">
       <template v-if="!showExplainNav">
-        <button type="button" class="btn" data-do="section-reading">回到课文</button>
+        <button type="button" class="btn" data-do="section-reading" @click="runSectionPhase('section-reading', groupTest)">回到课文</button>
         <button
           v-if="mode === 'application' && appData?.scene.reading"
           type="button"
           class="btn primary"
           data-do="start-section"
+          @click="runSectionPhase('start-section', groupTest)"
         >阅读理解</button>
-        <button v-else-if="!lessonHasAudio" type="button" class="btn primary" data-do="start-section">
+        <button v-else-if="!lessonHasAudio" type="button" class="btn primary" data-do="start-section" @click="runSectionPhase('start-section', groupTest)">
           本节测验<AppIcon name="arrow" />
         </button>
-        <button v-else type="button" class="btn primary" data-do="section-listen">
+        <button v-else type="button" class="btn primary" data-do="section-listen" @click="runSectionPhase('section-listen', groupTest)">
           本节盲听<AppIcon v-if="mode !== 'application'" name="arrow" />
         </button>
       </template>

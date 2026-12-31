@@ -1,5 +1,6 @@
 <script setup>
 import { computed, watch } from "vue";
+import { useRoute } from "vue-router";
 import AppIcon from "../components/AppIcon.vue";
 import FlowHeader from "../components/study/FlowHeader.vue";
 import StoryReader from "../components/study/StoryReader.vue";
@@ -39,14 +40,20 @@ import {
   exampleFor,
   flowLabels,
   flowState,
+  runSectionPhase,
   sectionExample,
+  selectSectionGroup,
   stepUrl,
+  togglePreviewReading,
 } from "../services/studyFlow.js";
+import { groupTest } from "../features/quiz/quizLogic.js";
 import { replyPractice, wordScene } from "../services/readerViews.js";
-import { go } from "../services/renderer.js";
+import { go } from "../router/routeCoordinator.ts";
+import { tokenIndexVersion } from "../utils/tokenLoader.ts";
+
+const vueRoute = useRoute();
 
 const flow = computed(() => {
-  void uiState.renderTick;
   void uiState.route;
   void uiState.arg;
   void uiState.part;
@@ -97,7 +104,7 @@ const pointGrammarId = computed(() => {
 });
 
 const pointSectionIdx = computed(() => {
-  void uiState.renderTick;
+  void vueRoute.fullPath;
   void uiState.route;
   void uiState.arg;
   void uiState.part;
@@ -108,14 +115,12 @@ const pointSectionIdx = computed(() => {
 
 const flashSectionIdx = computed(() => {
   void progressVersion.value;
-  void uiState.renderTick;
   void uiState.browsingSection;
   return isFlashLesson.value ? nextGroup(lessonId.value) : -1;
 });
 
 const sectionSession = computed(() => {
   void progressVersion.value;
-  void uiState.renderTick;
   void uiState.browsingSection;
   return isFlashLesson.value && flashSectionIdx.value >= 0
     ? groupSession(lessonId.value)
@@ -130,7 +135,6 @@ const sectionObj = computed(() =>
 
 const passedSections = computed(() => {
   void progressVersion.value;
-  void uiState.renderTick;
   return lessonId.value >= 0 ? [...passed(lessonId.value)] : [];
 });
 
@@ -139,19 +143,16 @@ const sectionGrammar = computed(() => sectionObj.value?.grammar || []);
 
 const sectionPos = computed(() => {
   void progressVersion.value;
-  void uiState.renderTick;
   return sectionSession.value?.pos ?? 0;
 });
 
 const sectionFlip = computed(() => {
   void progressVersion.value;
-  void uiState.renderTick;
   return Boolean(sectionSession.value?.flip);
 });
 
 const sectionPhase = computed(() => {
   void progressVersion.value;
-  void uiState.renderTick;
   return sectionSession.value?.phase || "";
 });
 
@@ -162,7 +163,6 @@ watch(
     uiState.route,
     uiState.arg,
     uiState.part,
-    uiState.renderTick,
     progressVersion.value,
     uiState.browsingSection,
   ],
@@ -223,7 +223,7 @@ const sectionProgressPercent = computed(() =>
 
 const sectionWordExample = computed(() => {
   void progressVersion.value;
-  void uiState.renderTick;
+  void tokenIndexVersion.value;
   if (!sectionFlip.value || currentWordId.value == null) return "";
   const i = lessonId.value;
   const id = currentWordId.value;
@@ -266,7 +266,6 @@ const lessonGrammarCount = computed(() =>
 
 const completionNext = computed(() => {
   void progressVersion.value;
-  void uiState.renderTick;
   const i = lessonId.value;
   if (i < 0) return { href: "#lessons", label: "课程", arrow: false };
   if (finished(i) && LESSONS[i + 1]) {
@@ -292,7 +291,7 @@ const applicationReadingAction = computed(() => ({
 
 const applicationReplyHtml = computed(() => {
   void uiState.showRuby;
-  void uiState.renderTick;
+  void tokenIndexVersion.value;
   return flashBodyKind.value === "app-reply"
     ? replyPractice(lessonId.value * 6 + flashSectionIdx.value)
     : "";
@@ -424,7 +423,7 @@ const chapterItems = computed(() => {
 });
 
 const toolItems = computed(() => {
-  void uiState.renderTick;
+  void progressVersion.value;
   if (!flow.value) return [];
   const items = [];
 
@@ -498,6 +497,7 @@ const toolItems = computed(() => {
         :class="{ chosen: j === flashSectionIdx }"
         :aria-label="'第 ' + (j + 1) + ' 节'"
         :aria-pressed="String(j === flashSectionIdx)"
+        @click="selectSectionGroup(j)"
       >{{ passedSections.includes(j) ? "✓ " : "" }}{{ row.label }}</button>
     </div>
     <button
@@ -505,6 +505,7 @@ const toolItems = computed(() => {
       class="index-btn"
       data-do="open-index"
       aria-haspopup="dialog"
+      @click="uiState.indexDialog = { mode: 'group', lesson: +uiState.part }"
     >目录</button>
     <div v-if="showSectionTools" class="narrow section-tools">
       <span>第 {{ flashSectionIdx + 1 }} 节</span>
@@ -512,6 +513,7 @@ const toolItems = computed(() => {
         type="button"
         class="btn"
         :data-do="uiState.previewReading ? 'close-reading' : 'open-reading'"
+        @click="togglePreviewReading(!uiState.previewReading)"
       ><AppIcon name="book" /> 本节课文</button>
       <button
         v-if="lessonHasAudio"
@@ -611,8 +613,8 @@ const toolItems = computed(() => {
       <h2>接话练习</h2>
       <div style="display: contents" v-html="applicationReplyHtml"></div>
       <div class="actions">
-        <button type="button" class="btn" data-do="section-listen">回到盲听</button>
-        <button type="button" class="btn primary" data-do="start-section">接话挑战</button>
+        <button type="button" class="btn" data-do="section-listen" @click="runSectionPhase('section-listen', groupTest)">回到盲听</button>
+        <button type="button" class="btn primary" data-do="start-section" @click="runSectionPhase('start-section', groupTest)">接话挑战</button>
       </div>
     </div>
 

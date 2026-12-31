@@ -16,7 +16,6 @@ const props = defineProps({
 
 const model = computed(() => {
   void progressVersion.value;
-  void uiState.renderTick;
   const pack = packForStage(props.stage) || packForStage(0);
   return buildTopicsListModel(pack, db?.topics || [], props.stage);
 });

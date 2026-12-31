@@ -23,7 +23,9 @@ import {
   uiState,
 } from "../../stores/useAppStore.ts";
 import { audioState, isPreviewClip } from "../../stores/useAudioStore.ts";
-import { gradeRating } from "../../services/flashcards.js";
+import { grade, gradeRating } from "../../services/flashcards.js";
+import { learnNext, revealSectionCard } from "../../services/studyFlow.js";
+import { syncViewEffects } from "../../router/routeCoordinator.ts";
 import { extraQueue, lexiconCard } from "../dictionary/dictionaryData.js";
 
 const props = defineProps({
@@ -59,7 +61,6 @@ const props = defineProps({
 
 const isMobile = computed(() => {
   if (props.mobile !== undefined) return props.mobile;
-  void uiState.renderTick;
   return platformMobileRef.value || platform.mobile;
 });
 
@@ -183,6 +184,26 @@ const rateButtons = computed(() => {
 
 function onRate(rating) {
   gradeRating(rating);
+}
+
+function onLeftAction() {
+  const act = leftAction.value;
+  if (act === "flip") {
+    if (!uiState.flash) return;
+    uiState.flash.flip = true;
+    syncViewEffects();
+  } else if (act === "reveal") {
+    revealSectionCard();
+  } else if (act === "grade:0") {
+    if (uiState.flash) grade(0);
+  } else if (act === "learn:0") {
+    learnNext(+uiState.part, 0);
+  }
+}
+
+function onGradeAction(outcome) {
+  if (props.action === "learn") learnNext(+uiState.part, outcome);
+  else if (uiState.flash) grade(outcome);
 }
 
 const showSkillTimes = computed(() => Boolean(db && props.wordId !== undefined));
@@ -513,11 +534,13 @@ const swipeCardStyle = computed(() =>
         type="button"
         class="btn"
         :data-do="leftAction"
+        @click="onLeftAction"
       >{{ leftLabel }}</button>
       <button
         type="button"
         class="btn primary"
         :data-do="action + ':1'"
+        @click="onGradeAction(1)"
       ><AppIcon name="check" />记住了</button>
     </div>
     <button
@@ -525,6 +548,7 @@ const swipeCardStyle = computed(() =>
       type="button"
       class="card-known-btn"
       :data-do="action + ':2'"
+      @click="onGradeAction(2)"
     >很熟悉，不再复习</button>
     <span v-else class="card-known-status">已设为熟记 · 点「{{ useRate4 ? "再练" : "还不熟" }}」可恢复复习</span>
   </div>

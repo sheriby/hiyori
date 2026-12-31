@@ -20,10 +20,10 @@ import {
   WORDS,
 } from "../stores/courseStore.js";
 import {
-  requestRender,
   selectListeningSentence,
   uiState,
 } from "../stores/useAppStore.ts";
+import { syncViewEffects } from "../router/routeCoordinator.ts";
 import {
   audioState,
   prepareChapter,
@@ -73,7 +73,7 @@ export function openStudyTool(tool, n) {
 export function selectPattern(index) {
   uiState.patternIndex = index;
   stopSound();
-  requestRender(false);
+  syncViewEffects();
 }
 
 export function selectSentence(index) {

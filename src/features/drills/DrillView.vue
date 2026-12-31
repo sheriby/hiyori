@@ -15,9 +15,10 @@ import {
   STAGES,
   unitName,
 } from "../../stores/courseStore.js";
-import { platform, stageRef, uiState } from "../../stores/useAppStore.ts";
-import { audioState, toggleAudio, voices } from "../../stores/useAudioStore.ts";
-import { newDrill } from "../../services/drills.js";
+import { platform, stageRef, toast, uiState } from "../../stores/useAppStore.ts";
+import { audioState, stopSound, toggleAudio, voices } from "../../stores/useAudioStore.ts";
+import { checkDrill, moveDrillTile, newDrill } from "../../services/drills.js";
+import { syncViewEffects } from "../../router/routeCoordinator.ts";
 import { wordScene } from "../../services/readerViews.js";
 
 const router = useRouter();
@@ -243,6 +244,40 @@ function syncQuestionUI() {
 
 onMounted(syncQuestionUI);
 
+function onTileClick(e, k, toPlaced) {
+  if (answered.value || !uiState.drill) return;
+  moveDrillTile(e.currentTarget, k, toPlaced);
+}
+
+function onDrillHint() {
+  const hint = uiState.drill?.qs?.[uiState.drill.idx]?.hint;
+  if (hint) toast(hint);
+}
+
+function onDrillCheck(skip) {
+  if (uiState.drill) checkDrill(skip);
+}
+
+function onDrillNext() {
+  if (!uiState.drill) return;
+  uiState.drill.idx++;
+  uiState.drill.used = [];
+  stopSound();
+  syncViewEffects();
+}
+
+function onResultAction(actDo) {
+  if (actDo === "drill-again") {
+    stopSound();
+    uiState.drill = newDrill(modeKey.value);
+    syncViewEffects();
+  } else if (actDo === "drill-retry" && uiState.drill) {
+    stopSound();
+    uiState.drill = HiyoriCore.retryDrill(uiState.drill);
+    syncViewEffects();
+  }
+}
+
 watch(
   [questionKey, answered, isMobile, inputRef],
   syncQuestionUI,
@@ -300,6 +335,7 @@ watch(
       :stage="activeStage"
       empty-title="暂时没有到期训练"
       :actions="resultActions"
+      @action="onResultAction"
     />
 
     <template v-else-if="drill && currentQ">
@@ -338,6 +374,7 @@ watch(
               lang="ja"
               :data-do="'tile-out:' + k"
               :aria-disabled="answered ? 'true' : undefined"
+              @click="onTileClick($event, k, false)"
               v-html="passageText(currentQ.tiles[k])"
             ></button>
           </div>
@@ -349,6 +386,7 @@ watch(
               lang="ja"
               :data-do="'tile-in:' + k"
               :aria-disabled="answered ? 'true' : undefined"
+              @click="onTileClick($event, k, true)"
               v-html="passageText(currentQ.tiles[k])"
             ></button>
           </div>
@@ -400,6 +438,7 @@ watch(
             type="button"
             class="btn primary"
             data-do="drill-next"
+            @click="onDrillNext"
           >
             继续
           </button>
@@ -409,11 +448,12 @@ watch(
               type="button"
               class="btn"
               data-do="drill-hint"
+              @click="onDrillHint"
             >
               提示
             </button>
-            <button type="button" class="btn" data-do="drill-skip">不会</button>
-            <button type="button" class="btn primary" data-do="drill-check">
+            <button type="button" class="btn" data-do="drill-skip" @click="onDrillCheck(true)">不会</button>
+            <button type="button" class="btn primary" data-do="drill-check" @click="onDrillCheck(false)">
               检查
             </button>
           </template>
@@ -426,6 +466,7 @@ watch(
           type="button"
           class="btn primary"
           data-do="drill-next"
+          @click="onDrillNext"
         >
           继续
         </button>
@@ -435,11 +476,12 @@ watch(
             type="button"
             class="btn"
             data-do="drill-hint"
+            @click="onDrillHint"
           >
             提示
           </button>
-          <button type="button" class="btn" data-do="drill-skip">不会</button>
-          <button type="button" class="btn primary" data-do="drill-check">
+          <button type="button" class="btn" data-do="drill-skip" @click="onDrillCheck(true)">不会</button>
+          <button type="button" class="btn primary" data-do="drill-check" @click="onDrillCheck(false)">
             检查
           </button>
         </template>

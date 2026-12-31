@@ -12,9 +12,12 @@ import {
 import {
   finished,
   progressVersion,
+  selectStage,
   stageRef,
   uiState,
 } from "../stores/useAppStore.ts";
+import { stopSound } from "../stores/useAudioStore.ts";
+import { go, syncRouteState } from "../router/routeCoordinator.ts";
 
 const dialogRef = ref(null);
 const {
@@ -84,6 +87,31 @@ function onNativeClose() {
   uiState.stageDialogOpen = false;
   restoreFocus();
 }
+
+const STAGE_STAY_ROUTES = new Set([
+  "home",
+  "lessons",
+  "topics",
+  "grammar",
+  "words",
+  "vocab",
+  "guide",
+  "practice",
+  "dojo",
+  "kana-lab",
+]);
+
+function onSelectStage(s) {
+  stopSound();
+  selectStage(s);
+  closeForNavigation();
+  if (!STAGE_STAY_ROUTES.has(uiState.route)) {
+    go("home");
+  } else {
+    uiState.query = "";
+    syncRouteState(true);
+  }
+}
 </script>
 
 <template>
@@ -112,6 +140,7 @@ function onNativeClose() {
         type="button"
         :data-do="'stage:' + item.s"
         :aria-pressed="String(item.active)"
+        @click="onSelectStage(item.s)"
       >
         <b>
           {{ item.name }}
