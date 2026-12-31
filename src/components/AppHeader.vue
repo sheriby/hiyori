@@ -1,5 +1,7 @@
 <script setup>
 import { computed } from "vue";
+import markCatUrl from "@assets/mark-cat.svg";
+import hiyoriWordmarkUrl from "@assets/hiyori.svg";
 import AppIcon from "./AppIcon.vue";
 import { NAV_ITEMS, navSection } from "../../core/navigation.ts";
 import { ACTIVE_STAGES, isPreviewStage, STAGES } from "../stores/courseStore.js";
@@ -42,8 +44,8 @@ function onDictClick(e) {
   <header>
     <div class="bar wrap">
       <a class="brand" href="#home" aria-label="hiyori 首页">
-        <img class="logo" src="assets/mark-cat.svg" alt="" />
-        <img class="wordmark" src="assets/hiyori.svg" alt="hiyori" />
+        <img class="logo" :src="markCatUrl" alt="" />
+        <img class="wordmark" :src="hiyoriWordmarkUrl" alt="hiyori" />
       </a>
       <Teleport to="body" :disabled="!isMobile">
         <nav aria-label="主导航" id="nav" data-vue-mounted="1">

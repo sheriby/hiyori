@@ -9,6 +9,7 @@ import { attachNavHistory } from "./navHistory";
 import { ensureStageLoaded, owners } from "../stores/courseStore.js";
 import { stageFromLevelName } from "../domain/levels/stageMeta.ts";
 import { stageRef } from "../stores/useAppStore.ts";
+import { ensureTokensLoaded } from "../utils/tokenLoader.ts";
 import HomeView from "../views/HomeView.vue";
 import CatalogView from "../views/CatalogView.vue";
 import StudyLessonView from "../views/StudyLessonView.vue";
@@ -155,6 +156,19 @@ function resolveActiveStagesForDojo(): number[] {
   return [...stages];
 }
 
+const TOKEN_INDEX_ROUTES = new Set([
+  "lesson",
+  "listen",
+  "point",
+  "flash",
+  "quiz",
+  "topic",
+  "saved",
+  "grammar",
+  "dictionary",
+  "train",
+]);
+
 export function createAppRouter(options?: AppRouterOptions): AppRouterBundle {
   const history = createSlashlessHashHistory();
   const router = createRouter({ history, routes });
@@ -173,8 +187,15 @@ export function createAppRouter(options?: AppRouterOptions): AppRouterBundle {
     if (route === "dojo") {
       for (const s of resolveActiveStagesForDojo()) neededStages.add(s);
     }
+    const tasks: Promise<unknown>[] = [];
     if (neededStages.size) {
-      await Promise.all([...neededStages].map((s) => loadStage(s).catch(() => {})));
+      tasks.push(...[...neededStages].map((s) => loadStage(s).catch(() => {})));
+    }
+    if (TOKEN_INDEX_ROUTES.has(route)) {
+      tasks.push(ensureTokensLoaded().catch(() => false));
+    }
+    if (tasks.length) {
+      await Promise.all(tasks);
     }
 
     if (

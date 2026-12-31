@@ -15,6 +15,7 @@ import type { HapticLevel, KeyboardFeedbackPrefs, KeySoundStyle } from "../utils
 // @ts-ignore Pure JS icon helper without TypeScript declarations.
 import { icon } from "../utils/icons.js";
 import { ensurePinia } from "./pinia.ts";
+import { stampPrefsUpdated } from "./companionSync.ts";
 import {
   nextGroup,
   readJSON,
@@ -347,29 +348,8 @@ export function isPreviewClip(clip: string): boolean {
   return false;
 }
 
-export function autoButton(): string {
-  const label =
-    audioState.blocked && audioState.autoRead
-      ? "开启声音"
-      : audioState.autoRead
-        ? "自动朗读"
-        : "自动朗读关";
-  return `<button class="btn autoread" title="自动朗读" data-do="auto-read" aria-pressed="${audioState.autoRead}">${icon("speaker")}${label}</button>`;
-}
-
-function syncAutoReadButtons(label: string): void {
-  if (typeof document === "undefined") return;
-  document
-    .querySelector("#app")
-    ?.querySelectorAll<HTMLElement>(".autoread")
-    .forEach((b) => {
-      if (!b.dataset.vueManaged) b.innerHTML = icon("speaker") + label;
-    });
-}
-
 export function blockedAudio(): void {
   audioState.blocked = true;
-  syncAutoReadButtons(" 开启声音");
   toast("浏览器需要一次点击才能开启声音");
 }
 
@@ -419,23 +399,6 @@ export function updatePlayback(): void {
 
       button.classList.toggle("playing", playing);
       button.setAttribute("aria-pressed", String(playing));
-      if (
-        action === "dialog" ||
-        action === "slow" ||
-        action === "passage" ||
-        action === "passage-slow" ||
-        action === "story" ||
-        action === "story-slow"
-      ) {
-        if (platformAdapter.mobile && action === "story") {
-          button.innerHTML = playing ? icon("stop") + "停止连播" : icon("play") + "连播";
-          return;
-        }
-        button.dataset.idle ||= button.innerHTML;
-        button.innerHTML = playing
-          ? action.startsWith("story") ? "■ 停止" : "■ 停止播放"
-          : button.dataset.idle;
-      }
     });
     document.querySelectorAll<HTMLElement>(".dialogline").forEach((line) => {
       line.classList.toggle(
@@ -671,7 +634,6 @@ export function toggleAudio(
       }
       if (audioState.blocked) {
         audioState.blocked = false;
-        syncAutoReadButtons(audioState.autoRead ? "自动朗读" : "自动朗读关");
       }
     };
     if (isPreviewClip(id)) {
@@ -846,6 +808,7 @@ export function saveVoices(): void {
       localStorage.setItem("hiyori-auto", audioState.autoRead ? "on" : "off");
     } catch {}
   }
+  stampPrefsUpdated();
   voiceDialogState.open = false;
   if (audioState.activePreview) stopSound();
   dismissVoiceHash();
@@ -888,7 +851,7 @@ export const useAudioStore = defineStore("audio", () => ({
   voiceDialogState,
   preferences, setVoices, resetLastSpeak, clearAudioCaches,
   sceneIds, previewClips, speakerRole, packRecording, voiceFor, voiceSource,
-  isPreviewClip, hasStageAudio, hasAudioForClip, autoButton, blockedAudio, updatePlayback,
+  isPreviewClip, hasStageAudio, hasAudioForClip, blockedAudio, updatePlayback,
   setPlaybackRate, setLoopSingleClip, toggleLoopSingleClip, resetLoopSingleClip,
   computeShadowingGapMs: sh.computeShadowingGapMs,
   setShadowingEnabled,

@@ -5,11 +5,52 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
+// Preserve runtime-copied classic data/*.js scripts in index.html across Vite builds
+// without triggering "<script src='data/...'> can't be bundled without type='module'" warnings.
+function externalDataScriptsPlugin() {
+  let savedScripts = [];
+  const PLACEHOLDER = "<!-- HIYORI_EXTERNAL_DATA_SCRIPTS -->";
+  const SCRIPT_RE = /^[ \t]*<script\b[^>]*\bsrc="data\/[^"]+"[^>]*><\/script>[ \t]*\r?\n?/gm;
+  return [
+    {
+      name: "hiyori-external-data-scripts-pre",
+      apply: "build",
+      transformIndexHtml: {
+        order: "pre",
+        handler(html) {
+          savedScripts = [];
+          let inserted = false;
+          return html.replace(SCRIPT_RE, (match) => {
+            savedScripts.push(match.trim());
+            if (!inserted) {
+              inserted = true;
+              return `    ${PLACEHOLDER}\n`;
+            }
+            return "";
+          });
+        },
+      },
+    },
+    {
+      name: "hiyori-external-data-scripts-post",
+      apply: "build",
+      transformIndexHtml: {
+        order: "post",
+        handler(html) {
+          if (!savedScripts.length || !html.includes(PLACEHOLDER)) return html;
+          return html.replace(PLACEHOLDER, savedScripts.join("\n    "));
+        },
+      },
+    },
+  ];
+}
+
 export default defineConfig(({ mode }) => {
   const isMobile = mode === "mobile";
   const androidArt = process.env.HIYORI_ANDROID === "1";
   return {
     plugins: [
+      externalDataScriptsPlugin(),
       vue({
         template: {
           transformAssetUrls: false,
@@ -71,28 +112,36 @@ export default defineConfig(({ mode }) => {
               return "pitch-data";
             }
             if (
-              /\/src\/domain\/levels\/n4\/(pack\.ts|types\.ts|units\/|grammar\/|reviews\/)/.test(
+              norm.includes("/src/domain/grammarGuide/") ||
+              norm.includes("/src/domain/grammarHighlight.ts") ||
+              norm.includes("/src/domain/lessonGrammarMap.ts") ||
+              norm.includes("/src/domain/levels/n5/")
+            ) {
+              return "grammar-guide";
+            }
+            if (norm.includes("/src/domain/levels/shared/")) {
+              return "level-shared";
+            }
+            if (
+              /\/src\/domain\/levels\/n4\/(pack\.ts|types\.ts|highlightRules\.ts|units\/|grammar\/|reviews\/)/.test(
                 norm,
               )
             ) {
               return "level-n4";
             }
             if (
-              /\/src\/domain\/levels\/n3\/(pack\.ts|units\/|grammar\/|reviews\/)/.test(
+              /\/src\/domain\/levels\/n3\/(pack\.ts|highlightRules\.ts|units\/|grammar\/|reviews\/)/.test(
                 norm,
               )
             ) {
               return "level-n3";
             }
             if (
-              /\/src\/domain\/levels\/n2\/(pack\.ts|units\/|grammar\/|reviews\/)/.test(
+              /\/src\/domain\/levels\/n2\/(pack\.ts|highlightRules\.ts|units\/|grammar\/|reviews\/)/.test(
                 norm,
               )
             ) {
               return "level-n2";
-            }
-            if (norm.includes("/src/domain/levels/n5/grammar/")) {
-              return "level-n5-guide";
             }
             return undefined;
           },

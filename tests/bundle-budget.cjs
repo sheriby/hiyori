@@ -13,6 +13,24 @@ const requireBuild = process.argv.includes("--require");
 const checkWarnings = process.argv.includes("--check-warnings");
 const MAX_ENTRY_BYTES = 1.8 * 1024 * 1024; // 1.8 MB uncompressed budget
 const REQUIRED_CHUNKS = ["level-n4", "level-n3", "level-n2", "pitch-data"];
+const FORBIDDEN_STATIC_ENTRY_CHUNKS = ["level-n4", "level-n3", "level-n2", "pitch-data"];
+
+function collectStaticImportGraph(dir, entryFile) {
+  const visited = new Set();
+  const stack = [entryFile];
+  while (stack.length > 0) {
+    const file = stack.pop();
+    if (visited.has(file)) continue;
+    const full = path.join(dir, file);
+    if (!fs.existsSync(full)) continue;
+    visited.add(file);
+    const code = fs.readFileSync(full, "utf8");
+    for (const m of code.matchAll(/(?:^|[;\n])\s*import\s*(?:[^"'`]*?\bfrom\s*)?["']\.\/([^"']+\.js)["']/g)) {
+      if (!visited.has(m[1])) stack.push(m[1]);
+    }
+  }
+  return visited;
+}
 
 const targets = [
   { label: "dist-web", dir: path.join(root, "dist-web", "app") },
@@ -45,6 +63,29 @@ for (const { label, dir } of targets) {
     issues.push(
       `${label}/${entryName}: ${entryMB} MB (${entryBytes} B) exceeds 1.80 MB cold-start budget`,
     );
+  }
+
+  // Verify built index.html does NOT eagerly load the 2.5 MB data/tokens.js script.
+  const builtIndexPath = path.join(path.dirname(dir), "index.html");
+  if (fs.existsSync(builtIndexPath)) {
+    const builtHtml = fs.readFileSync(builtIndexPath, "utf8");
+    if (/src="data\/tokens\.js"/.test(builtHtml)) {
+      issues.push(`${label}/index.html: must lazy-load data/tokens.js instead of eager <script>`);
+    }
+    if (!/src="data\/core\.js"/.test(builtHtml)) {
+      issues.push(`${label}/index.html: missing runtime <script src="data/core.js">`);
+    }
+  }
+  // Enforce zero static import leakage of lazy level packs or pitch dataset from entry chunk graph.
+  const staticGraph = collectStaticImportGraph(dir, entryName);
+  for (const importedFile of staticGraph) {
+    for (const forbidden of FORBIDDEN_STATIC_ENTRY_CHUNKS) {
+      if (importedFile.startsWith(forbidden + "-") && importedFile.endsWith(".js")) {
+        issues.push(
+          `${label}/${entryName}: statically imports lazy chunk "${importedFile}" (cold-start leakage)`,
+        );
+      }
+    }
   }
 
   const chunkReport = [];
@@ -84,12 +125,16 @@ if (checkWarnings) {
       }
       const badWarnings = combined
         .split(/\r?\n/)
-        .filter((line) => /INEFFECTIVE_DYNAMIC_IMPORT|dynamically imported by .* but also statically imported/i.test(line));
+        .filter((line) =>
+          /INEFFECTIVE_DYNAMIC_IMPORT|dynamically imported by .* but also statically imported|can't be bundled without type="module"/i.test(
+            line,
+          ),
+        );
       if (badWarnings.length > 0) {
-        issues.push(`${label}: found ${badWarnings.length} Vite dynamic-import warning(s):\n  ${badWarnings.join("\n  ")}`);
+        issues.push(`${label}: found ${badWarnings.length} Vite build warning(s):\n  ${badWarnings.join("\n  ")}`);
       }
     }
-    summary.push("warnings=0 [INEFFECTIVE_DYNAMIC_IMPORT]");
+    summary.push("warnings=0 [Vite build + dynamic-import]");
   } finally {
     fs.rmSync(tmpBase, { recursive: true, force: true });
   }

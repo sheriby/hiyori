@@ -90,17 +90,28 @@ export function wordLabel(label, word = label, reading = "", entry = "") {
 }
 
 let _studyTokens = null;
+let _studyTokensFromIndex = false;
 let _vocabHas = () => false;
+const EMPTY_TOKEN_INDEX = { tokens: [], lines: [], extra: [] };
 
 export function bindVocabLookup(fn) {
   _vocabHas = fn;
   _studyTokens = null;
+  _studyTokensFromIndex = false;
+}
+
+export function resetTokenizerCache() {
+  _studyTokens = null;
+  _studyTokensFromIndex = false;
 }
 
 export function getStudyTokens() {
-  if (!_studyTokens) {
-    _studyTokens = Hiyori.createTokenizer(TOKEN_INDEX, (text) =>
-      _vocabHas(text),
+  const hasGlobal = typeof TOKEN_INDEX !== "undefined" && Boolean(TOKEN_INDEX);
+  if (!_studyTokens || (hasGlobal && !_studyTokensFromIndex)) {
+    _studyTokensFromIndex = hasGlobal;
+    _studyTokens = Hiyori.createTokenizer(
+      hasGlobal ? TOKEN_INDEX : EMPTY_TOKEN_INDEX,
+      (text) => _vocabHas(text),
     );
   }
   return _studyTokens;

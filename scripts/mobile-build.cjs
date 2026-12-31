@@ -49,8 +49,6 @@ for (const file of [
   "assets/avatar-kinoshita.jpg",
   "assets/avatar-guest-m.jpg",
   "assets/avatar-guest-f.jpg",
-  "assets/mark-cat.svg",
-  "assets/hiyori.svg",
   "assets/saved-book.svg",
   ...coverSheets,
 ]) {
@@ -78,27 +76,31 @@ fs.writeFileSync(
     statements: require("./lookup.cjs").statements,
   }),
 );
-esbuild.buildSync({
-  entryPoints: [path.join(root, "mobile/lookup-worker.js")],
-  define: {
-    DICTIONARY_BYTES: String(dictionary.readUInt32LE(dictionary.length - 4)),
-  },
-  outfile: path.join(out, "lookup-worker.js"),
-  bundle: true,
-  platform: "browser",
-});
 fs.writeFileSync(path.join(out, "dictionary.bin"), dictionary);
-for (const ext of ["js", "wasm"]) {
-  const file = "sql-wasm-browser." + ext;
+// Android native uses OfflineDictionary.java (system SQLiteDatabase) directly on dictionary.bin;
+// skip bundling the 805 KB browser sql.js WASM + WebWorker runtime into Android APK assets.
+if (!android) {
+  esbuild.buildSync({
+    entryPoints: [path.join(root, "mobile/lookup-worker.js")],
+    define: {
+      DICTIONARY_BYTES: String(dictionary.readUInt32LE(dictionary.length - 4)),
+    },
+    outfile: path.join(out, "lookup-worker.js"),
+    bundle: true,
+    platform: "browser",
+  });
+  for (const ext of ["js", "wasm"]) {
+    const file = "sql-wasm-browser." + ext;
+    fs.copyFileSync(
+      path.join(root, "node_modules/sql.js/dist/" + file),
+      path.join(out, file),
+    );
+  }
   fs.copyFileSync(
-    path.join(root, "node_modules/sql.js/dist/" + file),
-    path.join(out, file),
+    path.join(root, "node_modules/sql.js/LICENSE"),
+    path.join(out, "sql-js-license.txt"),
   );
 }
-fs.copyFileSync(
-  path.join(root, "node_modules/sql.js/LICENSE"),
-  path.join(out, "sql-js-license.txt"),
-);
 
 // 4. Bundle only released stages' offline Style-Bert-VITS2 audio clips
 const { speechBytes } = require("./audio-bytes.cjs");

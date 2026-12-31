@@ -35,7 +35,8 @@ import { followLine } from "../utils/dom.ts";
 export function parseLine(s, j) {
   const ref = storyRef(s);
   const story = ref.story;
-  const useIndex = ref.pack?.stage === 0 && !story.tasks && Array.isArray(TOKEN_INDEX.lines[s]?.[j]);
+  const hasTokens = typeof TOKEN_INDEX !== "undefined" && Boolean(TOKEN_INDEX);
+  const useIndex = hasTokens && ref.pack?.stage === 0 && !story.tasks && Array.isArray(TOKEN_INDEX.lines[s]?.[j]);
   const tokens = useIndex
     ? TOKEN_INDEX.lines[s][j].map((key) => TOKEN_INDEX.tokens[key])
     : getStudyTokens()(plain(story.lines[j][0])).map(({ t, b, p }) => [t, b, p]);
