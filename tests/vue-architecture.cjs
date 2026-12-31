@@ -654,8 +654,8 @@ const waveScssFiles = collectFiles(path.join(root, "src/styles"), (n) => /^_wave
   .sort();
 assert.deepEqual(
   waveScssFiles,
-  ["_wave10.scss", "_wave11.scss", "_wave8.scss"],
-  `Frozen _waveN.scss patch debt must not grow (use scoped SFC styles or semantic partials): ${waveScssFiles.join(", ")}`,
+  [],
+  `Historical _waveN.scss patch files must remain at zero (use scoped SFC styles or semantic partials): ${waveScssFiles.join(", ")}`,
 );
 
 // 16. Guard against Vite 8 LightningCSS dropping standard properties when -webkit- variant comes after them.

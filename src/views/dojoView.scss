@@ -1,3 +1,5 @@
+@use "../styles/mixins" as *;
+
 .dojo-stage { min-width: 0; }
 .dojo-mobile-bar {
   grid-template-columns: 56px 1fr 56px !important;
@@ -133,3 +135,43 @@
 .celebration-speaker { font-weight: 600; color: var(--text-secondary); }
 .dojo-word-row { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 .dojo-word-aud { flex: none; }
+@include hover-only {
+  .dojo-weak-preset:hover {
+    background: var(--surface-hover);
+  }
+  .dojo-reset-stats:hover {
+    color: var(--text-primary);
+    background: var(--surface-raised);
+  }
+}
+.dojo-kbd-hint {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 8px;
+  color: var(--text-muted);
+  font-size: var(--font-size-caption);
+  line-height: 1.5;
+  text-align: center;
+  kbd {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 22px;
+    padding: 2px 6px;
+    margin-inline: 2px;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border-strong);
+    background: var(--surface-raised);
+    color: var(--text-secondary);
+    font: 600 11px/1.2 var(--mono);
+    box-shadow: inset 0 -1px 0 var(--border);
+  }
+}
+@media (max-width: 760px), (pointer: coarse) {
+  .dojo-kbd-hint {
+    display: none;
+  }
+}

@@ -220,6 +220,12 @@ function chapterPct(ch) {
   transition: width var(--dur-base) var(--ease-standard);
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .ch-progress-fill {
+    transition: none;
+  }
+}
+
 .tile-conn {
   display: block;
   margin-top: 6px;

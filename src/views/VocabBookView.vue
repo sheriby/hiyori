@@ -391,6 +391,8 @@ const groupedSections = computed(() => {
 </template>
 
 <style scoped lang="scss">
+@use "../styles/mixins" as *;
+
 .vb-view {
   max-width: 820px;
   margin: 0 auto;
@@ -439,6 +441,9 @@ const groupedSections = computed(() => {
   transition: background-color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard), box-shadow var(--dur-fast) var(--ease-standard);
   &:focus-within { background: var(--surface); border-color: var(--accent); box-shadow: var(--shadow-focus); }
 }
+@include hover-only {
+  .vb-search:hover { border-color: var(--border); }
+}
 .vb-search-icon { width: 16px; height: 16px; flex: none; color: var(--text-muted); }
 .vb-search-input {
   flex: 1;
@@ -480,7 +485,13 @@ const groupedSections = computed(() => {
   border-bottom: 1px solid var(--border);
   text-align: left;
   color: inherit;
+  transition: background-color var(--dur-fast) var(--ease-standard);
   &:last-child { border-bottom: 0; }
+  &:active { background: var(--accent-soft); }
+  &:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+}
+@include hover-only {
+  .vb-search-row:hover { background: var(--surface-hover); }
 }
 .vb-search-word { display: grid; gap: 2px; min-width: 0; flex: 1; }
 .vb-search-word-head {
@@ -754,6 +765,7 @@ const groupedSections = computed(() => {
 .vb-pack-actions {
   display: inline-flex;
   align-items: center;
+  gap: 8px;
   flex: none;
 }
 

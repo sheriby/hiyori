@@ -411,4 +411,22 @@ const practiceGroups = computed(() => {
   line-height: 1.25;
   color: var(--muted);
 }
+.cockpit-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  background: var(--surface-tint);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 640;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+  white-space: nowrap;
+  &.is-warn {
+    background: var(--warm-soft);
+    color: var(--warm);
+  }
+}
 </style>

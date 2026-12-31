@@ -1,3 +1,5 @@
+@use "../styles/mixins" as *;
+
 .home-review-title {
   display: inline-flex;
   align-items: center;
@@ -187,4 +189,126 @@
 @media (min-width: 831px) and (max-height: 830px) {
   .heat-block { max-width: 315px; }
   .activity-summary { padding-top: 0; }
+}
+
+/* ── Home Daily Goal Ring & Clickable Link ── */
+.goal-ring-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  min-width: 0;
+  white-space: nowrap;
+}
+svg.goal-ring {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  display: block;
+  overflow: visible;
+}
+.goal-ring-track {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 2.75;
+}
+.goal-ring-arc {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.75;
+  stroke-linecap: round;
+  transform: rotate(-90deg);
+  transform-box: fill-box;
+  transform-origin: center;
+  transition:
+    stroke-dashoffset var(--dur-slow) var(--ease-standard),
+    stroke var(--dur-base) var(--ease-standard);
+}
+.goal-ring-done .goal-ring-arc,
+.goal-ring-arc.goal-ring-done {
+  stroke: var(--ok);
+}
+.goal-ring-done .goal-ring-text,
+.goal-ring-text.goal-ring-done {
+  color: var(--ok);
+}
+.goal-ring-done :is(path, polyline) {
+  stroke: var(--ok);
+}
+@include reduced-motion {
+  .goal-ring-arc {
+    transition: none;
+  }
+}
+.goal-ring-text {
+  font-size: var(--font-size-caption);
+  font-weight: 640;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+a.goal-ring-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 8px 0 4px;
+  margin: -6px 0;
+  border-radius: var(--radius-full);
+  text-decoration: none;
+  color: inherit;
+  white-space: nowrap;
+  flex: none;
+  transition:
+    background-color var(--dur-fast) var(--ease-standard),
+    transform var(--dur-fast) var(--ease-standard);
+}
+@include hover-only {
+  a.goal-ring-link:hover {
+    background: var(--accent-soft);
+  }
+}
+a.goal-ring-link:active {
+  transform: scale(0.97);
+}
+a.goal-ring-link:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--accent);
+}
+@include reduced-motion {
+  a.goal-ring-link {
+    transition: none;
+  }
+  a.goal-ring-link:active {
+    transform: none;
+  }
+}
+.home-heading .home-review-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.home-heading .section-link {
+  flex: none;
+  white-space: nowrap;
+}
+@media (max-width: 340px) {
+  .home-heading .home-review-title {
+    gap: 6px;
+  }
+  a.goal-ring-link {
+    gap: 4px;
+    padding: 0 6px 0 3px;
+  }
+  .goal-ring-wrap {
+    gap: 4px;
+  }
+  svg.goal-ring {
+    width: 24px;
+    height: 24px;
+  }
+  .goal-ring-text {
+    font-size: 11px;
+  }
 }

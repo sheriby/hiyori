@@ -20,6 +20,7 @@
 @use "features/dashboard";
 @use "features/library-and-roleplay";
 @use "features/lexicon";
+@use "features/lexicon-detail";
 @use "platforms/desktop";
 @use "features/results";
 @use "features/lesson-sheet";
@@ -27,8 +28,5 @@
 @use "features/topic-widgets";
 @use "features/flagship";
 @use "features/flagship-labs";
-@use "features/wave8";
-@use "features/wave10";
-@use "features/wave11";
 @use "features/responsive-polish";
 @use "platforms/narrow-web";
