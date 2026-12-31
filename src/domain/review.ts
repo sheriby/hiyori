@@ -58,19 +58,46 @@ export interface LeechItem<Id extends number | string = number | string> {
   due: number;
 }
 
+export interface GradeOptions {
+  enableFuzz?: boolean;
+  fuzzSeed?: string | number;
+}
+
 export const STUDY_DAY_ROLLOVER_HOUR = 4;
 const KNOWN_HORIZON_MS = 100 * 365 * 86400000;
 // Single 10m step for learning/relearning:
 // - New + Good graduates directly to Review (~2d) instead of bouncing back in 10m.
 // - New/Review + Again enters 10m short-term learning/relearning; immediate retry Good
 //   graduates to ~1d (< direct Good 2d), eliminating scheduling inversion.
-const engine = FSRS.fsrs({
+// - Production enables FSRS fuzz (enable_fuzz: true) to spread same-day reviews across
+//   adjacent days and avoid review avalanches; callers/tests can pass deterministic
+//   `fuzzSeed` or `enableFuzz: false` via GradeOptions.
+export const FSRS_DEFAULT_PARAMS = Object.freeze({
   request_retention: 0.9,
-  enable_fuzz: false,
+  enable_fuzz: true,
   enable_short_term: true,
   learning_steps: ["10m"],
   relearning_steps: ["10m"],
 });
+
+const fuzzedEngine = FSRS.fsrs({ ...FSRS_DEFAULT_PARAMS, enable_fuzz: true });
+const deterministicEngine = FSRS.fsrs({ ...FSRS_DEFAULT_PARAMS, enable_fuzz: false });
+
+function runEngineNext(card: any, reviewDate: Date, rating: number, opts?: GradeOptions) {
+  if (opts?.enableFuzz === false) {
+    return deterministicEngine.next(card, reviewDate, rating);
+  }
+  if (opts?.fuzzSeed != null) {
+    const seedStr = String(opts.fuzzSeed);
+    fuzzedEngine.useStrategy(FSRS.StrategyMode.SEED, () => seedStr);
+    try {
+      return fuzzedEngine.next(card, reviewDate, rating);
+    } finally {
+      fuzzedEngine.clearStrategy(FSRS.StrategyMode.SEED);
+    }
+  }
+  return fuzzedEngine.next(card, reviewDate, rating);
+}
 
 function toTimestamp(value: unknown): number | null {
   if (value instanceof Date) {
@@ -152,6 +179,7 @@ export function grade(
   old: ReviewRecord | null | undefined,
   ok: boolean | number,
   now = Date.now(),
+  opts?: GradeOptions,
 ): GradedReviewRecord {
   const safeNow = Number.isFinite(now) ? now : Date.now();
   const rating = resolveRating(ok);
@@ -212,7 +240,7 @@ export function grade(
     const legacyDueMs = oldDueMs ?? safeNow;
     oldDueMs = legacyDueMs;
     const syntheticReviewMs = Math.min(legacyDueMs, safeNow) - days * 86400000;
-    card = engine.next(
+    card = deterministicEngine.next(
       FSRS.createEmptyCard(new Date(syntheticReviewMs)),
       new Date(syntheticReviewMs),
       FSRS.Rating.Good,
@@ -224,8 +252,12 @@ export function grade(
     card.due = new Date(legacyDueMs);
   }
 
+  const clockRolledBack = effectiveNow > safeNow;
+  const effectiveOpts: GradeOptions | undefined = clockRolledBack
+    ? { ...opts, enableFuzz: false }
+    : opts;
   const reviewDate = new Date(effectiveNow);
-  let next = engine.next(card, reviewDate, rating).card;
+  let next = runEngineNext(card, reviewDate, rating, effectiveOpts).card;
 
   // Final defensive check: never allow NaN / Invalid Date to poison storage.
   if (
@@ -234,7 +266,11 @@ export function grade(
     !Number.isFinite(next.stability) ||
     !Number.isFinite(next.difficulty)
   ) {
-    next = engine.next(FSRS.createEmptyCard(date), date, rating).card;
+    next = runEngineNext(FSRS.createEmptyCard(date), date, rating, effectiveOpts).card;
+  }
+
+  if (clockRolledBack && isPass && oldDueMs !== null && next.due.getTime() < oldDueMs) {
+    next = { ...next, due: new Date(oldDueMs) };
   }
 
   let level = 0;
@@ -338,6 +374,7 @@ export function grade4(
   old: ReviewRecord | null | undefined,
   rating: FsrsRating,
   now = Date.now(),
+  opts?: GradeOptions,
 ): GradedReviewRecord {
   const normalized: FsrsRating =
     rating === 1 || rating === 2 || rating === 3 || rating === 4
@@ -347,7 +384,7 @@ export function grade4(
         : rating > 4
           ? 4
           : 3;
-  return grade(old, normalized, now);
+  return grade(old, normalized, now, opts);
 }
 
 export function previewIntervals(
@@ -358,7 +395,7 @@ export function previewIntervals(
   const ratings: readonly FsrsRating[] = [1, 2, 3, 4];
   const out = {} as IntervalPreviewMap;
   for (const rating of ratings) {
-    const next = grade4(old, rating, safeNow);
+    const next = grade4(old, rating, safeNow, { enableFuzz: false });
     const ms = Math.max(0, next.due - safeNow);
     const days = ms / 86400000;
     const label = next.known ? "已熟记" : formatShortInterval(ms);

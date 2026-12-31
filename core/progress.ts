@@ -3,11 +3,19 @@ type Fields = Record<string, unknown>;
 const UNSAFE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 const MAX_LEXICON_HISTORY = 100;
 const MAX_LEXICON_COUNT = 999999;
-const MAX_LEXICON_CONTEXTS = 200;
+export const MAX_LEXICON_CONTEXTS = 2000;
+const MAX_TOMBSTONES = 4000;
+const MAX_SAVED_TAGS = 4000;
+const MAX_TAGS_PER_ITEM = 8;
+const MAX_TAG_LENGTH = 24;
 const MAX_CONTEXT_TEXT = 240;
 const MAX_CONTEXT_SOURCE = 80;
 const CONTEXT_KEY_RE = /^(?:w?\d{1,9})$/;
 const CONTEXT_CLIP_RE = /^[a-z0-9_-]{1,32}$/i;
+const STAR_KEY_RE = /^(?:x\d{1,9}|[wgl]\d{1,9}|(?:n\d+-)?[slp]\d{1,6}-\d{1,6})$/;
+const DAY_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const VALID_LEVELS = new Set(["N5", "N4", "N3", "N2"]);
+const KANA_LAB_MODES = ["confusable", "minimal-pair", "pitch", "cross-script"] as const;
 
 function isSafeKey(key: string): boolean {
   return !UNSAFE_KEYS.has(key);
@@ -57,6 +65,231 @@ export interface LexiconContextEntry {
   zh?: string;
   clip?: string;
   source?: string;
+  updatedAt?: number;
+}
+
+export interface ProgressTombstones {
+  stars?: Record<string, number>;
+  contexts?: Record<string, number>;
+}
+
+export interface CompanionStatEntry {
+  ok: number;
+  total: number;
+}
+
+export interface CompanionReviewDone {
+  date: string;
+  count: number;
+  stages: Record<string, number>;
+}
+
+export interface ProgressCompanion {
+  dojoStats?: Record<string, CompanionStatEntry>;
+  dojoUpdatedAt?: number;
+  dojoResetAt?: number;
+  kanaLabStats?: Record<string, CompanionStatEntry>;
+  kanaLabUpdatedAt?: number;
+  kanaLabResetAt?: number;
+  reviewDone?: CompanionReviewDone;
+  prefsUpdatedAt?: number;
+  dailyGoal?: number;
+  vocabBatch?: number;
+  shadowGap?: number;
+  reading?: Fields;
+  voices?: Fields;
+  autoRead?: "on" | "off";
+  level?: string;
+  savedTags?: Record<string, string[]>;
+}
+
+function sanitizeTimestamp(value: unknown): number | null {
+  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) return null;
+  return Math.floor(value);
+}
+
+function sanitizeTimestampMap(
+  raw: unknown,
+  keyPattern: RegExp,
+  maxEntries = MAX_TOMBSTONES,
+): Record<string, number> {
+  if (!record(raw)) return {};
+  const entries: Array<[string, number]> = [];
+  for (const [k, v] of safeEntries(raw)) {
+    if (!keyPattern.test(k)) continue;
+    const ts = sanitizeTimestamp(v);
+    if (ts !== null) entries.push([k, ts]);
+  }
+  if (entries.length > maxEntries) {
+    entries.sort((a, b) => b[1] - a[1]);
+    entries.length = maxEntries;
+  }
+  const out: Record<string, number> = {};
+  for (const [k, ts] of entries) out[k] = ts;
+  return out;
+}
+
+export function sanitizeTombstones(raw: unknown): ProgressTombstones | undefined {
+  if (!record(raw)) return undefined;
+  const out: ProgressTombstones = {};
+  if (record(raw.stars)) {
+    const stars = sanitizeTimestampMap(raw.stars, STAR_KEY_RE);
+    if (Object.keys(stars).length) out.stars = stars;
+  }
+  if (record(raw.contexts)) {
+    const contexts = sanitizeTimestampMap(raw.contexts, CONTEXT_KEY_RE);
+    if (Object.keys(contexts).length) out.contexts = contexts;
+  }
+  return out.stars || out.contexts ? out : undefined;
+}
+
+function sanitizeStatMap(
+  raw: unknown,
+  allowedKeys?: ReadonlySet<string>,
+): Record<string, CompanionStatEntry> {
+  const out: Record<string, CompanionStatEntry> = {};
+  if (!record(raw)) return out;
+  let count = 0;
+  for (const [k, v] of safeEntries(raw)) {
+    if (count >= 64) break;
+    if (allowedKeys && !allowedKeys.has(k)) continue;
+    if (!allowedKeys && !/^[a-zA-Z0-9_-]{1,32}$/.test(k)) continue;
+    if (!record(v)) continue;
+    const rawTotal = Number(v.total);
+    const rawOk = Number(v.ok);
+    const total = Number.isFinite(rawTotal) && rawTotal > 0 ? Math.min(100000, Math.floor(rawTotal)) : 0;
+    const ok = Number.isFinite(rawOk) && rawOk > 0 ? Math.min(total, Math.floor(rawOk)) : 0;
+    if (total > 0 || allowedKeys) {
+      out[k] = { ok, total };
+      count++;
+    }
+  }
+  return out;
+}
+
+function sanitizeReviewDone(raw: unknown): CompanionReviewDone | undefined {
+  if (!record(raw)) return undefined;
+  const date = typeof raw.date === "string" ? raw.date.trim() : "";
+  if (!DAY_KEY_RE.test(date)) return undefined;
+  const stages: Record<string, number> = {};
+  if (record(raw.stages)) {
+    for (const [k, v] of safeEntries(raw.stages)) {
+      if (!/^[0-3]$/.test(k)) continue;
+      const n = Number(v);
+      if (Number.isFinite(n) && n >= 0) stages[k] = Math.min(10000, Math.floor(n));
+    }
+  }
+  const sumStages = Object.values(stages).reduce((acc, n) => acc + n, 0);
+  const rawCount = Number(raw.count);
+  const count =
+    Object.keys(stages).length > 0
+      ? sumStages
+      : Number.isFinite(rawCount) && rawCount >= 0
+        ? Math.min(10000, Math.floor(rawCount))
+        : 0;
+  return { date, count, stages };
+}
+
+function sanitizeSavedTags(raw: unknown): Record<string, string[]> | undefined {
+  if (!record(raw)) return undefined;
+  const out: Record<string, string[]> = {};
+  let count = 0;
+  for (const [k, v] of safeEntries(raw)) {
+    if (count >= MAX_SAVED_TAGS) break;
+    if (!STAR_KEY_RE.test(k) || !Array.isArray(v)) continue;
+    const tags: string[] = [];
+    for (const item of v) {
+      if (typeof item !== "string") continue;
+      const clean = item.replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, MAX_TAG_LENGTH);
+      if (clean && !tags.includes(clean)) {
+        tags.push(clean);
+        if (tags.length >= MAX_TAGS_PER_ITEM) break;
+      }
+    }
+    if (tags.length) {
+      out[k] = tags;
+      count++;
+    }
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+export function sanitizeCompanion(raw: unknown): ProgressCompanion | undefined {
+  if (!record(raw)) return undefined;
+  const out: ProgressCompanion = {};
+  if (record(raw.dojoStats)) {
+    const stats = sanitizeStatMap(raw.dojoStats);
+    if (Object.keys(stats).length) out.dojoStats = stats;
+  }
+  const dojoUpdatedAt = sanitizeTimestamp(raw.dojoUpdatedAt);
+  if (dojoUpdatedAt !== null) out.dojoUpdatedAt = dojoUpdatedAt;
+  const dojoResetAt = sanitizeTimestamp(raw.dojoResetAt);
+  if (dojoResetAt !== null) out.dojoResetAt = dojoResetAt;
+  if (record(raw.kanaLabStats)) {
+    const stats = sanitizeStatMap(raw.kanaLabStats, new Set<string>(KANA_LAB_MODES));
+    if (Object.values(stats).some((s) => s.total > 0)) out.kanaLabStats = stats;
+  }
+  const kanaLabUpdatedAt = sanitizeTimestamp(raw.kanaLabUpdatedAt);
+  if (kanaLabUpdatedAt !== null) out.kanaLabUpdatedAt = kanaLabUpdatedAt;
+  const kanaLabResetAt = sanitizeTimestamp(raw.kanaLabResetAt);
+  if (kanaLabResetAt !== null) out.kanaLabResetAt = kanaLabResetAt;
+  const reviewDone = sanitizeReviewDone(raw.reviewDone);
+  if (reviewDone) out.reviewDone = reviewDone;
+  const prefsUpdatedAt = sanitizeTimestamp(raw.prefsUpdatedAt);
+  if (prefsUpdatedAt !== null) out.prefsUpdatedAt = prefsUpdatedAt;
+  if (typeof raw.dailyGoal === "number" && Number.isFinite(raw.dailyGoal)) {
+    out.dailyGoal = Math.min(100, Math.max(10, Math.round(raw.dailyGoal)));
+  }
+  if (typeof raw.vocabBatch === "number" && Number.isFinite(raw.vocabBatch)) {
+    out.vocabBatch = Math.min(100, Math.max(5, Math.round(raw.vocabBatch)));
+  }
+  if (typeof raw.shadowGap === "number" && Number.isFinite(raw.shadowGap) && raw.shadowGap >= 0.5 && raw.shadowGap <= 3) {
+    out.shadowGap = Math.round(raw.shadowGap * 10) / 10;
+  }
+  if (record(raw.reading)) {
+    const cleanReading: Fields = {};
+    if (typeof raw.reading.mode === "number" && Number.isInteger(raw.reading.mode) && raw.reading.mode >= 0 && raw.reading.mode <= 3) {
+      cleanReading.mode = raw.reading.mode;
+    }
+    if (typeof raw.reading.translation === "boolean") {
+      cleanReading.translation = raw.reading.translation;
+    }
+    if (typeof raw.reading.fontScale === "number" && Number.isFinite(raw.reading.fontScale) && raw.reading.fontScale >= 0.8 && raw.reading.fontScale <= 1.6) {
+      cleanReading.fontScale = Math.round(raw.reading.fontScale * 100) / 100;
+    }
+    if (typeof raw.reading.repeat === "number" && Number.isInteger(raw.reading.repeat) && raw.reading.repeat >= 1 && raw.reading.repeat <= 5) {
+      cleanReading.repeat = raw.reading.repeat;
+    }
+    if (typeof raw.reading.gap === "number" && Number.isFinite(raw.reading.gap) && raw.reading.gap >= 0 && raw.reading.gap <= 10) {
+      cleanReading.gap = raw.reading.gap;
+    }
+    if (Object.keys(cleanReading).length) out.reading = cleanReading;
+  }
+  if (record(raw.voices)) {
+    const cleanVoices: Fields = {};
+    for (const role of ["reader", "a", "b"]) {
+      const id = raw.voices[role];
+      if (typeof id === "number" && Number.isInteger(id) && id >= 0 && id <= 999) {
+        cleanVoices[role] = id;
+      }
+    }
+    if (typeof raw.voices.speed === "number" && Number.isFinite(raw.voices.speed) && raw.voices.speed >= 0.5 && raw.voices.speed <= 2) {
+      cleanVoices.speed = raw.voices.speed;
+    }
+    if (typeof raw.voices.volume === "number" && Number.isInteger(raw.voices.volume) && raw.voices.volume >= 0 && raw.voices.volume <= 100) {
+      cleanVoices.volume = raw.voices.volume;
+    }
+    if (Object.keys(cleanVoices).length) out.voices = cleanVoices;
+  }
+  if (raw.autoRead === "on" || raw.autoRead === "off") {
+    out.autoRead = raw.autoRead;
+  }
+  if (typeof raw.level === "string" && VALID_LEVELS.has(raw.level)) {
+    out.level = raw.level;
+  }
+  const savedTags = sanitizeSavedTags(raw.savedTags);
+  if (savedTags) out.savedTags = savedTags;
+  return Object.keys(out).length ? out : undefined;
 }
 
 function sanitizeLexiconContextEntry(value: unknown): LexiconContextEntry | null {
@@ -77,6 +310,8 @@ function sanitizeLexiconContextEntry(value: unknown): LexiconContextEntry | null
     const source = value.source.trim().slice(0, MAX_CONTEXT_SOURCE);
     if (source) out.source = source;
   }
+  const updatedAt = sanitizeTimestamp(value.updatedAt);
+  if (updatedAt !== null) out.updatedAt = updatedAt;
   return out;
 }
 
@@ -236,8 +471,15 @@ function encode(state: ReturnType<typeof emptyProgress> & Fields) {
     }
     lexicon = base;
   }
+  const cleanBase = safeCopy(state);
+  delete cleanBase.tombstones;
+  delete cleanBase.starAdded;
+  delete cleanBase.companion;
+  const tombstones = sanitizeTombstones(state.tombstones);
+  const starAdded = sanitizeTimestampMap(state.starAdded, STAR_KEY_RE);
+  const companion = sanitizeCompanion(state.companion);
   const payload = JSON.stringify({
-    ...safeCopy(state),
+    ...cleanBase,
     version: 2,
     review: pack(state.review),
     grammarReview: pack(state.grammarReview),
@@ -247,6 +489,9 @@ function encode(state: ReturnType<typeof emptyProgress> & Fields) {
       recall: pack(state.skills.recall),
     },
     ...(lexicon ? { lexicon } : {}),
+    ...(tombstones ? { tombstones } : {}),
+    ...(Object.keys(starAdded).length ? { starAdded } : {}),
+    ...(companion ? { companion } : {}),
   });
   return JSON.stringify({ version: 2, catalogue: 2, checksum: checksum(payload), payload });
 }
@@ -364,6 +609,21 @@ function decode(raw: string, limits?: Catalogue) {
     const cleanLex = sanitizeLexicon(safeInput.lexicon);
     if (!cleanLex) return null;
     state.lexicon = cleanLex;
+  }
+  delete state.tombstones;
+  if ("tombstones" in safeInput) {
+    const cleanTombstones = sanitizeTombstones(safeInput.tombstones);
+    if (cleanTombstones) state.tombstones = cleanTombstones;
+  }
+  delete state.starAdded;
+  if ("starAdded" in safeInput) {
+    const cleanStarAdded = sanitizeTimestampMap(safeInput.starAdded, STAR_KEY_RE);
+    if (Object.keys(cleanStarAdded).length) state.starAdded = cleanStarAdded;
+  }
+  delete state.companion;
+  if ("companion" in safeInput) {
+    const cleanCompanion = sanitizeCompanion(safeInput.companion);
+    if (cleanCompanion) state.companion = cleanCompanion;
   }
   if (limits) {
     if (!state.stars.every(id => validStar(id, limits)) ||
@@ -745,46 +1005,258 @@ function mergeContextEntry(
 ): LexiconContextEntry | undefined {
   if (!a) return b;
   if (!b) return a;
-  const sa = contextScore(a);
-  const sb = contextScore(b);
-  const bWins = sb[0] !== sa[0] ? sb[0] > sa[0] : sb[1] >= sa[1];
+  const ua = a.updatedAt ?? 0;
+  const ub = b.updatedAt ?? 0;
+  let bWins: boolean;
+  if (ua !== ub && (ua > 0 || ub > 0)) {
+    bWins = ub > ua;
+  } else {
+    const sa = contextScore(a);
+    const sb = contextScore(b);
+    bWins = sb[0] !== sa[0] ? sb[0] > sa[0] : sb[1] >= sa[1];
+  }
   const primary = bWins ? b : a;
   const secondary = bWins ? a : b;
   const merged: LexiconContextEntry = { jp: primary.jp };
   const zh = primary.zh || secondary.zh;
   const clip = primary.clip || secondary.clip;
   const source = primary.source || secondary.source;
+  const updatedAt = Math.max(ua, ub);
   if (zh) merged.zh = zh;
   if (clip) merged.clip = clip;
   if (source) merged.source = source;
+  if (updatedAt > 0) merged.updatedAt = updatedAt;
   return merged;
 }
 
 function mergeLexiconContexts(
   aRaw: unknown,
   bRaw: unknown,
-): Record<string, LexiconContextEntry> | undefined {
+  delA: Readonly<Record<string, number>> = {},
+  delB: Readonly<Record<string, number>> = {},
+): {
+  contexts?: Record<string, LexiconContextEntry>;
+  tombstones?: Record<string, number>;
+} {
   const ca = sanitizeLexiconContexts(aRaw);
   const cb = sanitizeLexiconContexts(bRaw);
-  const keys = [...new Set([...Object.keys(cb), ...Object.keys(ca)])];
-  if (!keys.length) return undefined;
+  const allKeys = new Set([
+    ...Object.keys(cb),
+    ...Object.keys(ca),
+    ...Object.keys(delA),
+    ...Object.keys(delB),
+  ]);
+  if (!allKeys.size) return {};
   const out: Record<string, LexiconContextEntry> = {};
+  const tombstones: Record<string, number> = {};
   let count = 0;
+  for (const k of allKeys) {
+    const ea = ca[k];
+    const eb = cb[k];
+    const maxDel = Math.max(delA[k] ?? 0, delB[k] ?? 0);
+    if (ea || eb) {
+      const maxUpd = Math.max(ea ? (ea.updatedAt ?? 0) : -1, eb ? (eb.updatedAt ?? 0) : -1);
+      if (maxDel > 0 && maxDel >= maxUpd) {
+        tombstones[k] = maxDel;
+        continue;
+      }
+      if (count >= MAX_LEXICON_CONTEXTS) continue;
+      const merged = mergeContextEntry(ea, eb);
+      if (merged) {
+        out[k] = merged;
+        count++;
+      }
+    } else if (maxDel > 0) {
+      tombstones[k] = maxDel;
+    }
+  }
+  return {
+    ...(Object.keys(out).length ? { contexts: out } : {}),
+    ...(Object.keys(tombstones).length ? { tombstones } : {}),
+  };
+}
+
+function mergeStarsWithTombstones(
+  aStars: readonly string[],
+  bStars: readonly string[],
+  aAdded: Readonly<Record<string, number>>,
+  bAdded: Readonly<Record<string, number>>,
+  aDeleted: Readonly<Record<string, number>>,
+  bDeleted: Readonly<Record<string, number>>,
+): {
+  stars: string[];
+  starAdded?: Record<string, number>;
+  starTombstones?: Record<string, number>;
+} {
+  const inA = new Set(aStars.filter((s) => typeof s === "string"));
+  const inB = new Set(bStars.filter((s) => typeof s === "string"));
+  const ordered = unionStrings(aStars, bStars);
+  const allDeletedKeys = new Set([...Object.keys(aDeleted), ...Object.keys(bDeleted)]);
+
+  const stars: string[] = [];
+  const starAdded: Record<string, number> = {};
+  const starTombstones: Record<string, number> = {};
+
+  for (const id of ordered) {
+    const maxDel = Math.max(aDeleted[id] ?? 0, bDeleted[id] ?? 0);
+    const maxAdd = Math.max(
+      inA.has(id) ? (aAdded[id] ?? 0) : -1,
+      inB.has(id) ? (bAdded[id] ?? 0) : -1,
+    );
+    if (maxDel > 0 && maxDel >= maxAdd) {
+      starTombstones[id] = maxDel;
+      continue;
+    }
+    stars.push(id);
+    if (maxAdd > 0) starAdded[id] = maxAdd;
+  }
+
+  for (const id of allDeletedKeys) {
+    if (inA.has(id) || inB.has(id)) continue;
+    const maxDel = Math.max(aDeleted[id] ?? 0, bDeleted[id] ?? 0);
+    if (maxDel > 0) starTombstones[id] = maxDel;
+  }
+
+  return {
+    stars,
+    ...(Object.keys(starAdded).length ? { starAdded } : {}),
+    ...(Object.keys(starTombstones).length ? { starTombstones } : {}),
+  };
+}
+
+function mergeStatMaps(
+  a?: Record<string, CompanionStatEntry>,
+  b?: Record<string, CompanionStatEntry>,
+): Record<string, CompanionStatEntry> | undefined {
+  if (!a && !b) return undefined;
+  const out: Record<string, CompanionStatEntry> = {};
+  const keys = new Set([...Object.keys(a || {}), ...Object.keys(b || {})].filter(isSafeKey));
   for (const k of keys) {
-    if (count >= MAX_LEXICON_CONTEXTS) break;
-    const merged = mergeContextEntry(ca[k], cb[k]);
-    if (merged) {
-      out[k] = merged;
-      count++;
+    const va = a?.[k];
+    const vb = b?.[k];
+    if (!va) { if (vb) out[k] = { ok: vb.ok, total: vb.total }; continue; }
+    if (!vb) { out[k] = { ok: va.ok, total: va.total }; continue; }
+    if (vb.total !== va.total) {
+      out[k] = vb.total > va.total ? { ok: vb.ok, total: vb.total } : { ok: va.ok, total: va.total };
+    } else {
+      out[k] = { ok: Math.max(va.ok, vb.ok), total: va.total };
     }
   }
   return Object.keys(out).length ? out : undefined;
 }
 
-function mergeLexicon(a: unknown, b: unknown): Fields | undefined {
+function mergeReviewDone(
+  a?: CompanionReviewDone,
+  b?: CompanionReviewDone,
+): CompanionReviewDone | undefined {
+  if (!a) return b ? { date: b.date, count: b.count, stages: { ...b.stages } } : undefined;
+  if (!b) return { date: a.date, count: a.count, stages: { ...a.stages } };
+  if (a.date !== b.date) {
+    const newer = b.date > a.date ? b : a;
+    return { date: newer.date, count: newer.count, stages: { ...newer.stages } };
+  }
+  const stages: Record<string, number> = {};
+  for (const k of new Set([...Object.keys(a.stages), ...Object.keys(b.stages)])) {
+    stages[k] = Math.max(a.stages[k] ?? 0, b.stages[k] ?? 0);
+  }
+  const count = Object.keys(stages).length
+    ? Object.values(stages).reduce((acc, n) => acc + n, 0)
+    : Math.max(a.count, b.count);
+  return { date: a.date, count, stages };
+}
+
+function mergeSavedTags(
+  a?: Record<string, string[]>,
+  b?: Record<string, string[]>,
+  liveStars?: ReadonlySet<string>,
+): Record<string, string[]> | undefined {
+  if (!a && !b) return undefined;
+  const out: Record<string, string[]> = {};
+  for (const k of new Set([...Object.keys(a || {}), ...Object.keys(b || {})].filter(isSafeKey))) {
+    if (liveStars && !liveStars.has(k)) continue;
+    const merged = unionStrings(a?.[k] || [], b?.[k] || []).slice(0, MAX_TAGS_PER_ITEM);
+    if (merged.length) out[k] = merged;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+function mergeCompanion(
+  aRaw: unknown,
+  bRaw: unknown,
+  liveStars?: ReadonlySet<string>,
+): ProgressCompanion | undefined {
+  const a = sanitizeCompanion(aRaw);
+  const b = sanitizeCompanion(bRaw);
+  if (!a && !b) return undefined;
+  const out: ProgressCompanion = {};
+
+  // Dojo stats (respect explicit reset timestamp when newer than stat updates)
+  const dojoResetAt = Math.max(a?.dojoResetAt ?? 0, b?.dojoResetAt ?? 0);
+  const dojoUpdA = a?.dojoUpdatedAt ?? 0;
+  const dojoUpdB = b?.dojoUpdatedAt ?? 0;
+  const dojoUpdMax = Math.max(dojoUpdA, dojoUpdB);
+  const activeDojoA = dojoResetAt > 0 && dojoResetAt >= dojoUpdA ? undefined : a?.dojoStats;
+  const activeDojoB = dojoResetAt > 0 && dojoResetAt >= dojoUpdB ? undefined : b?.dojoStats;
+  if (dojoResetAt > 0) out.dojoResetAt = dojoResetAt;
+  if (dojoUpdMax > 0) out.dojoUpdatedAt = dojoUpdMax;
+  const dojoStats = mergeStatMaps(activeDojoA, activeDojoB);
+  if (dojoStats) out.dojoStats = dojoStats;
+
+  // Kana Lab stats (respect explicit reset timestamp when newer than stat updates)
+  const kanaLabResetAt = Math.max(a?.kanaLabResetAt ?? 0, b?.kanaLabResetAt ?? 0);
+  const kanaUpdA = a?.kanaLabUpdatedAt ?? 0;
+  const kanaUpdB = b?.kanaLabUpdatedAt ?? 0;
+  const kanaUpdMax = Math.max(kanaUpdA, kanaUpdB);
+  const activeKanaA = kanaLabResetAt > 0 && kanaLabResetAt >= kanaUpdA ? undefined : a?.kanaLabStats;
+  const activeKanaB = kanaLabResetAt > 0 && kanaLabResetAt >= kanaUpdB ? undefined : b?.kanaLabStats;
+  if (kanaLabResetAt > 0) out.kanaLabResetAt = kanaLabResetAt;
+  if (kanaUpdMax > 0) out.kanaLabUpdatedAt = kanaUpdMax;
+  const kanaLabStats = mergeStatMaps(activeKanaA, activeKanaB);
+  if (kanaLabStats && Object.values(kanaLabStats).some((s) => s.total > 0)) {
+    out.kanaLabStats = kanaLabStats;
+  }
+
+  // Daily review target ring
+  const reviewDone = mergeReviewDone(a?.reviewDone, b?.reviewDone);
+  if (reviewDone) out.reviewDone = reviewDone;
+
+  // LWW learning preferences (newer prefsUpdatedAt wins per field, falling back to other side when unset)
+  const ta = a?.prefsUpdatedAt ?? 0;
+  const tb = b?.prefsUpdatedAt ?? 0;
+  const primary = tb >= ta ? b : a;
+  const secondary = tb >= ta ? a : b;
+  const maxPrefsAt = Math.max(ta, tb);
+  if (maxPrefsAt > 0) out.prefsUpdatedAt = maxPrefsAt;
+  if (primary?.dailyGoal ?? secondary?.dailyGoal) out.dailyGoal = primary?.dailyGoal ?? secondary?.dailyGoal;
+  if (primary?.vocabBatch ?? secondary?.vocabBatch) out.vocabBatch = primary?.vocabBatch ?? secondary?.vocabBatch;
+  if (primary?.shadowGap ?? secondary?.shadowGap) out.shadowGap = primary?.shadowGap ?? secondary?.shadowGap;
+  if (primary?.reading || secondary?.reading) {
+    out.reading = { ...(secondary?.reading || {}), ...(primary?.reading || {}) };
+  }
+  if (primary?.voices || secondary?.voices) {
+    out.voices = { ...(secondary?.voices || {}), ...(primary?.voices || {}) };
+  }
+  if (primary?.autoRead ?? secondary?.autoRead) out.autoRead = primary?.autoRead ?? secondary?.autoRead;
+  if (primary?.level ?? secondary?.level) out.level = primary?.level ?? secondary?.level;
+
+  const savedTags = mergeSavedTags(a?.savedTags, b?.savedTags, liveStars);
+  if (savedTags) out.savedTags = savedTags;
+
+  return Object.keys(out).length ? out : undefined;
+}
+
+function mergeLexicon(
+  a: unknown,
+  b: unknown,
+  delCtxA: Readonly<Record<string, number>> = {},
+  delCtxB: Readonly<Record<string, number>> = {},
+): { lexicon?: Fields; contextTombstones?: Record<string, number> } {
   const la = record(a) ? a : null;
   const lb = record(b) ? b : null;
-  if (!la && !lb) return undefined;
+  const ctxMerged = mergeLexiconContexts(la?.contexts, lb?.contexts, delCtxA, delCtxB);
+  if (!la && !lb) {
+    return ctxMerged.tombstones ? { contextTombstones: ctxMerged.tombstones } : {};
+  }
   const ha = la && Array.isArray(la.history) ? la.history : [];
   const hb = lb && Array.isArray(lb.history) ? lb.history : [];
   const out: Fields = { history: mergeLexiconHistory(hb, ha) };
@@ -804,9 +1276,11 @@ function mergeLexicon(a: unknown, b: unknown): Fields | undefined {
       lb && record(lb.review) ? lb.review : {},
     );
   }
-  const contexts = mergeLexiconContexts(la?.contexts, lb?.contexts);
-  if (contexts) out.contexts = contexts;
-  return out;
+  if (ctxMerged.contexts) out.contexts = ctxMerged.contexts;
+  return {
+    lexicon: out,
+    ...(ctxMerged.tombstones ? { contextTombstones: ctxMerged.tombstones } : {}),
+  };
 }
 
 export function mergeProgress(
@@ -822,10 +1296,24 @@ export function mergeProgress(
       if (record(v)) mistakes[k] = v;
     }
   }
+
+  const tombA = sanitizeTombstones(a.tombstones);
+  const tombB = sanitizeTombstones(b.tombstones);
+  const starAddedA = sanitizeTimestampMap(a.starAdded, STAR_KEY_RE);
+  const starAddedB = sanitizeTimestampMap(b.starAdded, STAR_KEY_RE);
+  const starMerged = mergeStarsWithTombstones(
+    a.stars || [],
+    b.stars || [],
+    starAddedA,
+    starAddedB,
+    tombA?.stars || {},
+    tombB?.stars || {},
+  );
+
   const merged: ReturnType<typeof emptyProgress> & Fields = {
     ...emptyProgress(),
     version: 2,
-    stars: unionStrings(a.stars || [], b.stars || []),
+    stars: starMerged.stars,
     done,
     points: unionNumbers(a.points || [], b.points || []),
     heard: unionStrings(a.heard || [], b.heard || []),
@@ -843,10 +1331,19 @@ export function mergeProgress(
     sessions: mergeTopSessions(a.sessions || {}, b.sessions || {}, doneSet),
     history: mergeHistory(a.history || {}, b.history || {}, doneSet, groups),
   };
+  if (starMerged.starAdded) merged.starAdded = starMerged.starAdded;
   const weak = mergeWeak(record(a.weak) ? a.weak : undefined, record(b.weak) ? b.weak : undefined);
   if (weak) merged.weak = weak;
-  const lexicon = mergeLexicon(a.lexicon, b.lexicon);
-  if (lexicon) merged.lexicon = lexicon;
+  const lexMerged = mergeLexicon(a.lexicon, b.lexicon, tombA?.contexts || {}, tombB?.contexts || {});
+  if (lexMerged.lexicon) merged.lexicon = lexMerged.lexicon;
+
+  const tombstones: ProgressTombstones = {};
+  if (starMerged.starTombstones) tombstones.stars = starMerged.starTombstones;
+  if (lexMerged.contextTombstones) tombstones.contexts = lexMerged.contextTombstones;
+  if (tombstones.stars || tombstones.contexts) merged.tombstones = tombstones;
+
+  const companion = mergeCompanion(a.companion, b.companion, new Set(starMerged.stars));
+  if (companion) merged.companion = companion;
   return merged;
 }
 

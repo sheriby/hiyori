@@ -220,6 +220,87 @@ function createDesktopServer({ pin = "", lanSync = createLanSync() } = {}) {
       return;
     }
 
+    if (pathname === "/api/sync/webdav" && !pin) {
+      res.setHeader("Content-Type", "application/json; charset=utf-8");
+      if (!isLoopbackAddress(req.socket?.remoteAddress)) {
+        res.writeHead(403).end(JSON.stringify({ error: "仅允许本机访问云同步接口" }));
+        return;
+      }
+      if (
+        req.headers.origin &&
+        !isAllowedLocalOrigin(req.headers.origin, activePort)
+      ) {
+        res.writeHead(403).end(JSON.stringify({ error: "禁止跨源调用 WebDAV 代理" }));
+        return;
+      }
+      if (req.method !== "POST" || !hasJsonContentType(req)) {
+        res.writeHead(405).end(JSON.stringify({ error: "仅支持 POST application/json" }));
+        return;
+      }
+      try {
+        const body = await readJsonBody(req);
+        const method = String(body.method || "").toUpperCase();
+        if (!["PROPFIND", "OPTIONS", "MKCOL", "GET", "PUT"].includes(method)) {
+          res.writeHead(400).end(JSON.stringify({ error: "不支持的 WebDAV 方法" }));
+          return;
+        }
+        let target;
+        try {
+          target = new URL(String(body.url || ""));
+        } catch {
+          res.writeHead(400).end(JSON.stringify({ error: "无效的 WebDAV 目标地址" }));
+          return;
+        }
+        const host = target.hostname.replace(/^\[|\]$/g, "").toLowerCase();
+        const isPrivate =
+          host === "localhost" ||
+          host === "127.0.0.1" ||
+          host === "::1" ||
+          host.endsWith(".local") ||
+          isAllowedLanPeer(host);
+        if (
+          (target.protocol !== "https:" && !(target.protocol === "http:" && isPrivate)) ||
+          target.username ||
+          target.password
+        ) {
+          res.writeHead(400).end(JSON.stringify({ error: "仅允许 HTTPS 或局域网 HTTP WebDAV 地址" }));
+          return;
+        }
+        const reqHeaders = {};
+        if (body.headers && typeof body.headers === "object") {
+          for (const k of ["Authorization", "Content-Type", "Depth"]) {
+            if (typeof body.headers[k] === "string") reqHeaders[k] = body.headers[k];
+          }
+        }
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 15000);
+        try {
+          const upstream = await fetch(target.href, {
+            method,
+            headers: reqHeaders,
+            body: typeof body.body === "string" ? body.body : undefined,
+            redirect: "manual",
+            signal: ctrl.signal,
+          });
+          const text = await upstream.text();
+          if (Buffer.byteLength(text, "utf8") > 4 * 1024 * 1024) {
+            res.writeHead(413).end(JSON.stringify({ error: "云端同步文件超出 4 MB 限制" }));
+            return;
+          }
+          res.writeHead(200).end(JSON.stringify({ status: upstream.status, text }));
+        } finally {
+          clearTimeout(timer);
+        }
+      } catch (error) {
+        const msg =
+          error?.name === "AbortError"
+            ? "WebDAV 连接超时"
+            : error?.message || "WebDAV 代理请求失败";
+        res.writeHead(502).end(JSON.stringify({ error: msg }));
+      }
+      return;
+    }
+
     if (pathname === "/api/lexicon" && !pin) {
       res.setHeader("Content-Type", "application/json; charset=utf-8");
       try {

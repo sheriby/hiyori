@@ -26,11 +26,15 @@ import {
 import { buildDictionaryConjugations } from "./dictionaryConjugation.ts";
 import {
   addEntryToReview,
+  CONTEXT_WARN_THRESHOLD,
+  deleteEntryContext,
   entryContextKey,
   extraQueue,
+  getContextCapacity,
   getEntryContext,
   keepEntry,
   lexiconState,
+  MAX_CONTEXTS,
   sanitizeContext,
   saveEntryContext,
 } from "./dictionaryData.js";
@@ -291,13 +295,27 @@ function lookupKanjiCompounds(literal) {
   clearLookupContext();
   props.surface.openQuery(literal);
 }
+function notifyContextSaveResult(ok, successPrefix) {
+  const cap = getContextCapacity(db);
+  if (ok) {
+    if (cap.count >= CONTEXT_WARN_THRESHOLD) {
+      toast(`${successPrefix}（采句 ${cap.count} / ${cap.limit}）`);
+    } else {
+      toast(successPrefix);
+    }
+    return;
+  }
+  if (cap.full) {
+    toast(`语境原句已达上限（${MAX_CONTEXTS} 条），请先清理旧采句后再保存`);
+  }
+}
+
 function onBeforeStar() {
   if (!entry.value) return;
   if (entryCardKey.value.startsWith("x")) keepEntry(db, entry.value);
   if (!isStarred.value && liveContext.value && entryCtxKey.value) {
-    if (saveEntryContext(db, save, entryCtxKey.value, liveContext.value)) {
-      toast("已连同原句收藏");
-    }
+    const ok = saveEntryContext(db, save, entryCtxKey.value, liveContext.value);
+    notifyContextSaveResult(ok, "已连同原句收藏");
   }
 }
 function onAddReview() {
@@ -310,14 +328,21 @@ function onAddReview() {
     liveContext.value,
   );
   if (res?.savedContext) {
-    toast("已连同原句加入复习");
+    notifyContextSaveResult(true, "已连同原句加入复习");
+  } else if (res?.contextFull) {
+    toast(`已加入复习，但语境原句已达 ${MAX_CONTEXTS} 条上限，旧句未覆盖`);
   }
 }
 function onSaveContextOnly() {
   if (!entry.value || !liveContext.value || !entryCtxKey.value) return;
   if (entryCardKey.value.startsWith("x")) keepEntry(db, entry.value);
-  if (saveEntryContext(db, save, entryCtxKey.value, liveContext.value)) {
-    toast("已更新原句语境");
+  const ok = saveEntryContext(db, save, entryCtxKey.value, liveContext.value);
+  notifyContextSaveResult(ok, "已更新原句语境");
+}
+function onRemoveSavedContext() {
+  if (!entryCtxKey.value) return;
+  if (deleteEntryContext(db, save, entryCtxKey.value)) {
+    toast("已移除已存原句");
   }
 }
 function onSurfaceClick(e) {
@@ -482,6 +507,13 @@ function onSurfaceClick(e) {
                 @click.stop="onSaveContextOnly"
               >更新原句</button>
               <button
+                v-else-if="savedContext && !liveContext"
+                type="button"
+                class="mining-quote-del"
+                aria-label="移除已存原句"
+                @click.stop="onRemoveSavedContext"
+              >移除</button>
+              <button
                 v-if="shownContext.clip && !isPreviewClip(shownContext.clip)"
                 type="button"
                 class="linkbtn mining-quote-audio"
@@ -614,7 +646,8 @@ function onSurfaceClick(e) {
   min-width: 0;
 }
 
-.mining-quote-save {
+.mining-quote-save,
+.mining-quote-del {
   position: relative;
   margin-left: auto;
   padding: 2px 8px;
@@ -632,12 +665,18 @@ function onSurfaceClick(e) {
   }
 }
 
+.mining-quote-del {
+  background: var(--surface-raised);
+  color: var(--text-muted);
+}
+
 .mining-quote-audio {
   margin-left: auto;
   flex: none;
 }
 
-.mining-quote-save + .mining-quote-audio {
+.mining-quote-save + .mining-quote-audio,
+.mining-quote-del + .mining-quote-audio {
   margin-left: 0;
 }
 

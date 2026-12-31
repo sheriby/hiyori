@@ -3,6 +3,11 @@ import { computed, markRaw, reactive, ref, shallowRef } from "vue";
 import type { Ref, ShallowRef } from "vue";
 import { defineStore } from "pinia";
 import { ensurePinia } from "./pinia.ts";
+import {
+  applyCompanionToStorage,
+  collectCompanionFromStorage,
+  stampPrefsUpdated,
+} from "./companionSync.ts";
 import { platformAdapter } from "../platform/adapter.ts";
 import { Insights } from "../domain/insights.ts";
 import { Review, type FsrsRating } from "../domain/review.ts";
@@ -20,7 +25,7 @@ import {
 } from "./useCourseStore.ts";
 
 export interface ReaderSettings {
-  mode: number; translation: boolean; repeat?: number; gap?: number;
+  mode: number; translation: boolean; fontScale?: number; repeat?: number; gap?: number;
   [key: string]: unknown;
 }
 
@@ -96,11 +101,41 @@ export const platform: PlatformFacade = {
 
 export const rubyModes: readonly string[] = ["全部假名", "生词假名", "悬停假名", "隐藏假名"];
 export const rubyCycle: number[] = platform.mobile ? [0, 1, 3] : [0, 1, 2, 3];
+export const READER_FONT_SCALES = [0.9, 1, 1.15, 1.3] as const;
+export const READER_FONT_LABELS: Readonly<Record<number, string>> = {
+  0.9: "小",
+  1: "标准",
+  1.15: "大",
+  1.3: "特大",
+};
 
-export const readerSettings: ReaderSettings = reactive<ReaderSettings>(
-  readJSON<ReaderSettings>("hiyori-reading") || { mode: 0, translation: false },
-);
+function normalizeFontScale(raw: unknown): number {
+  const n = Number(raw);
+  return (READER_FONT_SCALES as readonly number[]).includes(n) ? n : 1;
+}
+
+const initialReading = readJSON<ReaderSettings>("hiyori-reading") || { mode: 0, translation: false };
+export const readerSettings: ReaderSettings = reactive<ReaderSettings>({
+  ...initialReading,
+  fontScale: normalizeFontScale(initialReading.fontScale),
+});
 if (!rubyCycle.includes(readerSettings.mode)) readerSettings.mode = 0;
+
+export function setReaderFontScale(scale: number): number {
+  const next = normalizeFontScale(scale);
+  readerSettings.fontScale = next;
+  rememberReading();
+  return next;
+}
+
+export function cycleReaderFontScale(): number {
+  const cur = normalizeFontScale(readerSettings.fontScale);
+  const idx = (READER_FONT_SCALES as readonly number[]).indexOf(cur);
+  const next = READER_FONT_SCALES[(idx + 1) % READER_FONT_SCALES.length];
+  setReaderFontScale(next);
+  toast(`阅读字号：${READER_FONT_LABELS[next] || "标准"}`);
+  return next;
+}
 
 export function refreshPlatform(): void {
   platformAdapter.refresh();
@@ -111,6 +146,7 @@ export function refreshPlatform(): void {
 export function rememberReading(): void {
   if (typeof localStorage === "undefined") return;
   try { localStorage.setItem("hiyori-reading", JSON.stringify(readerSettings)); } catch {}
+  stampPrefsUpdated();
 }
 
 function readVocabBatch(): number {
@@ -125,6 +161,7 @@ export function setVocabBatch(size: number): void {
   vocabBatchRef.value = size;
   if (typeof localStorage === "undefined") return;
   try { localStorage.setItem(vocabBatchKey, String(size)); } catch {}
+  stampPrefsUpdated();
 }
 
 function clampDailyGoal(raw: unknown): number | null {
@@ -152,6 +189,7 @@ export function setDailyGoal(n: number): void {
   if (typeof localStorage !== "undefined") {
     try { localStorage.setItem(dailyGoalKey, String(clamped)); } catch {}
   }
+  stampPrefsUpdated();
   progressVersion.value++;
 }
 
@@ -364,6 +402,7 @@ export function initProgress(): ProgressHandle {
 export function rememberLevel(): void {
   if (typeof localStorage === "undefined") return;
   try { localStorage.setItem("hiyori-level", STAGES[stageRef.value]); } catch {}
+  stampPrefsUpdated();
 }
 
 let stageSwitchSeq = 0;
@@ -442,10 +481,12 @@ export function topicOf(q: QuestionLike): string | null {
 
 export function trackWord(i: number | string, ok: boolean): void { if (db && typeof i === "number") Insights.track(db.weak, "w" + i, ok); }
 export function schedule(queue: Record<string | number, any>, i: number | string, ok: boolean | number): void {
+  const now = Date.now();
+  const fuzzSeed = `${i}_${now}_${Number(queue[i]?.card?.reps) || 0}`;
   queue[i] =
     typeof ok === "number"
-      ? Review.grade4(queue[i], ok as FsrsRating)
-      : Review.grade(queue[i], ok);
+      ? Review.grade4(queue[i], ok as FsrsRating, now, { fuzzSeed })
+      : Review.grade(queue[i], ok, now, { fuzzSeed });
 }
 export function scheduleWord(i: number | string, ok: boolean | number): void {
   if (!db) return;
@@ -576,6 +617,37 @@ export const star = (id: string, round = false): string => {
     ` aria-label="${on ? "取消收藏" : "收藏"}" aria-pressed="${on}">${icon("bookmark")}</button>`
   );
 };
+
+export function toggleStar(id: string, now = Date.now()): boolean {
+  if (!db || !id) return false;
+  const at = db.stars.indexOf(id);
+  const adding = at < 0;
+  const ts = Math.floor(now);
+  if (adding) {
+    db.stars.push(id);
+    const added = (db.starAdded ??= {});
+    added[id] = ts;
+    if (db.tombstones?.stars) delete db.tombstones.stars[id];
+  } else {
+    db.stars.splice(at, 1);
+    const tombstones = (db.tombstones ??= {});
+    const starTombs = (tombstones.stars ??= {});
+    starTombs[id] = ts;
+    if (db.starAdded) delete db.starAdded[id];
+  }
+  return adding;
+}
+
+export function syncCompanionToProgress(): void {
+  if (!db) return;
+  const next = collectCompanionFromStorage(db.companion);
+  if (next) db.companion = next;
+  else delete db.companion;
+}
+
+export function applyCompanionFromProgress(rawCompanion: unknown): void {
+  applyCompanionToStorage(rawCompanion);
+}
 
 // Central renderer & listening sync (replaces bind*Hooks & bindAudioHooks)
 let _renderer: RenderFn = () => {};

@@ -1,10 +1,12 @@
 mod audio;
 mod lan_sync;
 mod lexicon;
+mod webdav;
 
 use audio::AudioServer;
 use lan_sync::{LanMergeResponse, LanSyncState, LanSyncStatus};
 use lexicon::LexiconState;
+use webdav::{execute_webdav_request, WebDavRequest, WebDavResponse};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::fs;
@@ -682,6 +684,11 @@ fn lan_sync_merge_response(sync: State<'_, LanSyncState>, response: LanMergeResp
 }
 
 #[tauri::command]
+async fn webdav_request(req: WebDavRequest) -> Result<WebDavResponse, String> {
+    execute_webdav_request(req).await
+}
+
+#[tauri::command]
 fn export_progress_file(
     app: AppHandle,
     filename: String,
@@ -920,6 +927,7 @@ pub fn run() {
             lan_sync_start,
             lan_sync_stop,
             lan_sync_merge_response,
+            webdav_request,
             export_progress_file,
             open_external_url,
         ]);

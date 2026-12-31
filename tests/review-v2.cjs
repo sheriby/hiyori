@@ -159,4 +159,33 @@ const leechIds4 = leeches4.map((item) =>
 );
 assert.deepEqual(leechIds4, [13, 12, 11]);
 
-console.log("FSRS-6 2.0 OK: grade4(1..4), previewIntervals, 7d forecastDue (04:00 rollover) & detectLeeches verified");
+// 7. P1-A1: Production FSRS fuzz enabled by default to prevent review avalanches,
+//    while deterministic seed / enableFuzz:false guarantees reproducible unit testing.
+assert.equal(
+  reviewMod.FSRS_DEFAULT_PARAMS?.enable_fuzz,
+  true,
+  "Production FSRS engine must enable fuzz (enable_fuzz: true) to scatter same-day reviews",
+);
+{
+  // Mature card (stability ~15d) graded across 30 distinct seeds must spread across >= 2 distinct days
+  const mature = grade4(grade4(grade4(null, 3, BASE_NOW), 3, BASE_NOW + 3 * DAY), 3, BASE_NOW + 12 * DAY);
+  const dueDays = new Set();
+  for (let i = 0; i < 30; i++) {
+    const next = grade4(mature, 3, mature.due, { fuzzSeed: `card-${i}` });
+    dueDays.add(Math.round((next.due - mature.due) / DAY));
+  }
+  assert.ok(
+    dueDays.size >= 2,
+    `Fuzz enabled should spread 30 mature cards across >= 2 distinct due days, got ${JSON.stringify([...dueDays])}`,
+  );
+  // Deterministic seed gives exact repeatability
+  const detA = grade4(mature, 3, mature.due, { fuzzSeed: "fixed-seed-42" });
+  const detB = grade4(mature, 3, mature.due, { fuzzSeed: "fixed-seed-42" });
+  assert.equal(detA.due, detB.due, "Same explicit fuzzSeed must be 100% deterministic");
+  // Disabling fuzz explicitly gives exact repeatability regardless of seed
+  const noFuzzA = grade4(mature, 3, mature.due, { enableFuzz: false, fuzzSeed: "a" });
+  const noFuzzB = grade4(mature, 3, mature.due, { enableFuzz: false, fuzzSeed: "b" });
+  assert.equal(noFuzzA.due, noFuzzB.due, "enableFuzz: false must produce identical deterministic due dates");
+}
+
+console.log("FSRS-6 2.0 OK: grade4(1..4), previewIntervals, 7d forecastDue (04:00 rollover), detectLeeches & fuzz verified");

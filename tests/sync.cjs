@@ -454,6 +454,313 @@ console.log("Progress bidirectional merge engine & lexicon/XSS guards OK");
   } finally {
     await lanLock.stop();
   }
+
+  // 4. P0 Tombstone deletion semantics (no zombie resurrection for stars & lexicon.contexts)
+  //    and companion stats/preferences synchronization.
+  {
+    // 4a. Star deleted on phone (legacy PC has no starAdded timestamp) must stay deleted after merge.
+    const pcLegacyStar = decodeProgress(
+      JSON.stringify({ version: 1, stars: ["w1", "w2", "g3"] }),
+    );
+    const phoneDeletedStar = decodeProgress(
+      JSON.stringify({
+        version: 1,
+        stars: ["w2"],
+        tombstones: { stars: { w1: 1700000005000, g3: 1700000005000 } },
+      }),
+    );
+    assert.ok(pcLegacyStar && phoneDeletedStar);
+    const afterDelete = mergeProgress(pcLegacyStar, phoneDeletedStar);
+    assert.deepEqual(afterDelete.stars, ["w2"], "Deleted stars must NOT resurrect during bidirectional merge");
+    assert.equal(afterDelete.tombstones?.stars?.w1, 1700000005000, "Star tombstone must survive merge to propagate deletion");
+    const afterDeleteRev = mergeProgress(phoneDeletedStar, pcLegacyStar);
+    assert.deepEqual(afterDeleteRev.stars, ["w2"], "Star tombstone merge must be commutative");
+
+    // 4b. Re-starring at a newer timestamp overrides an older tombstone cleanly.
+    const pcReStarred = decodeProgress(
+      JSON.stringify({
+        version: 1,
+        stars: ["w1", "w2"],
+        starAdded: { w1: 1700000099000 },
+      }),
+    );
+    const afterReStar = mergeProgress(pcReStarred, afterDelete);
+    assert.ok(afterReStar.stars.includes("w1"), "Re-starring after tombstone must revive the star");
+    assert.equal(afterReStar.tombstones?.stars?.w1, undefined, "Superseded star tombstone must be cleared");
+    assert.equal(afterReStar.starAdded?.w1, 1700000099000);
+
+    // 4c. Context tombstone prevents zombie resurrection; newer context update overrides tombstone.
+    const pcCtx = decodeProgress(
+      JSON.stringify({
+        version: 1,
+        lexicon: {
+          history: [],
+          contexts: {
+            w10: { jp: "古い例文です。", zh: "旧例句", updatedAt: 1700000001000 },
+            w11: { jp: "残る例文です。", updatedAt: 1700000001000 },
+          },
+        },
+      }),
+    );
+    const phoneCtxDel = decodeProgress(
+      JSON.stringify({
+        version: 1,
+        tombstones: { contexts: { w10: 1700000008000 } },
+        lexicon: {
+          history: [],
+          contexts: {
+            w11: { jp: "残る例文です。", updatedAt: 1700000001000 },
+          },
+        },
+      }),
+    );
+    const mergedCtxDel = mergeProgress(pcCtx, phoneCtxDel);
+    assert.equal(mergedCtxDel.lexicon?.contexts?.w10, undefined, "Deleted context must NOT resurrect on merge");
+    assert.equal(mergedCtxDel.lexicon?.contexts?.w11?.jp, "残る例文です。");
+    assert.equal(mergedCtxDel.tombstones?.contexts?.w10, 1700000008000);
+
+    const pcCtxReAdded = decodeProgress(
+      JSON.stringify({
+        version: 1,
+        lexicon: {
+          history: [],
+          contexts: {
+            w10: { jp: "新しく採集した文。", updatedAt: 1700000020000 },
+          },
+        },
+      }),
+    );
+    const mergedCtxRevive = mergeProgress(pcCtxReAdded, mergedCtxDel);
+    assert.equal(mergedCtxRevive.lexicon?.contexts?.w10?.jp, "新しく採集した文。");
+    assert.equal(mergedCtxRevive.tombstones?.contexts?.w10, undefined);
+
+    // 4d. Companion stats & prefs (Dojo, KanaLab, reviewDone, dailyGoal, vocabBatch, shadowGap, reading, voices, autoRead, level)
+    const pcComp = decodeProgress(
+      JSON.stringify({
+        version: 1,
+        companion: {
+          dojoStats: { te: { ok: 8, total: 10 }, nai: { ok: 3, total: 5 } },
+          kanaLabStats: {
+            confusable: { ok: 12, total: 15 },
+            "minimal-pair": { ok: 5, total: 6 },
+            pitch: { ok: 7, total: 10 },
+            "cross-script": { ok: 9, total: 10 },
+          },
+          reviewDone: { date: "2026-12-31", count: 20, stages: { "0": 15, "1": 5 } },
+          prefsUpdatedAt: 1700000010000,
+          dailyGoal: 30,
+          vocabBatch: 25,
+          shadowGap: 1.5,
+          reading: { mode: 1, translation: true },
+          voices: { reader: 2, a: 8, b: 10, speed: 1, volume: 90 },
+          autoRead: "on",
+          level: "N4",
+        },
+      }),
+    );
+    const phoneComp = decodeProgress(
+      JSON.stringify({
+        version: 1,
+        companion: {
+          dojoStats: { te: { ok: 12, total: 14 }, ta: { ok: 4, total: 4 } },
+          kanaLabStats: {
+            confusable: { ok: 6, total: 8 },
+            "minimal-pair": { ok: 10, total: 12 },
+            pitch: { ok: 7, total: 10 },
+            "cross-script": { ok: 9, total: 10 },
+          },
+          reviewDone: { date: "2026-12-31", count: 12, stages: { "0": 10, "1": 8 } },
+          prefsUpdatedAt: 1700000020000,
+          dailyGoal: 50,
+          shadowGap: 1.2,
+          reading: { mode: 0, translation: false },
+        },
+      }),
+    );
+    assert.ok(pcComp && phoneComp);
+    const mergedComp = mergeProgress(pcComp, phoneComp);
+    const rtComp = decodeProgress(encodeProgress(mergedComp));
+    assert.ok(rtComp?.companion, "Companion stats & prefs must survive encode/decode round-trip");
+    assert.deepEqual(rtComp.companion.dojoStats?.te, { ok: 12, total: 14 });
+    assert.deepEqual(rtComp.companion.dojoStats?.nai, { ok: 3, total: 5 });
+    assert.deepEqual(rtComp.companion.dojoStats?.ta, { ok: 4, total: 4 });
+    assert.deepEqual(rtComp.companion.kanaLabStats?.confusable, { ok: 12, total: 15 });
+    assert.deepEqual(rtComp.companion.kanaLabStats?.["minimal-pair"], { ok: 10, total: 12 });
+    assert.deepEqual(rtComp.companion.reviewDone, {
+      date: "2026-12-31",
+      count: 23,
+      stages: { "0": 15, "1": 8 },
+    });
+    assert.equal(rtComp.companion.dailyGoal, 50, "Newer prefsUpdatedAt wins for dailyGoal");
+    assert.equal(rtComp.companion.shadowGap, 1.2, "Newer prefsUpdatedAt wins for shadowGap");
+    assert.equal(rtComp.companion.level, "N4", "Unset pref on newer side preserves older side value");
+    console.log("Tombstones & companion sync merge OK");
+  }
+
+  // 5. P1-B: BackupDialog must NOT use native confirm(); mobile/offline.js must NOT hardcode "Mac";
+  //    WebDAV domain validation & end-to-end bidirectional WebDAV sync with tombstones.
+  {
+    const backupSrc = fs.readFileSync(
+      path.join(__dirname, "../src/components/BackupDialog.vue"),
+      "utf8",
+    );
+    assert.ok(
+      !/\bconfirm\s*\(/.test(backupSrc),
+      "BackupDialog.vue must replace all native confirm() calls with in-app ConfirmDialog",
+    );
+    const offlineSrc = fs.readFileSync(
+      path.join(__dirname, "../mobile/offline.js"),
+      "utf8",
+    );
+    assert.ok(
+      !/Mac\s*(?:局域网|终端|未息屏)/.test(offlineSrc),
+      'mobile/offline.js must not hardcode "Mac" platform copy',
+    );
+    const mobileBuildSrc = fs.readFileSync(
+      path.join(__dirname, "../scripts/mobile-build.cjs"),
+      "utf8",
+    );
+    assert.ok(
+      /if\s*\(\s*!android\s*\)/.test(mobileBuildSrc),
+      "scripts/mobile-build.cjs must skip browser sql-wasm/lookup-worker when --android is set",
+    );
+
+    const webdavDomain = require("../src/domain/webdavSync.ts");
+    const webdavClient = require("../src/services/webdavClient.ts");
+    assert.equal(webdavDomain.validateWebDavServerUrl("http://example.com/dav/").ok, false, "Public HTTP WebDAV must be rejected");
+    assert.equal(webdavDomain.validateWebDavServerUrl("https://dav.jianguoyun.com/dav/").ok, true);
+    assert.equal(webdavDomain.validateWebDavServerUrl("http://127.0.0.1:8080/dav/").ok, true);
+
+    // Local mock WebDAV server to verify MKCOL + GET 404 -> PUT -> Device B tombstone merge -> PUT
+    const http = require("node:http");
+    const files = new Map();
+    const dirs = new Set(["/dav"]);
+    const mockDav = http.createServer((req, res) => {
+      const auth = req.headers.authorization || "";
+      if (auth !== webdavDomain.buildBasicAuthHeader("user@example.com", "secret-pass")) {
+        res.writeHead(401).end("Unauthorized");
+        return;
+      }
+      const p = new URL(req.url, "http://127.0.0.1").pathname.replace(/\/+$/, "");
+      if (req.method === "PROPFIND" || req.method === "OPTIONS") {
+        res.writeHead(207).end("<multistatus/>");
+        return;
+      }
+      if (req.method === "MKCOL") {
+        if (dirs.has(p)) res.writeHead(405).end();
+        else {
+          dirs.add(p);
+          res.writeHead(201).end();
+        }
+        return;
+      }
+      if (req.method === "GET") {
+        if (!files.has(p)) res.writeHead(404).end();
+        else res.writeHead(200, { "Content-Type": "application/json" }).end(files.get(p));
+        return;
+      }
+      if (req.method === "PUT") {
+        const chunks = [];
+        req.on("data", (c) => chunks.push(c));
+        req.on("end", () => {
+          files.set(p, Buffer.concat(chunks).toString("utf8"));
+          res.writeHead(201).end();
+        });
+        return;
+      }
+      res.writeHead(405).end();
+    });
+    await new Promise((resolve) => mockDav.listen(0, "127.0.0.1", resolve));
+    try {
+      const davPort = mockDav.address().port;
+      const cfg = webdavDomain.sanitizeWebDavConfig({
+        preset: "custom",
+        serverUrl: `http://127.0.0.1:${davPort}/dav/`,
+        username: "user@example.com",
+        password: "secret-pass",
+        remoteDir: "Hiyori",
+      });
+      const testRes = await webdavClient.testWebDavConnection(cfg, { directOnly: true });
+      assert.equal(testRes.ok, true, "testWebDavConnection should succeed with valid credentials");
+
+      // Device A first upload (remote 404 -> PUT latest.json + daily snapshot)
+      const devA = decodeProgress(JSON.stringify({ version: 1, stars: ["w1", "w2"], done: [0] }));
+      const mergeBundles = (localB, remoteB) => {
+        const la = decodeProgress(localB.progressRaw);
+        const rb = decodeProgress(remoteB.progressRaw);
+        return {
+          progressRaw: encodeProgress(mergeProgress(la, rb)),
+          studyTimes: mergeStudyTimes(localB.studyTimes, remoteB.studyTimes),
+        };
+      };
+      const syncA = await webdavClient.syncWithWebDav(
+        cfg,
+        { progressRaw: encodeProgress(devA), studyTimes: { "2026-12-31": 120 } },
+        mergeBundles,
+        { directOnly: true, today: "2026-12-31" },
+      );
+      assert.equal(syncA.createdRemote, true);
+      assert.ok(files.has("/dav/Hiyori/latest.json"), "latest.json must be uploaded");
+      assert.ok(files.has("/dav/Hiyori/snapshots/2026-12-31.json"), "Daily safety snapshot must be uploaded");
+
+      // Device B deleted w1 with tombstone, added w9 -> bidirectional sync merges & propagates deletion
+      const devB = decodeProgress(
+        JSON.stringify({
+          version: 1,
+          stars: ["w2", "w9"],
+          tombstones: { stars: { w1: 1700000005000 } },
+        }),
+      );
+      const syncB = await webdavClient.syncWithWebDav(
+        cfg,
+        { progressRaw: encodeProgress(devB), studyTimes: { "2026-12-31": 300 } },
+        mergeBundles,
+        { directOnly: true, today: "2026-12-31" },
+      );
+      const mergedB = decodeProgress(syncB.progressRaw);
+      assert.deepEqual(mergedB.stars, ["w2", "w9"], "WebDAV sync must honor star tombstone without resurrection");
+      assert.deepEqual(mergedB.done, [0], "WebDAV sync must merge Device A's completed lessons");
+      assert.equal(syncB.studyTimes["2026-12-31"], 300);
+
+      // Verify Tauri desktopWebDav & Android mobileSync.webdav native transport dispatch
+      const origWindow = globalThis.window;
+      try {
+        const calls = [];
+        globalThis.window = {
+          desktopWebDav: {
+            async request(req) {
+              calls.push(["desktop", req.method, req.url, req.depth]);
+              return { status: 207, text: "" };
+            },
+          },
+        };
+        const tauriRes = await webdavClient.testWebDavConnection(cfg);
+        assert.equal(tauriRes.ok, true, "desktopWebDav bridge must handle PROPFIND");
+        assert.equal(calls[0]?.[0], "desktop");
+        assert.equal(calls[0]?.[1], "PROPFIND");
+
+        globalThis.window = {
+          mobileSync: {
+            async webdav(req) {
+              calls.push(["android", req.method, req.url, req.depth]);
+              return { status: 207, text: "" };
+            },
+          },
+        };
+        const androidRes = await webdavClient.testWebDavConnection(cfg);
+        assert.equal(androidRes.ok, true, "mobileSync.webdav bridge must handle PROPFIND");
+        assert.equal(calls[1]?.[0], "android");
+        assert.equal(calls[1]?.[1], "PROPFIND");
+      } finally {
+        if (origWindow === undefined) delete globalThis.window;
+        else globalThis.window = origWindow;
+      }
+
+      console.log("WebDAV bidirectional sync & P1-B guards OK");
+    } finally {
+      await new Promise((resolve) => mockDav.close(resolve));
+    }
+  }
 })().catch((err) => {
   console.error(err);
   process.exit(1);

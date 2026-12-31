@@ -55,13 +55,13 @@ function formatDownloadError(error, wasCancelled) {
     return "非局域网地址：请输入与电脑同一 Wi-Fi 下的局域网 IP（如 192.168.x.x 或 10.x.x.x）";
   }
   if (code === "BAD_PIN" || msg.includes("配对码")) {
-    return "配对码错误或缺少该声线音频：请核对 Mac 终端显示的 8 位数字配对码";
+    return "配对码错误或缺少该声线音频：请核对电脑端显示的 8 位数字配对码";
   }
   if (code === "NO_SPACE" || msg.includes("存储空间")) {
     return "存储空间不足：请清理手机可用空间后再继续下载";
   }
   if (code === "TIMEOUT" || msg.includes("超时") || msg.includes("无法连接")) {
-    return "局域网连接超时：请确认与电脑在同一 Wi-Fi、Mac 未息屏且终端共享保持开启";
+    return "局域网连接超时：请确认与电脑在同一 Wi-Fi、电脑未息屏且共享保持开启";
   }
   return msg || "局域网下载失败，请检查电脑共享、配对码及网络后重试";
 }
@@ -121,7 +121,7 @@ dialog.setAttribute("aria-modal", "true");
 const closeSvg = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5 17.5 17.5M17.5 6.5 6.5 17.5"/></svg>';
 dialog.innerHTML = `<div class="voice-title"><h2>离线课程</h2><button type="button" aria-label="关闭" class="voice-close">${closeSvg}</button></div>
 <div id="reminder"></div>
-<div class="pair"><input aria-label="Mac 局域网地址" placeholder="Mac 局域网 IP" autocomplete="off"><input aria-label="配对码" placeholder="配对码" maxlength="8" inputmode="numeric" autocomplete="off"></div>
+<div class="pair"><input aria-label="电脑局域网地址" placeholder="电脑局域网 IP" autocomplete="off"><input aria-label="配对码" placeholder="配对码" maxlength="8" inputmode="numeric" autocomplete="off"></div>
 <p role="status" aria-live="polite"></p><div class="packages"></div>`;
 document.body.append(dialog);
 const [host, pin] = dialog.querySelectorAll("input");
@@ -191,7 +191,19 @@ function show(notice = "") {
       const cleanHost = host.value.trim();
       const cleanPin = pin.value.trim();
       if (!missing.length) {
-        if (!confirm("删除本课下载的音频？共用音频会保留。")) return;
+        if (action.dataset.confirmDelete !== "1") {
+          action.dataset.confirmDelete = "1";
+          action.textContent = "确认删除？";
+          status.textContent = "再次点击将删除本课下载的音频（共用音频会保留）";
+          setTimeout(() => {
+            if (action.dataset.confirmDelete === "1") {
+              delete action.dataset.confirmDelete;
+              action.textContent = "已下载";
+            }
+          }, 3500);
+          return;
+        }
+        delete action.dataset.confirmDelete;
       } else if (!cleanHost || !isLanIpv4(cleanHost)) {
         status.textContent =
           "非局域网地址：请输入与电脑同一 Wi-Fi 下的局域网 IP（如 192.168.x.x 或 10.x.x.x）";

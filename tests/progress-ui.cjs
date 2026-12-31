@@ -113,10 +113,11 @@ async function testNativeAndroidRestart(browser, url) {
     assert.equal(await s3.page.evaluate(() => progress.readOnly), true);
     await s3.page.click(".profile-menu");
     await s3.page.getByRole("button", { name: "进度备份", exact: true }).click();
-    s3.page.once("dialog", (d) => d.accept());
+    await s3.page.getByRole("button", { name: /恢复手动备份/ }).click();
+    await s3.page.locator("#confirm-dialog[open]").waitFor();
     await Promise.all([
       s3.page.waitForEvent("load"),
-      s3.page.getByRole("button", { name: /恢复手动备份/ }).click(),
+      s3.page.locator("#confirm-dialog .confirm-ok").click(),
     ]);
     await s3.page.waitForFunction(() => typeof db !== "undefined" && Boolean(window.studyStorage));
     assert.deepEqual(await s3.page.evaluate(() => db.stars), ["w0", "w1"]);
@@ -166,8 +167,9 @@ async function testNativeAndroidRestart(browser, url) {
     await page.evaluate(() => localStorage.setItem("hiyori-progress-3", "{"));
     await page.reload();
     await manage();
-    page.once("dialog", d => d.accept());
-    await Promise.all([page.waitForEvent("load"), page.getByRole("button", {name:/恢复手动备份/}).click()]);
+    await page.getByRole("button", {name:/恢复手动备份/}).click();
+    await page.locator("#confirm-dialog[open]").waitFor();
+    await Promise.all([page.waitForEvent("load"), page.locator("#confirm-dialog .confirm-ok").click()]);
     assert.deepEqual(await page.evaluate(() => db.stars), ["w0"]);
     assert.equal(await page.evaluate(() => localStorage.getItem("hiyori-progress-3-damaged")), "{");
     // Populate all three review tracks. Keep room for both snapshot slots.

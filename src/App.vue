@@ -9,6 +9,7 @@ import VoiceDialog from "./components/VoiceDialog.vue";
 import IndexDialog from "./components/IndexDialog.vue";
 import StudyDialog from "./components/StudyDialog.vue";
 import ActionSheet from "./components/ActionSheet.vue";
+import ConfirmDialog from "./components/ConfirmDialog.vue";
 import AppToast from "./components/AppToast.vue";
 import LexiconDialog from "./features/dictionary/LexiconDialog.vue";
 import { isStudyRoute } from "../core/navigation.ts";
@@ -172,5 +173,6 @@ function openBackupDialog() {
   <VoiceDialog />
   <LexiconDialog />
   <ActionSheet />
+  <ConfirmDialog />
   <AppToast />
 </template>

@@ -307,6 +307,19 @@ async function setupTauriDesktop(): Promise<void> {
     },
   };
 
+  window.desktopWebDav = {
+    request(req: {
+      method: string;
+      url: string;
+      authHeader: string;
+      depth?: string;
+      contentType?: string;
+      body?: string;
+    }): Promise<{ status: number; text: string }> {
+      return invoke<{ status: number; text: string }>("webdav_request", { req });
+    },
+  };
+
   if (unlistenMerge) {
     unlistenMerge();
     unlistenMerge = null;

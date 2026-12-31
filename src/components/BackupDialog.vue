@@ -1,11 +1,15 @@
 <script setup>
 import { nextTick, onBeforeUnmount, ref, watch } from "vue";
 import AppIcon from "./AppIcon.vue";
+import WebDavSyncSection from "./WebDavSyncSection.vue";
 import { useDialogFocus } from "../composables/useDialogFocus.ts";
+import { requestConfirm } from "../stores/useConfirmStore.ts";
 import {
+  applyCompanionFromProgress,
   platformMobileRef,
   progress,
   studyTimes,
+  syncCompanionToProgress,
   timeKey,
   toast,
   uiState,
@@ -108,9 +112,17 @@ function buildActions() {
     list.push({
       key: "backup",
       label: "备份到本机",
-      run() {
-        if (progress.backupTime("manual") && !confirm("替换本机的手动备份？"))
-          return true;
+      async run() {
+        if (progress.backupTime("manual")) {
+          const ok = await requestConfirm({
+            title: "替换手动备份",
+            message: "本机已有一份手动备份，确定用当前学习进度覆盖它吗？",
+            confirmText: "替换备份",
+            cancelText: "取消",
+          });
+          if (!ok) return null;
+        }
+        syncCompanionToProgress();
         if (!progress.backup()) return false;
         progress.flush().then(
           () => toast("进度已备份到本机"),
@@ -127,9 +139,21 @@ function buildActions() {
     list.push({
       key: slot,
       label: "恢复" + name + " · " + new Date(time).toLocaleString(),
-      run() {
-        if (!confirm("用" + name + "替换当前进度？")) return true;
+      async run() {
+        const ok = await requestConfirm({
+          title: "恢复" + name,
+          message: `确定用「${name}」替换当前学习进度吗？替换前会保留自动快照。`,
+          confirmText: "立即恢复",
+          cancelText: "取消",
+          danger: true,
+        });
+        if (!ok) return null;
         if (!progress.restore(slot)) return false;
+        try {
+          const restoredRaw = progress.exportRaw();
+          const decoded = restoredRaw ? HiyoriCore.decodeProgress(restoredRaw) : null;
+          if (decoded?.companion) applyCompanionFromProgress(decoded.companion);
+        } catch {}
         progress.flush().then(
           () => location.reload(),
           () => toast("恢复失败，请重新打开应用"),
@@ -141,6 +165,14 @@ function buildActions() {
   return list;
 }
 
+function getWebDavLocalBundle() {
+  if (!progress || progress.readOnly) return null;
+  syncCompanionToProgress();
+  const progressRaw = progress.exportRaw();
+  if (!progressRaw) return null;
+  return { progressRaw, studyTimes: { ...studyTimes } };
+}
+
 async function applyMergedSnapshot(
   progressRaw,
   incomingStudyTimes,
@@ -150,6 +182,7 @@ async function applyMergedSnapshot(
   if (!progress || progress.readOnly) {
     throw Error("当前进度为只读状态，请先恢复备份");
   }
+  syncCompanionToProgress();
   // 1. Validate and merge progress first before mutating studyTimes or revision.
   const mergedRaw = progress.importMerged(progressRaw);
   if (!mergedRaw) {
@@ -160,6 +193,14 @@ async function applyMergedSnapshot(
     );
   }
   await progress.flush();
+
+  // 1b. Apply merged companion stats & preferences (Dojo, KanaLab, daily ring, prefs).
+  try {
+    const mergedDecoded = HiyoriCore.decodeProgress(mergedRaw);
+    if (mergedDecoded?.companion) {
+      applyCompanionFromProgress(mergedDecoded.companion);
+    }
+  } catch {}
 
   // 2. Mutate shared reactive studyTimes in-place so pagehide cannot clobber merged totals.
   if (incomingStudyTimes && typeof incomingStudyTimes === "object") {
@@ -262,6 +303,7 @@ async function refreshDesktopLanStatus() {
 
 async function startDesktopLanSync() {
   if (!progress || progress.readOnly || lanBusy.value) return;
+  syncCompanionToProgress();
   const progressRaw = progress.exportRaw();
   if (!progressRaw) {
     lanError.value = "无法读取当前学习进度";
@@ -338,6 +380,7 @@ async function runMobileLanSync() {
     lanError.value = "仅支持局域网私有 IP 地址（如 192.168.x.x）";
     return;
   }
+  syncCompanionToProgress();
   const progressRaw = progress.exportRaw();
   if (!progressRaw) {
     lanError.value = "无法读取当前学习进度";
@@ -389,6 +432,7 @@ async function runMobileLanSync() {
 
 async function exportProgressFile() {
   if (!progress) return;
+  syncCompanionToProgress();
   const progressRaw = progress.exportRaw();
   if (!progressRaw) {
     toast("导出失败");
@@ -460,11 +504,13 @@ async function onImportFile(event) {
       typeof parsed.progressRaw === "string";
     const incomingRaw = isEnvelope ? parsed.progressRaw : text;
     const incomingTimes = isEnvelope ? parsed.studyTimes : null;
-    if (
-      !confirm(
-        "将导入文件与当前进度智能合并？（原进度会自动保留在「上次保存」中）",
-      )
-    ) {
+    const ok = await requestConfirm({
+      title: "合并导入进度",
+      message: "将导入文件与当前进度智能合并？（原进度会自动保留在「上次保存」中）",
+      confirmText: "合并导入",
+      cancelText: "取消",
+    });
+    if (!ok) {
       return;
     }
     await applyMergedSnapshot(incomingRaw, incomingTimes, "已合并导入的进度");
@@ -504,8 +550,10 @@ watch(
 
 onBeforeUnmount(stopPolling);
 
-function invoke(item) {
-  if (item.run()) {
+async function invoke(item) {
+  const result = await item.run();
+  if (result === null) return;
+  if (result) {
     close();
   } else {
     const msg = progress?.conflict
@@ -624,6 +672,12 @@ function onClose() {
     </div>
 
     <p v-if="lanError" class="sync-error" role="alert">{{ lanError }}</p>
+
+    <WebDavSyncSection
+      v-if="progress && !progress.readOnly"
+      :get-local-bundle="getWebDavLocalBundle"
+      :apply-merged="applyMergedSnapshot"
+    />
 
     <div v-if="progress && !progress.readOnly" class="sync-files">
       <button type="button" class="sync-btn" @click="exportProgressFile">导出进度</button>

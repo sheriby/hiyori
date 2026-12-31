@@ -1,5 +1,6 @@
 // Shadowing 2.0 adaptive gap state machine, live speed presets, and MediaSession helpers.
 import { reactive } from "vue";
+import { stampPrefsUpdated } from "./companionSync.ts";
 
 export type ShadowingGapMultiplier = 1.0 | 1.2 | 1.5;
 export type ShadowingPhase = "idle" | "playing" | "gap";
@@ -228,6 +229,7 @@ export function setShadowingMultiplier(
   try {
     runtime.persistShadowGap?.(SHADOW_GAP_STORAGE_KEY, String(valid));
   } catch {}
+  stampPrefsUpdated();
   return valid;
 }
 

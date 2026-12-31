@@ -1,4 +1,5 @@
 export {
+  MAX_LEXICON_CONTEXTS,
   openProgress,
   migrateV2ToV3,
   encodeProgress,

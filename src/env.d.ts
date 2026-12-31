@@ -73,9 +73,28 @@ interface Window {
   };
   mobileSync?: {
     sync(host: string, pin: string, body: string): Promise<string>;
+    exportFile?(filename: string, content: string): Promise<{ saved: boolean; filename?: string }>;
+    webdav?(req: {
+      method: string;
+      url: string;
+      authHeader: string;
+      depth?: string;
+      contentType?: string;
+      body?: string;
+    }): Promise<{ status: number; text: string }>;
   };
   desktopAudio?: {
     source(url: string): string;
+  };
+  desktopWebDav?: {
+    request(req: {
+      method: string;
+      url: string;
+      authHeader: string;
+      depth?: string;
+      contentType?: string;
+      body?: string;
+    }): Promise<{ status: number; text: string }>;
   };
   desktopSync?: {
     status(since?: number): Promise<any>;

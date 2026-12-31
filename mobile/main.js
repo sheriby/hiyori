@@ -314,6 +314,13 @@ export async function initMobilePreMount() {
         });
         return { saved: Boolean(res?.saved ?? true), filename: res?.filename };
       },
+      async webdav(req) {
+        const res = await progressPlugin.webdavRequest(req);
+        return {
+          status: Number(res?.status) || 500,
+          text: typeof res?.text === "string" ? res.text : "",
+        };
+      },
     };
     try {
       const initialSnapshot = await progressPlugin.load();

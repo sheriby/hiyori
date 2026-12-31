@@ -24,12 +24,12 @@ import {
   snoozeBacklog,
   stageRef,
   toast,
+  toggleStar,
   uiState,
 } from "../stores/useAppStore.ts";
 import {
   audio,
   audioState,
-  autoButton,
   bindVoiceStorageSync,
   clearAudioCaches,
   closeVoiceDialog,
@@ -469,19 +469,17 @@ export function bindGlobalEvents() {
         toggleAudio(sceneIds(n));
         break;
       case "star": {
-        const at = db.stars.indexOf(id);
-        if (at < 0) db.stars.push(id);
-        else db.stars.splice(at, 1);
+        const added = toggleStar(id);
         save();
         if (uiState.route === "saved") render(false);
         document
           .querySelectorAll('[data-do="star:' + id + '"]')
           .forEach((button) => {
-            button.classList.toggle("on", at < 0);
-            button.setAttribute("aria-pressed", String(at < 0));
-            button.setAttribute("aria-label", at < 0 ? "取消收藏" : "收藏");
+            button.classList.toggle("on", added);
+            button.setAttribute("aria-pressed", String(added));
+            button.setAttribute("aria-label", added ? "取消收藏" : "收藏");
           });
-        toast(at < 0 ? "已加入收藏" : "已取消收藏");
+        toast(added ? "已加入收藏" : "已取消收藏");
         break;
       }
       case "kt":
@@ -613,7 +611,6 @@ export function bindGlobalEvents() {
           );
         } catch {}
         stopSound();
-        if (!el.dataset.vueManaged) el.outerHTML = autoButton();
         playCurrent(true);
         break;
       case "clear-line":

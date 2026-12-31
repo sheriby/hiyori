@@ -23,6 +23,7 @@ hex = "0.4"
 rand = "0.8"
 tiny_http = "0.12"
 local-ip-address = "0.6"
+reqwest = { version = "0.13", default-features = false, features = ["native-tls", "charset", "http2", "system-proxy"] }
 
 [profile.release]
 panic = "abort"

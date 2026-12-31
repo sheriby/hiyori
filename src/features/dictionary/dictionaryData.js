@@ -6,7 +6,8 @@ import { Review } from "../../domain/review.ts";
 
 const CONTEXT_KEY_RE = /^(?:w?\d{1,9})$/;
 const CLIP_KEY_RE = /^[a-z0-9_-]{1,32}$/i;
-const MAX_CONTEXTS = 200;
+export const MAX_CONTEXTS = 2000;
+export const CONTEXT_WARN_THRESHOLD = 1800;
 
 export function lexiconState(db) {
   return (db.lexicon ??= { history: [] });
@@ -32,11 +33,26 @@ export function sanitizeContext(raw) {
   const source = cleanText(raw.source, 80);
   const clipRaw = typeof raw.clip === "string" ? raw.clip.trim() : "";
   const clip = CLIP_KEY_RE.test(clipRaw) ? clipRaw : "";
+  const updatedAt =
+    typeof raw.updatedAt === "number" && Number.isFinite(raw.updatedAt) && raw.updatedAt > 0
+      ? Math.floor(raw.updatedAt)
+      : undefined;
   return {
     jp,
     ...(zh ? { zh } : {}),
     ...(clip ? { clip } : {}),
     ...(source ? { source } : {}),
+    ...(updatedAt ? { updatedAt } : {}),
+  };
+}
+
+export function getContextCapacity(db) {
+  const count = Object.keys(db?.lexicon?.contexts || {}).length;
+  return {
+    count,
+    limit: MAX_CONTEXTS,
+    nearLimit: count >= CONTEXT_WARN_THRESHOLD,
+    full: count >= MAX_CONTEXTS,
   };
 }
 
@@ -52,19 +68,33 @@ export function getEntryContext(db, key) {
   return sanitizeContext(raw);
 }
 
-export function saveEntryContext(db, save, key, context) {
+export function saveEntryContext(db, save, key, context, now = Date.now()) {
   if (!db || typeof key !== "string" || !CONTEXT_KEY_RE.test(key)) return false;
   const clean = sanitizeContext(context);
   if (!clean) return false;
   const map = lexiconContexts(db);
-  delete map[key];
-  map[key] = clean;
-  const keys = Object.keys(map);
-  if (keys.length > MAX_CONTEXTS) {
-    for (const oldKey of keys.slice(0, keys.length - MAX_CONTEXTS)) {
-      delete map[oldKey];
-    }
+  const exists = Object.prototype.hasOwnProperty.call(map, key);
+  if (!exists && Object.keys(map).length >= MAX_CONTEXTS) {
+    return false;
   }
+  const ts = Math.floor(now);
+  delete map[key];
+  map[key] = { ...clean, updatedAt: clean.updatedAt ?? ts };
+  if (db.tombstones?.contexts) {
+    delete db.tombstones.contexts[key];
+  }
+  save?.();
+  return true;
+}
+
+export function deleteEntryContext(db, save, key, now = Date.now()) {
+  if (!db || typeof key !== "string" || !CONTEXT_KEY_RE.test(key)) return false;
+  const map = lexiconState(db).contexts;
+  if (!map || !Object.prototype.hasOwnProperty.call(map, key)) return false;
+  delete map[key];
+  const tombstones = (db.tombstones ??= {});
+  const ctxTombs = (tombstones.contexts ??= {});
+  ctxTombs[key] = Math.floor(now);
   save?.();
   return true;
 }
@@ -105,19 +135,30 @@ export function keepEntry(db, x) {
 }
 
 export function addEntryToReview(db, save, x, courseWordId, context = null) {
-  if (!db || !x) return { added: false, savedContext: false };
+  if (!db || !x) return { added: false, savedContext: false, contextFull: false };
   const outside = !(courseWordId >= 0);
   const id = outside ? x.id : courseWordId;
   if (outside) keepEntry(db, x);
   const queue = outside ? extraQueue(db) : db.review;
   queue[id] ??= { level: 0, due: Date.now() };
   let savedContext = false;
+  let contextFull = false;
   if (context) {
     const ctxKey = entryContextKey(x, courseWordId);
+    const cap = getContextCapacity(db);
+    const hasExisting = Boolean(ctxKey && lexiconState(db).contexts?.[ctxKey]);
     savedContext = saveEntryContext(db, null, ctxKey, context);
+    contextFull = !savedContext && !hasExisting && cap.full;
   }
   save();
-  return { added: true, savedContext };
+  const after = getContextCapacity(db);
+  return {
+    added: true,
+    savedContext,
+    contextFull,
+    contextCount: after.count,
+    contextLimit: after.limit,
+  };
 }
 
 export function savedRowInnerHtml(db, key) {

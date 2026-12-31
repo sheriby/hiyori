@@ -76,9 +76,9 @@ const openedLegacy = openProgress(
 assert.equal(openedLegacy.readOnly, false, "Legacy save without lexicon.contexts must not lock readOnly");
 assert.equal(openedLegacy.save(), true, "Legacy save without lexicon.contexts must save cleanly");
 
-// 1c. Capacity cap (<= 200 entries) and field length caps (jp <= 240, zh <= 240, source <= 80)
+// 1c. Capacity cap (<= 2000 entries, expanded from 200) and field length caps (jp <= 240, zh <= 240, source <= 80)
 const hugeContexts = {};
-for (let i = 1; i <= 240; i++) {
+for (let i = 1; i <= 2040; i++) {
   hugeContexts[String(i)] = {
     jp: "あ".repeat(300),
     zh: "中".repeat(300),
@@ -94,9 +94,10 @@ const capped = decodeProgress(
 );
 assert.ok(capped, "Oversized lexicon.contexts should be clamped/sanitized rather than crashing");
 const cappedEntries = Object.entries(capped.lexicon.contexts || {});
-assert.ok(
-  cappedEntries.length > 0 && cappedEntries.length <= 200,
-  `lexicon.contexts must be capped at <= 200 entries, got ${cappedEntries.length}`,
+assert.equal(
+  cappedEntries.length,
+  2000,
+  `lexicon.contexts must allow up to 2000 entries without premature 200-item eviction, got ${cappedEntries.length}`,
 );
 for (const [k, entry] of cappedEntries) {
   assert.ok(entry.jp.length <= 240, `contexts[${k}].jp length ${entry.jp.length} exceeds 240`);
@@ -184,7 +185,7 @@ assert.equal(
 );
 assert.equal(merged.lexicon.contexts["102"]?.clip, "s1-2");
 
-// Merge cap check: 150 PC + 150 distinct Phone contexts must still respect <= 200 cap
+// Merge cap check: 150 PC + 150 distinct Phone contexts must all survive (cap is 2000, not 200)
 const pcMany = {};
 const phoneMany = {};
 for (let i = 1; i <= 150; i++) pcMany[String(i)] = { jp: `文${i}` };
@@ -193,10 +194,34 @@ const mergedMany = mergeProgress(
   decodeProgress(JSON.stringify({ version: 1, lexicon: { history: [], contexts: pcMany } })),
   decodeProgress(JSON.stringify({ version: 1, lexicon: { history: [], contexts: phoneMany } })),
 );
-assert.ok(
-  Object.keys(mergedMany.lexicon?.contexts || {}).length <= 200,
-  "Merged lexicon.contexts must remain capped at <= 200 entries",
+assert.equal(
+  Object.keys(mergedMany.lexicon?.contexts || {}).length,
+  300,
+  "Merged lexicon.contexts must preserve all 300 distinct entries (cap expanded to 2000)",
 );
+
+// 1f. dictionaryData.js must NOT silently overwrite/evict oldest contexts at cap (2000)
+const dictDataMod = require("../src/features/dictionary/dictionaryData.js");
+assert.equal(dictDataMod.MAX_CONTEXTS, 2000, "dictionaryData.MAX_CONTEXTS must be 2000");
+{
+  const fullDb = { lexicon: { history: [], contexts: {} } };
+  for (let i = 1; i <= 2000; i++) {
+    fullDb.lexicon.contexts[String(i)] = { jp: `旧文${i}` };
+  }
+  const addOverCap = dictDataMod.saveEntryContext(fullDb, null, "9999", { jp: "新文" });
+  assert.equal(addOverCap, false, "Saving new context past MAX_CONTEXTS must fail instead of silently deleting oldest");
+  assert.equal(fullDb.lexicon.contexts["1"]?.jp, "旧文1", "Oldest context must NOT be silently deleted");
+  assert.equal(fullDb.lexicon.contexts["9999"], undefined, "Overflow context must not be silently inserted by eviction");
+  // Updating an existing context when at capacity must still succeed.
+  const updateAtCap = dictDataMod.saveEntryContext(fullDb, null, "1", { jp: "更新文1" });
+  assert.equal(updateAtCap, true, "Updating existing context at capacity must succeed");
+  assert.equal(fullDb.lexicon.contexts["1"]?.jp, "更新文1");
+  // Deleting a context records a tombstone and frees capacity.
+  const deleted = dictDataMod.deleteEntryContext(fullDb, null, "1");
+  assert.equal(deleted, true, "deleteEntryContext must remove existing context");
+  assert.equal(fullDb.lexicon.contexts["1"], undefined);
+  assert.ok(Number.isFinite(fullDb.tombstones?.contexts?.["1"]), "deleteEntryContext must write tombstone timestamp");
+}
 
 // ── Part 2: core/navigation.ts registers Wave 4 routes ("dojo" & "kana-lab") ──
 const navSrc = fs.readFileSync(path.join(root, "core/navigation.ts"), "utf8");
