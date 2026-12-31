@@ -321,7 +321,7 @@ onBeforeUnmount(() => {
           <div style="display: contents" v-html="blocksHtml"></div>
         </div>
         <aside v-if="hasClips" class="topic-clips">
-          <h3>跟读听音</h3>
+          <h3>例句听音</h3>
           <div class="topic-clip-grid">
             <div v-for="c in uniqueClips" :key="c.id" class="rule-example">
               <div lang="ja" v-html="passageText(c.jp)"></div>

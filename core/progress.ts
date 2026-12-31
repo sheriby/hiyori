@@ -95,7 +95,6 @@ export interface ProgressCompanion {
   prefsUpdatedAt?: number;
   dailyGoal?: number;
   vocabBatch?: number;
-  shadowGap?: number;
   reading?: Fields;
   voices?: Fields;
   autoRead?: "on" | "off";
@@ -243,9 +242,6 @@ export function sanitizeCompanion(raw: unknown): ProgressCompanion | undefined {
   if (typeof raw.vocabBatch === "number" && Number.isFinite(raw.vocabBatch)) {
     out.vocabBatch = Math.min(100, Math.max(5, Math.round(raw.vocabBatch)));
   }
-  if (typeof raw.shadowGap === "number" && Number.isFinite(raw.shadowGap) && raw.shadowGap >= 0.5 && raw.shadowGap <= 3) {
-    out.shadowGap = Math.round(raw.shadowGap * 10) / 10;
-  }
   if (record(raw.reading)) {
     const cleanReading: Fields = {};
     if (typeof raw.reading.mode === "number" && Number.isInteger(raw.reading.mode) && raw.reading.mode >= 0 && raw.reading.mode <= 3) {
@@ -253,9 +249,6 @@ export function sanitizeCompanion(raw: unknown): ProgressCompanion | undefined {
     }
     if (typeof raw.reading.translation === "boolean") {
       cleanReading.translation = raw.reading.translation;
-    }
-    if (typeof raw.reading.fontScale === "number" && Number.isFinite(raw.reading.fontScale) && raw.reading.fontScale >= 0.8 && raw.reading.fontScale <= 1.6) {
-      cleanReading.fontScale = Math.round(raw.reading.fontScale * 100) / 100;
     }
     if (typeof raw.reading.repeat === "number" && Number.isInteger(raw.reading.repeat) && raw.reading.repeat >= 1 && raw.reading.repeat <= 5) {
       cleanReading.repeat = raw.reading.repeat;
@@ -1229,7 +1222,6 @@ function mergeCompanion(
   if (maxPrefsAt > 0) out.prefsUpdatedAt = maxPrefsAt;
   if (primary?.dailyGoal ?? secondary?.dailyGoal) out.dailyGoal = primary?.dailyGoal ?? secondary?.dailyGoal;
   if (primary?.vocabBatch ?? secondary?.vocabBatch) out.vocabBatch = primary?.vocabBatch ?? secondary?.vocabBatch;
-  if (primary?.shadowGap ?? secondary?.shadowGap) out.shadowGap = primary?.shadowGap ?? secondary?.shadowGap;
   if (primary?.reading || secondary?.reading) {
     out.reading = { ...(secondary?.reading || {}), ...(primary?.reading || {}) };
   }

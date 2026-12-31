@@ -8,28 +8,14 @@ const clips = require("../assets/n5-audio.json");
 assert.equal(cacheClip("w85"), "w85_level1");
 assert.equal(cacheClip("x1234567"), "x1234567_level1");
 
-// Wave 8A: Shadowing gap persistence key & normalization guard (audioShadowing.ts).
-const {
-  SHADOW_GAP_STORAGE_KEY,
-  DEFAULT_SHADOW_GAP,
-  normalizeShadowGap,
-} = require("../src/stores/audioShadowing.ts");
-assert.equal(SHADOW_GAP_STORAGE_KEY, "hiyori-shadow-gap");
-assert.equal(DEFAULT_SHADOW_GAP, 1.2);
-assert.equal(normalizeShadowGap(1), 1);
-assert.equal(normalizeShadowGap("1"), 1);
-assert.equal(normalizeShadowGap("1.0"), 1);
-assert.equal(normalizeShadowGap(1.2), 1.2);
-assert.equal(normalizeShadowGap(" 1.2 "), 1.2);
-assert.equal(normalizeShadowGap(1.5), 1.5);
-assert.equal(normalizeShadowGap("1.5"), 1.5);
-for (const bad of [0, -1, 0.8, 1.1, 2, NaN, Infinity, -Infinity, "", " ", "abc", null, undefined, {}, []]) {
-  assert.equal(
-    normalizeShadowGap(bad),
-    1.2,
-    `Expected invalid shadow gap ${JSON.stringify(bad)} to fall back to 1.2`,
-  );
-}
+// Audio playback speed normalization guard (audioMedia.ts).
+const { speeds, normalizeSavedSpeed } = require("../src/stores/audioMedia.ts");
+assert.deepEqual(speeds, [0.75, 0.9, 1, 1.15, 1.25]);
+assert.equal(normalizeSavedSpeed(1), 1);
+assert.equal(normalizeSavedSpeed(0.85), 0.9);
+assert.equal(normalizeSavedSpeed(1.1), 1.15);
+assert.equal(normalizeSavedSpeed(1.2), 1.25);
+assert.equal(normalizeSavedSpeed(NaN), null);
 assert.equal(clips.filter(path => /\/k[012]-/.test(path)).length, 104);
 assert.deepEqual([...new Set(clips.filter(f => /\/[wglds]\d/.test(f))
   .map(f => f.split("/")[2]))].sort(), ["10", "11", "13", "14", "2", "20", "46", "8"]);

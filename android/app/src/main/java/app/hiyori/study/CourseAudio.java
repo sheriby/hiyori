@@ -313,11 +313,6 @@ public class CourseAudio extends Plugin {
         call.resolve(new JSObject().put("updated", updated).put("speed", rawSpeed));
     }
 
-    @PluginMethod public void yieldFocus(PluginCall call) {
-        boolean yielded = ListeningService.yieldFocus();
-        call.resolve(new JSObject().put("yielded", yielded));
-    }
-
     @PluginMethod public void stop(PluginCall call) {
         getContext().stopService(new android.content.Intent(getContext(), ListeningService.class));
         call.resolve();

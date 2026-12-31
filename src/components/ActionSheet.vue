@@ -5,6 +5,7 @@ import { closeSheet, sheetState } from "../stores/useSheetStore.ts";
 import { useDialogFocus } from "../composables/useDialogFocus.ts";
 
 const dialogRef = ref<HTMLDialogElement | null>(null);
+const appVersion = typeof __HIYORI_VERSION__ === "string" ? __HIYORI_VERSION__ : "";
 const {
   captureTrigger,
   focusInitial,
@@ -134,6 +135,21 @@ onUnmounted(() => {
           </button>
         </section>
       </template>
+      <p
+        v-if="appVersion && sheetState.title === '设置'"
+        class="sheet-version"
+        data-app-version
+      >Hiyori v{{ appVersion }}</p>
     </div>
   </dialog>
 </template>
+
+<style scoped lang="scss">
+.sheet-version {
+  margin: 10px 0 2px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+</style>

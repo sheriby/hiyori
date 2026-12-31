@@ -130,6 +130,8 @@ function openThemeDialog() {
   uiState.themeDialogOpen = true;
 }
 
+const appVersion = typeof __HIYORI_VERSION__ === "string" ? __HIYORI_VERSION__ : "";
+
 function openBackupDialog() {
   uiState.backupDialogOpen = true;
 }
@@ -169,6 +171,7 @@ function openBackupDialog() {
       :aria-expanded="uiState.backupDialogOpen ? 'true' : 'false'"
       @click="openBackupDialog"
     >进度备份</button>
+    <span v-if="appVersion" class="app-version" data-app-version>Hiyori v{{ appVersion }}</span>
     <a href="#sources">学习资料来源 ↗</a>
   </footer>
   <StudyDialog />

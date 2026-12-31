@@ -166,15 +166,6 @@ export function readerKeys(e: KeyboardEvent): void {
     target = act("ruby");
   } else if (code === "KeyT") {
     target = act("trans");
-  } else if (code === "KeyG") {
-    target = findVisible(
-      appEl,
-      '[data-shortcut="shadow-toggle"]:not(:disabled)',
-    );
-    if (!target) return;
-  } else if (code === "KeyL") {
-    target = findVisible(appEl, '[data-shortcut="loop-toggle"]:not(:disabled)');
-    if (!target) return;
   } else if (code === "Space") {
     if (uiState.route === "flash" && !targetEl?.closest?.("button,a")) {
       const flipBtn = act("reveal") || act("flip");

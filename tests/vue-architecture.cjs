@@ -148,6 +148,8 @@ const retiredLegacyFiles = [
   "src/main.js",
   "src/domain/fsrs.js",
   "src/services/renderer.js",
+  "src/stores/audioShadowing.ts",
+  "src/components/study/ShadowingBar.vue",
   "src/stores/progressStore.js",
   "src/stores/audioStore.js",
   "src/stores/sheetStore.js",
@@ -724,6 +726,21 @@ assert.deepEqual(
   [],
   `src/ must not contain @ts-ignore or @ts-expect-error suppressions: ${tsSuppressHits.join(", ")}`,
 );
+
+// 15d. No shadowing / recording / microphone bloat & no redundant Aa reader font toggle:
+const forbiddenMicOrShadowRe = /\b(RECORD_AUDIO|getUserMedia|MediaRecorder|SpeechRecognition|webkitSpeechRecognition|ShadowingBar|audioShadowing|cycleReaderFontScale)\b/;
+const micAuditTargets = [
+  path.join(root, "android/app/src/main/AndroidManifest.xml"),
+  ...collectFiles(path.join(root, "src"), (n) => /\.(?:ts|js|vue)$/.test(n)),
+  ...collectFiles(path.join(root, "mobile"), (n) => /\.(?:ts|js)$/.test(n)),
+];
+for (const full of micAuditTargets) {
+  if (!fs.existsSync(full)) continue;
+  const rel = path.relative(root, full).replace(/\\/g, "/");
+  const clean = stripComments(fs.readFileSync(full, "utf8"));
+  const m = clean.match(forbiddenMicOrShadowRe);
+  assert.ok(!m, `${rel} must not contain shadowing/mic/font-scale bloat (${m?.[0]})`);
+}
 
 // 16. Guard against Vite 8 LightningCSS dropping standard properties when -webkit- variant comes after them.
 const reversedPrefixRe = /(?:^|[;\s])(backdrop-filter|box-decoration-break|mask-image)\s*:[^;]+;\s*-webkit-\1\s*:/;

@@ -84,33 +84,11 @@ window.mobileAudio = {
       .then((res) => Boolean(res?.updated))
       .catch(() => false);
   },
-  yieldFocus() {
-    if (!Capacitor.isNativePlatform()) return Promise.resolve(false);
-    resetPlayer();
-    return plugin
-      .yieldFocus()
-      .then((res) => Boolean(res?.yielded))
-      .catch(() => false);
-  },
 };
 window.addEventListener("hiyori-speed", (event) => {
   const next = event?.detail?.speed ?? event?.detail;
   window.mobileAudio?.setSpeed?.(next);
 });
-window.addEventListener("hiyori-shadowing", (event) => {
-  const active = Boolean(event?.detail?.enabled ?? event?.detail);
-  if (active) window.mobileAudio?.yieldFocus?.();
-});
-document.addEventListener(
-  "click",
-  (event) => {
-    if (!(event.target instanceof Element)) return;
-    if (event.target.closest('[data-shortcut="shadow-toggle"]')) {
-      window.mobileAudio?.yieldFocus?.();
-    }
-  },
-  true,
-);
 
 let busy = false;
 let previousFocus = null;

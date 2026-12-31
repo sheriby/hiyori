@@ -1,9 +1,13 @@
 import { defineConfig } from "vite";
 import vue from "@vitejs/plugin-vue";
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const pkgVersion = JSON.parse(
+  fs.readFileSync(path.resolve(__dirname, "package.json"), "utf8"),
+).version;
 
 // Preserve runtime-copied classic data/*.js scripts in index.html across Vite builds
 // without triggering "<script src='data/...'> can't be bundled without type='module'" warnings.
@@ -61,6 +65,7 @@ export default defineConfig(({ mode }) => {
     publicDir: false,
     define: {
       ANDROID_ART: JSON.stringify(androidArt),
+      __HIYORI_VERSION__: JSON.stringify(pkgVersion),
     },
     resolve: {
       alias: {

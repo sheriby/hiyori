@@ -175,22 +175,34 @@
   gap: 6px;
 }
 .read-switches {
-  padding: 3px;
-  border-radius: 10px;
-  background: var(--control-track);
-  gap: 2px;
-  margin: 0 4px;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  gap: 6px;
+  margin: 0;
 }
 .read-switches button {
-  border-radius: var(--radius-sm);
-  padding: 4px 10px;
+  min-height: 35px;
+  padding: 7px 13px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
   font-size: 13px;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
   color: var(--subtle-text);
+  transition: background var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard);
+}
+.read-switches button:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
 }
 .read-switches button[aria-pressed="true"] {
-  background: var(--control-thumb);
-  box-shadow: var(--shadow-pill);
+  background: var(--accent-soft);
+  border-color: var(--border-accent);
   color: var(--accent-text);
+  font-weight: 600;
 }
 .scene-intro {
   color: var(--muted);

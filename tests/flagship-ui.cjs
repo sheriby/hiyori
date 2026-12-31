@@ -2,7 +2,7 @@
 //   M1: FSRS-6 4-grade rating pills (data-do="rate:1..4"), live interval preview, daily goal, 7d forecast bars, #flash/leech
 //   M2: N4/N3/N2 cross-stage drills (#train/recall)
 //   M3: Conjugation Dojo (WordGuideView -> #dojo, live romaji -> kana, wrong-answer rule breakdown)
-//   M4: Shadowing Studio 2.0 (ShadowingBar shadow-toggle / loop-toggle / live speed / G & L keys)
+//   M4: Clean Listening & Reading surfaces (zero ShadowingBar / mic bloat; 0 overflow)
 //   M5: Kana Mastery Lab (#kana-lab 3 tabs + interactive quiz)
 //   M6: Sentence Mining (lookup with context -> .mining-quote on WordCard + #saved search/filter -> #flash/custom)
 //   M7 & M8: Non-blocking WelcomeSheet (empty context 1s skip -> hiyori-welcomed; 0 display for existing users) + SessionResult character closure
@@ -318,38 +318,23 @@ const { chromium } = require("playwright");
         "DojoView must not overflow horizontally",
       );
 
-      // ── M4: ShadowingBar (shadow-toggle / loop-toggle / speed pill / G & L keys) ──
+      // ── M4: Clean Listening & StoryReader surfaces (ShadowingBar & Aa font bloat permanently removed) ──
       await page.evaluate(() => {
         location.hash = "listen/0/0";
       });
-      const shadowBar = page.locator(".shadow-bar").first();
-      await shadowBar.waitFor({ state: "visible" });
-      const shadowToggle = shadowBar.locator('[data-shortcut="shadow-toggle"]').first();
-      const loopToggle = shadowBar.locator('[data-shortcut="loop-toggle"]').first();
-      await shadowToggle.waitFor({ state: "visible" });
-      await loopToggle.waitFor({ state: "visible" });
+      await page.locator(".ear-controls").first().waitFor({ state: "visible" });
+      assert.equal(await page.locator(".shadow-bar").count(), 0, "ListeningPlayer must NOT render ShadowingBar");
 
-      await shadowToggle.click();
-      assert.equal(await shadowToggle.getAttribute("aria-pressed"), "true", "shadow-toggle must activate");
-      await loopToggle.click();
-      assert.equal(await loopToggle.getAttribute("aria-pressed"), "true", "loop-toggle must activate");
-
-      if (!mobile) {
-        await page.keyboard.press("KeyG");
-        assert.equal(await shadowToggle.getAttribute("aria-pressed"), "false", "KeyG must toggle shadow off");
-        await page.keyboard.press("KeyL");
-        assert.equal(await loopToggle.getAttribute("aria-pressed"), "false", "KeyL must toggle loop off");
-      }
-
-      // Also verify ShadowingBar mounts on StoryReader (#lesson/0/0) with zero horizontal overflow
       await page.evaluate(() => {
         location.hash = "lesson/0/0";
       });
-      await page.locator(".shadow-bar").first().waitFor({ state: "visible" });
+      await page.locator(".scene-lines").first().waitFor({ state: "visible" });
+      assert.equal(await page.locator(".shadow-bar").count(), 0, "StoryReader must NOT render ShadowingBar");
+      assert.equal(await page.locator("[data-reader-font]").count(), 0, "StoryReader must NOT render Aa font button");
       assert.equal(
         await page.evaluate(() => document.scrollingElement.scrollWidth > document.scrollingElement.clientWidth + 1),
         false,
-        "StoryReader with ShadowingBar must not overflow horizontally",
+        "StoryReader must not overflow horizontally",
       );
 
       // ── M5: Kana Mastery Lab (#kana -> #kana-lab 3 tabs + quiz interaction) ──
@@ -559,44 +544,6 @@ const { chromium } = require("playwright");
       assert.ok(
         parseFloat(chFillWidth) > 0,
         `Expected Chapter 2 .ch-progress-fill width > 0%, got "${chFillWidth}"`,
-      );
-
-      // ── Wave 8A-4: ShadowingBar gap multiplier persistence (hiyori-shadow-gap) across reload ──
-      await page.evaluate(() => {
-        location.hash = "listen/0";
-      });
-      const w8ShadowToggle = page.locator('[data-shortcut="shadow-toggle"]').first();
-      await w8ShadowToggle.waitFor({ state: "visible" });
-      if ((await w8ShadowToggle.getAttribute("aria-pressed")) !== "true") {
-        await w8ShadowToggle.click();
-      }
-      const gap15Btn = page.locator('.shadow-seg-btn[data-gap-mult="1.5"]').first();
-      await gap15Btn.waitFor({ state: "visible" });
-      await gap15Btn.click();
-      assert.equal(await gap15Btn.getAttribute("aria-pressed"), "true");
-      assert.equal(
-        await page.evaluate(() => localStorage.getItem("hiyori-shadow-gap")),
-        "1.5",
-        "hiyori-shadow-gap must persist 1.5",
-      );
-      await page.reload();
-      if (mobile) {
-        await page.waitForFunction(() => typeof window.offlineLookup === "function");
-      }
-      await page.locator('[data-shortcut="shadow-toggle"]').first().waitFor({ state: "visible" });
-      assert.equal(
-        await page.evaluate(() => localStorage.getItem("hiyori-shadow-gap")),
-        "1.5",
-        "hiyori-shadow-gap must survive page reload",
-      );
-      if ((await page.locator('[data-shortcut="shadow-toggle"]').first().getAttribute("aria-pressed")) !== "true") {
-        await page.locator('[data-shortcut="shadow-toggle"]').first().click();
-      }
-      await page.locator('.shadow-seg-btn[data-gap-mult="1.5"]').first().waitFor({ state: "visible" });
-      assert.equal(
-        await page.locator('.shadow-seg-btn[data-gap-mult="1.5"]').first().getAttribute("aria-pressed"),
-        "true",
-        "Reloaded ShadowingBar must restore 1.5× gap multiplier",
       );
 
       // ── Wave 8A-5: DojoView mastery persistence (hiyori-dojo-stats) + .dojo-weak-preset one-tap start ──

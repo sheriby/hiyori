@@ -578,7 +578,7 @@ function onDone() {
           </div>
         </div>
         <p class="turn-mission" v-html="'<b>事实与任务：</b>' + esc(speakTask.task)"></p>
-        <p v-if="isSpeakIntro" class="turn-hint">先用日语开口试说，准备好后查看选项</p>
+        <p v-if="isSpeakIntro" class="turn-hint">先想好如何用日语回应，准备好后查看选项</p>
       </div>
 
       <div v-if="!isSpeakIntro" class="sheet-task">

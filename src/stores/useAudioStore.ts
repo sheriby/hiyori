@@ -41,17 +41,9 @@ import {
   stagePassageBase,
   storyClips,
 } from "./useCourseStore.ts";
-import * as sh from "./audioShadowing.ts";
-export {
-  bindShadowGapStorageSync, computeShadowingGapMs, DEFAULT_SHADOW_GAP, normalizeShadowGap,
-  pauseShadowingGap, readSavedShadowGap, resumeShadowingGap, setMediaSessionHandlers,
-  setShadowingGap, setShadowingMultiplier, SHADOW_GAP_STORAGE_KEY, SHADOWING_MAX_GAP_MS,
-  SHADOWING_MIN_GAP_MS, SHADOWING_MULTIPLIERS, shadowingState, skipShadowingGap, speeds,
-  toggleShadowingPause,
-} from "./audioShadowing.ts";
-export type {
-  MediaSessionHandlers, ShadowingGapMultiplier, ShadowingPhase, ShadowingState,
-} from "./audioShadowing.ts";
+import * as media from "./audioMedia.ts";
+export { setMediaSessionHandlers, speeds } from "./audioMedia.ts";
+export type { MediaSessionHandlers } from "./audioMedia.ts";
 
 export type VoiceRole = "reader" | "a" | "b";
 export type SpeakerRole = "a" | "b";
@@ -65,7 +57,6 @@ export interface AudioState {
   activePreview: string;
   autoRead: boolean;
   blocked: boolean;
-  loopSingleClip: boolean;
 }
 
 export interface VoiceDialogState {
@@ -95,7 +86,7 @@ export function preferences(): VoicePreferences {
       prefs[role] = candidate;
     }
   }
-  const normalizedSpeed = sh.normalizeSavedSpeed(saved?.speed);
+  const normalizedSpeed = media.normalizeSavedSpeed(saved?.speed);
   if (normalizedSpeed != null) prefs.speed = normalizedSpeed;
   if (
     typeof saved?.volume === "number" &&
@@ -154,27 +145,7 @@ export const audioState: AudioState = reactive<AudioState>({
   activePreview: "",
   autoRead: stored("hiyori-auto") !== "off",
   blocked: false,
-  loopSingleClip: false,
 });
-
-const activeShadowingScopes = new Map<symbol, ReadonlySet<string>>();
-
-export function registerShadowingScope(clips: readonly string[]): () => void {
-  const key = Symbol("shadowing-scope");
-  activeShadowingScopes.set(key, new Set(clips.filter(Boolean)));
-  return () => {
-    activeShadowingScopes.delete(key);
-  };
-}
-
-export function isClipInShadowingScope(clipId: string): boolean {
-  if (!clipId) return false;
-  if (uiState.listening?.ids?.includes(clipId)) return true;
-  for (const scope of activeShadowingScopes.values()) {
-    if (scope.has(clipId)) return true;
-  }
-  return false;
-}
 
 function persistAudioPref(key: string, value: string): void {
   try {
@@ -188,27 +159,17 @@ function persistAudioPref(key: string, value: string): void {
   } catch {}
 }
 
-export function setShadowingEnabled(enabled: boolean): void {
-  const next = Boolean(enabled);
-  sh.setShadowingEnabled(next);
-  if (typeof window !== "undefined" && typeof CustomEvent !== "undefined") {
-    try {
-      window.dispatchEvent(new CustomEvent("hiyori-shadowing", { detail: { enabled: next } }));
-    } catch {}
-  }
-}
-
 let playToken = 0;
 let lastSpeak = "";
 let loadingAudio: ReturnType<typeof setTimeout> | undefined;
+let gapTimer: ReturnType<typeof setTimeout> | undefined;
 let warmTimer: ReturnType<typeof setTimeout> | undefined;
 let warmQueue: string[] = [];
 let warming = false;
 const prepared = new Set<string>();
 let currentLoadedSrc = "";
 
-sh.connectShadowingRuntime({
-  getPlayToken: () => playToken,
+media.connectAudioMediaRuntime({
   hasActiveClip: () => Boolean(audioState.activeClip && audio.src),
   isAudioPaused: () => audio.paused,
   resumeAudio: () => { audio.play().catch(() => {}); },
@@ -216,17 +177,6 @@ sh.connectShadowingRuntime({
   stopAll: () => stopSound(),
   getListeningState: () => uiState.listening,
   getVoiceDefaults: () => voiceDefaults,
-  readShadowGap: (key) => {
-    try { return platformAdapter.getStudyStorage().getItem(key); } catch { return null; }
-  },
-  persistShadowGap: (key, value) => {
-    try {
-      const store = platformAdapter.getStudyStorage();
-      if (store && (typeof localStorage === "undefined" || store !== localStorage)) {
-        store.setItem?.(key, value);
-      }
-    } catch {}
-  },
 });
 
 export function resetLastSpeak(): void {
@@ -469,19 +419,6 @@ export function prepareChapter(): void {
   }
 }
 
-export function setLoopSingleClip(enabled: boolean): void {
-  audioState.loopSingleClip = Boolean(enabled);
-}
-
-export function toggleLoopSingleClip(): boolean {
-  audioState.loopSingleClip = !audioState.loopSingleClip;
-  return audioState.loopSingleClip;
-}
-
-export function resetLoopSingleClip(): void {
-  audioState.loopSingleClip = false;
-}
-
 export function setPlaybackRate(rate: number, persist = false): void {
   const next =
     Number.isFinite(rate) && rate > 0
@@ -489,7 +426,7 @@ export function setPlaybackRate(rate: number, persist = false): void {
       : voices.speed;
   audio.defaultPlaybackRate = next;
   audio.playbackRate = next;
-  sh.dispatchNativePlaybackRate(next);
+  media.dispatchNativePlaybackRate(next);
   if (!voiceDialogState.open) {
     audioState.preferredRate = next;
   }
@@ -506,14 +443,14 @@ export function setPlaybackRate(rate: number, persist = false): void {
 
 export function stopSound(keepNative = false): void {
   if (!keepNative) platformAdapter.stopAudio();
-  sh.clearGapCountdown();
-  sh.shadowingState.phase = "idle";
+  clearTimeout(gapTimer);
+  gapTimer = undefined;
   clearTimeout(loadingAudio);
   audio.onloadedmetadata = audio.onplaying = audio.onended = audio.onerror = null;
   playToken++;
   audio.pause();
   audioState.activeAudio = audioState.activeClip = audioState.activePreview = "";
-  sh.syncMediaSessionPlaybackState("none");
+  media.syncMediaSessionPlaybackState("none");
   updatePlayback();
 }
 
@@ -536,13 +473,7 @@ export function toggleAudio(
   automatic = false,
   gap = 0,
 ): void {
-  const effectiveRate =
-    !preview &&
-    rate === voices.speed &&
-    ids.length > 0 &&
-    isClipInShadowingScope(ids[0])
-      ? audioState.preferredRate
-      : rate;
+  const effectiveRate = rate;
   const key = ids.join(",");
   const replay = ids.length === 1 && /^[wkx]/.test(key);
   if (
@@ -566,12 +497,12 @@ export function toggleAudio(
   async function next(): Promise<void> {
     if (token !== playToken) return;
     clearTimeout(loadingAudio);
-    sh.clearGapCountdown();
+    clearTimeout(gapTimer);
+    gapTimer = undefined;
     audio.onloadedmetadata = null;
     if (index >= ids.length) return stopSound();
     const id = ids[index++];
     audioState.activeClip = id;
-    sh.shadowingState.phase = "playing";
     updatePlayback();
     const speaker =
       id === "demo"
@@ -595,21 +526,16 @@ export function toggleAudio(
     audio.onended = () => {
       if (token !== playToken) return;
       clearTimeout(loadingAudio);
-      const inScope = isClipInShadowingScope(id);
-      const shouldLoopCurrent = !preview && inScope && audioState.loopSingleClip;
-      if (!shouldLoopCurrent && index >= ids.length) return stopSound();
-      const proceed = () => {
-        if (token !== playToken) return;
-        if (shouldLoopCurrent && index > 0) index--;
+      if (index >= ids.length) return stopSound();
+      const waitMs = gap > 0 ? Math.round(gap * 1000) : 0;
+      if (waitMs > 0) {
+        gapTimer = setTimeout(() => {
+          if (token !== playToken) return;
+          void next();
+        }, waitMs);
+      } else {
         void next();
-      };
-      const adaptiveGapMs =
-        !preview && inScope && sh.shadowingState.enabled
-          ? sh.computeShadowingGapMs(audio.duration, audioState.activeRate || rate, sh.shadowingState.gapMultiplier)
-          : 0;
-      const waitMs = adaptiveGapMs || (gap > 0 ? Math.round(gap * 1000) : 0);
-      if (waitMs > 0) sh.startGapCountdown(waitMs, token, proceed);
-      else proceed();
+      }
     };
     audio.onerror = fail;
     loadingAudio = setTimeout(() => {
@@ -619,10 +545,9 @@ export function toggleAudio(
     }, 1100);
     audio.onplaying = () => {
       if (token !== playToken || audioState.activeClip !== id) return;
-      sh.shadowingState.phase = "playing";
       if (!preview) {
         studyInteraction();
-        sh.syncMediaSessionMetadata(id, speaker);
+        media.syncMediaSessionMetadata(id, speaker);
       }
       clearTimeout(loadingAudio);
       const targetRate = audioState.activeRate || rate;
@@ -825,7 +750,6 @@ export function closeVoiceDialog(): void {
 
 let storageSyncBound = false;
 export function bindVoiceStorageSync(): void {
-  sh.bindShadowGapStorageSync();
   if (storageSyncBound || typeof window === "undefined") return;
   storageSyncBound = true;
   window.addEventListener("storage", (event: StorageEvent) => {
@@ -835,37 +759,21 @@ export function bindVoiceStorageSync(): void {
     audio.volume = voices.volume / 100;
     prepareChapter();
   });
-  window.addEventListener("hashchange", () => resetLoopSingleClip());
 }
 
 export const useAudioStore = defineStore("audio", () => ({
   cast: markRaw(cast),
   voiceDefaults: markRaw(voiceDefaults),
-  speeds: markRaw(sh.speeds),
-  shadowingMultipliers: markRaw(sh.SHADOWING_MULTIPLIERS),
+  speeds: markRaw(media.speeds),
   audio: markRaw(audio),
   voices: voicesRef,
   audioState,
-  shadowingState: sh.shadowingState,
   voiceDialogState,
   preferences, setVoices, resetLastSpeak, clearAudioCaches,
   sceneIds, previewClips, speakerRole, packRecording, voiceFor, voiceSource,
   isPreviewClip, hasStageAudio, hasAudioForClip, blockedAudio, updatePlayback,
-  setPlaybackRate, setLoopSingleClip, toggleLoopSingleClip, resetLoopSingleClip,
-  computeShadowingGapMs: sh.computeShadowingGapMs,
-  setShadowingEnabled,
-  setShadowingMultiplier: sh.setShadowingMultiplier,
-  setShadowingGap: sh.setShadowingGap,
-  normalizeShadowGap: sh.normalizeShadowGap,
-  readSavedShadowGap: sh.readSavedShadowGap,
-  bindShadowGapStorageSync: sh.bindShadowGapStorageSync,
-  registerShadowingScope,
-  isClipInShadowingScope,
-  pauseShadowingGap: sh.pauseShadowingGap,
-  resumeShadowingGap: sh.resumeShadowingGap,
-  toggleShadowingPause: sh.toggleShadowingPause,
-  skipShadowingGap: sh.skipShadowingGap,
-  setMediaSessionHandlers: sh.setMediaSessionHandlers,
+  setPlaybackRate,
+  setMediaSessionHandlers: media.setMediaSessionHandlers,
   stopSound, playCurrent, warmClips, prepareChapter, toggleAudio,
   draftVoices, showVoices, resetDraftVoices, setDraftVolume, toggleMuteDraft,
   saveVoices, closeVoiceDialog, bindVoiceStorageSync,

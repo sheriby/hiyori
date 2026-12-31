@@ -27,7 +27,7 @@ import {
 } from "./useCourseStore.ts";
 
 export interface ReaderSettings {
-  mode: number; translation: boolean; fontScale?: number; repeat?: number; gap?: number;
+  mode: number; translation: boolean; repeat?: number; gap?: number;
   [key: string]: unknown;
 }
 
@@ -102,41 +102,12 @@ export const platform: PlatformFacade = {
 
 export const rubyModes: readonly string[] = ["全部假名", "生词假名", "悬停假名", "隐藏假名"];
 export const rubyCycle: number[] = platform.mobile ? [0, 1, 3] : [0, 1, 2, 3];
-export const READER_FONT_SCALES = [0.9, 1, 1.15, 1.3] as const;
-export const READER_FONT_LABELS: Readonly<Record<number, string>> = {
-  0.9: "小",
-  1: "标准",
-  1.15: "大",
-  1.3: "特大",
-};
-
-function normalizeFontScale(raw: unknown): number {
-  const n = Number(raw);
-  return (READER_FONT_SCALES as readonly number[]).includes(n) ? n : 1;
-}
 
 const initialReading = readJSON<ReaderSettings>("hiyori-reading") || { mode: 0, translation: false };
 export const readerSettings: ReaderSettings = reactive<ReaderSettings>({
   ...initialReading,
-  fontScale: normalizeFontScale(initialReading.fontScale),
 });
 if (!rubyCycle.includes(readerSettings.mode)) readerSettings.mode = 0;
-
-export function setReaderFontScale(scale: number): number {
-  const next = normalizeFontScale(scale);
-  readerSettings.fontScale = next;
-  rememberReading();
-  return next;
-}
-
-export function cycleReaderFontScale(): number {
-  const cur = normalizeFontScale(readerSettings.fontScale);
-  const idx = (READER_FONT_SCALES as readonly number[]).indexOf(cur);
-  const next = READER_FONT_SCALES[(idx + 1) % READER_FONT_SCALES.length];
-  setReaderFontScale(next);
-  toast(`阅读字号：${READER_FONT_LABELS[next] || "标准"}`);
-  return next;
-}
 
 export function refreshPlatform(): void {
   platformAdapter.refresh();

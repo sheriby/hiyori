@@ -43,10 +43,8 @@ const shortcutGroups = computed(() => [
     ],
   },
   {
-    heading: "影读、显示与收藏",
+    heading: "显示与收藏",
     items: [
-      { keys: ["G"], label: "开启 / 关闭影读跟读模式" },
-      { keys: ["L"], label: "开启 / 关闭单句循环复读" },
       { keys: ["F"], label: "翻转词卡或显示原文" },
       { keys: ["R"], label: "切换假名注音模式" },
       { keys: ["T"], label: "显示或隐藏译文" },

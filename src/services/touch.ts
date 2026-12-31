@@ -13,7 +13,7 @@ interface TouchGesture {
 
 const EDGE_GUARD_PX = 24;
 const BLOCKED_ANCESTORS =
-  "input,textarea,select,dialog,.glossary,.detail-pane,.loop-settings,.topic-matrix-wrap,.romaji-pad,.cmp-table,.catalog-search,.dojo-stage,.kana-lab,.welcome-card,.shadow-bar,.rate4-bar,.saved-tools";
+  "input,textarea,select,dialog,.glossary,.detail-pane,.loop-settings,.topic-matrix-wrap,.romaji-pad,.cmp-table,.catalog-search,.dojo-stage,.kana-lab,.welcome-card,.rate4-bar,.saved-tools";
 
 let bound = false;
 

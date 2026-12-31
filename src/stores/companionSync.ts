@@ -13,7 +13,6 @@ export const KANA_LAB_RESET_AT_KEY = "hiyori-kana-lab-reset-at";
 export const REVIEW_DONE_KEY = "hiyori-review-done";
 export const DAILY_GOAL_KEY = "hiyori-daily-goal";
 export const VOCAB_BATCH_KEY = "hiyori-vocab-batch";
-export const SHADOW_GAP_KEY = "hiyori-shadow-gap";
 export const READING_KEY = "hiyori-reading";
 export const VOICES_KEY = "hiyori-voices";
 export const AUTO_READ_KEY = "hiyori-auto";
@@ -118,9 +117,6 @@ export function collectCompanionFromStorage(
   const vocabBatch = Number(readRaw(VOCAB_BATCH_KEY));
   if (Number.isFinite(vocabBatch) && vocabBatch > 0) raw.vocabBatch = vocabBatch;
 
-  const shadowGap = Number(readRaw(SHADOW_GAP_KEY));
-  if (Number.isFinite(shadowGap) && shadowGap > 0) raw.shadowGap = shadowGap;
-
   const reading = readJson(READING_KEY);
   if (reading && typeof reading === "object") raw.reading = reading;
 
@@ -174,9 +170,6 @@ export function applyCompanionToStorage(rawCompanion: unknown): void {
   }
   if (typeof companion.vocabBatch === "number") {
     writeRaw(VOCAB_BATCH_KEY, String(companion.vocabBatch));
-  }
-  if (typeof companion.shadowGap === "number") {
-    writeRaw(SHADOW_GAP_KEY, String(companion.shadowGap));
   }
   if (companion.reading) {
     writeRaw(READING_KEY, JSON.stringify(companion.reading));

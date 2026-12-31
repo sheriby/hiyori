@@ -78,7 +78,7 @@ public class StudyProgress extends Plugin {
         "hiyori-voices", "hiyori-auto", "hiyori-reading",
         "hiyori-keyboard", "hiyori-desk", "hiyori-lan-host",
         "hiyori-daily-time", "hiyori-system-keyboard",
-        "hiyori-shadow-gap", "hiyori-dojo-stats",
+        "hiyori-dojo-stats",
         "hiyori-kana-lab-stats", "hiyori-saved-tags",
         "hiyori-webdav-config", "hiyori-companion-meta"
     };

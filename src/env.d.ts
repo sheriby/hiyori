@@ -144,6 +144,7 @@ declare const RECALL: any[];
 declare const ADDITIONS: any[];
 declare const levelData: any[];
 declare const ANDROID_ART: any;
+declare const __HIYORI_VERSION__: string | undefined;
 declare const KANA_GROUPS: any[];
 declare const KANA_EXAMPLES: any;
 declare const KANA_HINTS: any;

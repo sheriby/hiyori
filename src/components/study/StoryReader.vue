@@ -1,32 +1,24 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onMounted, ref, watch } from "vue";
 import AppIcon from "../AppIcon.vue";
 import SentenceBreakdown from "../SentenceBreakdown.vue";
 import GlossaryPanel from "./GlossaryPanel.vue";
-import ShadowingBar from "./ShadowingBar.vue";
 import { icon } from "../../utils/icons.ts";
 import { tokenIndexVersion } from "../../utils/tokenLoader.ts";
 import { n5ContentVersion } from "../../utils/n5ContentLoader.ts";
 import { passageVersion } from "../../utils/passageLoader.ts";
 import { isPreviewStage, owners } from "../../stores/courseStore.ts";
 import {
-  cycleReaderFontScale,
   lastLocation,
   platformMobileRef,
   progressVersion,
-  READER_FONT_LABELS,
   readerSettings,
   uiState,
 } from "../../stores/useAppStore.ts";
 import {
   audioState,
-  resetLoopSingleClip,
-  setShadowingEnabled,
-  shadowingState,
   stopSound,
-  toggleAudio,
   updatePlayback,
-  voices,
 } from "../../stores/useAudioStore.ts";
 import { clearLine, inspectLine } from "../../services/breakdown.ts";
 import { followLine } from "../../services/pagination.ts";
@@ -70,10 +62,6 @@ const introExpanded = ref(false);
 
 const iconSpeaker = icon("speaker");
 const isMobile = computed(() => platformMobileRef.value);
-const readerFontScale = computed(() => readerSettings.fontScale || 1);
-const readerFontLabel = computed(() => READER_FONT_LABELS[readerFontScale.value] || "标准");
-const READER_FONT_COMPACT: Record<number, string> = { 0.9: "A−", 1: "Aa", 1.15: "A+", 1.3: "A++" };
-const readerFontCompact = computed(() => READER_FONT_COMPACT[readerFontScale.value] || "Aa");
 const stageAudioAvailable = computed(
   () => !isPreviewStage(owners.l[props.lessonId] ?? 0),
 );
@@ -224,36 +212,6 @@ function onChainButtonClick(e: MouseEvent, slow: boolean) {
   }
 }
 
-function onLineAudioClick(e: MouseEvent, j: number) {
-  const clip = sceneClips.value[j];
-  if (!clip) return;
-  if (shadowingState.enabled && !audioState.loopSingleClip) {
-    if (isLinePlaying(clip)) {
-      e.stopPropagation();
-      stopSound();
-      return;
-    }
-    const tail = sceneClips.value.slice(j);
-    if (tail.length > 1) {
-      e.stopPropagation();
-      const rate = audioState.activeAudio
-        ? audioState.activeRate
-        : audioState.preferredRate || voices.speed;
-      toggleAudio(tail, rate);
-    }
-  }
-}
-
-function resetStoryShadowing() {
-  const shouldStop =
-    shadowingState.enabled ||
-    audioState.loopSingleClip ||
-    shadowingState.phase === "gap";
-  setShadowingEnabled(false);
-  resetLoopSingleClip();
-  if (shouldStop) stopSound();
-}
-
 function onLocate(lineIndex: number) {
   const box = sceneLinesRef.value;
   stopSound();
@@ -302,7 +260,6 @@ function syncSceneState() {
 watch(
   () => [props.mode, props.lessonId, props.storyIndex, props.sectionIndex],
   () => {
-    resetStoryShadowing();
     syncSceneState();
   },
 );
@@ -338,7 +295,6 @@ watch(hasBreakdown, (open) => {
 });
 watch(isMobile, () => measureIntro());
 onMounted(() => syncSceneState());
-onBeforeUnmount(() => resetStoryShadowing());
 </script>
 
 <template>
@@ -412,15 +368,6 @@ onBeforeUnmount(() => resetStoryShadowing());
                   :title="(readerSettings.mode !== 3 ? '隐藏' : '显示') + viewMeta.rubyLabel"
                   :aria-pressed="readerSettings.mode !== 3"
                 >{{ viewMeta.rubyLabel }}</button>
-                <button
-                  type="button"
-                  class="reader-font-btn"
-                  data-reader-font
-                  :aria-pressed="readerFontScale !== 1"
-                  :title="`切换阅读字号（当前：${readerFontLabel}）`"
-                  :aria-label="`阅读字号 ${readerFontLabel}`"
-                  @click="cycleReaderFontScale"
-                >{{ readerFontCompact }}</button>
               </div>
             </div>
             <div v-else class="read-controls">
@@ -462,15 +409,6 @@ onBeforeUnmount(() => resetStoryShadowing());
                   :title="(readerSettings.mode !== 3 ? '隐藏' : '显示') + viewMeta.rubyLabel"
                   :aria-pressed="readerSettings.mode !== 3"
                 >{{ viewMeta.rubyLabel }}</button>
-                <button
-                  type="button"
-                  class="reader-font-btn"
-                  data-reader-font
-                  :aria-pressed="readerFontScale !== 1"
-                  :title="`切换阅读字号（当前：${readerFontLabel}）`"
-                  :aria-label="`阅读字号 ${readerFontLabel}`"
-                  @click="cycleReaderFontScale"
-                >{{ readerFontCompact }}</button>
               </div>
             </div>
           </div>
@@ -531,13 +469,6 @@ onBeforeUnmount(() => resetStoryShadowing());
             <button type="button" class="btn" data-do="ruby">
               {{ uiState.showRuby ? "隐藏假名" : "显示假名" }}
             </button>
-            <button
-              type="button"
-              class="btn"
-              data-reader-font
-              :aria-label="`阅读字号 ${readerFontLabel}`"
-              @click="cycleReaderFontScale"
-            >字号 · {{ readerFontLabel }}</button>
           </div>
         </template>
 
@@ -578,27 +509,13 @@ onBeforeUnmount(() => resetStoryShadowing());
             <button type="button" class="btn" data-do="ruby">
               {{ uiState.showRuby ? "隐藏假名" : "显示假名" }}
             </button>
-            <button
-              type="button"
-              class="btn"
-              data-reader-font
-              :aria-label="`阅读字号 ${readerFontLabel}`"
-              @click="cycleReaderFontScale"
-            >字号 · {{ readerFontLabel }}</button>
           </div>
         </template>
-
-        <ShadowingBar
-          v-if="stageAudioAvailable && sceneClips.length"
-          :clips="sceneClips"
-          compact
-        />
 
         <div
           ref="sceneLinesRef"
           class="scene-lines"
-          :class="{ 'hover-kana': viewMeta.isHoverKana, 'is-scaled': readerFontScale !== 1 }"
-          :style="{ '--reader-font-scale': String(readerFontScale) }"
+          :class="{ 'hover-kana': viewMeta.isHoverKana }"
           :data-scene="mode === 'story' ? storyIndex : undefined"
         >
           <div
@@ -628,7 +545,6 @@ onBeforeUnmount(() => resetStoryShadowing());
                 :data-do="'audio:' + row.clip"
                 :aria-label="row.speakerName + '，' + row.audioLabel"
                 :aria-pressed="isLinePlaying(row.clip)"
-                @click="onLineAudioClick($event, j)"
               >
                 <img v-if="row.avatar" :src="row.avatar" alt="" />
                 <span v-else aria-hidden="true">{{ row.guestInitial }}</span>
@@ -665,7 +581,6 @@ onBeforeUnmount(() => resetStoryShadowing());
                 :data-do="'audio:' + row.clip"
                 :aria-label="row.audioLabel"
                 :aria-pressed="isLinePlaying(row.clip)"
-                @click="onLineAudioClick($event, j)"
                 v-html="iconSpeaker"
               ></button>
             </template>
@@ -764,16 +679,3 @@ onBeforeUnmount(() => resetStoryShadowing());
     </div>
   </div>
 </template>
-
-<style scoped lang="scss">
-.scene-lines.is-scaled {
-  :deep(.dialogline .jp) {
-    font-size: calc(1em * var(--reader-font-scale));
-    line-height: calc(1.9 + (var(--reader-font-scale) - 1) * 0.35);
-  }
-  :deep(.dialogline .hint) {
-    font-size: calc(0.88em * var(--reader-font-scale));
-    line-height: 1.6;
-  }
-}
-</style>

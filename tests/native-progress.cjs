@@ -120,7 +120,7 @@ function createJavaSharedPrefsBridge(prefs, keys) {
   }
   // Wave 8A + 11B: Both StudyProgress.java KEYS and mobile/main.js AUX_KNOWN_KEYS must whitelist
   // all auxiliary persistence keys and stay strictly in sync.
-  for (const requiredAux of ["hiyori-shadow-gap", "hiyori-dojo-stats", "hiyori-kana-lab-stats"]) {
+  for (const requiredAux of ["hiyori-dojo-stats", "hiyori-kana-lab-stats"]) {
     assert.ok(
       javaKeys.includes(requiredAux),
       `StudyProgress.java KEYS missing "${requiredAux}"`,

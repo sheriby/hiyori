@@ -2,7 +2,6 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import AppIcon from "../AppIcon.vue";
-import ShadowingBar from "./ShadowingBar.vue";
 import { useDictation } from "../../composables/useDictation.ts";
 import { sentenceChunkTexts } from "../../services/breakdown.ts";
 import { esc, pad, passageText } from "../../utils/text.ts";
@@ -37,14 +36,9 @@ import {
 import {
   audioState,
   prepareChapter,
-  resetLoopSingleClip,
   sceneIds,
   setMediaSessionHandlers,
   setPlaybackRate,
-  setShadowingEnabled,
-  setShadowingMultiplier,
-  SHADOWING_MULTIPLIERS,
-  shadowingState,
   speeds,
   stopSound,
   toggleAudio,
@@ -101,8 +95,6 @@ function initListening() {
     cur.ids?.length === ids.length &&
     cur.ids[0] === ids[0];
   if (!same) {
-    resetLoopSingleClip();
-    setShadowingEnabled(false);
     currentSpeed.value = voices.speed;
     if (props.session) {
       uiState.showScript = false;
@@ -123,7 +115,6 @@ function initListening() {
       to: null,
     };
   } else if (!props.session && Number.isInteger(start) && lines[start] && cur.index !== start) {
-    resetLoopSingleClip();
     cur.index = start;
     uiState.showScript = false;
     uiState.showTrans = false;
@@ -215,18 +206,14 @@ onMounted(() => {
 });
 onBeforeUnmount(() => {
   setMediaSessionHandlers(null);
-  resetLoopSingleClip();
-  setShadowingEnabled(false);
-  if (shadowingState.phase === "gap") stopSound();
   disposeDictation();
 });
 
-function selectSentence(index: number, resetLoop = false) {
+function selectSentence(index: number) {
   const cur = uiState.listening;
   if (!cur || cur.index === index || index < 0 || index >= cur.lines.length) {
     return;
   }
-  if (resetLoop) resetLoopSingleClip();
   clearAdvance();
   cur.index = index;
   if (cur.session) {
@@ -365,9 +352,8 @@ const nextTarget = computed(() => {
 });
 
 function onSeek(targetIdx: number) {
-  resetLoopSingleClip();
   stopSound();
-  selectSentence(targetIdx, true);
+  selectSentence(targetIdx);
 }
 
 function onPlay(mode?: string) {
@@ -413,12 +399,6 @@ function onSelectSpeed(rate: number) {
   currentSpeed.value = rate;
   uiState.listening.slow = rate <= 0.75;
   setPlaybackRate(rate);
-}
-
-function onSelectShadowingMultiplier(mult: number) {
-  if (mult === 0) return setShadowingEnabled(false);
-  setShadowingMultiplier(mult);
-  setShadowingEnabled(true);
 }
 
 function onToggleScript() {
@@ -627,13 +607,6 @@ function onScreenListen() {
           </template>
         </div>
 
-        <ShadowingBar
-          v-if="stageAudioAvailable && !l?.write"
-          :clips="ids"
-          :speed="liveSpeed"
-          @speed-change="onSelectSpeed"
-        />
-
         <div class="loop-settings" :hidden="!l?.tools">
           <template v-if="hasStory && l">
             <div>
@@ -641,20 +614,11 @@ function onScreenListen() {
               <button v-for="v in speeds" :key="v" type="button" :aria-pressed="liveSpeed === v" @click.stop="onSelectSpeed(v)">{{ formatSpeed(v) }}</button>
             </div>
             <div>
-              影读
-              <button type="button" :aria-pressed="!shadowingState.enabled" @click.stop="onSelectShadowingMultiplier(0)">关</button>
-              <button
-                v-for="m in SHADOWING_MULTIPLIERS" :key="m" type="button"
-                :aria-pressed="shadowingState.enabled && shadowingState.gapMultiplier === m"
-                @click.stop="onSelectShadowingMultiplier(m)"
-              >{{ formatSpeed(m) }}</button>
-            </div>
-            <div>
               循环
               <button v-for="n in [1, 2, 3, 5]" :key="n" type="button" :data-do="'repeat:' + n" :aria-pressed="l.repeat === n" @click.stop="onSetRepeat(n)">{{ n }} 次</button>
             </div>
             <div>
-              留白
+              间隔
               <button v-for="n in [0, 1, 2, 4]" :key="n" type="button" :data-do="'pause-gap:' + n" :aria-pressed="l.gap === n" @click.stop="onSetGap(n)">{{ n ? n + " 秒" : "无" }}</button>
             </div>
             <div>

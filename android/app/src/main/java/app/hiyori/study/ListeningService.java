@@ -40,20 +40,6 @@ public class ListeningService extends MediaSessionService {
         return true;
     }
 
-    // Yield native ExoPlayer audio focus cleanly when WebView enters Shadowing gap/playback.
-    static boolean yieldFocus() {
-        ListeningService svc = instance;
-        if (svc == null || !active) return false;
-        new Handler(Looper.getMainLooper()).post(() -> {
-            MediaSession s = svc.session;
-            if (s != null) {
-                s.getPlayer().stop();
-            }
-            svc.stopSelf();
-        });
-        return true;
-    }
-
     @Override public void onCreate() {
         super.onCreate();
         ExoPlayer player = new ExoPlayer.Builder(this)

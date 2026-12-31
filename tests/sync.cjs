@@ -534,7 +534,7 @@ console.log("Progress bidirectional merge engine & lexicon/XSS guards OK");
     assert.equal(mergedCtxRevive.lexicon?.contexts?.w10?.jp, "新しく採集した文。");
     assert.equal(mergedCtxRevive.tombstones?.contexts?.w10, undefined);
 
-    // 4d. Companion stats & prefs (Dojo, KanaLab, reviewDone, dailyGoal, vocabBatch, shadowGap, reading, voices, autoRead, level)
+    // 4d. Companion stats & prefs (Dojo, KanaLab, reviewDone, dailyGoal, vocabBatch, reading, voices, autoRead, level)
     const pcComp = decodeProgress(
       JSON.stringify({
         version: 1,
@@ -550,7 +550,6 @@ console.log("Progress bidirectional merge engine & lexicon/XSS guards OK");
           prefsUpdatedAt: 1700000010000,
           dailyGoal: 30,
           vocabBatch: 25,
-          shadowGap: 1.5,
           reading: { mode: 1, translation: true },
           voices: { reader: 2, a: 8, b: 10, speed: 1, volume: 90 },
           autoRead: "on",
@@ -572,7 +571,6 @@ console.log("Progress bidirectional merge engine & lexicon/XSS guards OK");
           reviewDone: { date: "2026-12-31", count: 12, stages: { "0": 10, "1": 8 } },
           prefsUpdatedAt: 1700000020000,
           dailyGoal: 50,
-          shadowGap: 1.2,
           reading: { mode: 0, translation: false },
         },
       }),
@@ -592,7 +590,6 @@ console.log("Progress bidirectional merge engine & lexicon/XSS guards OK");
       stages: { "0": 15, "1": 8 },
     });
     assert.equal(rtComp.companion.dailyGoal, 50, "Newer prefsUpdatedAt wins for dailyGoal");
-    assert.equal(rtComp.companion.shadowGap, 1.2, "Newer prefsUpdatedAt wins for shadowGap");
     assert.equal(rtComp.companion.level, "N4", "Unset pref on newer side preserves older side value");
     console.log("Tombstones & companion sync merge OK");
   }

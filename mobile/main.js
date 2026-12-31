@@ -24,7 +24,6 @@ const AUX_KNOWN_KEYS = [
   "hiyori-lan-host",
   "hiyori-daily-time",
   "hiyori-system-keyboard",
-  "hiyori-shadow-gap",
   "hiyori-dojo-stats",
   "hiyori-kana-lab-stats",
 ];

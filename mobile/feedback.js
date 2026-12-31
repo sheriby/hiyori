@@ -19,24 +19,15 @@ function pulseResultFromDom() {
 let feedbackBound = false;
 if (!feedbackBound) {
   feedbackBound = true;
-  // Layered haptics across swipes, taps, 4-grade FSRS cards, shadowing toggles, and quizzes.
+  // Layered haptics across swipes, taps, 4-grade FSRS cards, and quizzes.
   document.addEventListener("click", (event) => {
     if (!(event.target instanceof Element)) return;
 
-    const shortcut = event.target.closest("[data-shortcut]");
-    if (shortcut && !shortcut.matches(':disabled,[aria-disabled="true"]')) {
-      const sc = shortcut.dataset.shortcut;
-      if (sc === "shadow-toggle" || sc === "loop-toggle") {
-        pulse("light");
-        return;
-      }
-    }
-
     const button = event.target.closest("[data-do]");
     if (!button || button.matches(':disabled,[aria-disabled="true"]')) {
-      // Subtle tick for Wave 4 segmented controls / speed chips inside ShadowingBar, Dojo, KanaLab
+      // Subtle tick for segmented controls inside Dojo and KanaLab
       const softBtn = event.target.closest(
-        ".shadow-bar button, .dojo-stage button[aria-pressed], .kana-lab button[aria-pressed]",
+        ".dojo-stage button[aria-pressed], .kana-lab button[aria-pressed]",
       );
       if (softBtn && !softBtn.matches(':disabled,[aria-disabled="true"]')) {
         pulse("light");

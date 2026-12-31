@@ -91,10 +91,11 @@ export function syncListening(): void {
 
 export function sources(): string {
   const wordCount = owners.w.reduce((n, s) => n + (s != null ? 1 : 0), 0);
+  const ver = typeof __HIYORI_VERSION__ === "string" && __HIYORI_VERSION__ ? "v" + __HIYORI_VERSION__ : "";
   return (
     '<div class="narrow resources">' +
     back("首页", "home") +
-    head("学习资料来源", "SOURCES") +
+    head("学习资料来源", ver ? "HIYORI " + ver : "SOURCES") +
     '<div class="panel"><h2>词汇与语法</h2><p>' +
     "N5 至 N2 的 " +
     wordCount +
