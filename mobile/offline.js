@@ -73,6 +73,18 @@ const { source, available, ready, files, clear } = audioIndex(
 );
 window.mobileAudio = {
   source,
+  refresh() {
+    clear();
+    return ready();
+  },
+  async openLanDialog() {
+    previousFocus =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    try { await ready(); } catch { previousFocus = null; return toast("无法读取下载列表，请重试"); }
+    show();
+    dialog.showModal();
+    dialog.querySelector("button")?.focus({ preventScroll: true });
+  },
   setSpeed(rate) {
     if (!Capacitor.isNativePlatform()) return Promise.resolve(false);
     const speed = clampPlaybackSpeed(rate, NaN);
@@ -97,8 +109,7 @@ dialog.id = "downloads";
 dialog.setAttribute("aria-label", "离线课程与提醒");
 dialog.setAttribute("aria-modal", "true");
 const closeSvg = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5 17.5 17.5M17.5 6.5 6.5 17.5"/></svg>';
-dialog.innerHTML = `<div class="voice-title"><h2>离线课程</h2><button type="button" aria-label="关闭" class="voice-close">${closeSvg}</button></div>
-<div id="reminder"></div>
+dialog.innerHTML = `<div class="voice-title"><h2>局域网音频同步</h2><button type="button" aria-label="关闭" class="voice-close">${closeSvg}</button></div>
 <div class="pair"><input aria-label="电脑局域网地址" placeholder="电脑局域网 IP" autocomplete="off"><input aria-label="配对码" placeholder="配对码" maxlength="8" inputmode="numeric" autocomplete="off"></div>
 <p role="status" aria-live="polite"></p><div class="packages"></div>`;
 document.body.append(dialog);
@@ -246,14 +257,7 @@ button.className = "level";
 button.setAttribute("aria-label", "离线课程与提醒");
 button.innerHTML =
   '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>';
-button.onclick = async () => {
-  previousFocus =
-    document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  try { await ready(); } catch { previousFocus = null; return toast("无法读取下载列表，请重试"); }
-  show();
-  dialog.showModal();
-  dialog.querySelector("button").focus({ preventScroll: true });
-};
+button.onclick = () => window.mobileAudio.openLanDialog();
 document.querySelector(".account")?.append(button);
 
 let poll;

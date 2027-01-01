@@ -8,6 +8,8 @@ import BackupDialog from "./components/BackupDialog.vue";
 import VoiceDialog from "./components/VoiceDialog.vue";
 import IndexDialog from "./components/IndexDialog.vue";
 import StudyDialog from "./components/StudyDialog.vue";
+import CloudAudioDialog from "./components/CloudAudioDialog.vue";
+import UpdateDialog from "./components/UpdateDialog.vue";
 import ActionSheet from "./components/ActionSheet.vue";
 import ConfirmDialog from "./components/ConfirmDialog.vue";
 import AppToast from "./components/AppToast.vue";
@@ -180,6 +182,8 @@ function openBackupDialog() {
   <ThemeDialog />
   <BackupDialog />
   <VoiceDialog />
+  <CloudAudioDialog />
+  <UpdateDialog />
   <LexiconDialog />
   <ActionSheet />
   <ConfirmDialog />

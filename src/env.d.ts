@@ -71,6 +71,8 @@ interface Window {
   mobileAudio?: {
     source(url: string): string | null | Promise<string | null>;
     stop(): void;
+    refresh?(): Promise<void>;
+    openLanDialog?(): void;
   };
   mobileSync?: {
     sync(host: string, pin: string, body: string): Promise<string>;

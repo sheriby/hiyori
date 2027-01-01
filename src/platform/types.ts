@@ -8,6 +8,8 @@ export interface MobileUIBridge {
 export interface MobileAudioBridge {
   source(url: string): string | null | Promise<string | null>;
   stop(): void;
+  refresh?(): Promise<void>;
+  openLanDialog?(): void;
 }
 
 export interface StudyStorageLike {
@@ -65,6 +67,8 @@ export interface PlatformAdapter {
   readonly isOfflineLookup: boolean;
   source(url: string): string | null | Promise<string | null>;
   stopAudio(): void;
+  refreshAudioIndex(): Promise<void>;
+  openLanDownloadDialog(): void;
   mount(): void;
   setupRomajiPad(input: HTMLInputElement | HTMLTextAreaElement): void;
   getStudyStorage(): StudyStorageLike;

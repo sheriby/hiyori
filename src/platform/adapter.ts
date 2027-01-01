@@ -74,6 +74,16 @@ export function createPlatformAdapter(host?: Window): PlatformAdapter {
       if (target.mobileAudio) target.mobileAudio.stop();
       else base.stop();
     },
+    async refreshAudioIndex(): Promise<void> {
+      if (typeof target.mobileAudio?.refresh === "function") {
+        await target.mobileAudio.refresh();
+      }
+    },
+    openLanDownloadDialog(): void {
+      if (typeof target.mobileAudio?.openLanDialog === "function") {
+        target.mobileAudio.openLanDialog();
+      }
+    },
     mount(): void {
       if (target.mobileUI) target.mobileUI.mount();
       else base.mount();

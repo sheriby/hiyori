@@ -16,6 +16,10 @@ import {
 } from "./stores/useAppStore.ts";
 import { closeVoiceDialog } from "./stores/useAudioStore.ts";
 import { closeSheet } from "./stores/useSheetStore.ts";
+import { getCloudAudioStore } from "./stores/useCloudAudioStore.ts";
+import { getAppUpdateStore } from "./stores/useAppUpdateStore.ts";
+import { isNativeCloudAudioAvailable } from "./services/cloudAudioPack.ts";
+import { isNativeUpdaterAvailable } from "./services/appUpdater.ts";
 import { initRouteCoordinator, syncRouteState } from "./router/routeCoordinator.ts";
 import { ensureN5ContentLoaded } from "./utils/n5ContentLoader.ts";
 import { ensurePassagesLoaded } from "./utils/passageLoader.ts";
@@ -138,6 +142,14 @@ async function bootstrap(): Promise<void> {
   if (isMobileBuild && mobileMod) {
     await mobileMod.initMobilePostMount();
     refreshPlatform();
+    if (isNativeCloudAudioAvailable()) {
+      void getCloudAudioStore().refreshCatalog(false);
+    }
+    if (isNativeUpdaterAvailable()) {
+      setTimeout(() => {
+        void getAppUpdateStore().checkAppUpdate(true);
+      }, 3500);
+    }
   }
 
   rememberLevel();

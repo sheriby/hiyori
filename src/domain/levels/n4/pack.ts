@@ -16,6 +16,7 @@ import { N4_LEVEL_GUIDE } from "./grammar/index.ts";
 import { N4_REVIEWS } from "./reviews/index.ts";
 import { registerLevelGuide } from "../../grammarGuide/index.ts";
 import { extractGrammarHighlights } from "../../grammarHighlight.ts";
+import { buildLevelAudioMap } from "../shared/levelAudioMap.ts";
 import type { N4ReadingPassage, N4Unit } from "./types.ts";
 
 const N4_LESSONS: N4Unit[] = [
@@ -568,6 +569,13 @@ export function buildN4CoursePack(): Record<string, any> {
     ]);
   }
 
+  const { audio } = buildLevelAudioMap({
+    prefix: "n4-",
+    stories,
+    papers,
+    reviews: N4_REVIEWS,
+  });
+
   cachedPack = {
     level: "N4",
     stage: 1,
@@ -590,7 +598,7 @@ export function buildN4CoursePack(): Record<string, any> {
     contextual: contextualIds.sort((a, b) => a - b),
     themes: [],
     reviews: N4_REVIEWS,
-    audio: {},
+    audio,
     plan,
     stories,
     papers,

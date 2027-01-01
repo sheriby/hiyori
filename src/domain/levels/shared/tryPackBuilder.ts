@@ -2,6 +2,7 @@
 // so N4, N3, and N2 reuse 100% of N5's existing UI, study flow, reader, grammar sheet, and quiz engine.
 import { extractGrammarHighlights } from "../../grammarHighlight.ts";
 import { registerLevelGuide } from "../../grammarGuide/index.ts";
+import { buildLevelAudioMap } from "./levelAudioMap.ts";
 import type { LevelGrammarGuide } from "../../grammarGuide/types.ts";
 import type {
   TryCompareTable,
@@ -318,6 +319,13 @@ export function buildTryCoursePack(
     ]);
   }
 
+  const { audio } = buildLevelAudioMap({
+    prefix,
+    stories,
+    papers,
+    reviews,
+  });
+
   return {
     level,
     stage,
@@ -332,7 +340,7 @@ export function buildTryCoursePack(
     contextual,
     themes: [],
     reviews,
-    audio: {},
+    audio,
     plan,
     stories,
     papers,

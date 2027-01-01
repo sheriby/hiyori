@@ -15,7 +15,7 @@ import com.getcapacitor.Bridge;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
-    private static final int LIGHT_CANVAS = 0xFFF5F5F9;
+    private static final int LIGHT_CANVAS = 0xFFF7FAFE;
     private static final int DARK_CANVAS = 0xFF0B0B0D;
 
     private final ColorDrawable statusBar = new ColorDrawable();
@@ -51,6 +51,8 @@ public class MainActivity extends BridgeActivity {
 
     @Override public void onCreate(Bundle state) {
         registerPlugin(CourseAudio.class);
+        registerPlugin(CloudAudioPack.class);
+        registerPlugin(AppUpdater.class);
         registerPlugin(StudyFeedback.class);
         registerPlugin(StudyProgress.class);
         registerPlugin(OfflineDictionary.class);

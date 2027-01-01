@@ -371,8 +371,22 @@ export const stages: string[] =
         "春日书市与学年收官",
       ];
 
+const cloudReadyStages = new Set<number>();
+
+export function setCloudAudioStageReady(stage: number, ready: boolean): void {
+  if (!Number.isInteger(stage) || stage <= 0) return;
+  if (ready) cloudReadyStages.add(stage);
+  else cloudReadyStages.delete(stage);
+}
+
+export function hasCloudAudioStage(stage: number): boolean {
+  return cloudReadyStages.has(stage);
+}
+
 export function isPreviewStage(s: number | string): boolean {
   const name = typeof s === "number" ? STAGES[s] : s;
+  const stageIdx = typeof s === "number" ? s : STAGES.indexOf(name);
+  if (cloudReadyStages.has(stageIdx)) return false;
   const released =
     typeof HIYORI_META !== "undefined" && Array.isArray(HIYORI_META.releasedStages)
       ? HIYORI_META.releasedStages

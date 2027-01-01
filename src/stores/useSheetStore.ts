@@ -5,6 +5,8 @@ import { defineStore } from "pinia";
 import { ensurePinia } from "./pinia.ts";
 import { ACTIVE_STAGES, STAGES } from "./useCourseStore.ts";
 import { stageRef } from "./useAppStore.ts";
+import { openCloudAudioDialog } from "./useCloudAudioStore.ts";
+import { getAppUpdateStore, openUpdateDialog } from "./useAppUpdateStore.ts";
 
 export type SheetActionTarget =
   | (() => unknown)
@@ -92,9 +94,7 @@ export const useSheetStore = defineStore("sheet", () => {
 
   function settings(): SheetItemTuple[] {
     const stageName = STAGES[stageRef.value] || STAGES[0];
-    const offlineButton =
-      document.querySelector('.account button[aria-label="离线课程与提醒"]') ||
-      document.querySelector(".account button:last-child");
+    const hasUpdate = Boolean(getAppUpdateStore().availableUpdate);
 
     return [
       ...(ACTIVE_STAGES.length > 1
@@ -106,8 +106,8 @@ export const useSheetStore = defineStore("sheet", () => {
             ],
           ] as SheetItemTuple[])
         : []),
-      ["离线课程与提醒", offlineButton, "cards"],
-      ["播放设置", document.querySelector("#voice-button"), "headphones"],
+      ["离线课程与提醒", () => openCloudAudioDialog(), "headphones"],
+      ["播放设置", document.querySelector("#voice-button"), "speaker"],
       [
         "外观 · " + HiyoriCore.theme.label,
         () =>
@@ -129,6 +129,7 @@ export const useSheetStore = defineStore("sheet", () => {
         "appearance",
       ],
       ["进度备份", document.querySelector("#backup-button"), "cards"],
+      [hasUpdate ? "检查更新 · 有新版" : "检查更新", () => openUpdateDialog(), "arrow"],
       ["资料来源", document.querySelector("footer a"), "book"],
     ];
   }

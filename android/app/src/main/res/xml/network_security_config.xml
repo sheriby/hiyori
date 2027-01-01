@@ -2,6 +2,31 @@
 <network-security-config>
     <!-- LAN audio download and progress sync connect to user-entered private IPv4 addresses on port 5287.
          Android network-security-config cannot wildcard arbitrary private IPv4 subnets, so cleartext
-         is permitted here and strictly gated to private LAN IPv4 addresses inside CourseAudio & StudyProgress. -->
-    <base-config cleartextTrafficPermitted="true" />
+         is permitted here and strictly gated to private LAN IPv4 addresses inside CourseAudio & StudyProgress.
+         Cloud updates & ModelScope audio packs strictly enforce HTTPS at both OS and application layers. -->
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">localhost</domain>
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="true">local</domain>
+    </domain-config>
+
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">modelscope.cn</domain>
+        <domain includeSubdomains="true">github.com</domain>
+        <domain includeSubdomains="true">githubusercontent.com</domain>
+        <domain includeSubdomains="true">jianguoyun.com</domain>
+        <domain includeSubdomains="true">nextcloud.com</domain>
+        <domain includeSubdomains="true">teracloud.jp</domain>
+        <domain includeSubdomains="true">koofr.net</domain>
+        <domain includeSubdomains="true">yandex.com</domain>
+        <domain includeSubdomains="true">yandex.ru</domain>
+        <domain includeSubdomains="true">box.com</domain>
+        <domain includeSubdomains="true">pcloud.com</domain>
+    </domain-config>
 </network-security-config>

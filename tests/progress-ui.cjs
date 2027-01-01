@@ -45,6 +45,11 @@ async function testNativeAndroidRestart(browser, url) {
         return {};
       }
       if (plugin === "CourseAudio" && method === "installed") return { files: [] };
+      if (plugin === "CourseAudio" && method === "list") return {};
+      if (plugin === "CloudAudioPack" && method === "listInstalled") return { basePath: "", packs: [] };
+      if (plugin === "CloudAudioPack" && method === "fetchCatalog") return { body: '{"schemaVersion":2,"packs":[]}' };
+      if (plugin === "AppUpdater" && method === "getAppVersion") return { versionCode: 15, versionName: "0.6.2" };
+      if (plugin === "AppUpdater" && method === "fetchManifest") return { body: "{}" };
       if (plugin === "LocalNotifications" && method === "checkPermissions") return { display: "denied" };
       if (plugin === "LocalNotifications" && method === "getPending") return { notifications: [] };
       return {};
@@ -56,7 +61,9 @@ async function testNativeAndroidRestart(browser, url) {
           { name: "StudyProgress", methods: [{ name: "load", rtype: "promise" }, { name: "write", rtype: "promise" }] },
           { name: "App", methods: [{ name: "addListener", rtype: "callback" }, { name: "minimizeApp", rtype: "promise" }] },
           { name: "StudyFeedback", methods: [{ name: "theme", rtype: "promise" }, { name: "play", rtype: "promise" }, { name: "setStatusBarBackground", rtype: "promise" }] },
-          { name: "CourseAudio", methods: [{ name: "installed", rtype: "promise" }, { name: "addListener", rtype: "callback" }] },
+          { name: "CourseAudio", methods: [{ name: "installed", rtype: "promise" }, { name: "list", rtype: "promise" }, { name: "addListener", rtype: "callback" }] },
+          { name: "CloudAudioPack", methods: [{ name: "listInstalled", rtype: "promise" }, { name: "fetchCatalog", rtype: "promise" }, { name: "addListener", rtype: "callback" }] },
+          { name: "AppUpdater", methods: [{ name: "getAppVersion", rtype: "promise" }, { name: "fetchManifest", rtype: "promise" }, { name: "addListener", rtype: "callback" }] },
           { name: "LocalNotifications", methods: [{ name: "checkPermissions", rtype: "promise" }, { name: "getPending", rtype: "promise" }, { name: "cancel", rtype: "promise" }] },
         ],
         nativePromise: (plugin, method, options) => window.__nativeStudyBridge(plugin, method, options || {}),
