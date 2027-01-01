@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+## [0.7.0] - 2027-01-01
+
+### Added
+
+- **魔搭应用内自动更新（Android）**：新增 `AppUpdater` 原生插件与 `UpdateDialog`，从魔搭公开数据集 `sheriby/Hiyori_Voice_DataSet` 获取 `app/latest.json` 并通过 HTTPS 下载 APK，强制校验固定发布签名 SHA-256 与文件哈希后经 `FileProvider` 安全发起安装。
+- **N4–N2 Packfile v2 云端语音包按需下载**：新增 `CloudAudioPack` 原生插件与 `CloudAudioDialog`，支持合并 HTTP 206 Range 断点/增量热修下载与局域网 5287 回退；APK 保持仅内置 N5（3,390 条），N4（2,552 条，37.08 MB）、N3（3,629 条，45.54 MB）与 N2（4,214 条，62.29 MB）共 10,395 条纯 SBV2 音频已上线魔搭。
+- **Colab GPU 自适应合成与魔搭发布管线**：新增 `scripts/export-colab-jobs.cjs`、`scripts/colab-synth-hiyori.ipynb`（显存自适应动态合批、OOM 自动折半重试、自动拉取并缓存 `kinoshita`）与 `scripts/publish-modelscope.py`。
+
+### Changed
+
+- **Expressive Airy Bento 双端设计重塑与静态门禁**：统一浅色清透亮白与深色纯正中性灰分层，清理 `backdrop-filter` 与布局过渡动画，并新增 `tests/ui-redlines.cjs` 门禁防止回退。
+- **界面精简与色度收束**：专项练习页将「五十音与音调诊所」精简为「五十音」并移除副标题及多余收藏行；浅色主按钮色度收束为沉稳蓝 `#1a58a8`；隐藏移动端顶栏冗余级别下拉（保留设置菜单与桌面端切换）。详细说明见[版本说明](docs/releases/v0.7.0.md)。
+
 ## [0.6.2] - 2026-12-31
 
 ### Added
