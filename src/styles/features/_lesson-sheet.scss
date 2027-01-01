@@ -1,11 +1,18 @@
 @use "../mixins" as *;
 
 #app .lesson-sheet { --sheet-blue: var(--accent-text); --sheet-note: var(--accent-soft); --sheet-neutral: var(--surface-raised); --sheet-line: var(--border); }
-#app.study > .lesson-sheet { max-width: 720px; min-height: 0; gap: 0; }
+#app.study > .lesson-sheet {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0%;
+  max-width: 720px;
+  min-height: 0;
+  gap: 0;
+}
 #app .lesson-sheet .sheet-body {
-  flex: 1;
+  flex: 1 1 0%;
+  min-height: 0;
   overflow-x: hidden;
-  overflow-x: clip;
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 4px 16px 20px;

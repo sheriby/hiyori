@@ -80,7 +80,9 @@ $$R_{\text{inner}} \approx \max(6\text{px},\; R_{\text{outer}} - \text{padding})
 1. 中文区 Chrome 强制执行 **12px 最小字号兜底**，直接写 `9px / 10.5px / 11px` 全会被浏览器强行放大成 **12px**，假名巨大无比；
 2. 原生 `display: ruby` 遇到 1 个汉字配 2–3 个假名（如 `新`+`あたら`、`年`+`とし`）时会强行把汉字两侧撑开大段空白（变成 `新 しい`、`もう 年 が`），彻底破坏日语阅读连贯性。
 
-**真机验证最优解法（精准 9px + 正文零断档 + 绕过 12px 限制）**：
+> **跨引擎警告（macOS WKWebView / Linux WebKitGTK / Safari）**：若应用同时跑在 **WebKit + Chromium**（如 Tauri 桌面端），**禁止**使用 `rt { position: absolute; left: 50%; transform: translateX(-50%) scale(0.75); }`——WebKit 中 `<rt>` 保持 `display: ruby-text`，`left: 50%` 会退化为 `0px`，导致所有振假名向左偏移压在前一个字符上。跨引擎应用必须使用原生 `ruby { ruby-align: center; ruby-position: over; }`。
+
+**真机验证最优解法（仅纯 Chromium Android WebView 适用 · 精准 9px + 正文零断档 + 绕过 12px 限制）**：
 - 振假名属于附注微字，不受正文 `11px` 底线约束；在 `15–16px` 例句中最佳视觉尺寸为 **`9px`**。
 - 使用 `inline-block` + `padding-top` 预留行高 + `scale(0.75)` 绕过 12px 下限（`12px × 0.75 = 9px`），并保证外层例句卡片有 `≥ 12px` 水平内边距容纳行首长注音：
 

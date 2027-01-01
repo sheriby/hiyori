@@ -33,7 +33,7 @@
 - 检索型列表页（词库/文法等）顶部不放 Bento 大色块、直接出清单；
 - 高频学习详情页底部保留紧凑带中文短标签的双区操作 Dock（只要不挤爆 375×667 小屏）；
 - 半身探头角色放在卡片前层 + 柔和底边过渡（不强迫塞进卡片后面切掉半截身体）；
-- 日语振假名采用 `inline-block + scale(0.75)` 实现真 `9px` 且零字距断档（不强迫改回被 12px 锁死且撑断词距的原生 `display: ruby`）；
+- 日语振假名：纯 Chromium Android WebView 可用 `inline-block + scale(0.75)` 实现真 `9px` 且零字距断档；跨引擎 WebKit + Chromium 应用（如 Tauri macOS WKWebView / Linux WebKitGTK）**必须**使用原生 `ruby-align: center; ruby-position: over;`（严禁对 `<rt>` 用 `position: absolute; left: 50%; transform: translateX(-50%) scale(0.75);`，否则 WebKit 中注音会左偏压字）；
 - 按钮点击不做圆角形变（只做轻缩放）。
 
 ### 真实 P0 / P1 / P2 判据

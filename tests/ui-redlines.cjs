@@ -117,10 +117,11 @@ for (const relPath of segChecks) {
   }
 }
 
-// 8. Global furigana uses scale(0.75) zero-gap recipe (no clamped 0.56em / 9.5px)
+// 8. Global furigana must use native ruby/rt (position: absolute on <rt> drifts left in macOS WKWebView / WebKit)
 const studyCore = stripComments(fs.readFileSync(path.join(root, "src/styles/features/_study-core.scss"), "utf8"));
-assert.match(studyCore, /scale\(0\.75\)/, "_study-core.scss must use scale(0.75) furigana recipe");
-assert.doesNotMatch(studyCore, /font-size\s*:\s*0\.56em/, "_study-core.scss must not use clamped 0.56em ruby font-size");
+assert.match(studyCore, /ruby-align\s*:\s*center/, "_study-core.scss must use native ruby-align: center");
+assert.match(studyCore, /ruby-position\s*:\s*over/, "_study-core.scss must use native ruby-position: over");
+assert.doesNotMatch(studyCore, /rt\s*\{[^}]*position\s*:\s*absolute/, "_study-core.scss must not position: absolute <rt> (breaks macOS WebKit)");
 
 // 9. Android & HTML cold-start canvas color sync
 const indexHtml = fs.readFileSync(path.join(root, "index.html"), "utf8");

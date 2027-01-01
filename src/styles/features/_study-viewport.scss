@@ -3,17 +3,22 @@
 /* Keep document scrolling on browsing pages. Only lessons use a fixed viewport. */
 html:has(main.study),
 body:has(main.study) {
+  height: 100%;
   overflow: hidden;
 }
 body:has(main.study) {
   height: 100dvh;
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
+}
+body:has(main.study) header {
+  flex: none;
 }
 main.study + footer {
   display: none;
 }
 .study {
+  flex: 1 1 0%;
   min-height: 0;
   overflow: auto;
   --space: clamp(8px, 1.6dvh, 18px);
