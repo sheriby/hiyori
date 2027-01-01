@@ -53,10 +53,14 @@ const props = withDefaults(
     lessonId: number;
     localSection?: number;
     session?: Record<string, any> | null;
+    hideChapterBar?: boolean;
+    inLessonWorkspace?: boolean;
   }>(),
   {
     localSection: 0,
     session: null,
+    hideChapterBar: false,
+    inLessonWorkspace: false,
   },
 );
 
@@ -461,7 +465,7 @@ function onScreenListen() {
 
 <template>
   <div ref="rootRef" class="narrow listening" data-vue-managed="1">
-    <div v-if="hasStory && !session" class="chapter-bar">
+    <div v-if="hasStory && !session && !hideChapterBar" class="chapter-bar">
       <div class="story-tabs">
         <a
           v-for="(ep, j) in sectionEpisodes"
@@ -763,14 +767,14 @@ function onScreenListen() {
         <div class="ear-line" aria-live="polite" v-html="earLineHtml"></div>
       </section>
 
-      <div v-if="session" class="actions section-next">
-        <button type="button" class="btn" data-do="section-grammar" @click="runSectionPhase('section-grammar', groupTest)">回看文法</button>
+      <div v-if="session || inLessonWorkspace" class="actions section-next">
+        <button type="button" class="btn" data-do="section-grammar" @click="runSectionPhase('section-grammar', groupTest, lessonId, localSection)">回看文法</button>
         <button
           type="button"
           class="btn primary"
           :data-do="hasReply ? 'section-reply' : 'start-section'"
-          @click="runSectionPhase(hasReply ? 'section-reply' : 'start-section', groupTest)"
-        >{{ hasReply ? "接话练习" : "本节测验" }}<AppIcon name="arrow" /></button>
+          @click="runSectionPhase(hasReply ? 'section-reply' : 'start-section', groupTest, lessonId, localSection)"
+        >{{ hasReply ? "接话练习" : "本节小测" }}<AppIcon name="arrow" /></button>
       </div>
       <div v-else class="actions section-next">
         <a class="btn primary" :href="'#' + stepUrl(lessonId, 4)">

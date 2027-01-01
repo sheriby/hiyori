@@ -604,9 +604,6 @@ onMounted(() => syncSceneState());
               <button v-if="sceneMeta.story?.reply" type="button" :data-do="'reply:' + storyIndex" @click="openStudyTool('reply', storyIndex)">
                 接话练习
               </button>
-              <button v-if="sceneMeta.story?.tip" type="button" :data-do="'tips:' + storyIndex" @click="openStudyTool('tips', storyIndex)">
-                提示
-              </button>
             </div>
             <a
               v-if="viewMeta.showPhoneNext && viewMeta.nextChapterLink"
@@ -622,7 +619,7 @@ onMounted(() => syncSceneState());
               class="btn"
               :class="{ primary: sectionAction.primary }"
               :data-do="sectionAction.action"
-              @click="sectionAction.action === 'close-reading' ? togglePreviewReading(false) : runSectionPhase(sectionAction.action, groupTest)"
+              @click="sectionAction.action === 'close-reading' ? togglePreviewReading(false) : runSectionPhase(sectionAction.action, groupTest, lessonId, sectionIndex)"
               v-html="sceneMeta.sectionActionHtml"
             ></button>
           </template>
@@ -657,7 +654,7 @@ onMounted(() => syncSceneState());
               class="btn"
               :class="{ primary: sectionAction.primary }"
               :data-do="sectionAction.action"
-              @click="sectionAction.action === 'close-reading' ? togglePreviewReading(false) : runSectionPhase(sectionAction.action, groupTest)"
+              @click="sectionAction.action === 'close-reading' ? togglePreviewReading(false) : runSectionPhase(sectionAction.action, groupTest, lessonId, sectionIndex)"
               v-html="sceneMeta.sectionActionHtml"
             ></button>
           </template>

@@ -20,47 +20,54 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--gap-xl);
+  gap: 12px;
+  position: relative;
+  z-index: var(--z-floating);
 }
 .study:has(.flowhead) .flowhead .panel-head {
-  gap: var(--gap-lg);
-}
-.study:has(.flowhead) .flowhead .back {
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-.study:has(.flowhead) .flowhead strong {
-  font-size: var(--font-size-heading);
-  text-wrap: balance;
-}
-.study:has(.flowhead) .flowtabs {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  flex: 1 1 auto;
+  min-width: 0;
   margin: 0;
-  flex: 0 1 58%;
-  padding: 4px;
+}
+.study:has(.flowhead) .flowhead .back { white-space: nowrap; flex-shrink: 0; }
+.study:has(.flowhead) .flowhead .lesson-title {
+  margin: 0; font-size: 16px; font-weight: 650; flex: 0 1 auto;
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.study:has(.flowhead) .flowhead .crumb-sep { color: var(--subtle-text); opacity: 0.55; flex: none; user-select: none; }
+.study:has(.flowhead) .flowhead-right { display: inline-flex; align-items: center; gap: 8px; flex: none; }
+.study:has(.flowhead) .flowhead-actions { display: inline-flex; align-items: center; gap: 2px; flex: none; }
+.study:has(.flowhead) .flowtabs {
+  margin: 0; padding: 3px; border: 1px solid var(--border-subtle);
+  border-radius: var(--border-radius-control); background: var(--control-track);
+  display: inline-flex; align-items: center; gap: 2px; flex: none; width: auto;
 }
 .study:has(.flowhead) .flowtabs a {
-  padding: 5px 6px;
-  gap: 5px;
-  font-size: var(--font-size-control);
-  white-space: nowrap;
+  position: relative; flex: none; padding: 5px 11px; border-radius: 8px;
+  background: transparent; font-size: 13px; font-weight: 550; color: var(--subtle-text);
+  gap: 5px; white-space: nowrap;
+  transition: color var(--dur-fast) var(--ease-standard), background-color var(--dur-fast) var(--ease-standard);
 }
-.study:has(.flowhead) .flowtabs b {
-  font-size: var(--font-size-caption);
+.study:has(.flowhead) .flowtabs a:hover { background: transparent; color: var(--text-primary); }
+.study:has(.flowhead) .flowtabs a.chosen {
+  background: var(--control-thumb); color: var(--accent-text); font-weight: 620; box-shadow: var(--shadow-pill);
 }
-@media (max-width: 1060px) {
-  .study:has(.flowhead) .flowhead {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 8px;
-  }
-  .study:has(.flowhead) .flowtabs {
-    flex: none;
-    width: 100%;
-  }
-  .study:has(.flowhead) .flowtabs a {
-    font-size: 13px;
-    padding: 6px 4px;
-  }
+.study:has(.flowhead) .flowtabs b { font-size: 12px; }
+.study:has(.flowhead) .flowtabs a.chosen b { color: var(--accent-text); }
+@media (max-width: 1120px) {
+  .study:has(.flowhead) .flowtabs a { padding: 5px 8px; }
+  .study:has(.flowhead) .flowhead .section-picker { max-width: 200px; }
+}
+@media (max-width: 960px) {
+  .study:has(.flowhead) .flowhead { flex-wrap: wrap; row-gap: 8px; }
+  .study:has(.flowhead) .flowhead .panel-head { flex: 1 1 100%; }
+  .study:has(.flowhead) .flowhead-right { width: 100%; justify-content: space-between; }
+  .study:has(.flowhead) .flowtabs { flex: 1 1 auto; }
+  .study:has(.flowhead) .flowtabs a { flex: 1; padding: 5px 6px; }
 }
 .chapter-bar,
 .story-tabs,

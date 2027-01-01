@@ -15,9 +15,11 @@ import {
   wordLabel,
 } from "../utils/text.ts";
 import {
+  dialogueCount,
   episodes,
   GRAMMAR,
   inStage,
+  isPreviewStage,
   LESSONS,
   lessonWords,
   owners,
@@ -33,13 +35,17 @@ import {
 import {
   activity,
   db,
+  ensureSectionSession,
   finished,
+  getExistingSession,
   groupSession,
   masterWord,
   nextGroup,
   passed,
   platform,
+  progressVersion,
   rememberSection,
+  rememberSectionFor,
   save,
   schedule,
   scheduleWord,
@@ -48,10 +54,152 @@ import {
   toast,
   trackWord,
   uiState,
+  type GroupSessionState,
 } from "../stores/useAppStore.ts";
 import { resetLastSpeak, stopSound } from "../stores/useAudioStore.ts";
-import { syncViewEffects } from "../router/routeCoordinator.ts";
+import { go, syncViewEffects } from "../router/routeCoordinator.ts";
 import { storyExample } from "./storyExamples.ts";
+
+export type SectionStepKey = "words" | "read" | "grammar" | "listen" | "quiz";
+
+export const SECTION_STEPS: ReadonlyArray<{ key: SectionStepKey; label: string; icon: string }> = [
+  { key: "words", label: "词卡", icon: "cards" },
+  { key: "read", label: "课文", icon: "book" },
+  { key: "grammar", label: "文法", icon: "grammar" },
+  { key: "listen", label: "盲听", icon: "headphones" },
+  { key: "quiz", label: "小测", icon: "test" },
+];
+
+export function normalizeSectionStep(raw?: string | null): SectionStepKey | "" {
+  if (!raw) return "";
+  if (raw === "reading") return "read";
+  if (
+    raw === "words" ||
+    raw === "read" ||
+    raw === "grammar" ||
+    raw === "listen" ||
+    raw === "quiz"
+  ) {
+    return raw;
+  }
+  return "";
+}
+
+export function resolveResumedStep(
+  i: number,
+  n: number,
+  session?: GroupSessionState | null,
+): SectionStepKey {
+  const wordsLen = sections[i]?.[n]?.words?.length || 0;
+  const explicit = normalizeSectionStep(session?.phase);
+  if (explicit) return explicit;
+  if (session?.quiz) return "quiz";
+  if (session && (session.wordsDone || (wordsLen > 0 && session.pos >= wordsLen))) {
+    return "read";
+  }
+  return "words";
+}
+
+export function sectionStepUrl(i: number, n: number, step: SectionStepKey): string {
+  return `lesson/${i}/${n}/${step}`;
+}
+
+export function sectionStepItems(
+  i: number,
+  n: number,
+  session?: GroupSessionState | null,
+): Array<{ key: SectionStepKey; label: string; done: boolean; href: string }> {
+  const hasAudio = !isPreviewStage(owners.l[i] ?? 0);
+  const wordsLen = sections[i]?.[n]?.words?.length || 0;
+  const secPassed = passed(i).includes(n);
+  const doneSteps = session?.doneSteps || {};
+  const wordsDone =
+    secPassed ||
+    Boolean(doneSteps.words || session?.wordsDone || (wordsLen > 0 && (session?.pos || 0) >= wordsLen));
+  return SECTION_STEPS.filter((s) => hasAudio || s.key !== "listen").map((s) => ({
+    key: s.key,
+    label: s.label,
+    done: s.key === "words" ? wordsDone : secPassed || Boolean(doneSteps[s.key]),
+    href: "#" + sectionStepUrl(i, n, s.key),
+  }));
+}
+
+export function lessonOutlineGroups(
+  i: number,
+  activeSection: number,
+  isExam: boolean,
+  onSelectSection: (n: number) => void,
+  onSelectExam: () => void,
+): Array<[string, Array<[string, () => void, string | null, boolean]>]> {
+  const rows = sections[i] || [];
+  const dlg = dialogueCount(i);
+  const doneList = passed(i);
+  const eps = episodes(i);
+  const dialogueItems: Array<[string, () => void, string | null, boolean]> = [];
+  const appliedItems: Array<[string, () => void, string | null, boolean]> = [];
+  rows.forEach((row, j) => {
+    const isDone = doneList.includes(j);
+    const prefix = isDone ? "✓ " : "";
+    const label = `${prefix}${pad(j + 1)} · ${row.label}`;
+    const chosen = !isExam && j === activeSection;
+    if (j < dlg) {
+      dialogueItems.push([label, () => onSelectSection(j), null, chosen]);
+    } else {
+      const ep = eps[j];
+      const isRead = Boolean(ep?.reading);
+      const kind = isRead ? "阅读" : "口语";
+      appliedItems.push([
+        `${prefix}${kind} · ${row.label}`,
+        () => onSelectSection(j),
+        isRead ? "book" : "speaker",
+        chosen,
+      ]);
+    }
+  });
+  const examDone = Boolean(db?.done.includes(i));
+  const groups: Array<[string, Array<[string, () => void, string | null, boolean]>]> = [
+    ["对话小节", dialogueItems],
+  ];
+  if (appliedItems.length) groups.push(["综合应用", appliedItems]);
+  groups.push([
+    "课末考核",
+    [[`${examDone ? "✓ " : ""}整课测验`, onSelectExam, "test", isExam]],
+  ]);
+  return groups;
+}
+
+export function getSectionCardPos(
+  i: number,
+  n: number,
+  session?: GroupSessionState | null,
+): number {
+  const len = sections[i]?.[n]?.words?.length || 0;
+  if (!len) return 0;
+  if (
+    Number.isInteger(session?.cardPos) &&
+    session!.cardPos! >= 0 &&
+    session!.cardPos! < len
+  ) {
+    return session!.cardPos!;
+  }
+  return Math.min(Math.max(0, session?.pos || 0), len - 1);
+}
+
+export function stepSectionWord(i: number, n: number, delta: number): void {
+  const len = sections[i]?.[n]?.words?.length || 0;
+  if (!len) return;
+  const b = ensureSectionSession(i, n);
+  if (!b) return;
+  const cur = getSectionCardPos(i, n, b);
+  const next = Math.max(0, Math.min(len - 1, cur + delta));
+  if (next === cur) return;
+  b.cardPos = next;
+  b.flip = false;
+  resetLastSpeak();
+  stopSound();
+  progressVersion.value++;
+  syncViewEffects();
+}
 
 
 export const flowLabels = ["分节学", "课文", "文法", "盲听", "测验"];
@@ -490,25 +638,48 @@ export function answerExplanation(q: any): string {
     : why;
 }
 
-export function learnNext(i: number, outcome: number | boolean): void {
-  const n = nextGroup(i),
-    b = groupSession(i);
-  const ids = sections[i][n].words;
-  if (!b || b.pos >= ids.length) return;
-  rememberSection(i);
+export function learnNext(
+  i: number,
+  outcome: number | boolean,
+  explicitSection?: number,
+): void {
+  const n =
+    explicitSection != null && Number.isInteger(explicitSection) && explicitSection >= 0
+      ? explicitSection
+      : nextGroup(i);
+  const b = ensureSectionSession(i, n);
+  const ids = sections[i]?.[n]?.words || [];
+  if (!b || !ids.length) return;
+  const idx = getSectionCardPos(i, n, b);
+  if (idx >= ids.length) return;
+  rememberSectionFor(i, n);
   if (outcome === 2) {
-    masterWord(ids[b.pos]);
-    trackWord(ids[b.pos], true);
+    masterWord(ids[idx]);
+    trackWord(ids[idx], true);
   } else {
     const ok = Boolean(outcome);
-    trackWord(ids[b.pos], ok);
-    scheduleWord(ids[b.pos], ok);
+    trackWord(ids[idx], ok);
+    scheduleWord(ids[idx], ok);
   }
-  b.pos++;
+  b.pos = Math.max(b.pos || 0, idx + 1);
+  if (idx + 1 < ids.length) {
+    b.cardPos = idx + 1;
+    b.flip = false;
+  } else {
+    b.wordsDone = true;
+    b.pos = ids.length;
+    b.cardPos = 0;
+    b.flip = false;
+    (b.doneSteps ??= {}).words = true;
+    b.phase = "read";
+  }
   resetLastSpeak();
-  b.flip = false;
   stopSound();
   activity();
+  if (idx + 1 >= ids.length && uiState.route === "lesson" && uiState.sectionStep === "words") {
+    go(sectionStepUrl(i, n, "read"));
+    return;
+  }
   syncViewEffects();
 }
 
@@ -541,38 +712,76 @@ export function finishSection(i: number, n: number): void {
   toast("第 " + (n + 1) + " 节已完成");
 }
 
-export function afterGroupAnswer(i: number): void {
+export function afterGroupAnswer(i: number, explicitSection?: number): void {
   const z = uiState.quiz;
   if (!z) return;
-  const n = nextGroup(i),
-    q = z.qs[z.idx];
-  rememberSection(i);
+  const n =
+    explicitSection != null && Number.isInteger(explicitSection) && explicitSection >= 0
+      ? explicitSection
+      : uiState.route === "lesson" && /^\d+$/.test(uiState.part)
+        ? +uiState.part
+        : nextGroup(i);
+  const q = z.qs[z.idx];
+  rememberSectionFor(i, n);
   if (z.answers[z.idx] !== q.ans) {
     z.qs.push({ ...q, opts: shuffled(q.opts) });
   }
   z.idx++;
   resetLastSpeak();
-  if (z.idx === z.qs.length) {
+  const completed = z.idx === z.qs.length;
+  if (completed) {
     finishSection(i, n);
     uiState.quiz = null;
   }
   stopSound();
   activity();
+  if (completed && uiState.route === "lesson") {
+    go("flash/lesson/" + i);
+    return;
+  }
   syncViewEffects();
 }
 
-export function selectSectionGroup(n: number): void {
+export function selectSectionGroup(
+  n: number,
+  opts?: { lessonId?: number; keepStep?: SectionStepKey },
+): void {
   uiState.indexDialog = null;
   stopSound();
   if (uiState.listening) platform.stop();
   uiState.listening = null;
-  uiState.browsingSection = { i: +uiState.part, n };
+  const i =
+    opts?.lessonId != null && Number.isInteger(opts.lessonId) && opts.lessonId >= 0
+      ? opts.lessonId
+      : uiState.route === "lesson" || uiState.route === "listen"
+        ? +uiState.arg
+        : +uiState.part;
+  if (!LESSONS[i] || !sections[i]?.[n]) return;
+  uiState.browsingSection = { i, n };
   uiState.previewReading = false;
   uiState.showTrans = false;
   uiState.showRuby = true;
-  syncViewEffects();
-  const appEl = document.querySelector("#app");
-  if (appEl) appEl.scrollTop = 0;
+  const dlg = dialogueCount(i);
+  if (n >= dlg) {
+    go(`lesson/${i}/${n}`);
+    return;
+  }
+  if (opts?.keepStep) {
+    go(sectionStepUrl(i, n, opts.keepStep));
+    return;
+  }
+  const existing = getExistingSession(i, n);
+  const targetStep = HiyoriCore.hasSectionWork(existing)
+    ? resolveResumedStep(i, n, existing)
+    : "words";
+  if (uiState.route === "flash" && uiState.arg === "lesson") {
+    uiState.quiz = targetStep === "quiz" ? existing?.quiz || null : null;
+    syncViewEffects();
+    const appEl = document.querySelector("#app");
+    if (appEl) appEl.scrollTop = 0;
+    return;
+  }
+  go(sectionStepUrl(i, n, targetStep));
 }
 
 export function togglePreviewReading(open: boolean): void {
@@ -581,33 +790,143 @@ export function togglePreviewReading(open: boolean): void {
   syncViewEffects();
 }
 
-export function revealSectionCard(): void {
-  const session = groupSession(+uiState.part);
+export function revealSectionCard(
+  explicitLesson?: number,
+  explicitSection?: number,
+): void {
+  const i =
+    explicitLesson != null && Number.isInteger(explicitLesson) && explicitLesson >= 0
+      ? explicitLesson
+      : uiState.route === "lesson"
+        ? +uiState.arg
+        : +uiState.part;
+  const n =
+    explicitSection != null && Number.isInteger(explicitSection) && explicitSection >= 0
+      ? explicitSection
+      : nextGroup(i);
+  const session = ensureSectionSession(i, n);
   if (!session) return;
   session.flip = true;
   save();
   syncViewEffects();
 }
 
+export function selectSectionStep(
+  i: number,
+  n: number,
+  targetStep: SectionStepKey,
+  opts?: {
+    commit?: boolean;
+    pushUrl?: boolean;
+    groupTestFn?: (i: number, section: number) => any;
+    prevStep?: SectionStepKey;
+  },
+): void {
+  if (!LESSONS[i] || !sections[i]?.[n]) return;
+  stopSound();
+  if (uiState.listening) platform.stop();
+  uiState.listening = null;
+  uiState.breakdown = null;
+  uiState.chosenLine = null;
+  uiState.previewReading = false;
+  uiState.browsingSection = { i, n };
+
+  const existing = getExistingSession(i, n);
+  const hasWork = HiyoriCore.hasSectionWork(existing);
+  const shouldCommit = Boolean(opts?.commit || hasWork);
+
+  const markPrevDone = (b: GroupSessionState) => {
+    if (
+      opts?.commit === true &&
+      (opts.prevStep === "read" ||
+        opts.prevStep === "grammar" ||
+        opts.prevStep === "listen")
+    ) {
+      (b.doneSteps ??= {})[opts.prevStep] = true;
+    }
+  };
+
+  if (targetStep === "quiz") {
+    const b = ensureSectionSession(i, n);
+    if (b) {
+      markPrevDone(b);
+      if (!b.quiz && typeof opts?.groupTestFn === "function") {
+        b.quiz = opts.groupTestFn(i, n);
+      }
+      b.phase = "quiz";
+      uiState.quiz = b.quiz || null;
+      rememberSectionFor(i, n);
+      activity();
+    }
+  } else {
+    uiState.quiz = null;
+    if (shouldCommit) {
+      const b = ensureSectionSession(i, n);
+      if (b) {
+        markPrevDone(b);
+        b.phase = targetStep;
+        if (targetStep === "listen" && db) {
+          for (const g of sections[i][n].grammar || []) {
+            if (!db.points.includes(g)) db.points.push(g);
+          }
+        }
+        rememberSectionFor(i, n);
+        activity();
+      }
+    }
+  }
+
+  if (opts?.pushUrl !== false) {
+    go(sectionStepUrl(i, n, targetStep));
+  } else {
+    syncViewEffects();
+    const appEl = document.querySelector("#app");
+    if (appEl) appEl.scrollTop = 0;
+  }
+}
+
 export function runSectionPhase(
   action: string,
   groupTestFn: (i: number, section: number) => any,
+  explicitLesson?: number,
+  explicitSection?: number,
 ): void {
-  const i = +uiState.part;
-  const section = nextGroup(i);
-  const b = groupSession(i);
+  const i =
+    explicitLesson != null && Number.isInteger(explicitLesson) && explicitLesson >= 0
+      ? explicitLesson
+      : uiState.route === "lesson"
+        ? +uiState.arg
+        : +uiState.part;
+  const section =
+    explicitSection != null && Number.isInteger(explicitSection) && explicitSection >= 0
+      ? explicitSection
+      : nextGroup(i);
+  if (action === "start-section") {
+    selectSectionStep(i, section, "quiz", {
+      commit: true,
+      pushUrl: uiState.route === "lesson",
+      groupTestFn,
+      prevStep: "listen",
+    });
+    return;
+  }
+  const rawPhase = action.slice("section-".length);
+  const mapped = normalizeSectionStep(rawPhase);
+  if (mapped) {
+    selectSectionStep(i, section, mapped, {
+      commit: true,
+      pushUrl: uiState.route === "lesson",
+      groupTestFn,
+    });
+    return;
+  }
+  const b = ensureSectionSession(i, section);
   if (!b) return;
   stopSound();
   if (uiState.listening) platform.stop();
   uiState.listening = null;
-  rememberSection(i);
-  if (action === "start-section") b.quiz = groupTestFn(i, section);
-  else b.phase = action.slice("section-".length);
-  if (action === "section-listen" && db) {
-    for (const g of sections[i][section].grammar) {
-      if (!db.points.includes(g)) db.points.push(g);
-    }
-  }
+  rememberSectionFor(i, section);
+  b.phase = rawPhase;
   activity();
   syncViewEffects();
   const appEl = document.querySelector("#app");

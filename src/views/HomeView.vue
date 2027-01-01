@@ -28,7 +28,7 @@ function sectionLabel(i: number) {
   const phase =
     session?.phase === "comprehension"
       ? "阅读理解"
-      : session?.quiz
+      : session?.phase === "quiz" || (session?.quiz && !session?.phase)
         ? "测验"
         : session?.phase === "reply" || scene?.speaking
           ? "口语接话"
@@ -38,11 +38,15 @@ function sectionLabel(i: number) {
               ? "盲听"
               : session?.phase === "grammar"
                 ? "文法"
-                : scene?.reading
-                  ? "深度阅读"
-                  : scene || session?.pos >= words.length
-                    ? "课文"
-                    : "单词";
+                : session?.phase === "read" || session?.phase === "reading"
+                  ? "课文"
+                  : session?.phase === "words"
+                    ? "单词"
+                    : scene?.reading
+                      ? "深度阅读"
+                      : scene || session?.pos >= words.length
+                        ? "课文"
+                        : "单词";
   return "继续第 " + (n + 1) + " 节 · " + phase;
 }
 

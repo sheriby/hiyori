@@ -35,6 +35,8 @@ const props = withDefaults(
     wordId: number | string;
     revealed?: boolean;
     action?: string;
+    lessonId?: number;
+    sectionIndex?: number;
     exampleHtml?: string;
     extension?: Record<string, any> | null;
     mobile?: boolean;
@@ -43,6 +45,8 @@ const props = withDefaults(
   {
     revealed: false,
     action: "grade",
+    lessonId: undefined,
+    sectionIndex: undefined,
     exampleHtml: "",
     extension: null,
     mobile: undefined,
@@ -180,21 +184,23 @@ function onRate(rating: number) {
 
 function onLeftAction() {
   const act = leftAction.value;
+  const targetLesson = props.lessonId ?? +uiState.part;
   if (act === "flip") {
     if (!uiState.flash) return;
     uiState.flash.flip = true;
     syncViewEffects();
   } else if (act === "reveal") {
-    revealSectionCard();
+    revealSectionCard(props.lessonId, props.sectionIndex);
   } else if (act === "grade:0") {
     if (uiState.flash) grade(0);
   } else if (act === "learn:0") {
-    learnNext(+uiState.part, 0);
+    learnNext(targetLesson, 0, props.sectionIndex);
   }
 }
 
 function onGradeAction(outcome: number) {
-  if (props.action === "learn") learnNext(+uiState.part, outcome);
+  const targetLesson = props.lessonId ?? +uiState.part;
+  if (props.action === "learn") learnNext(targetLesson, outcome, props.sectionIndex);
   else if (uiState.flash) grade(outcome);
 }
 

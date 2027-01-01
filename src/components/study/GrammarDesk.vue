@@ -25,12 +25,14 @@ const props = withDefaults(
     section?: number | null;
     grammarId?: number;
     session?: Record<string, any> | null;
+    inLessonWorkspace?: boolean;
   }>(),
   {
     lessonId: 0,
     section: null,
     grammarId: 0,
     session: null,
+    inLessonWorkspace: false,
   },
 );
 
@@ -300,6 +302,7 @@ function audioAttrs(clipId: string, label = "播放发音") {
     :section="section"
     :grammar-id="grammarId"
     :session="session"
+    :in-lesson-workspace="inLessonWorkspace"
   />
 
   <!-- Mode 2: Episode / First / Application grammar desk -->

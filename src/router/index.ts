@@ -69,7 +69,7 @@ const routes: RouteRecordRaw[] = [
   { path: "/sources", name: "sources", component: SourcesView, meta: { route: "sources", surface: "browse" } },
   { path: "/flash/lesson/:part?/:section?", name: "flash-lesson", component: StudyLessonView, meta: { route: "flash", surface: "study" } },
   { path: "/flash/:arg?/:part?", name: "flash", component: FlashcardView, meta: { route: "flash", surface: "study" } },
-  { path: "/lesson/:arg?/:part?", name: "lesson", component: StudyLessonView, meta: { route: "lesson", surface: "study" } },
+  { path: "/lesson/:arg?/:part?/:step?/:sub?", name: "lesson", component: StudyLessonView, meta: { route: "lesson", surface: "study" } },
   { path: "/listen/:arg?/:part?/:sentence?", name: "listen", component: StudyLessonView, meta: { route: "listen", surface: "study" } },
   { path: "/point/:arg?/:part?/:section?/:rule?", name: "point", component: StudyLessonView, meta: { route: "point", surface: "study" } },
   { path: "/quiz/:arg?/:part?", name: "quiz", component: QuizView, meta: { route: "quiz", surface: "study" } },

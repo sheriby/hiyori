@@ -12,12 +12,111 @@ module.exports = async function sectionFlow(browser, mobile) {
   const click = action => page.locator(`[data-do="${action}"]`).click();
   await page.goto(url + "#flash/lesson/0");
   await page.waitForSelector(".word-card");
+  // Unified workspace must remove the old redundant "分节学" wrapper everywhere.
+  assert.ok(!(await page.locator(".flowhead").innerText()).includes("分节学"), "No 分节学 in flowhead");
+  if (mobile) {
+    assert.equal(await page.locator(".section-stepper").count(), 0, "Mobile must NOT render extra top section-stepper bar");
+  } else {
+    const deskHeadGeo = await page.evaluate(() => {
+      const fh = document.querySelector(".flowhead");
+      const sp = document.querySelector(".section-picker");
+      const ft = document.querySelector(".flowtabs");
+      const fhr = fh.getBoundingClientRect();
+      const spr = sp.getBoundingClientRect();
+      const ftr = ft.getBoundingClientRect();
+      return {
+        fhHeight: fhr.height,
+        sameRow: Math.abs((spr.top + spr.height / 2) - (ftr.top + ftr.height / 2)) <= 8,
+        leftToRight: spr.right < ftr.left,
+      };
+    });
+    assert.ok(deskHeadGeo.fhHeight <= 64, `Desktop flowhead should be single-row (<=64px), got ${deskHeadGeo.fhHeight}`);
+    assert.ok(deskHeadGeo.sameRow && deskHeadGeo.leftToRight, `Desktop section-picker and flowtabs must sit on same row left-to-right: ${JSON.stringify(deskHeadGeo)}`);
+    await page.locator(".section-picker").click();
+    await page.waitForSelector(".section-popover.open");
+    const popGeo = await page.evaluate(() => {
+      const pop = document.querySelector(".section-popover.open");
+      const applied = [...pop.querySelectorAll("button")].filter(b => /阅读|口语/.test(b.textContent || ""));
+      const examIcon = pop.querySelector("a.exam-tab svg.icon");
+      return {
+        appliedCount: applied.length,
+        appliedAllHaveIcon: applied.every(b => Boolean(b.querySelector("svg.icon")?.children.length)),
+        hasExam: Boolean(pop.querySelector("a.exam-tab") && examIcon && examIcon.children.length > 0),
+      };
+    });
+    assert.ok(popGeo.appliedCount >= 2 && popGeo.appliedAllHaveIcon && popGeo.hasExam, `Popover outline invalid: ${JSON.stringify(popGeo)}`);
+    await page.keyboard.press("Escape");
+    await page.waitForSelector(".section-popover.open", { state: "detached" });
+    assert.match(await page.evaluate(() => location.hash), /^#(lesson|flash|point|listen)/, "Escape must close popover without leaving lesson");
+  }
+  const jumpStep = async (step) => {
+    if (mobile) {
+      await page.locator(".lesson-picker").tap();
+      await page.waitForSelector("dialog.phone-sheet[open]");
+      await page.locator(`dialog.phone-sheet .sheet-steps [data-step="${step}"]`).tap();
+    } else {
+      await page.locator(`.flowtabs [data-step="${step}"]`).click();
+    }
+  };
+  // Word stepper: forward and backward inside the section word cards.
+  assert.match(await page.locator(".word-stepper").innerText(), /^1\s*\/\s*\d+$/);
+  await click("word-next");
+  assert.match(await page.locator(".word-stepper").innerText(), /^2\s*\/\s*\d+$/);
+  await click("word-prev");
+  assert.match(await page.locator(".word-stepper").innerText(), /^1\s*\/\s*\d+$/);
+  // Free jump across all 5 steps inside the same section, including exiting mid-quiz and returning.
+  await jumpStep("grammar");
+  await page.waitForSelector(".rule-main");
+  await jumpStep("listen");
+  await page.waitForSelector(".ear");
+  await jumpStep("quiz");
+  await page.waitForSelector(".options");
+  await jumpStep("read");
+  await page.waitForSelector(".scene-lines");
+  assert.equal(await page.locator('[data-do^="tips:"]').count(), 0, "StoryReader must not render 提示 button");
+  await jumpStep("quiz");
+  await page.waitForSelector(".options");
+  await page.goBack();
+  await page.waitForSelector(".scene-lines");
+  await jumpStep("words");
+  await page.waitForSelector(".word-card");
+  if (mobile) {
+    await page.locator(".lesson-picker").tap();
+    await page.waitForSelector("dialog.phone-sheet[open]");
+    assert.ok(!(await page.locator("dialog.phone-sheet").innerText()).includes("分节学"), "No 分节学 in mobile outline sheet");
+    assert.equal(await page.locator("dialog.phone-sheet .sheet-steps [data-step]").count(), 5, "Outline sheet must contain 5 step buttons");
+    const sheetGeo = await page.evaluate(() => {
+      const dlg = document.querySelector("dialog.phone-sheet");
+      const title = document.querySelector(".sheet-title");
+      const dr = dlg.getBoundingClientRect();
+      const tr = title.getBoundingClientRect();
+      const appliedBtns = [...dlg.querySelectorAll("section button")].filter(b => /阅读|口语/.test(b.textContent || ""));
+      return {
+        overflow: getComputedStyle(dlg).overflow,
+        titleInside: tr.left >= dr.left - 0.5 && tr.right <= dr.right + 0.5 && tr.top >= dr.top - 0.5,
+        appliedCount: appliedBtns.length,
+        appliedAllHaveIcon: appliedBtns.every(b => Boolean(b.querySelector("svg.icon"))),
+      };
+    });
+    assert.equal(sheetGeo.overflow, "hidden", "phone-sheet must clip child square corners");
+    assert.ok(sheetGeo.titleInside, "sheet-title must fit inside phone-sheet bounds");
+    assert.ok(sheetGeo.appliedCount >= 2 && sheetGeo.appliedAllHaveIcon, "All applied outline rows must have icons");
+    await page.keyboard.press("Escape");
+    await page.waitForSelector("dialog.phone-sheet[open]", { state: "detached" });
+  }
   await page.evaluate(() => {
-    groupSession(0).pos = PLAN[0][0][0].length - 1;
+    const s = groupSession(0);
+    s.pos = PLAN[0][0][0].length - 1;
+    s.cardPos = PLAN[0][0][0].length - 1;
     render(false);
   });
   await click("learn:1");
   assert.ok(await page.locator(".scene-lines").count(), "Last word opens the section text");
+  // Finishing all words must NOT lock the user out of word cards.
+  await jumpStep("words");
+  await page.waitForSelector(".word-card");
+  await jumpStep("read");
+  await page.waitForSelector(".scene-lines");
   await click("section-grammar");
   await page.waitForSelector(".rule-main");
   await page.reload();
@@ -166,7 +265,7 @@ module.exports = async function sectionFlow(browser, mobile) {
     await page.goto(url + "#" + await page.evaluate(i => stepUrl(i, 2), i));
     await page.waitForSelector(".rule-main");
     assert.equal(await page.locator(".rule-main").count(),1);
-    assert.equal(await page.locator(".story-tabs a").count(),6);
+    assert.equal(await page.locator(".groupbar button").count(),6);
     assert.ok(await page.locator(".rule-example, .gp-demo, .gp-ex-item").count()>=1);
     assert.equal(await page.locator(".sheet-footer a").first().getAttribute("href"),"#lesson/"+i+"/0");
   }

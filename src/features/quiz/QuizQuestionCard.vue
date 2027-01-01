@@ -28,12 +28,14 @@ const props = withDefaults(
     quiz: Record<string, any>;
     arg?: string;
     part?: string;
+    sectionIndex?: number;
     headingTitle?: string;
     isMobile?: boolean;
   }>(),
   {
     arg: "",
     part: "",
+    sectionIndex: undefined,
     headingTitle: "",
     isMobile: false,
   },
@@ -203,6 +205,9 @@ watch(
   },
   { flush: "post" },
 );
+function onAdvance() {
+  advanceQuiz((lessonId) => afterGroupAnswer(lessonId, props.sectionIndex), props.arg === "lesson" && props.part ? +props.part : undefined);
+}
 </script>
 
 <template>
@@ -416,7 +421,7 @@ watch(
         type="button"
         class="btn primary"
         data-do="next"
-        @click="advanceQuiz(afterGroupAnswer)"
+        @click="onAdvance"
       >
         {{ nextLabel }}
       </button>
@@ -428,7 +433,7 @@ watch(
       type="button"
       class="btn primary practice-actions"
       data-do="next"
-      @click="advanceQuiz(afterGroupAnswer)"
+      @click="onAdvance"
     >
       {{ nextLabel }}
     </button>

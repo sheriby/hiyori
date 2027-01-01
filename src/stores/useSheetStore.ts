@@ -39,11 +39,19 @@ export interface SheetGroup {
   items: SheetItem[];
 }
 
+export interface SheetStepItem {
+  key: string;
+  label: string;
+  chosen: boolean;
+  action: SheetActionTarget;
+}
+
 export interface SheetState {
   open: boolean;
   seq: number;
   title: string;
   groups: SheetGroup[];
+  steps: SheetStepItem[];
 }
 
 interface ThemeChoice {
@@ -58,11 +66,13 @@ export const useSheetStore = defineStore("sheet", () => {
     seq: 0,
     title: "",
     groups: [],
+    steps: [],
   });
 
   function showSheet(
     title: string,
     groups: readonly SheetGroupTuple[] = [],
+    steps: readonly SheetStepItem[] = [],
   ): void {
     const normalizedGroups: SheetGroup[] = [];
     for (const [label, items] of groups || []) {
@@ -84,6 +94,14 @@ export const useSheetStore = defineStore("sheet", () => {
     }
     state.title = String(title ?? "");
     state.groups = normalizedGroups;
+    state.steps = (steps || [])
+      .filter((s) => s && s.action)
+      .map((s) => ({
+        key: String(s.key),
+        label: String(s.label),
+        chosen: Boolean(s.chosen),
+        action: s.action,
+      }));
     state.open = true;
     state.seq++;
   }
@@ -157,8 +175,9 @@ export const sheetState: SheetState = getSheetStore().state;
 export function showSheet(
   title: string,
   groups: readonly SheetGroupTuple[] = [],
+  steps: readonly SheetStepItem[] = [],
 ): void {
-  getSheetStore().showSheet(title, groups);
+  getSheetStore().showSheet(title, groups, steps);
 }
 
 export function closeSheet(): void {

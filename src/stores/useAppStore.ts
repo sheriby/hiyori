@@ -42,6 +42,7 @@ export interface ListeningState {
 
 export interface UiState {
   route: string; arg: string; part: string; query: string;
+  sectionStep: string; sectionSub: string;
   kType: number; kGroup: number;
   showTrans: boolean; showRuby: boolean; showScript: boolean;
   listening: ListeningState | null;
@@ -60,7 +61,19 @@ export interface UiState {
 
 export interface ToastState { text: string; visible: boolean; }
 export interface QuestionLike { type?: string; i: number; grammar?: number | null; }
-export interface GroupSessionState { pos: number; flip: boolean; sentence?: number; [key: string]: any; }
+export interface GroupSessionState {
+  pos: number;
+  cardPos?: number;
+  wordsDone?: boolean;
+  flip: boolean;
+  phase?: string;
+  doneSteps?: Partial<Record<"words" | "read" | "grammar" | "listen" | "quiz", boolean>>;
+  sentence?: number;
+  ruleIndex?: number;
+  quiz?: Record<string, any> | null;
+  work?: Record<string, any>;
+  [key: string]: any;
+}
 export interface ResumeClipState { id: string; at: number; actor: number | null; version: number; }
 export interface PlatformFacade {
   readonly mobile: boolean;
@@ -239,7 +252,7 @@ export function decrementDailyReview(s: number = stageRef.value): void {
 }
 
 export const uiState: UiState = reactive<UiState>({
-  route: "home", arg: "", part: "", query: "", kType: 0, kGroup: 0,
+  route: "home", arg: "", part: "", query: "", sectionStep: "", sectionSub: "", kType: 0, kGroup: 0,
   showTrans: false, showRuby: true, showScript: false,
   listening: null, flash: null, customFlashIds: [], quiz: null, drill: null,
   chosenLine: null, patternIndex: 0, lastSceneIndex: 0, browsingSection: null,
@@ -597,6 +610,16 @@ export function nextGroup(i: number): number {
     : HiyoriCore.resumeSection(sections[i]?.length || 0, db?.groups[i]);
 }
 
+export function getExistingSession(i: number, n: number): GroupSessionState | null {
+  return (db?.groups[i]?.sessions?.[n] as GroupSessionState | undefined) ?? null;
+}
+
+export function ensureSectionSession(i: number, n: number): GroupSessionState | null {
+  if (!db || n < 0) return null;
+  const b = (db.groups[i] ??= { passed: [], sessions: {} });
+  return (b.sessions[n] ??= { pos: 0, flip: false });
+}
+
 export function groupSession(i: number): GroupSessionState | null {
   if (!db) return null;
   const b = (db.groups[i] ??= { passed: [], sessions: {} });
@@ -604,16 +627,20 @@ export function groupSession(i: number): GroupSessionState | null {
   return n < 0 ? null : (b.sessions[n] ??= { pos: 0, flip: false });
 }
 
-export function rememberSection(i: number): void {
-  if (!db) return;
-  const n = nextGroup(i);
-  if (n < 0 || passed(i).includes(n)) return;
+export function rememberSectionFor(i: number, n: number): void {
+  if (!db || n < 0 || passed(i).includes(n)) return;
   const group = (db.groups[i] ??= { passed: [], sessions: {} });
   group.active = n;
   const s: number = owners.l[i];
   if (s == null) return;
   db.history[s] = { i, step: 0 };
   if (stageRef.value !== s) selectStage(s);
+}
+
+export function rememberSection(i: number): void {
+  if (!db) return;
+  const n = nextGroup(i);
+  rememberSectionFor(i, n);
 }
 
 export function nextUnit(s: number = stageRef.value): number {

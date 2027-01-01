@@ -80,10 +80,13 @@ const origin = process.env.HIYORI_URL || "http://127.0.0.1:5286/";
     assert.notEqual(quoteLine, "underline", ".quotejp link must NOT show lookup underline");
     console.log("no-lookup link OK: .daily-phrase .quotejp");
 
-    // 3. Dialogue lines support lookup; clickable story tabs do NOT and switch instantaneously (<150ms)
+    // 3. Dialogue lines support lookup; clickable section picker & popover items do NOT and switch instantaneously (<260ms)
     await go("lesson/0/3");
     await assertLookupWorks(".scene-lines mark [data-word]");
-    await assertControlHasNoLookup(".story-tabs a");
+    await assertControlHasNoLookup(".section-picker");
+    await p.locator(".section-picker").click();
+    await p.waitForSelector(".section-popover.open");
+    await assertControlHasNoLookup(".groupbar button");
     const markTexts = await p.locator(".scene-lines mark").evaluateAll((els) =>
       els.map((m) => {
         const copy = m.cloneNode(true);
@@ -93,12 +96,13 @@ const origin = process.env.HIYORI_URL || "http://127.0.0.1:5286/";
     );
     assert.ok(markTexts.includes("何歳ですか") && markTexts.includes("だれですか"), JSON.stringify(markTexts));
 
-    // Verify tab click responds immediately (no 380ms stall)
+    // Verify section tab click responds immediately (no 380ms stall) and closes popover
     const t0 = Date.now();
-    await p.locator(".story-tabs a").nth(1).click();
-    await p.waitForFunction(() => location.hash === "#lesson/0/1");
+    await p.locator(".groupbar button").nth(1).click();
+    await p.waitForFunction(() => location.hash.startsWith("#lesson/0/1"));
     const elapsed = Date.now() - t0;
-    assert.ok(elapsed < 260, `Story tab click delayed too much: ${elapsed}ms`);
+    assert.ok(elapsed < 260, `Section tab click delayed too much: ${elapsed}ms`);
+    await p.waitForSelector(".section-popover.open", { state: "detached" });
     console.log("instant tab click OK:", elapsed + "ms");
 
     // 4. N4 lesson tabs (お店のメモと限定メニュー) have zero [data-word] & zero underline, cloze text DOES have lookup
@@ -107,16 +111,24 @@ const origin = process.env.HIYORI_URL || "http://127.0.0.1:5286/";
     });
     await p.goto(origin + "#lesson/26/3", { waitUntil: "networkidle" });
     await p.waitForTimeout(250);
-    await assertControlHasNoLookup('.story-tabs a:has-text("限定")');
+    await p.locator(".section-picker").click();
+    await p.waitForSelector(".section-popover.open");
+    await assertControlHasNoLookup('.groupbar button:has-text("限定")');
     await assertControlHasNoLookup(".rule-slider button");
     await assertLookupWorks(".cloze-text [data-word]");
     await assertControlHasNoLookup(".cloze-blank");
 
-    // 4b. Verify "3 文法" tab from reading section (#lesson/26/3) navigates into #point/... grammar sheet
-    await p.locator('.flowtabs a:has-text("文法")').click();
+    // 4b. Verify "文法" step from dialogue section 0 navigates into grammar sheet
+    if (!(await p.locator(".section-popover.open").count())) {
+      await p.locator(".section-picker").click();
+      await p.waitForSelector(".section-popover.open");
+    }
+    await p.locator('.groupbar [data-do="group:0"]').click();
+    await p.waitForSelector('.flowtabs [data-step="grammar"]');
+    await p.locator('.flowtabs [data-step="grammar"]').click();
     await p.waitForSelector(".gp-embedded-wrap");
-    assert.match(p.url(), /#point\//, '"3 文法" from reading section must navigate to #point/...');
-    console.log("FlowHeader grammar tab from reading section OK:", p.url());
+    assert.match(p.url(), /#lesson\/26\/0\/grammar|#point\//, 'grammar step must open grammar sheet');
+    console.log("FlowHeader grammar step OK:", p.url());
 
     // 5. Grammar point example sentences support lookup
     await p.evaluate(() => {

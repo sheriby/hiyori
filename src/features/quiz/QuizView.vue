@@ -2,22 +2,20 @@
 import { computed, watch } from "vue";
 import { useRouter } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
+import FlowHeader from "../../components/study/FlowHeader.vue";
 import SessionResult from "../../components/SessionResult.vue";
 import QuizQuestionCard from "./QuizQuestionCard.vue";
-import { LESSONS, unitName } from "../../stores/courseStore.ts";
+import { LESSONS } from "../../stores/courseStore.ts";
 import {
-  db,
   platform,
   platformMobileRef,
   progressVersion,
   uiState,
 } from "../../stores/useAppStore.ts";
-import { settings, showSheet, type SheetItemTuple } from "../../stores/useSheetStore.ts";
 import {
-  flowLabels,
   flowState,
-  stepUrl,
-  visited,
+  lessonOutlineGroups,
+  selectSectionGroup,
 } from "../../services/studyFlow.ts";
 import {
   buildQuizResultActions,
@@ -61,28 +59,25 @@ const lessonTitle = computed(() =>
   flow.value ? LESSONS[flow.value.i]?.[0] || "" : "",
 );
 
-const isLessonStarred = computed(() => {
-  void progressVersion.value;
-  return flow.value ? Boolean(db?.stars.includes("l" + flow.value.i)) : false;
-});
-
-const flowTabs = computed(() => {
-  void progressVersion.value;
-  if (!flow.value) return [];
-  const { i, step } = flow.value;
-  return flowLabels.map((label, j) => ({
-    label,
-    href: "#" + stepUrl(i, j),
-    chosen: j === step,
-    badge: visited(i, j) && j !== step ? "✓" : String(j + 1),
-  }));
-});
-
 const mobileFlowTitle = computed(() => {
   if (!flow.value) return "";
-  const label = flowLabels[flow.value.step] || "测验";
-  return label + " · " + lessonTitle.value;
+  return "整课测验 · " + lessonTitle.value;
 });
+
+const examOutlineGroups = computed(() => {
+  void progressVersion.value;
+  if (!flow.value) return [];
+  const i = flow.value.i;
+  return lessonOutlineGroups(
+    i,
+    -1,
+    true,
+    (sec) => selectSectionGroup(sec, { lessonId: i }),
+    () => {},
+  );
+});
+
+const examToolItems = computed(() => []);
 
 const headingTitle = computed(() => quizNames[uiState.arg] || "练习");
 
@@ -152,108 +147,24 @@ function onResultAction(actDo: string) {
   }
 }
 
-function openCourseSheet() {
+function onSelectExamGroup(j: number) {
   if (!flow.value) return;
-  const { i, step } = flow.value;
-  const stepIcons = ["cards", "book", "grammar", "headphones", "test"];
-  const stages: SheetItemTuple[] = flowLabels.map((label, j) => [
-    label,
-    () => {
-      void router.push("/" + stepUrl(i, j));
-    },
-    stepIcons[j],
-    j === step,
-  ]);
-  showSheet(lessonTitle.value, [["", stages]]);
-}
-
-function openMoreSheet() {
-  if (!flow.value) return;
-  const items: SheetItemTuple[] = [
-    ["查词", document.querySelector(".flowhead [data-lookup]"), "search"],
-    [
-      "收藏本课",
-      document.querySelector(".flowhead [data-do^='star:']"),
-      "bookmark",
-    ],
-  ];
-  showSheet("更多", [
-    ["", items],
-    [
-      "",
-      settings().filter(
-        ([label]) => label.startsWith("离线") || label.startsWith("播放"),
-      ),
-    ],
-  ]);
+  selectSectionGroup(j, { lessonId: flow.value.i });
 }
 </script>
 
 <template>
-  <div v-if="showFlowHead && flow" class="flowhead narrow" data-vue-managed="1">
-    <div class="panel-head">
-      <a class="back" href="#lessons">
-        <AppIcon name="arrow" />{{ unitName(flow.i) }}
-      </a>
-      <strong>{{ lessonTitle }}</strong>
-      <button
-        type="button"
-        class="linkbtn"
-        data-lookup=""
-        title="查词 · ⌘ K"
-        aria-label="查词"
-      >
-        <AppIcon name="search" />
-      </button>
-      <button
-        type="button"
-        class="linkbtn"
-        :class="{ on: isLessonStarred }"
-        :data-do="'star:l' + flow.i"
-        :aria-label="isLessonStarred ? '取消收藏' : '收藏'"
-        :aria-pressed="isLessonStarred"
-      >
-        <AppIcon name="bookmark" />
-      </button>
-    </div>
-    <div class="flowtabs">
-      <a
-        v-for="(tab, j) in flowTabs"
-        :key="j"
-        :href="tab.href"
-        :class="{ chosen: tab.chosen }"
-      >
-        <b>{{ tab.badge }}</b>{{ tab.label }}
-      </a>
-    </div>
-    <div v-if="isMobile" class="study-bar" data-no-lookup>
-      <button type="button" aria-label="返回课程" @click="goLessons">
-        <AppIcon name="chev" />
-      </button>
-      <button
-        type="button"
-        class="lesson-picker"
-        aria-haspopup="dialog"
-        @click="openCourseSheet"
-      >
-        <span>{{ mobileFlowTitle }}</span>
-        <AppIcon name="chev" />
-      </button>
-      <button type="button" aria-label="更多操作" @click="openMoreSheet">
-        <svg
-          width="23"
-          height="24"
-          fill="currentColor"
-          viewBox="0 0 24 24"
-          aria-hidden="true"
-        >
-          <circle cx="5" cy="12" r="2" />
-          <circle cx="12" cy="12" r="2" />
-          <circle cx="19" cy="12" r="2" />
-        </svg>
-      </button>
-    </div>
-  </div>
+  <FlowHeader
+    v-if="showFlowHead && flow"
+    :lesson-id="flow.i"
+    mode="exam"
+    :section-index="-1"
+    mode-badge="整课测验"
+    :mobile-title="mobileFlowTitle"
+    :outline-groups="examOutlineGroups"
+    :tool-items="examToolItems"
+    @select-section="onSelectExamGroup"
+  />
 
   <div class="narrow" data-vue-managed="1">
     <template v-if="!showFlowHead">

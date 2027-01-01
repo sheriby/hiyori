@@ -12,8 +12,9 @@ import {
 } from "../../stores/courseStore.ts";
 import {
   activity,
+  ensureSectionSession,
   platformMobileRef,
-  rememberSection,
+  rememberSectionFor,
   uiState,
 } from "../../stores/useAppStore.ts";
 import { audioState, stopSound } from "../../stores/useAudioStore.ts";
@@ -25,9 +26,11 @@ const props = withDefaults(
     lessonId: number;
     section: number;
     session?: Record<string, any> | null;
+    hideChapterBar?: boolean;
   }>(),
   {
     session: null,
+    hideChapterBar: false,
   },
 );
 
@@ -244,14 +247,15 @@ function speakChoiceClass(k: number) {
 }
 
 function persistSession() {
-  if (!props.session) return;
+  const sess = props.session || ensureSectionSession(props.lessonId, props.section);
+  if (!sess) return;
   if (hasClozeMode.value && readingTab.value !== "cloze") {
     work.tabs[readingTab.value] = {
       step: work.step,
       answers: [...work.answers],
     };
   }
-  props.session.work = {
+  sess.work = {
     step: work.step,
     answers: [...work.answers],
     picks: [...work.picks],
@@ -265,14 +269,14 @@ function persistSession() {
       : {}),
     ...(work.ruby !== undefined ? { ruby: work.ruby } : {}),
   };
-  props.session.phase = !isReading.value
+  sess.phase = !isReading.value
     ? "reply"
     : !work.step
       ? "reading"
       : work.step > tasks.value.length
         ? "grammar"
         : "comprehension";
-  rememberSection(props.lessonId);
+  rememberSectionFor(props.lessonId, props.section);
   activity();
 }
 
@@ -415,7 +419,7 @@ function onDone() {
     :data-study-title="studyTitle"
     data-vue-managed="1"
   >
-    <div v-if="!session" class="chapter-bar">
+    <div v-if="!session && !hideChapterBar" class="chapter-bar">
       <div class="story-tabs">
         <a
           v-for="(ep, k) in sectionEpisodes"

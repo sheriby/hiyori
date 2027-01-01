@@ -51,12 +51,14 @@ const props = withDefaults(
     section?: number | null;
     grammarId?: number;
     session?: Record<string, any> | null;
+    inLessonWorkspace?: boolean;
   }>(),
   {
     lessonId: 0,
     section: null,
     grammarId: 0,
     session: null,
+    inLessonWorkspace: false,
   },
 );
 
@@ -95,9 +97,17 @@ watch(
     () => route.fullPath,
   ],
   () => {
-    const raw = props.session
-      ? props.session.ruleIndex
-      : Number(route.params.rule ?? location.hash.split("/")[4]);
+    const subParam = uiState.route === "lesson" ? uiState.sectionSub || String(route.params.sub || "") : "";
+    const raw =
+      uiState.route === "lesson"
+        ? subParam !== ""
+          ? Number(subParam)
+          : props.session?.ruleIndex != null
+            ? Number(props.session.ruleIndex)
+            : 0
+        : props.session
+          ? props.session.ruleIndex
+          : Number(route.params.rule ?? location.hash.split("/")[4]);
     const list = packRules.value;
     ruleIndex.value = Number.isInteger(raw) && list[raw] ? raw : 0;
   },
@@ -214,7 +224,14 @@ function onTurnRule(index: number) {
     props.session.ruleIndex = index;
     rememberSection(props.lessonId);
     activity();
-  } else {
+  }
+  if (uiState.route === "lesson") {
+    history.replaceState(
+      history.state,
+      "",
+      `#lesson/${props.lessonId}/${packSection.value}/grammar/${index}`,
+    );
+  } else if (!props.session) {
     history.replaceState(
       history.state,
       "",
@@ -280,7 +297,7 @@ function cellHtml(cell: unknown) {
     data-study-title="文法"
     data-vue-managed="1"
   >
-    <div v-if="!session" class="chapter-bar">
+    <div v-if="!session && !inLessonWorkspace" class="chapter-bar">
       <div class="story-tabs">
         <a
           v-for="(ep, k) in sectionEpisodes"
@@ -453,12 +470,14 @@ function cellHtml(cell: unknown) {
         type="button"
         class="btn"
         data-do="section-reading"
-        @click="runSectionPhase('section-reading', groupTest)"
+        @click="runSectionPhase('section-reading', groupTest, lessonId, packSection)"
       >回到课文</button>
       <a
         v-else
         class="btn"
+        data-do="section-reading"
         :href="'#lesson/' + lessonId + '/' + packSection"
+        @click="uiState.route === 'lesson' && ($event.preventDefault(), runSectionPhase('section-reading', groupTest, lessonId, packSection))"
       >回到课文</a>
 
       <button
@@ -471,19 +490,19 @@ function cellHtml(cell: unknown) {
         <span data-no-lookup v-html="esc(cleanTab(packRules[ruleIndex + 1].tab))"></span><AppIcon name="arrow" />
       </button>
       <button
-        v-else-if="session && stageAudioAvailable"
+        v-else-if="(session || inLessonWorkspace) && stageAudioAvailable"
         type="button"
         class="btn primary"
         data-do="section-listen"
-        @click="runSectionPhase('section-listen', groupTest)"
+        @click="runSectionPhase('section-listen', groupTest, lessonId, packSection)"
       >本节盲听<AppIcon name="arrow" /></button>
       <button
-        v-else-if="session"
+        v-else-if="session || inLessonWorkspace"
         type="button"
         class="btn primary"
         data-do="start-section"
-        @click="runSectionPhase('start-section', groupTest)"
-      >本节测验<AppIcon name="arrow" /></button>
+        @click="runSectionPhase('start-section', groupTest, lessonId, packSection)"
+      >本节小测<AppIcon name="arrow" /></button>
       <a
         v-else-if="stageAudioAvailable"
         class="btn primary"
@@ -520,8 +539,11 @@ function cellHtml(cell: unknown) {
 
   .sheet-body.has-guide {
     display: block !important;
+    flex: 1 1 0%;
+    min-height: 0;
     width: 100%;
     max-width: none;
+    overflow-x: hidden !important;
     overflow-y: auto !important;
     overscroll-behavior: contain;
     padding: 0 4px 16px;

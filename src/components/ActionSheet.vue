@@ -119,27 +119,45 @@ onUnmounted(() => {
           </svg>
         </button>
       </div>
-      <template v-for="(group, gi) in sheetState.groups" :key="gi">
-        <h3 v-if="group.label">{{ group.label }}</h3>
-        <section>
+      <div class="sheet-scroll">
+        <div
+          v-if="sheetState.steps.length"
+          class="sheet-steps"
+          role="navigation"
+          aria-label="本节学习步骤"
+        >
           <button
-            v-for="(item, ii) in group.items"
-            :key="ii"
+            v-for="s in sheetState.steps"
+            :key="s.key"
             type="button"
-            :class="{ current: item.chosen }"
-            @click="runItem(item)"
-          >
-            <AppIcon v-if="item.symbol" :name="item.symbol" />
-            <span>{{ item.text }}</span>
-            <AppIcon :name="item.chosen ? 'check' : 'chev'" />
-          </button>
-        </section>
-      </template>
-      <p
-        v-if="appVersion && sheetState.title === '设置'"
-        class="sheet-version"
-        data-app-version
-      >Hiyori v{{ appVersion }}</p>
+            :data-step="s.key"
+            :class="{ current: s.chosen }"
+            :aria-current="s.chosen ? 'step' : undefined"
+            @click="runItem({ action: s.action })"
+          >{{ s.label }}</button>
+        </div>
+        <template v-for="(group, gi) in sheetState.groups" :key="gi">
+          <h3 v-if="group.label">{{ group.label }}</h3>
+          <section>
+            <button
+              v-for="(item, ii) in group.items"
+              :key="ii"
+              type="button"
+              :class="{ current: item.chosen }"
+              @click="runItem(item)"
+            >
+              <AppIcon v-if="item.symbol" :name="item.symbol" />
+              <span>{{ item.text }}</span>
+              <AppIcon :name="item.chosen ? 'check' : 'chev'" />
+            </button>
+          </section>
+        </template>
+        <p
+          v-if="appVersion && sheetState.title === '设置'"
+          class="sheet-version"
+          data-app-version
+        >Hiyori v{{ appVersion }}</p>
+      </div>
     </div>
   </dialog>
 </template>

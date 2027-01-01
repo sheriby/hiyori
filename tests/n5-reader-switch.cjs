@@ -47,7 +47,12 @@ const assert=require("node:assert/strict");
         else {
           await page.locator(".lesson-picker").tap();
           const name=await page.evaluate(n=>STORIES[n].label,n);
-          await page.getByRole("button",{name,exact:true}).tap();
+          await page.locator("dialog.phone-sheet button").filter({ hasText: name }).first().tap();
+          if (await page.locator(".word-card").count()) {
+            await page.locator(".lesson-picker").tap();
+            await page.waitForSelector("dialog.phone-sheet[open]");
+            await page.locator('dialog.phone-sheet .sheet-steps [data-step="read"]').tap();
+          }
         }
         await page.waitForSelector('.scene-lines[data-scene="'+n+'"]');
         const ok=await page.evaluate(({bar,n})=>{
@@ -59,7 +64,7 @@ const assert=require("node:assert/strict");
             head.clientHeight<=96 && head.scrollWidth<=head.clientWidth+1 &&
               title.scrollWidth<=title.clientWidth+1 && play.offsetWidth>=34,
             document.querySelectorAll(".touch-gloss").length===1 &&
-              document.querySelector(".story-foot .phone-next").hash==="#lesson/0/"+(n+1)
+              Boolean(document.querySelector('.story-foot [data-do="section-grammar"]'))
           ];
         },{bar,n});
         if (ok.includes(false)) failures.push({width,n,ok});
@@ -67,7 +72,7 @@ const assert=require("node:assert/strict");
       for (const [n,direction] of [[4,1],[5,1],[4,-1],[3,-1]]) {
         await swipe(direction);
         try {
-          await page.waitForSelector('.chapter-bar .chosen[href="#lesson/0/'+n+'"]',{state:"attached",timeout:900});
+          await page.waitForSelector('.groupbar button.chosen[data-do="group:'+n+'"]',{state:"attached",timeout:900});
         } catch {
           failures.push({width,n,actual:page.url()});
           break;

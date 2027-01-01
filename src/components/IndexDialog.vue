@@ -2,6 +2,7 @@
 import { computed, nextTick, ref, watch } from "vue";
 import AppIcon from "./AppIcon.vue";
 import {
+  dialogueCount,
   episodes,
   GRAMMAR,
   LESSONS,
@@ -38,13 +39,20 @@ const courseData = computed(() => {
   if (!LESSONS[i] || !sections[i]) return null;
   const current = nextGroup(i);
   const doneList = passed(i);
+  const dlg = dialogueCount(i);
+  const eps = episodes(i);
   const entries = sections[i].map((row, n) => {
     const name =
       typeof row.label === "string" ? row.label : "第 " + (n + 1) + " 节";
+    const isApplied = n >= dlg;
+    const isRead = Boolean(eps[n]?.reading);
+    const kindIcon = isApplied ? (isRead ? "book" : "speaker") : null;
+    const kindTag = isApplied ? (isRead ? "阅读" : "口语") : "";
     return {
       n,
       num: pad(n + 1),
-      nameHtml: mixedText(name),
+      kindIcon,
+      nameHtml: mixedText(kindTag ? `${kindTag} · ${name}` : name),
       done: doneList.includes(n),
       current: n === current,
       href: "#" + stepUrl(i) + "/" + n,
@@ -53,7 +61,6 @@ const courseData = computed(() => {
   return {
     titleHtml: mixedText(LESSONS[i][0]),
     wordsHref: "#flash/course/" + i,
-    lessonHref: "#" + stepUrl(i, 1),
     quizHref: "#" + stepUrl(i, 4),
     entries,
   };
@@ -110,9 +117,10 @@ const groupData = computed(() => {
     };
   });
   return {
+    lessonId: i,
     passedCount: doneList.length,
     totalCount: sections[i].length,
-    lessonHref: "#" + stepUrl(i, 1),
+    wordsHref: "#flash/course/" + i,
     quizHref: "#" + stepUrl(i, 4),
     rows,
   };
@@ -197,7 +205,6 @@ function onClose() {
       <div class="index-list course-index">
         <div class="course-shortcuts">
           <a class="btn" :href="courseData.wordsHref" @click="closeForNavigation">整课单词</a>
-          <a class="btn" :href="courseData.lessonHref" @click="closeForNavigation">课文</a>
           <a class="btn" :href="courseData.quizHref" @click="closeForNavigation">整课测验</a>
         </div>
         <a
@@ -208,7 +215,10 @@ function onClose() {
           :class="{ current: entry.current }"
           @click="closeForNavigation"
         >
-          <span class="route-num">{{ entry.num }}</span>
+          <span class="route-num">
+            <AppIcon v-if="entry.kindIcon" :name="entry.kindIcon" />
+            <template v-else>{{ entry.num }}</template>
+          </span>
           <strong v-html="entry.nameHtml"></strong>
           <span class="push"></span>
           <small>
@@ -237,7 +247,7 @@ function onClose() {
       </div>
       <div class="index-list">
         <div class="course-shortcuts">
-          <a class="btn" :href="groupData.lessonHref" @click="closeForNavigation">课文</a>
+          <a class="btn" :href="groupData.wordsHref" @click="closeForNavigation">整课单词</a>
           <a class="btn" :href="groupData.quizHref" @click="closeForNavigation">整课测验</a>
         </div>
         <div
@@ -254,7 +264,7 @@ function onClose() {
             lang="ja"
             v-html="gHtml"
           ></p>
-          <button type="button" class="btn" :data-do="'group:' + row.j" @click="selectSectionGroup(row.j)">
+          <button type="button" class="btn" :data-do="'group:' + row.j" @click="selectSectionGroup(row.j, { lessonId: groupData.lessonId })">
             {{ row.done ? "再练一次" : "进入本节" }}
           </button>
         </div>
@@ -262,3 +272,10 @@ function onClose() {
     </template>
   </dialog>
 </template>
+
+<style scoped lang="scss">
+.route-num .icon {
+  width: 17px;
+  height: 17px;
+}
+</style>

@@ -62,15 +62,13 @@ const searchInputRef = ref<HTMLInputElement | null>(null);
 const searchText = ref(uiState.query || "");
 const searchAllStages = ref(false);
 const crossStagesLoading = ref(false);
-const showCatalogSearch = computed(() => ["lessons", "words", "grammar"].includes(uiState.route));
+const showCatalogSearch = computed(() => ["words", "grammar"].includes(uiState.route));
 const searchKeys = computed(() => buildSearchKeys(uiState.query));
 const isCrossStageSearch = computed(() => searchAllStages.value && searchKeys.value.length > 0);
 const searchPlaceholder = computed(() =>
-  uiState.route === "lessons"
-    ? "搜索课文、标题或对白…"
-    : uiState.route === "words"
-      ? "搜索词汇、假名或罗马音…"
-      : "搜索语法、罗马音或释义…",
+  uiState.route === "words"
+    ? "搜索词汇、假名或罗马音…"
+    : "搜索语法、罗马音或释义…",
 );
 async function toggleSearchAllStages(nextVal?: boolean) {
   const target = typeof nextVal === "boolean" ? nextVal : !searchAllStages.value;

@@ -2,6 +2,7 @@
 import { selectPattern } from "./readerViews.ts";
 import { uiState } from "../stores/useAppStore.ts";
 import { platformAdapter } from "../platform/adapter.ts";
+import { selectSectionGroup } from "./studyFlow.ts";
 
 interface TouchGesture {
   card: HTMLElement | null;
@@ -72,6 +73,10 @@ export function initTouch(): void {
       .closest(".reader, .listening, .lesson-sheet")
       ?.querySelector(".chapter-bar .story-tabs .chosen");
     if (chapter) return chapter;
+    const outline = target
+      .closest(".reader, .listening, .lesson-sheet")
+      ?.parentElement?.querySelector(".lesson-tools .groupbar .chosen");
+    if (outline) return outline;
     if (ear) return ear.querySelector(".segments [aria-current=true]");
     const explainTypes = target.closest(".explain-types");
     if (explainTypes) return explainTypes.querySelector(".chosen");
@@ -169,14 +174,41 @@ export function initTouch(): void {
       return;
     }
     if (selected) {
+      if (selected.matches(".lesson-tools .groupbar .chosen")) {
+        const groupBar = selected.closest(".groupbar");
+        const groupBtns = groupBar
+          ? [...groupBar.querySelectorAll<HTMLElement>('[data-do^="group:"]')]
+          : [];
+        const curIdx = groupBtns.indexOf(selected as HTMLElement);
+        const targetBtn =
+          curIdx >= 0 ? groupBtns[curIdx + (dx < 0 ? 1 : -1)] : undefined;
+        if (targetBtn && targetBtn.isConnected) {
+          const m = /^group:(\d+)$/.exec(targetBtn.dataset.do || "");
+          if (m) {
+            const keepStep =
+              uiState.route === "listen" || uiState.sectionStep === "listen"
+                ? "listen"
+                : uiState.route === "lesson" &&
+                    (!uiState.sectionStep || uiState.sectionStep === "read")
+                  ? "read"
+                  : uiState.route === "point" || uiState.sectionStep === "grammar"
+                    ? "grammar"
+                    : undefined;
+            selectSectionGroup(+m[1], keepStep ? { keepStep } : undefined);
+            return;
+          }
+        }
+        return;
+      }
       const next =
         dx < 0 ? selected.nextElementSibling : selected.previousElementSibling;
       if (
         next instanceof HTMLElement &&
         next.isConnected &&
         next.matches("a,button")
-      )
+      ) {
         next.click();
+      }
       return;
     }
     if (!card) return;

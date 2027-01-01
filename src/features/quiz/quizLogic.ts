@@ -707,11 +707,20 @@ export function recordAnswer(j: number): void {
   syncViewEffects();
 }
 
-export function advanceQuiz(afterGroupFn?: (lessonId: number) => void): boolean {
+export function advanceQuiz(
+  afterGroupFn?: (lessonId: number) => void,
+  explicitLessonId?: number,
+): boolean {
   const z = uiState.quiz;
   if (!z || z.answers[z.idx] === undefined) return false;
   if (z.type === "group") {
-    if (typeof afterGroupFn === "function") afterGroupFn(+uiState.part);
+    const lessonId =
+      explicitLessonId != null && Number.isInteger(explicitLessonId) && explicitLessonId >= 0
+        ? explicitLessonId
+        : uiState.route === "lesson"
+          ? +uiState.arg
+          : +uiState.part;
+    if (typeof afterGroupFn === "function") afterGroupFn(lessonId);
     return true;
   }
   z.idx++;

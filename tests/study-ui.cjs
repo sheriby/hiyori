@@ -74,6 +74,7 @@ const { chromium } = require("playwright");
     await page.waitForSelector("#index-dialog[open] .section-entry");
     assert.equal(await page.locator(".section-entry").count(),await page.evaluate(()=>sections[0].length));
     check(await page.locator('[href="#flash/course/0"]').count(), "direct lesson cards");
+    check((await page.locator("#index-dialog .course-shortcuts a").allTextContents()).join(",") === "整课单词,整课测验", "IndexDialog shortcuts clean");
     if (mobile) check(await page.locator(".library-bar").first().evaluate(el =>
       getComputedStyle(el).animationName === "none"), "stable course tabs");
     const progress = await page.evaluate(() => JSON.stringify(db.groups));
@@ -149,21 +150,26 @@ const { chromium } = require("playwright");
       check(await result.locator(".usage").evaluate(el =>
         getComputedStyle(el).backgroundColor === "rgba(0, 0, 0, 0)"), "flat example " + correct);
     }
-    for (const [route, step] of [["lesson", 2], ["listen", 4]]) {
+    for (const [route, step] of [["lesson", "grammar"], ["listen", "quiz"]]) {
       if (mobile && route === "listen") {
         await visit("listen/0/0", ".ear-next");
         check((await page.locator(".ear-next").innerText()).trim() === "听写", "mobile listen write toggle");
         continue;
       }
-      for (const index of route==="lesson"?[0,3]:[0,5]) {
-        const [label, target] = await page.evaluate(([route, index, step]) =>
-          index < 5 ? [STORIES[index+1].label, route + "/0/"+(index+1)] : [flowLabels[step], stepUrl(0, step)],
-          [route, index, step]);
-        const action = mobile ? ".phone-next" : ".chapter-bar .story-next .primary";
-        await visit(route + "/0/" + index, action + '[href$="#' + target + '"]');
-        const next = page.locator(action);
-        const text = mobile ? await next.getAttribute("aria-label") : await next.textContent();
-        check(text.trim() === label, route + "/" + index + " destination: " + text);
+      if (mobile) {
+        await visit(route + "/0/0", ".lesson-picker");
+        check((await page.locator(".section-stepper").count()) === 0, "no extra top section-stepper on mobile");
+        await page.locator(".lesson-picker").tap();
+        await page.waitForSelector("dialog.phone-sheet[open]");
+        check((await page.locator(`dialog.phone-sheet .sheet-steps [data-step="${step}"]`).count()) === 1, "mobile sheet has step -> " + step);
+        check((await page.locator("dialog.phone-sheet").innerText()).includes("整课测验"), "mobile sheet has exam link");
+        await page.keyboard.press("Escape");
+        await page.waitForSelector("dialog.phone-sheet[open]", { state: "detached" });
+      } else {
+        const stepSel = `.flowtabs [data-step="${step}"]`;
+        await visit(route + "/0/0", stepSel);
+        check((await page.locator(stepSel).count()) === 1, route + " has unified step nav -> " + step);
+        check((await page.locator('.groupbar a.exam-tab[href="#quiz/read/0"]').count()) === 1, route + " has exam link in outline");
       }
     }
     assert.deepEqual(errors, []);

@@ -61,37 +61,48 @@
   .study:has(.flowhead) .flowhead {
     align-items: stretch;
     flex-direction: column;
-    gap: 6px;
+    gap: 8px;
   }
   .study:has(.flowhead) .flowhead .panel-head {
     gap: 6px;
+    flex-wrap: nowrap;
   }
-  .study:has(.flowhead) .flowhead strong {
+  .study:has(.flowhead) .flowhead .lesson-title {
     font-size: 15px;
   }
-  .study:has(.flowhead) .flowtabs {
-    flex: auto;
+  .study:has(.flowhead) .flowhead .section-picker {
+    max-width: 150px;
+    height: 30px;
+    font-size: 12px;
+    padding: 0 8px 0 10px;
+  }
+  .study:has(.flowhead) .flowhead-right {
     width: 100%;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .study:has(.flowhead) .flowtabs {
+    flex: 1 1 auto;
+    min-width: 0;
   }
   .study:has(.flowhead) .flowtabs a {
+    flex: 1;
     font-size: 13px;
+    padding: 5px 4px;
     white-space: nowrap;
   }
-  .study .lesson-tools,
   .story-foot,
   .reader-tools,
   .read-controls {
     flex-wrap: wrap;
     gap: 6px;
   }
-  .study .lesson-tools .groupbar,
   .story-tabs {
     min-width: 0;
     max-width: 100%;
     overflow-x: auto;
     scrollbar-width: none;
   }
-  .study .lesson-tools .groupbar button,
   .story-tabs > * {
     flex: none;
     min-width: auto;

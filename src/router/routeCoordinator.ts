@@ -15,6 +15,7 @@ import {
 } from "../stores/courseStore.ts";
 import {
   filterRef,
+  getExistingSession,
   groupSession,
   lastLocation,
   nextGroup,
@@ -39,7 +40,12 @@ import {
   voiceFor,
 } from "../stores/useAudioStore.ts";
 import { inspectLine } from "../services/breakdown.ts";
-import { flowState, stepUrl } from "../services/studyFlow.ts";
+import {
+  flowState,
+  normalizeSectionStep,
+  resolveResumedStep,
+  stepUrl,
+} from "../services/studyFlow.ts";
 import { startFlash } from "../services/flashcards.ts";
 import { newDrill } from "../services/drills.ts";
 import { ensureQuizSession } from "../features/quiz/quizLogic.ts";
@@ -180,8 +186,15 @@ export function syncRouteState(reset = true): void {
     .split("?")[0]
     .replace(/^\/+/, "");
   const hashSegments = (rawHashPath || "home").split("/");
-  let [route, arg = "", part = ""] = hashSegments;
+  let [route, arg = "", part = "", seg3 = "", seg4 = ""] = hashSegments;
   if (route === "roadmap") route = "lessons";
+  if (route === "lesson" && /^\d+$/.test(arg) && part === "exam") {
+    route = "quiz";
+    part = arg;
+    arg = "read";
+    seg3 = "";
+    seg4 = "";
+  }
   const restore = lastLocation?.hash === location.hash ? lastLocation : null;
   setLastLocation(null);
   const openGallery = route === "voices";
@@ -195,11 +208,15 @@ export function syncRouteState(reset = true): void {
     route = "home";
     arg = "";
     part = "";
+    seg3 = "";
+    seg4 = "";
   }
 
   uiState.route = route;
   uiState.arg = arg;
   uiState.part = part;
+  uiState.sectionStep = route === "lesson" ? normalizeSectionStep(seg3) : "";
+  uiState.sectionSub = route === "lesson" ? seg4 : "";
 
   const normalizedHashPath = [route, arg, part, ...hashSegments.slice(3)]
     .filter((seg, idx) => idx === 0 || seg !== "")
@@ -239,15 +256,15 @@ export function syncRouteState(reset = true): void {
   } else if (fullPathChanged) {
     stopSound();
     setResumeClip(null);
+    uiState.previewReading = false;
+    uiState.listening = null;
+    uiState.showScript = false;
+    uiState.breakdown = null;
+    uiState.chosenLine = null;
     if (route === "flash" && arg === "lesson" && hashSegments.length > 3) {
       const section = Number(hashSegments[3]);
       if (Number.isInteger(section) && section >= 0 && sections[+part]?.[section]) {
         uiState.browsingSection = { i: +part, n: section };
-        uiState.previewReading = false;
-        uiState.listening = null;
-        uiState.showScript = false;
-        uiState.breakdown = null;
-        uiState.chosenLine = null;
         const cleanStep = stepUrl(+part);
         history.replaceState(history.state, "", "#" + cleanStep);
         _history?.syncFromLocation();
@@ -286,7 +303,16 @@ export function syncRouteState(reset = true): void {
     const n = nextGroup(i);
     const b = n >= 0 ? groupSession(i) : null;
     const scene = n >= 0 ? sections[i]?.[n]?.scene : null;
-    uiState.quiz = !b || (episodes(i).length && scene) ? null : b.quiz || null;
+    const resumedStep = n >= 0 ? resolveResumedStep(i, n, b) : "words";
+    uiState.quiz =
+      !b || (episodes(i).length && scene) || resumedStep !== "quiz"
+        ? null
+        : b.quiz || null;
+  } else if (route === "lesson" && /^\d+$/.test(arg)) {
+    const i = +arg;
+    const n = /^\d+$/.test(part) ? +part : 0;
+    const b = getExistingSession(i, n);
+    uiState.quiz = uiState.sectionStep === "quiz" ? b?.quiz || null : null;
   } else if (route === "flash" && arg !== "lesson" && !uiState.flash) {
     startFlash(arg);
   } else if (route === "train" && !uiState.drill) {

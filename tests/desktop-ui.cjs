@@ -28,8 +28,14 @@ const { chromium } = require("playwright");
     }
     await page.click('[data-do="course-index:0"]');
     await page.locator(".section-entry").nth(1).click();
-    await page.waitForSelector(".groupbar .chosen");
+    await page.waitForSelector(".section-picker");
+    assert.match(await page.locator(".section-picker").innerText(), /02\s*·/);
+    await page.locator(".section-picker").click();
+    await page.waitForSelector(".section-popover.open .groupbar .chosen");
+    await page.keyboard.press("Escape");
+    await page.waitForSelector(".section-popover.open", { state: "detached" });
     assert.equal(await page.evaluate(()=>nextGroup(0)),1);
+    assert.match(await page.evaluate(()=>location.hash), /^#(lesson|flash|point|listen)/);
     await page.goBack();
     await page.waitForSelector(".lessonmap");
     await visit("words", ".word-list");
