@@ -39,15 +39,22 @@ const { chromium } = require("playwright");
     await page.route("**/*.mp3*", (route) => route.abort());
 
     await page.goto(baseUrl);
-    await page.waitForSelector("#course");
+    await page.waitForSelector(mobile ? ".profile-menu" : "#course");
 
     async function switchStage(stageIdx, label) {
-      // Return to #home first so #course is visible on mobile (study views hide <header> by design)
+      // Return to #home first so the topbar control is visible on mobile (study views hide <header> by design)
       await page.evaluate(() => {
         if (location.hash !== "#home") location.hash = "home";
       });
-      await page.waitForSelector("#course", { state: "visible" });
-      await page.locator("#course").click();
+      if (mobile) {
+        await page.waitForSelector(".profile-menu", { state: "visible" });
+        await page.locator(".profile-menu").click();
+        await page.waitForSelector("dialog.phone-sheet[open]");
+        await page.locator('dialog.phone-sheet[open] button:has-text("学习阶段")').click();
+      } else {
+        await page.waitForSelector("#course", { state: "visible" });
+        await page.locator("#course").click();
+      }
       await page.waitForSelector("#stage-dialog[open]");
       await page.locator(`#stage-dialog [data-do="stage:${stageIdx}"]`).click();
       await page.waitForFunction(

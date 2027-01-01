@@ -19,11 +19,12 @@ rt {
 }
 
 #theme-button {
-  width: 38px;
-  height: 38px;
-  border-radius: var(--radius-md);
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
   color: var(--subtle-text);
   background: var(--surface-raised);
+  border: 1px solid var(--border-subtle);
 }
 #theme-button:hover {
   color: var(--blue);
@@ -126,7 +127,7 @@ rt {
   font-weight: 600;
 }
 #backup-dialog .sync-btn:hover:not(:disabled) {
-  filter: brightness(0.96);
+  background: var(--surface-hover);
 }
 #backup-dialog .sync-btn.primary {
   background: var(--primary-fill);
@@ -153,7 +154,6 @@ rt {
 }
 :is(#theme-dialog, #backup-dialog)::backdrop {
   background: var(--backdrop);
-  backdrop-filter: blur(4px);
 }
 :is(#theme-dialog, #backup-dialog) .voice-title {
   padding: 0 6px 10px;
@@ -174,16 +174,7 @@ rt {
   color: var(--blue);
 }
 
-/* Keep lifted controls distinct through luminance, without a light rim. */
-:root[data-theme="dark"] body:not(:has(main.study)) #nav {
-  box-shadow: var(--shadow-floating);
-}
-:root[data-theme="dark"] #nav .navlink:not(.active) {
-  color: var(--text-secondary);
-}
-:root[data-theme="dark"] header #nav .active {
-  background: var(--nav-highlight);
-}
+/* Keep header button geometry aligned with right-side toolbar pills. */
 :root[data-theme="dark"] #app .daily-drill {
   background: var(--surface);
 }

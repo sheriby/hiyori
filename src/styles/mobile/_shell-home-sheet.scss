@@ -109,6 +109,7 @@
   top: 9px;
 }
 body dialog.phone-sheet {
+  position: relative;
   width: min(100%, 540px);
   max-width: none;
   max-height: 84dvh;
@@ -118,6 +119,15 @@ body dialog.phone-sheet {
   background: var(--sheet-bg);
   padding: 0;
   color: var(--text-dark);
+  overflow: visible;
+}
+body dialog.phone-sheet::after {
+  content: "";
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 48px;
+  background: var(--sheet-bg);
+  pointer-events: none;
 }
 body dialog::backdrop {
   background: var(--backdrop);
@@ -131,6 +141,7 @@ body dialog::backdrop {
   justify-content: center;
   position: sticky;
   top: 0;
+  flex-shrink: 0;
   min-height: 64px;
   background: var(--sheet-bg);
   z-index: 1;
@@ -170,8 +181,9 @@ body dialog::backdrop {
 }
 .sheet-content section {
   background: var(--sheet-card);
+  border: 1px solid var(--border-subtle);
   padding: 0 16px;
-  border-radius: 18px;
+  border-radius: var(--radius-lg);
 }
 .sheet-content section + section {
   margin-top: 14px;
@@ -228,23 +240,23 @@ body #app:not(.study):has(.lex input:focus) {
 
 @media (prefers-reduced-motion: no-preference) {
   body :is(.phone-sheet, #lex-dialog)[open] {
-    animation: sheet-enter 200ms cubic-bezier(.2,.75,.25,1);
+    animation: sheet-enter var(--dur-base) var(--ease-enter);
   }
   @keyframes sheet-enter {
     from { opacity: .6; translate: 0 32px; }
   }
   .lex[data-view="detail"] .lex-title,
   #app :is(.session-summary, .feedback, .drill-result, .word-card .meaning) {
-    animation: arrive 170ms ease-out;
+    animation: arrive 170ms var(--ease-enter);
   }
   #nav::before {
-    transition: transform 260ms cubic-bezier(.22, .8, .25, 1);
+    transition: transform var(--dur-spring) var(--ease-spring);
   }
   #nav .navlink {
-    transition: scale 120ms ease-out, color 160ms ease-out;
+    transition: scale 120ms var(--ease-enter), color 160ms var(--ease-enter);
   }
   #app :is(.linkbtn, .round, .transport button, .btn, .option, .kanacell, .topic-card, .home-task, .topic-chip-tile, .topic-pair-tile, .choice, .phone-next, .unit-topic) {
-    transition: scale 115ms ease-out, background-color 140ms;
+    transition: scale 115ms var(--ease-enter), background-color 140ms var(--ease-enter);
   }
   #app :is(.linkbtn, .round, .transport button, .btn, .option, .kanacell, .topic-card, .home-task, .topic-chip-tile, .topic-pair-tile, .choice, .phone-next, .unit-topic):active,
   #nav .navlink:active {

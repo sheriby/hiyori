@@ -13,19 +13,19 @@
   gap: 9px;
 }
 .dict-link {
-  height: 38px;
+  height: 36px;
   width: clamp(178px, 16vw, 244px);
   padding: 0 10px 0 13px;
   margin-right: 8px;
-  background: var(--surface-raised);
+  background: var(--control-track);
   color: var(--muted-dark);
-  border: 1px solid var(--line-dark);
-  border-radius: var(--border-radius-control);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-full);
   font-size: 13px;
   white-space: nowrap;
   transition:
-    background 0.16s,
-    border-color 0.16s;
+    background-color var(--dur-fast) ease,
+    border-color var(--dur-fast) ease;
 }
 .dict-link kbd {
   margin-left: auto;
@@ -106,10 +106,9 @@
 .lex-top label {
   background: var(--surface-raised);
   padding: 10px 16px;
-  border-radius: 13px;
+  border-radius: var(--radius-md);
   flex: 1;
   min-width: 0;
-  transition: box-shadow var(--dur-fast) var(--ease-standard);
 }
 .lex-top label:focus-within {
   box-shadow: var(--shadow-focus);
@@ -175,7 +174,11 @@
   text-align: left;
   flex-wrap: wrap;
   gap: 3px 10px;
-  border-radius: 11px;
+  border-radius: var(--radius-sm);
+}
+.lex-row:nth-child(n + 16) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 68px;
 }
 .lex-row strong {
   font-size: var(--font-size-heading);
@@ -366,51 +369,32 @@
   background: var(--positive-soft);
   color: var(--positive);
 }
-
-.pitch-accent {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 5px;
-  vertical-align: baseline;
+.lex-empty-panel {
+  display: grid;
+  gap: 18px;
+  align-content: start;
 }
-.pitch-morae {
-  display: inline-flex;
-  align-items: baseline;
-  letter-spacing: 0.02em;
+.lex-empty-group {
+  display: grid;
+  gap: 6px;
 }
-.pitch-mora {
-  display: inline-block;
-  padding-top: 2px;
-  border-top: 1.5px solid transparent;
-  line-height: 1.35;
+.lex-empty-hint {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
+  font-size: 13px;
+  color: var(--text-muted);
+  line-height: 1.6;
 }
-.pitch-mora.is-high {
-  border-top-color: var(--accent);
-}
-.pitch-mora.is-drop {
-  position: relative;
-  padding-right: 2px;
-  margin-right: 1px;
-}
-.pitch-mora.is-drop::after {
-  content: "";
-  position: absolute;
-  top: -1.5px;
-  right: 0;
-  width: 1.5px;
-  height: 6px;
-  background: var(--accent);
-}
-.pitch-num {
-  font-size: 0.82em;
-  font-weight: 500;
-  color: var(--accent-text);
-  line-height: 1;
-}
-.pitch-accent.is-compact {
-  margin-left: 4px;
-}
-.pitch-accent.is-compact .pitch-num {
-  color: var(--muted);
-  font-size: 0.92em;
+.lex-empty-hint kbd {
+  font: 600 11px var(--mono);
+  padding: 2px 5px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
 }

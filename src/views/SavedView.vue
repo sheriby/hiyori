@@ -247,7 +247,7 @@ const savedRows = computed(() => {
             : esc(title);
       const readingHtml =
         t === "w"
-          ? wordLabel(entry[1], title, entry[1]) + " · " + esc(entry[2])
+          ? (entry[1] && entry[1] !== title ? wordLabel(entry[1], title, entry[1]) + " · " : "") + esc(entry[2])
           : t === "l"
             ? passageText(sub)
             : mixedText(sub);
@@ -562,7 +562,7 @@ function resetFilters() {
   border: 1px solid var(--border-subtle);
   background: var(--surface-raised);
   color: var(--text-secondary);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 580;
   white-space: nowrap;
   transition:
@@ -625,7 +625,7 @@ function resetFilters() {
 }
 
 .mining-quote-jp {
-  font-size: 13.5px;
+  font-size: 14px;
   line-height: 1.8;
   color: var(--text-primary);
   overflow-wrap: anywhere;
@@ -653,7 +653,7 @@ function resetFilters() {
   border-radius: var(--radius-full);
   background: var(--surface-raised);
   color: var(--text-muted);
-  font-size: 11.5px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
 
   &.warn {

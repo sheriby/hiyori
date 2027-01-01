@@ -106,10 +106,13 @@
   gap: 4px;
   padding: 3px;
   border-radius: var(--radius-lg);
-  background: var(--control-track, var(--surface-raised));
+  border: 1px solid var(--border-subtle);
+  background: var(--control-track);
 }
 
 .guide-tab {
+  position: relative;
+  min-height: 40px;
   padding: 8px 10px;
   border-radius: calc(var(--radius-lg) - 3px);
   font-size: 13px;
@@ -117,12 +120,18 @@
   color: var(--subtle-text);
   background: transparent;
   white-space: nowrap;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background-color var(--dur-fast) var(--ease-enter), color var(--dur-fast) var(--ease-enter);
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -4px 0;
+  }
 
   &.active {
-    background: var(--surface);
+    background: var(--control-thumb);
     color: var(--accent-text);
-    box-shadow: var(--shadow-pill);
+    box-shadow: var(--shadow-seg);
   }
 }
 
@@ -410,9 +419,8 @@
   background: var(--surface);
   color: var(--text-muted);
   transition:
-    background-color var(--dur-fast) var(--ease-standard),
-    border-color var(--dur-fast) var(--ease-standard),
-    box-shadow var(--dur-fast) var(--ease-standard);
+    background-color var(--dur-fast) var(--ease-enter),
+    border-color var(--dur-fast) var(--ease-enter);
   &:focus-within {
     border-color: var(--accent);
     box-shadow: 0 0 0 3px var(--accent-soft);

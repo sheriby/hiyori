@@ -856,7 +856,7 @@ function onDone() {
     border: 1px solid var(--border);
     background: var(--surface);
     color: var(--text-secondary);
-    font-size: 12.5px;
+    font-size: 13px;
     font-weight: 600;
 
     &::after {

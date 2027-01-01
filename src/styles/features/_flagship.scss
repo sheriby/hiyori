@@ -251,10 +251,11 @@
 .forecast-fill {
   display: block;
   width: 100%;
+  height: 100%;
   border-radius: var(--radius-2xs);
   background: color-mix(in srgb, var(--accent) 48%, var(--surface-raised));
-  min-height: 3px;
-  transition: height var(--dur-base) var(--ease-standard), background-color var(--dur-fast);
+  transform-origin: bottom center;
+  transition: transform var(--dur-base) var(--ease-enter), background-color var(--dur-fast) ease;
 }
 .forecast-col.is-empty .forecast-fill {
   background: var(--surface-raised);

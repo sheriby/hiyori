@@ -13,7 +13,7 @@ const assert=require("node:assert/strict");
       const bar=await page.waitForSelector(".study-bar");
       const touch=await page.context().newCDPSession(page);
       const swipe=async direction=>{
-        const x=direction>0?width-30:30;
+        const x=direction>0?width-36:36;
         const send=(type,touchPoints)=>touch.send("Input.dispatchTouchEvent",{type,touchPoints});
         await send("touchStart",[{x,y:260}]);
         for(let i=1;i<=5;i++) await send("touchMove",[{x:x-direction*i*28,y:260}]);

@@ -748,7 +748,7 @@ const connectionRows = computed<ConnRow[]>(() =>
         </button>
       </div>
       <div class="gp-progress-track" aria-hidden="true">
-        <div class="gp-progress-fill" :style="{ width: progressPct + '%' }"></div>
+        <div class="gp-progress-fill" :style="{ transform: 'scaleX(' + progressPct / 100 + ')' }"></div>
       </div>
 
       <div v-if="!quizDone && activeCheck" class="gp-q-stage">

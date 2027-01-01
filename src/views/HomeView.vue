@@ -715,7 +715,7 @@ const weakItems = computed(() => {
               @click="toggleForecastDay(d.idx)"
             >
               <span class="forecast-track" aria-hidden="true">
-                <i class="forecast-fill" :style="{ height: d.pct + '%' }"></i>
+                <i class="forecast-fill" :style="{ transform: 'scaleY(' + d.pct / 100 + ')' }"></i>
               </span>
               <span>{{ d.shortLabel }}</span>
             </button>

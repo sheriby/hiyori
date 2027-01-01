@@ -228,7 +228,7 @@ const groupedSections = computed(() => {
         <AppIcon name="chev" class="vb-back-icon" />
         <span>返回</span>
       </button>
-      <a class="vb-link" href="#words">词表浏览 →</a>
+      <a class="vb-link" href="#words"><span>词表浏览</span><AppIcon name="chev" /></a>
     </div>
 
     <div class="vb-header">
@@ -315,8 +315,8 @@ const groupedSections = computed(() => {
         <span v-else class="vb-pct">{{ overview.pct }}%</span>
       </div>
       <div class="vb-bar" aria-hidden="true">
-        <i class="is-learned" :style="{ width: overview.pct + '%' }"></i>
-        <i class="is-mastered" :style="{ width: overview.masteredPct + '%' }"></i>
+        <i class="is-learned" :style="{ transform: 'scaleX(' + overview.pct / 100 + ')' }"></i>
+        <i class="is-mastered" :style="{ transform: 'scaleX(' + overview.masteredPct / 100 + ')' }"></i>
       </div>
 
       <div class="vb-batch-row">
@@ -362,8 +362,8 @@ const groupedSections = computed(() => {
               </div>
               <small>{{ p.subtitle }}</small>
               <div class="vb-pack-bar" aria-hidden="true">
-                <i class="is-learned" :style="{ width: p.pct + '%' }"></i>
-                <i class="is-mastered" :style="{ width: p.masteredPct + '%' }"></i>
+                <i class="is-learned" :style="{ transform: 'scaleX(' + p.pct / 100 + ')' }"></i>
+                <i class="is-mastered" :style="{ transform: 'scaleX(' + p.masteredPct / 100 + ')' }"></i>
               </div>
             </div>
             <div class="vb-pack-meta">
@@ -409,17 +409,21 @@ const groupedSections = computed(() => {
   gap: 12px;
 }
 .vb-back {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  min-height: 36px;
-  padding: 0 4px;
-  color: var(--accent-text);
-  font-size: 15px;
-  font-weight: 560;
+  min-height: 38px;
+  padding: 0 12px 0 8px;
+  border-radius: var(--radius-full);
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 580;
+  &::after { content: ""; position: absolute; inset: -4px; }
 }
-.vb-back-icon { width: 16px; height: 16px; transform: rotate(180deg); }
-.vb-link { font-size: 14px; font-weight: 560; color: var(--accent-text); }
+.vb-back-icon { width: 16px; height: 16px; transform: rotate(180deg); color: var(--accent-text); }
+.vb-link { display: inline-flex; align-items: center; gap: 3px; font-size: 14px; font-weight: 560; color: var(--accent-text); :deep(.icon) { width: 15px; height: 15px; } }
 
 .vb-header {
   display: grid;
@@ -438,7 +442,7 @@ const groupedSections = computed(() => {
   border: 1px solid var(--border-subtle);
   background: var(--input-fill);
   color: var(--text-muted);
-  transition: background-color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard), box-shadow var(--dur-fast) var(--ease-standard);
+  transition: background-color var(--dur-fast) var(--ease-enter), border-color var(--dur-fast) var(--ease-enter);
   &:focus-within { background: var(--surface); border-color: var(--accent); box-shadow: var(--shadow-focus); }
 }
 @include hover-only {
@@ -485,7 +489,11 @@ const groupedSections = computed(() => {
   border-bottom: 1px solid var(--border);
   text-align: left;
   color: inherit;
-  transition: background-color var(--dur-fast) var(--ease-standard);
+  transition: background-color var(--dur-fast) var(--ease-enter);
+  &:nth-child(n + 16) {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 66px;
+  }
   &:last-child { border-bottom: 0; }
   &:active { background: var(--accent-soft); }
   &:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -501,7 +509,7 @@ const groupedSections = computed(() => {
   gap: 6px;
   strong { font-size: 16px; font-weight: 650; color: var(--text-primary); }
 }
-.vb-search-kana { font-size: 12.5px; color: var(--text-muted); }
+.vb-search-kana { font-size: 13px; color: var(--text-muted); }
 .vb-search-gloss { font-size: 13px; color: var(--text-secondary); line-height: 1.4; }
 .vb-search-tag {
   flex: none;
@@ -516,7 +524,7 @@ const groupedSections = computed(() => {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.vb-search-empty { padding: 18px 16px; text-align: center; font-size: 13.5px; color: var(--text-muted); }
+.vb-search-empty { padding: 18px 16px; text-align: center; font-size: 14px; color: var(--text-muted); }
 
 .vb-hero { display: grid; gap: 14px; padding: 18px; }
 .vb-stats { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; }
@@ -570,11 +578,13 @@ const groupedSections = computed(() => {
 
   i {
     position: absolute;
-    inset: 0 auto 0 0;
+    inset: 0;
     display: block;
+    width: 100%;
     height: 100%;
     border-radius: var(--radius-full);
-    transition: width var(--dur-base) var(--ease-standard);
+    transform-origin: left center;
+    transition: transform var(--dur-base) var(--ease-enter);
   }
 
   i.is-learned {
@@ -612,10 +622,12 @@ const groupedSections = computed(() => {
   gap: 2px;
   padding: 3px;
   border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
   background: var(--control-track);
 }
 
 .vb-batch-btn {
+  position: relative;
   min-width: 58px;
   padding: 6px 10px;
   border-radius: var(--radius-sm);
@@ -624,12 +636,18 @@ const groupedSections = computed(() => {
   color: var(--text-muted);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
-  transition: background var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard);
+  transition: background-color var(--dur-fast) var(--ease-enter), color var(--dur-fast) var(--ease-enter);
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -6px -2px;
+  }
 
   &.active {
-    background: var(--surface);
+    background: var(--control-thumb);
     color: var(--accent-text);
-    box-shadow: var(--shadow-pill);
+    box-shadow: var(--shadow-seg);
   }
 }
 
@@ -745,7 +763,7 @@ const groupedSections = computed(() => {
 }
 
 .vb-pack-count {
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 560;
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;

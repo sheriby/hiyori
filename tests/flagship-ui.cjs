@@ -120,15 +120,23 @@ const { chromium } = require("playwright");
 
     try {
       await page.goto(baseUrl + "#home");
-      await page.waitForSelector("#course");
+      await page.waitForSelector(mobile ? ".profile-menu" : "#course");
 
       async function switchStage(stageIdx, label) {
         await page.evaluate(() => {
           if (location.hash !== "#home") location.hash = "home";
         });
         await page.waitForSelector(".hero", { state: "visible" });
-        await page.waitForSelector("#course", { state: "visible" });
-        await page.locator("#course").click();
+        if (mobile) {
+          assert.equal(await page.locator("#course").isVisible(), false, "Mobile header must hide #course switcher");
+          await page.waitForSelector(".profile-menu", { state: "visible" });
+          await page.locator(".profile-menu").click();
+          await page.waitForSelector("dialog.phone-sheet[open]");
+          await page.locator('dialog.phone-sheet[open] button:has-text("学习阶段")').click();
+        } else {
+          await page.waitForSelector("#course", { state: "visible" });
+          await page.locator("#course").click();
+        }
         await page.waitForSelector("#stage-dialog[open]");
         await page.locator(`#stage-dialog [data-do="stage:${stageIdx}"]`).click();
         await page.waitForFunction(
@@ -406,13 +414,10 @@ const { chromium } = require("playwright");
         await savedSearch.fill("");
       }
 
-      // Saved corpus flash review via PracticeView -> #flash/custom -> WordCard displays .mining-quote on flip
+      // Saved corpus flash review via #flash/saved -> WordCard displays .mining-quote on flip
       await page.evaluate(() => {
-        location.hash = "practice";
+        location.hash = "flash/saved";
       });
-      const customReviewBtn = page.locator('a[href="#flash/custom"]').first();
-      await customReviewBtn.waitFor({ state: "visible" });
-      await customReviewBtn.click();
       await page.waitForSelector(".word-card");
       const customFlip = page.locator('[data-do="reveal"], [data-do="flip"]').first();
       if ((await customFlip.count()) > 0 && (await customFlip.isVisible())) {
@@ -540,10 +545,11 @@ const { chromium } = require("playwright");
         "已掌握 1 / 12 条",
         `Expected Chapter 2 (containing G0) progress to be "已掌握 1 / 12 条", got: "${chMetaText}"`,
       );
-      const chFillWidth = await ch2Sec.locator(".ch-progress-fill").evaluate((el) => el.style.width);
+      const chFillTransform = await ch2Sec.locator(".ch-progress-fill").evaluate((el) => el.style.transform || "");
+      const chFillMatch = /scaleX\(([\d.]+)\)/.exec(chFillTransform);
       assert.ok(
-        parseFloat(chFillWidth) > 0,
-        `Expected Chapter 2 .ch-progress-fill width > 0%, got "${chFillWidth}"`,
+        chFillMatch && parseFloat(chFillMatch[1]) > 0,
+        `Expected Chapter 2 .ch-progress-fill scaleX > 0, got "${chFillTransform}"`,
       );
 
       // ── Wave 8A-5: DojoView mastery persistence (hiyori-dojo-stats) + .dojo-weak-preset one-tap start ──
@@ -737,15 +743,21 @@ const { chromium } = require("playwright");
         );
         location.hash = "practice";
       });
-      await page.locator('a.cockpit-row[href="#kana-lab"]').first().waitFor({ state: "visible" });
-      const kanaBadge = page.locator('a.cockpit-row[href="#kana-lab"] .practice-tool-badge').first();
+      const kanaRow = page.locator('a[href="#kana-lab"]').first();
+      await kanaRow.waitFor({ state: "visible" });
+      assert.match(await kanaRow.innerText(), /五十音/, "PracticeView KanaLab row must display 五十音");
+      const kanaBadge = page.locator('a[href="#kana-lab"] .practice-tool-badge').first();
       await kanaBadge.waitFor({ state: "visible" });
       assert.match(
         await kanaBadge.innerText(),
         /已练\s+[1-9]\d*\s*题\s*·\s*\d+%/,
         "PracticeView KanaLab row must display mastery badge from hiyori-kana-lab-stats",
       );
-      await page.locator('a.cockpit-row:has-text("语料库收藏复习")').first().waitFor({ state: "visible" });
+      assert.equal(
+        await page.locator('a:has-text("语料库收藏复习"), .cockpit-sub').count(),
+        0,
+        "PracticeView must not render redundant saved corpus row or extra subtitles",
+      );
       const dojoWarnBadge = page.locator('a[href="#dojo"] .cockpit-badge.is-warn').first();
       await dojoWarnBadge.waitFor({ state: "visible" });
       assert.match(await dojoWarnBadge.innerText(), /\d+\s*项薄弱/, "PracticeView Dojo row must display weak count badge");
@@ -881,7 +893,7 @@ const { chromium } = require("playwright");
             { label: "1024x768", width: 1024, height: 768 },
           ];
       const overflowRoutes = [
-        ["home", "#course"],
+        ["home", mobile ? ".profile-menu" : "#course"],
         ["vocab", ".vb-view"],
         ["dojo", ".dojo-stage"],
         ["kana-lab", ".kana-lab"],

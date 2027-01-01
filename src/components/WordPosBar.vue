@@ -45,11 +45,11 @@ const emit = defineEmits<{
   <div class="word-pos-bar" data-no-lookup>
     <div v-if="allCount > coreCount" class="vocab-book-entry">
       <div class="vb-entry-copy">
-        <strong>{{ levelLabel }} 独立词汇书</strong>
-        <small>已学 {{ learnedCount }} / {{ allCount }} 词</small>
+        <strong>{{ levelLabel }} 词汇书</strong>
+        <small>{{ learnedCount }} / {{ allCount }}</small>
       </div>
       <div class="vb-entry-actions">
-        <a class="btn vb-entry-btn" href="#vocab">按词包背词</a>
+        <a class="btn vb-entry-btn" href="#vocab">按词包</a>
         <a class="btn primary vb-entry-btn" :href="flashAllHref">刷一批</a>
       </div>
     </div>
@@ -138,50 +138,63 @@ const emit = defineEmits<{
 <style scoped lang="scss">
 .word-pos-bar {
   display: grid;
-  gap: 8px;
-  margin-bottom: 12px;
+  gap: 6px;
+  margin-bottom: 10px;
 }
 
 .vocab-book-entry {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px 12px;
-  padding: 12px 14px;
+  flex-wrap: nowrap;
+  gap: 8px;
+  padding: 8px 12px;
   border-radius: var(--radius-lg);
   background: var(--surface);
   border: 1px solid var(--border);
 }
 
 .vb-entry-copy {
-  display: grid;
-  gap: 2px;
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  min-width: 0;
 
   strong {
     font-size: 14px;
     font-weight: 660;
     color: var(--text-primary);
+    white-space: nowrap;
   }
 
   small {
     font-size: 12px;
     color: var(--text-muted);
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
 }
 
 .vb-entry-actions {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  flex: none;
 }
 
 .vb-entry-btn {
-  min-height: 34px;
-  padding: 6px 12px;
+  position: relative;
+  min-height: 32px;
+  padding: 5px 11px;
   font-size: 13px;
   white-space: nowrap;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -6px -3px;
+  }
 }
 
 .word-scope-toggle {
@@ -190,26 +203,35 @@ const emit = defineEmits<{
   gap: 2px;
   padding: 3px;
   border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
   background: var(--control-track);
 }
 
 .word-scope-btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 5px;
-  padding: 6px 10px;
+  min-height: 32px;
+  padding: 5px 10px;
   border-radius: var(--radius-sm);
   font-size: 13px;
   font-weight: 600;
   color: var(--subtle-text);
   white-space: nowrap;
-  transition: background var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard);
+  transition: background-color var(--dur-fast) var(--ease-enter), color var(--dur-fast) var(--ease-enter);
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -5px 0;
+  }
 
   &.active {
-    background: var(--surface);
+    background: var(--control-thumb);
     color: var(--accent-text);
-    box-shadow: var(--shadow-pill);
+    box-shadow: var(--shadow-seg);
   }
 }
 
@@ -220,12 +242,14 @@ const emit = defineEmits<{
 }
 
 .word-pos-pill {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 4px;
   min-width: 0;
-  padding: 6px 6px;
+  min-height: 34px;
+  padding: 5px 6px;
   border-radius: var(--radius-full);
   border: 1px solid var(--line);
   background: var(--surface);
@@ -233,7 +257,13 @@ const emit = defineEmits<{
   font-size: 13px;
   font-weight: 560;
   white-space: nowrap;
-  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease, border-color var(--dur-fast) ease;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -5px 0;
+  }
 
   &.active {
     background: var(--accent-soft);
@@ -244,8 +274,13 @@ const emit = defineEmits<{
 
 .word-pos-count {
   font-size: 11px;
-  opacity: 0.68;
+  color: var(--text-muted);
   font-variant-numeric: tabular-nums;
+}
+
+.word-pos-pill.active .word-pos-count,
+.word-scope-btn.active .word-pos-count {
+  color: var(--accent-text);
 }
 
 .word-sub-bar {
@@ -265,14 +300,21 @@ const emit = defineEmits<{
 }
 
 .word-sub-pill {
+  position: relative;
   flex: none;
   padding: 5px 12px;
   border-radius: var(--radius-full);
-  background: var(--control-track, var(--surface-raised));
+  background: var(--control-track);
   color: var(--subtle-text);
   font-size: 12px;
   font-weight: 560;
   white-space: nowrap;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -6px -2px;
+  }
 
   &.active {
     background: var(--primary-fill);

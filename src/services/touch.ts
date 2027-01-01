@@ -11,7 +11,7 @@ interface TouchGesture {
   axis: "x" | "y" | null;
 }
 
-const EDGE_GUARD_PX = 24;
+const EDGE_GUARD_PX = 32;
 const BLOCKED_ANCESTORS =
   "input,textarea,select,dialog,.glossary,.detail-pane,.loop-settings,.topic-matrix-wrap,.romaji-pad,.cmp-table,.catalog-search,.dojo-stage,.kana-lab,.welcome-card,.rate4-bar,.saved-tools";
 
@@ -107,6 +107,9 @@ export function initTouch(): void {
       ? null
       : (target.closest(".panel")?.querySelector<HTMLElement>(".word-card") ??
         null);
+    if (card?.hasAttribute("data-vue-managed") && card.querySelector(".rate4-bar")) {
+      return;
+    }
     if (card || selected) {
       gesture = {
         card,

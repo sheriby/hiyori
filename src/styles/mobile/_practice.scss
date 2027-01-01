@@ -73,13 +73,15 @@
   background: transparent;
 }
 #app .dictate .btn {
-  background: var(--primary-fill);
-  color: var(--text-on-accent);
+  background: var(--cta-bg);
+  color: var(--cta-ink);
+  text-shadow: var(--cta-text-shadow);
+  box-shadow: var(--cta-shadow);
   min-height: 0;
   width: 100%;
   height: 44px;
   padding: 0 20px;
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   font-size: 15px;
   font-weight: 600;
   flex: none;

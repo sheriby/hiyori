@@ -141,9 +141,8 @@
   background: var(--input-fill);
   color: var(--text-muted);
   transition:
-    background-color var(--dur-fast) var(--ease-standard),
-    border-color var(--dur-fast) var(--ease-standard),
-    box-shadow var(--dur-fast) var(--ease-standard);
+    background-color var(--dur-fast) var(--ease-enter),
+    border-color var(--dur-fast) var(--ease-enter);
 }
 @include hover-only {
   .catalog-search:hover {

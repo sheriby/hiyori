@@ -183,8 +183,13 @@
   #lex-dialog {
     width: 100%;
     inset: auto 0 0;
-    height: 80dvh;
+    height: auto;
+    min-height: 46dvh;
+    max-height: 82dvh;
     border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  }
+  #lex-dialog:has(.lex[data-view="detail"], .lex-row[data-id]) {
+    height: 82dvh;
   }
 }
 
@@ -283,6 +288,6 @@
 .gloss-sheet .gloss-list > div { min-height: 48px; }
 .gloss-sheet .gloss-list > div:last-child { border-bottom: 0; }
 @media (prefers-reduced-motion: no-preference) {
-  #app .gloss-sheet[open] { animation: gloss-up 240ms cubic-bezier(.2,.75,.25,1); }
+  #app .gloss-sheet[open] { animation: gloss-up var(--dur-base) var(--ease-enter); }
   @keyframes gloss-up { from { transform: translateY(100%); } }
 }

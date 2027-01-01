@@ -320,6 +320,10 @@ defineExpose({ resetAll });
     background: var(--negative-soft);
     color: var(--negative);
   }
+
+  :deep(ruby) {
+    padding-top: 0.56em;
+  }
 }
 
 .cloze-author {

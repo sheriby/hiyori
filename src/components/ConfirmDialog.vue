@@ -108,7 +108,6 @@ function onNativeCancel(e: Event): void {
 
 .confirm-dialog::backdrop {
   background: var(--backdrop);
-  backdrop-filter: blur(4px);
 }
 
 .confirm-body {

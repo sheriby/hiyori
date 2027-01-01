@@ -504,7 +504,7 @@ onBeforeUnmount(() => {
           <span class="quiz-score">已答对 {{ quizCorrect }}</span>
         </div>
         <div class="quiz-bar" aria-hidden="true">
-          <div class="quiz-bar-fill" :style="{ width: quizProgressPct + '%' }"></div>
+          <div class="quiz-bar-fill" :style="{ transform: 'scaleX(' + quizProgressPct / 100 + ')' }"></div>
         </div>
 
         <p class="quiz-prompt">{{ currentQuestion.prompt }}</p>

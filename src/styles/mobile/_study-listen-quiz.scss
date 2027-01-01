@@ -15,9 +15,7 @@
   padding-bottom: 24px;
 }
 #app .album {
-  transition:
-    width var(--dur-base) var(--ease-standard),
-    margin-bottom var(--dur-base) var(--ease-standard);
+  flex-shrink: 0;
 }
 #app .ear:has(.shadow-gap-segment, .shadow-gap-cue) {
   margin-top: 2px;
@@ -97,7 +95,7 @@
   height: 13px;
 }
 #app.study:not(:has(.flowhead)) {
-  padding-top: 14px;
+  padding-top: calc(var(--safe-top) + 14px);
 }
 #app.study .narrow > .back {
   color: var(--accent-text);
@@ -156,7 +154,7 @@
   }
 }
 body:is([data-page="quiz"], [data-page="train"]) #app.study {
-  padding-top: 0;
+  padding-top: var(--safe-top);
 }
 #app .practice-bar {
   display: grid;
@@ -164,6 +162,7 @@ body:is([data-page="quiz"], [data-page="train"]) #app.study {
   margin-bottom: 6px;
 }
 #app .practice-bar .back {
+  position: relative;
   display: grid;
   place-items: center;
   background: var(--surface-raised);
@@ -172,6 +171,11 @@ body:is([data-page="quiz"], [data-page="train"]) #app.study {
   width: 40px;
   height: 40px;
   margin: 0;
+}
+#app .practice-bar .back::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
 }
 #app .practice-bar .back svg {
   transform: rotate(180deg);
@@ -199,8 +203,10 @@ body:is([data-page="quiz"], [data-page="train"]) #app.study {
 }
 #app.study .practice-actions button.primary {
   flex: 2;
-  background: var(--primary-fill);
-  color: var(--text-on-accent);
+  background: var(--cta-bg);
+  color: var(--cta-ink);
+  text-shadow: var(--cta-text-shadow);
+  box-shadow: var(--cta-shadow);
 }
 #app.study .narrow > .panel.drill {
   padding: clamp(4px, 5dvh, 42px) 4px 12px;
@@ -278,13 +284,14 @@ body:is([data-page="quiz"], [data-page="train"]) #app.study {
 }
 @media (prefers-reduced-motion: no-preference) {
   #app .word-card:not(.dragging) {
-    transition: translate 160ms ease-out, rotate 160ms ease-out;
+    transition: translate 160ms var(--ease-enter), rotate 160ms var(--ease-enter);
   }
 }
 #app.study .explain-nav {
   position: sticky;
   top: 0;
   z-index: 1;
+  flex-shrink: 0;
   background: var(--surface);
 }
 #app .explain-nav .pattern-tabs {
@@ -343,7 +350,7 @@ body:is([data-page="quiz"], [data-page="train"]) #app.study {
   place-items: center;
   background: var(--accent-soft);
   color: var(--accent-text);
-  font-size: 10.5px;
+  font-size: 11px;
   line-height: 1.15;
   font-weight: 600;
   padding: 2px;

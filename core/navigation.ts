@@ -11,14 +11,14 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: "home",
     href: "#home",
     label: "首页",
-    symbol: "grid",
+    symbol: "home",
     filledPath: "M3 10 12 2l9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z",
   },
   {
     id: "lessons",
     href: "#lessons",
     label: "课程",
-    symbol: "library",
+    symbol: "book",
     filledPath: "M2 5Q7 3 11 6v15Q7 18 2 20ZM22 5Q17 3 13 6v15q4-3 9-1Z",
   },
   {

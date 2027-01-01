@@ -75,7 +75,7 @@ defineProps<{
   }
 
   .conj-val {
-    font-size: 12.5px;
+    font-size: 13px;
   }
 }
 </style>

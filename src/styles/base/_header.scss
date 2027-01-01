@@ -4,6 +4,7 @@ header {
   position: sticky;
   top: 0;
   z-index: var(--z-header);
+  flex-shrink: 0;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
 }
@@ -29,7 +30,7 @@ nav,
   align-items: center;
 }
 .bar {
-  height: 68px;
+  height: 60px;
   justify-content: space-between;
 }
 .brand {
@@ -46,8 +47,12 @@ nav,
   width: 3.75em;
   height: auto;
 }
-nav {
-  gap: var(--gap-xs);
+header #nav {
+  padding: 4px;
+  gap: 4px;
+  border-radius: var(--radius-full);
+  background: var(--control-track);
+  border: 1px solid var(--border-subtle);
 }
 .icon {
   width: 19px;
@@ -57,25 +62,26 @@ nav {
   stroke: currentColor;
   stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-width: 1.7;
+  stroke-width: 1.8;
 }
 .navlink {
   gap: 7px;
-  height: 38px;
-  padding: 0 clamp(8px, 1vw, 16px);
-  border-radius: var(--border-radius-control);
+  height: 34px;
+  padding: 0 clamp(10px, 1.1vw, 16px);
+  border-radius: var(--radius-full);
   color: var(--text-secondary);
-  font-weight: 550;
+  font-weight: 600;
   font-size: var(--font-size-control);
   white-space: nowrap;
 }
 .navlink:hover {
-  background: var(--surface-raised);
+  color: var(--text-primary);
 }
 .navlink.active {
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-weight: 650;
+  background: var(--control-thumb);
+  color: var(--accent-text);
+  box-shadow: var(--shadow-seg);
+  font-weight: 600;
 }
 .account {
   gap: var(--gap-sm);
@@ -149,7 +155,7 @@ header > .stage-loading-bar {
   bottom: 0;
 }
 header + .stage-loading-bar {
-  top: 68px;
+  top: 60px;
 }
 .stage-loading-bar::after {
   content: "";

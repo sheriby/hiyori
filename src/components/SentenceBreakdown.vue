@@ -270,16 +270,6 @@ function isStarred(id: string) {
   line-height: 1.35;
   letter-spacing: 0.01em;
   word-break: keep-all;
-
-  :deep(ruby) {
-    ruby-align: center;
-  }
-
-  :deep(rt) {
-    font-size: 9.5px;
-    line-height: 1.1;
-    letter-spacing: -0.02em;
-  }
 }
 
 .chunk-bar {

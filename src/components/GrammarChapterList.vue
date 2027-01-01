@@ -87,7 +87,7 @@ function chapterPct(ch: Record<string, any>): number {
         >
           <div
             class="ch-progress-fill"
-            :style="{ width: chapterPct(ch) + '%' }"
+            :style="{ transform: 'scaleX(' + chapterPct(ch) / 100 + ')' }"
           ></div>
         </div>
       </div>
@@ -130,6 +130,7 @@ function chapterPct(ch: Record<string, any>): number {
 }
 
 .grammar-ch-pill {
+  position: relative;
   flex: none;
   display: inline-flex;
   align-items: center;
@@ -143,6 +144,12 @@ function chapterPct(ch: Record<string, any>): number {
   font-weight: 560;
   white-space: nowrap;
 
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -5px 0;
+  }
+
   &.active {
     background: var(--accent-soft);
     border-color: var(--border-accent);
@@ -152,8 +159,11 @@ function chapterPct(ch: Record<string, any>): number {
 
 .grammar-ch-count {
   font-size: 11px;
-  opacity: 0.7;
+  color: var(--text-muted);
   font-variant-numeric: tabular-nums;
+}
+.grammar-ch-pill.active .grammar-ch-count {
+  color: var(--accent-text);
 }
 
 .grammar-chapters {
@@ -164,6 +174,10 @@ function chapterPct(ch: Record<string, any>): number {
 .grammar-ch-sec {
   display: grid;
   gap: 10px;
+}
+.grammar-ch-sec:nth-child(n + 3) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 320px;
 }
 
 .grammar-ch-head {
@@ -214,10 +228,12 @@ function chapterPct(ch: Record<string, any>): number {
 }
 
 .ch-progress-fill {
+  width: 100%;
   height: 100%;
   border-radius: var(--radius-full);
   background: var(--positive);
-  transition: width var(--dur-base) var(--ease-standard);
+  transform-origin: left center;
+  transition: transform var(--dur-base) var(--ease-enter);
 }
 
 @media (prefers-reduced-motion: reduce) {

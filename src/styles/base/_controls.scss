@@ -6,7 +6,7 @@
   min-height: clamp(285px, 25vw, 345px);
   display: flex;
   align-items: center;
-  border-radius: var(--border-radius-pill);
+  border-radius: var(--radius-xl);
   background: var(--accent-soft) url("@assets/coast.jpg") center 54% / cover;
   overflow: hidden;
   box-shadow: inset 0 0 0 1px var(--floating-ring);
@@ -71,13 +71,14 @@
 }
 .btn.primary {
   border-color: transparent;
-  color: var(--text-on-accent);
-  background: var(--primary-fill);
-  box-shadow: none;
+  color: var(--cta-ink);
+  background: var(--cta-bg);
+  text-shadow: var(--cta-text-shadow);
+  box-shadow: var(--cta-shadow);
 }
 @include hover-only {
   .btn.primary:hover {
-    background: var(--primary-hover);
+    background: var(--cta-bg-hover);
   }
   .btn:not(.primary):hover,
   .round:hover,
@@ -116,10 +117,10 @@
   bottom: 18px;
   padding: 8px 14px;
   border-radius: var(--radius-full);
-  background: var(--floating);
+  background: var(--floating-solid);
+  border: 1px solid var(--border);
   color: var(--text-secondary);
   font: 12px var(--mono);
-  backdrop-filter: blur(9px);
 }
 .wave {
   display: flex;

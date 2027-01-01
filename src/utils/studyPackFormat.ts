@@ -612,8 +612,10 @@ function topicTable(
           const inner = `<div class="greet-top">
                 <span class="greet-jp">${f.mixedText(jp)}</span>
                 ${diffRead ? `<span class="greet-read">读 ${f.mixedText(read)}</span>` : ""}
-                <span class="greet-zh">${f.mixedText(zh)}</span>
-                ${id ? `<span class="greet-spk" aria-hidden="true">${f.icon("speaker")}</span>` : ""}
+                <span class="greet-tail">
+                  <span class="greet-zh">${f.mixedText(zh)}</span>
+                  ${id ? `<span class="greet-spk" aria-hidden="true">${f.icon("speaker")}</span>` : ""}
+                </span>
               </div>
               ${use ? `<div class="greet-use">${f.mixedText(use)}</div>` : ""}`;
           return id

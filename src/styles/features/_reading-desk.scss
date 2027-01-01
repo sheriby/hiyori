@@ -96,6 +96,7 @@
   @include hide-scrollbar;
   gap: var(--gap-xs);
   background: var(--control-track);
+  border: 1px solid var(--border-subtle);
   padding: 4px;
   border-radius: var(--border-radius-control);
 }

@@ -1,16 +1,17 @@
 #voice-button {
   display: grid;
   place-items: center;
-  border-radius: var(--border-radius-control);
-  width: 38px;
-  height: 38px;
+  border-radius: 50%;
+  width: 36px;
+  height: 36px;
   color: var(--subtle-text);
   background: var(--surface-raised);
+  border: 1px solid var(--border-subtle);
 }
 #voice-button .icon {
-  width: 21px;
-  height: 21px;
-  stroke-width: 1.9;
+  width: 19px;
+  height: 19px;
+  stroke-width: 1.8;
 }
 #voice-button:hover {
   color: var(--blue);
@@ -21,13 +22,12 @@
   padding: 0;
   border: 1px solid var(--line-dark);
   color: var(--ink);
-  border-radius: var(--border-radius-pill);
+  border-radius: var(--radius-xl);
   box-shadow: var(--shadow-dialog);
   background: var(--surface);
 }
 #voice-dialog::backdrop {
   background: var(--backdrop);
-  backdrop-filter: blur(5px);
 }
 #voice-form {
   display: grid;

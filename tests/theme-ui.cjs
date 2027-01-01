@@ -62,9 +62,9 @@ const { chromium } = require("playwright");
     await choose("跟随系统");
     assert.equal(await scheme(), "light");
     const navItem = await page.locator("#nav a").first().elementHandle();
-    const expectedPrimaryBg = {
-      dark: "rgb(49, 107, 219)", // #316bdb
-      light: mobile ? "rgb(0, 102, 214)" : "rgb(37, 92, 199)", // #0066d6 (mobile HIG) / #255cc7 (desktop WCAG AA)
+    const expectedCtaColor = {
+      dark: "rgb(230, 239, 250)", // #e6effa calm neutral-dark CTA text
+      light: "rgb(255, 255, 255)", // #ffffff crisp clear-sky CTA text
     };
     for (const colorScheme of ["light", "dark"]) {
       await page.emulateMedia({ colorScheme });
@@ -82,9 +82,13 @@ const { chromium } = require("playwright");
           const css = getComputedStyle(el);
           return [css.backgroundImage, css.boxShadow, css.backgroundColor, css.color];
         });
-        assert.deepEqual(appearance.slice(0, 2), ["none", "none"], `${colorScheme} ${route}`);
-        if (route === "lessons") assert.equal(appearance[2], "rgba(0, 0, 0, 0)");
-        else assert.deepEqual(appearance.slice(2), [expectedPrimaryBg[colorScheme], "rgb(255, 255, 255)"], `${colorScheme} ${route}`);
+        if (route === "lessons") {
+          assert.deepEqual(appearance.slice(0, 2), ["none", "none"], `${colorScheme} ${route}`);
+          assert.equal(appearance[2], "rgba(0, 0, 0, 0)");
+        } else {
+          assert.match(appearance[0], /linear-gradient\(/, `${colorScheme} ${route} should use Expressive Airy CTA gradient`);
+          assert.equal(appearance[3], expectedCtaColor[colorScheme], `${colorScheme} ${route} CTA ink`);
+        }
       }
     }
     await page.evaluate(() => location.hash = "saved");

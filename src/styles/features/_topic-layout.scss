@@ -67,7 +67,7 @@
   min-width: 0;
   white-space: nowrap;
   padding: 8px 4px;
-  font-size: 13.5px;
+  font-size: 14px;
   text-align: center;
 }
 
@@ -150,13 +150,13 @@
 }
 .topic-sheet .topic-guide-body p {
   margin: 0;
-  font-size: 13.5px;
+  font-size: 14px;
   line-height: 1.65;
   color: var(--text-secondary);
 }
 .topic-sheet .topic-callout p {
   margin: 0;
-  font-size: 13.5px;
+  font-size: 14px;
   line-height: 1.62;
   color: inherit;
 }
@@ -184,7 +184,7 @@
 .topic-sheet .topic-more[open] summary::after { transform: rotate(135deg); }
 .topic-sheet .topic-more p {
   margin-top: 6px;
-  font-size: 13.5px;
+  font-size: 14px;
   color: var(--text-secondary);
 }
 
@@ -233,7 +233,7 @@
   gap: 3px;
 }
 .topic-pair-tile.wide { width: 100%; }
-.topic-pair-tile .pair-main { font-size: 15.5px; font-weight: 600; line-height: 1.4; color: var(--text-primary); }
+.topic-pair-tile .pair-main { font-size: 16px; font-weight: 600; line-height: 1.4; color: var(--text-primary); }
 .topic-pair-tile .pair-sub { font-size: 13px; color: var(--sheet-blue); line-height: 1.45; }
 
 /* Compact chip tiles (Weekdays, Months, Dates, Counters, Numbers 0-10) */
@@ -247,7 +247,7 @@
 .topic-chip-grid[data-count="7"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .topic-chip-grid[data-count="10"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .topic-chip-grid[data-count="10"] .topic-chip-tile { padding: 18px 6px 10px; }
-.topic-chip-grid[data-count="10"] .chip-top { font-size: 14.5px; }
+.topic-chip-grid[data-count="10"] .chip-top { font-size: 15px; }
 .topic-chip-grid[data-count="10"] .chip-sub { font-size: 12px; }
 .topic-num-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .topic-formula-card .topic-num-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -260,7 +260,7 @@
   font-variant-numeric: tabular-nums;
 }
 .topic-num-grid .chip-sub {
-  font-size: 11.5px;
+  font-size: 12px;
   white-space: nowrap;
 }
 @media (max-width: 720px) {
@@ -270,7 +270,7 @@
   .topic-chip-grid[data-count="10"] .chip-sub { font-size: 13px; }
 }
 @media (max-width: 374px) {
-  .topic-num-grid .chip-sub { font-size: 10.5px; white-space: normal; }
+  .topic-num-grid .chip-sub { font-size: 11px; white-space: normal; }
 }
 .topic-chip-tile {
   padding: 10px 8px;
@@ -282,14 +282,14 @@
   align-content: center;
 }
 .topic-chip-tile .chip-top { font-size: 15px; font-weight: 700; line-height: 1.35; color: var(--text-primary); }
-.topic-chip-tile .chip-sub { font-size: 12.5px; color: var(--sheet-blue); line-height: 1.35; }
-.topic-chip-tile .chip-sub.muted { color: var(--muted); font-size: 11.5px; }
+.topic-chip-tile .chip-sub { font-size: 13px; color: var(--sheet-blue); line-height: 1.35; }
+.topic-chip-tile .chip-sub.muted { color: var(--muted); font-size: 12px; }
 
 /* Formula & structured list cards (replaces raw Markdown bullets) */
 .topic-list-cards { display: grid; gap: 12px; }
 .topic-formula-card { display: grid; gap: 8px; }
 .topic-formula-card .formula-head {
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 700;
   color: var(--text-primary);
   display: flex;
@@ -317,7 +317,7 @@
   color: var(--sheet-blue);
 }
 .topic-point-row .point-body {
-  font-size: 14.5px;
+  font-size: 15px;
   line-height: 1.65;
   color: var(--text-primary);
 }

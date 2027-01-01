@@ -97,8 +97,15 @@ if (require.main === module) {
         await page.evaluate(() => {
           if (location.hash !== "#home") location.hash = "home";
         });
-        await page.locator("#course").waitFor({ state: "visible" });
-        await page.locator("#course").click();
+        if (mobile) {
+          await page.locator(".profile-menu").waitFor({ state: "visible" });
+          await page.locator(".profile-menu").click();
+          await page.locator("dialog.phone-sheet[open]").waitFor({ state: "visible" });
+          await page.locator('dialog.phone-sheet[open] button:has-text("学习阶段")').click();
+        } else {
+          await page.locator("#course").waitFor({ state: "visible" });
+          await page.locator("#course").click();
+        }
         await page.locator("#stage-dialog[open]").waitFor({ state: "visible" });
         await page.locator(`#stage-dialog [data-do="stage:${stageIdx}"]`).click();
         await page.waitForFunction(
@@ -116,7 +123,7 @@ if (require.main === module) {
       if (mobile) {
         await page.waitForFunction(() => typeof window.offlineLookup === "function");
       }
-      await page.locator("#course").waitFor({ state: "visible" });
+      await page.locator(mobile ? ".profile-menu" : "#course").waitFor({ state: "visible" });
       await sampleMetrics("cold");
 
       // ── Warmup: load all 4 lazy level packs, dictionary engine, dojo & kana-lab chunks once ──
@@ -143,7 +150,7 @@ if (require.main === module) {
         }, route);
         await page.waitForTimeout(80);
       }
-      await page.locator("#course").waitFor({ state: "visible" });
+      await page.locator(mobile ? ".profile-menu" : "#course").waitFor({ state: "visible" });
       const baseline = await sampleMetrics("baseline");
 
       let totalOps = 0;
@@ -253,7 +260,7 @@ if (require.main === module) {
       await page.evaluate(() => {
         location.hash = "home";
       });
-      await page.locator("#course").waitFor({ state: "visible" });
+      await page.locator(mobile ? ".profile-menu" : "#course").waitFor({ state: "visible" });
 
       if (!mobile) {
         const dialogCycle = [
@@ -284,7 +291,6 @@ if (require.main === module) {
         totalOps++;
       } else {
         const mobileDialogs = [
-          ["#course", "#stage-dialog"],
           [".dict-link", "#lex-dialog"],
           [".profile-menu", "dialog.phone-sheet"],
         ];
@@ -302,7 +308,7 @@ if (require.main === module) {
       await page.evaluate(() => {
         location.hash = "home";
       });
-      await page.locator("#course").waitFor({ state: "visible" });
+      await page.locator(mobile ? ".profile-menu" : "#course").waitFor({ state: "visible" });
       await page.waitForTimeout(150);
 
       const final = await sampleMetrics("final");

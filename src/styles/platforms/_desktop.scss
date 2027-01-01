@@ -153,8 +153,9 @@
   .desktop .daily-drill + section .btn .icon:last-child { margin-left: auto; color: var(--text-muted) }
   .desktop .daily-drill + section .btn:hover { background: var(--surface-raised) }
   .desktop .drill-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) }
-  .desktop .drill-grid .tile { min-height: 82px; background: var(--surface-raised); border-color: var(--border) }
-  .desktop .drill-grid .tile:hover { background: var(--accent-soft); border-color: var(--border-accent) }
+  .desktop .drill-grid > a:first-child { grid-column: 1 / -1; min-height: 76px; }
+  .desktop .drill-grid .tile { min-height: 82px; background: var(--surface-subtle); border: 1px solid var(--border-subtle); box-shadow: none; }
+  .desktop .drill-grid .tile:hover { background: var(--accent-soft); border-color: var(--border-accent); box-shadow: none; }
   .desktop .drill-grid .icon:first-child { width: 24px; height: 24px }
   .desktop.study .narrow:has(> .drill) { max-width: 680px }
   .desktop.study .narrow > .drill { margin-top: 16px; padding-block: clamp(22px,5vh,48px) }

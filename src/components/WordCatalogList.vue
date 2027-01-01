@@ -33,7 +33,7 @@ defineProps<{
             <span v-if="w.badge" class="pos-tag" data-no-lookup>{{ w.badge }}</span>
             <span v-if="w.tricky" class="pos-tag tricky" data-no-lookup>{{ w.tricky }}</span>
           </div>
-          <span class="reading" v-html="w.readingHtml"></span>
+          <span v-if="w.readingHtml" class="reading" v-html="w.readingHtml"></span>
         </div>
         <span class="gloss">{{ w.gloss }}</span>
         <span class="push"></span>

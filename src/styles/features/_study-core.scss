@@ -120,18 +120,9 @@
 .dialogline .linkbtn {
   margin-left: auto;
 }
-ruby {
-  ruby-align: center;
-  ruby-position: over;
-}
-rt {
-  font-size: 0.56em;
-  line-height: 1.2;
-  color: var(--ruby-color);
-  font-weight: 400;
-  letter-spacing: -0.02em;
-  user-select: none;
-}
+ruby { position: relative; display: inline-block; padding-top: 0.72em; line-height: 1.15; vertical-align: baseline; margin: 0; }
+rt { position: absolute; left: 50%; top: 0.04em; font-family: var(--sans-ja); font-size: max(12px, 0.75em); font-weight: 400; line-height: 1; letter-spacing: -0.05em; white-space: nowrap; color: var(--ruby-color); transform: translateX(-50%) scale(0.75); transform-origin: center top; pointer-events: none; user-select: none; -webkit-user-select: none; }
+:is(.story-head h2, .ear-heading h2, .gp-demo .jp) ruby:first-child rt { left: 0; transform: scale(0.75); transform-origin: left top; }
 .reading-title {
   margin: 8px 0 17px;
 }

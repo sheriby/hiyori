@@ -24,9 +24,9 @@
   display: grid;
   gap: 3px;
 }
-.topic-quad-card .quad-label { font-size: 11.5px; color: var(--muted); font-weight: 600; }
-.topic-quad-card .quad-plain { font-size: 15.5px; font-weight: 700; color: var(--text-primary); line-height: 1.4; }
-.topic-quad-card .quad-polite { font-size: 12.5px; color: var(--sheet-blue); line-height: 1.4; }
+.topic-quad-card .quad-label { font-size: 12px; color: var(--muted); font-weight: 600; }
+.topic-quad-card .quad-plain { font-size: 16px; font-weight: 700; color: var(--text-primary); line-height: 1.4; }
+.topic-quad-card .quad-polite { font-size: 13px; color: var(--sheet-blue); line-height: 1.4; }
 
 /* Natural tappable greeting rows — zero robotic field labels */
 .topic-greet-list { display: grid; }
@@ -52,21 +52,28 @@
   gap: 6px 8px;
 }
 .topic-greet-row .greet-jp {
-  font-size: 16.5px;
+  font-size: 17px;
   font-weight: 700;
   color: var(--text-primary);
 }
 .topic-greet-row .greet-read {
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--sheet-blue);
   background: var(--sheet-note);
   padding: 1px 8px;
   border-radius: var(--radius-full);
 }
-.topic-greet-row .greet-zh {
+.topic-greet-row .greet-tail {
   margin-left: auto;
-  font-size: 14.5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  max-width: 100%;
+}
+.topic-greet-row .greet-zh {
+  font-size: 14px;
   font-weight: 600;
   color: var(--sheet-blue);
 }
@@ -223,12 +230,12 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  font-size: 14.5px;
+  font-size: 15px;
   color: var(--text-primary);
 }
 .topic-sheet .topic-prose-wrap td:nth-child(n + 3) {
   flex: 1 0 100%;
-  font-size: 14.5px;
+  font-size: 15px;
   line-height: 1.65;
   color: var(--text-secondary);
 }
@@ -238,7 +245,7 @@
   margin-right: 6px;
   padding: 2px 7px;
   border-radius: var(--radius-xs);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
   background: var(--sheet-neutral);
   color: var(--text-secondary);
@@ -271,6 +278,14 @@
 
 /* Desktop split layout matching lesson grammar desk */
 @media (min-width: 961px) {
+  #app.study > .lesson-sheet.topic-sheet {
+    max-width: 1280px;
+    width: 100%;
+    margin-inline: auto;
+  }
+  #app.study > .lesson-sheet.topic-sheet:not(.has-clips) {
+    max-width: 900px;
+  }
   .topic-sheet .topic-topbar { margin-bottom: 12px; }
   .topic-sheet .topic-top-title {
     display: flex;

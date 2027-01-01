@@ -252,7 +252,7 @@ watch(
           :data-do="'dialog:' + currentQ.media"
         >
           <template v-if="isDialogPlaying(currentQ.media, false)">
-            ■ 停止播放
+            <AppIcon name="stop" />停止播放
           </template>
           <template v-else>
             <AppIcon name="headphones" />播放对话
@@ -266,7 +266,10 @@ watch(
           :aria-pressed="isDialogPlaying(currentQ.media, true)"
           :data-do="'slow:' + currentQ.media"
         >
-          {{ isDialogPlaying(currentQ.media, true) ? "■ 停止播放" : "慢速 0.75×" }}
+          <template v-if="isDialogPlaying(currentQ.media, true)">
+            <AppIcon name="stop" />停止播放
+          </template>
+          <template v-else>慢速 0.75×</template>
         </button>
       </div>
 

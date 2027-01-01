@@ -293,6 +293,7 @@ watch(() => [props.wordId, props.revealed], () => {
 function onCardPointerDown(e: PointerEvent) {
   const target = e.target as Element | null;
   if (!useRate4.value || e.button > 0) return;
+  if (e.clientX < 32 || e.clientX > window.innerWidth - 32) return;
   if (target?.closest?.("button, a, input, textarea, details, summary")) return;
   swipePointerId = e.pointerId;
   swipeStartX = e.clientX;
@@ -405,21 +406,41 @@ const swipeCardStyle = computed(() =>
         </template>
 
         <template v-else>
-          <div class="big" lang="ja" v-html="wordHtml"></div>
+          <div class="big" lang="ja">
+            <PitchAccent
+              v-if="!showReading && hasPitch"
+              :word="word"
+              :reading="reading || word"
+              headword
+            />
+            <span v-else style="display: contents" v-html="wordHtml"></span>
+            <button
+              v-if="!isMobile && !showReading && hasPitch"
+              type="button"
+              class="linkbtn big-audio-btn"
+              :class="{ playing: isAudioPlaying }"
+              :data-do="'audio:' + clip"
+              data-vue-managed="1"
+              aria-label="播放发音"
+              :aria-pressed="isAudioPlaying"
+            ><AppIcon name="speaker" /></button>
+          </div>
 
           <template v-if="!isMobile">
-            <div class="sub">
-              <PitchAccent
-                v-if="hasPitch"
-                :word="word"
-                :reading="reading || word"
-              />
-              <span
-                v-else-if="showReading"
-                style="display: contents"
-                v-html="readingHtml"
-              ></span>
-              <template v-if="hasPitch || showReading">{{ " " }}</template>
+            <div v-if="showReading || !hasPitch" class="sub">
+              <template v-if="showReading">
+                <PitchAccent
+                  v-if="hasPitch"
+                  :word="word"
+                  :reading="reading || word"
+                />
+                <span
+                  v-else
+                  style="display: contents"
+                  v-html="readingHtml"
+                ></span>
+                {{ " " }}
+              </template>
               <button
                 type="button"
                 class="linkbtn"
@@ -433,7 +454,7 @@ const swipeCardStyle = computed(() =>
           </template>
 
           <template v-else>
-            <div v-if="hasPitch" class="sub">
+            <div v-if="showReading && hasPitch" class="sub">
               <PitchAccent :word="word" :reading="reading || word" />
             </div>
             <div v-else-if="showReading" class="sub" v-html="readingHtml"></div>
@@ -634,6 +655,10 @@ const swipeCardStyle = computed(() =>
     color: var(--negative);
     border: 1px solid var(--negative-border);
   }
+}
+.word-card .big-audio-btn {
+  margin-left: 10px;
+  vertical-align: middle;
 }
 .reverse-prompt {
   font-size: 24px;

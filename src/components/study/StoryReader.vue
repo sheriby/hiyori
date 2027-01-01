@@ -381,7 +381,7 @@ onMounted(() => syncSceneState());
                   :aria-pressed="isPlaying"
                   @click="onChainButtonClick($event, false)"
                 >
-                  <template v-if="isPlaying">■ 停止</template>
+                  <template v-if="isPlaying"><AppIcon name="stop" />停止</template>
                   <template v-else><AppIcon name="play" />连播</template>
                 </button>
                 <button
@@ -393,7 +393,8 @@ onMounted(() => syncSceneState());
                   :aria-pressed="isSlowPlaying"
                   @click="onChainButtonClick($event, true)"
                 >
-                  {{ isSlowPlaying ? "■ 停止" : "慢速" }}
+                  <template v-if="isSlowPlaying"><AppIcon name="stop" />停止</template>
+                  <template v-else>慢速</template>
                 </button>
               </template>
               <div class="read-switches">
@@ -448,7 +449,7 @@ onMounted(() => syncSceneState());
                 :aria-pressed="isPlaying"
                 @click="onChainButtonClick($event, false)"
               >
-                <template v-if="isPlaying">■ 停止播放</template>
+                <template v-if="isPlaying"><AppIcon name="stop" />停止播放</template>
                 <template v-else><AppIcon name="play" />播放对话</template>
               </button>
               <button
@@ -460,7 +461,8 @@ onMounted(() => syncSceneState());
                 :aria-pressed="isSlowPlaying"
                 @click="onChainButtonClick($event, true)"
               >
-                {{ isSlowPlaying ? "■ 停止播放" : "慢速 0.75×" }}
+                <template v-if="isSlowPlaying"><AppIcon name="stop" />停止播放</template>
+                <template v-else>慢速 0.75×</template>
               </button>
             </template>
             <button type="button" class="btn" data-do="trans">
@@ -488,7 +490,7 @@ onMounted(() => syncSceneState());
                 :aria-pressed="isPlaying"
                 @click="onChainButtonClick($event, false)"
               >
-                <template v-if="isPlaying">■ 停止播放</template>
+                <template v-if="isPlaying"><AppIcon name="stop" />停止播放</template>
                 <template v-else><AppIcon name="play" /> 连播</template>
               </button>
               <button
@@ -500,7 +502,8 @@ onMounted(() => syncSceneState());
                 :aria-pressed="isSlowPlaying"
                 @click="onChainButtonClick($event, true)"
               >
-                {{ isSlowPlaying ? "■ 停止播放" : "慢速" }}
+                <template v-if="isSlowPlaying"><AppIcon name="stop" />停止播放</template>
+                <template v-else>慢速</template>
               </button>
             </template>
             <button type="button" class="btn" data-do="trans">

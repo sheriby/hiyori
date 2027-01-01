@@ -1,14 +1,7 @@
 @use "../mixins" as *;
 
-#app.study > .lesson-sheet {
-  --sheet-blue: var(--accent-text);
-  --sheet-note: var(--accent-soft);
-  --sheet-neutral: var(--surface-raised);
-  --sheet-line: var(--border);
-  max-width: 720px;
-  min-height: 0;
-  gap: 0;
-}
+#app .lesson-sheet { --sheet-blue: var(--accent-text); --sheet-note: var(--accent-soft); --sheet-neutral: var(--surface-raised); --sheet-line: var(--border); }
+#app.study > .lesson-sheet { max-width: 720px; min-height: 0; gap: 0; }
 #app .lesson-sheet .sheet-body {
   flex: 1;
   overflow-x: hidden;
@@ -55,7 +48,7 @@
   margin-top: 10px;
   padding-left: 1.4em;
   text-indent: -1.4em;
-  font-size: 14.5px;
+  font-size: 14px;
   color: var(--text-secondary);
 }
 .lesson-sheet .sheet-count { color: var(--sheet-blue); font-weight: 600; margin: 20px 0 12px; }
@@ -107,7 +100,7 @@
 .sheet-choices .choice.correct { background: var(--positive-soft); border-color: color-mix(in srgb, var(--positive) 38%, transparent); }
 .sheet-choices .choice.incorrect, .sheet-wrong { color: var(--negative); }
 .sheet-choices .choice.incorrect { background: var(--negative-soft); border-color: currentColor; }
-.sheet-choices.is-answered .choice.is-dimmed { padding: 8px 14px; opacity: 0.5; font-size: 14px; transition: opacity var(--dur-base) var(--ease-standard), padding var(--dur-base) var(--ease-standard); }
+.sheet-choices.is-answered .choice.is-dimmed { padding: 8px 14px; opacity: 0.5; font-size: 14px; transition: opacity var(--dur-base) var(--ease-enter); }
 .choice svg { margin-left: auto; flex-shrink: 0; }
 .turn-prompt, .turn-gap {
   grid-template-columns: auto minmax(0,1fr);
@@ -120,7 +113,7 @@
 .turn-prompt .turn-body { min-width: 0; display: grid; gap: 6px; }
 .turn-prompt .turn-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; }
 .turn-prompt .turn-head .linkbtn { width: 28px; height: 28px; margin: -4px -4px -4px 0; @include touch-expand(-6px); }
-.turn-prompt .turn-text { line-height: 1.85; font-size: 16.5px; }
+.turn-prompt .turn-text { line-height: 1.85; font-size: 17px; }
 .turn-prompt img, .turn-gap img { width: 40px; height: 40px; margin-top: 2px; }
 .turn-gap { display:block; text-align:center; color: var(--sheet-blue); background: var(--sheet-note); }
 .rule-slider {
@@ -150,7 +143,7 @@
   flex: 1;
   min-width: 0;
   font-weight: 600;
-  font-size: 13.5px;
+  font-size: 14px;
   color: var(--muted);
   padding: 8px 8px;
   border-radius: 11px;
@@ -228,7 +221,7 @@
 .lesson-sheet .rule-note-list p {
   margin: 0;
   padding: 9px 0;
-  font-size: 14.5px;
+  font-size: 14px;
   line-height: 1.65;
 }
 .lesson-sheet .rule-note-list p + p {
@@ -382,7 +375,7 @@
   .lesson-sheet .turn-context .turn-prompt { margin-top: 20px; }
   .lesson-sheet .sheet-body [lang=ja] { font-size: 18px; }
   .lesson-sheet .turn-schedule > div[lang=ja] { font-size: 17px; }
-  .lesson-sheet .sheet-footer { border-top: none; padding-top: 2px; min-height: 46px; }
+  .lesson-sheet .sheet-footer { border-top: 1px solid var(--border-subtle); padding-top: 10px; min-height: 46px; }
 }
 @media (min-width: 961px) and (max-height: 780px) {
   .lesson-sheet .sheet-body > .sheet-reference { padding: 14px; }

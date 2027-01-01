@@ -25,6 +25,8 @@ body header {
   border: none;
   box-shadow: none;
   padding-top: var(--safe-top);
+  min-height: calc(var(--safe-top) + 62px);
+  flex-shrink: 0;
 }
 header .bar.wrap {
   height: 62px;
@@ -44,7 +46,7 @@ header .bar .brand .logo {
 header .bar .brand .wordmark {
   width: 66px;
 }
-.account > :not(.dict-link):not(#course),
+.account > :not(.dict-link),
 body footer,
 body main + footer {
   display: none !important;
@@ -53,29 +55,9 @@ body main + footer {
   margin: 0;
   gap: 8px;
 }
-.account #course {
-  height: 40px;
-  padding: 0 11px 0 13px;
-  border: 0;
-  border-radius: 20px;
-  background: var(--surface);
-  box-shadow: var(--shadow-pill);
-  color: var(--text-dark);
-  font-size: 14px;
-  font-weight: 650;
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  transform: translateZ(0);
-}
-.account #course .icon {
-  width: 14px;
-  height: 14px;
-  transform: rotate(90deg);
-  color: var(--muted-dark);
-}
 .account .dict-link,
 .profile-menu {
+  position: relative;
   width: 40px;
   height: 40px;
   border: 0;
@@ -87,6 +69,12 @@ body main + footer {
   box-shadow: var(--shadow-pill);
   color: var(--text-dark);
 }
+.account .dict-link::after,
+.profile-menu::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+}
 .account .dict-link.active {
   background: var(--accent-soft);
   color: var(--accent-text);
@@ -97,7 +85,7 @@ body main + footer {
 .account .dict-link .icon {
   width: 21px;
   height: 21px;
-  stroke-width: 2.2;
+  stroke-width: 1.8;
 }
 body:has(main.study) header {
   display: none;
@@ -179,7 +167,7 @@ body #nav .active {
 body #nav .icon {
   width: 24px;
   height: 24px;
-  stroke-width: 2;
+  stroke-width: 1.8;
 }
 body #app:not(.study) {
   width: min(736px, 100%);
@@ -204,8 +192,10 @@ body #app:not(.study) {
   box-shadow: none;
 }
 #app .primary {
-  background: var(--primary-fill);
-  color: var(--text-on-accent);
+  background: var(--cta-bg);
+  color: var(--cta-ink);
+  text-shadow: var(--cta-text-shadow);
+  box-shadow: var(--cta-shadow);
 }
 #app .home-main,
 #app .dashboard,
@@ -248,7 +238,7 @@ body #app:not(.study) {
 #app .hero .tag {
   color: var(--text-on-media);
   background: var(--glass-chip);
-  backdrop-filter: blur(12px);
+  border: 1px solid var(--glass-chip-border);
   padding: 5px 10px;
   font-size: var(--font-size-caption);
   border-radius: var(--radius-xl);
@@ -321,7 +311,7 @@ body #app:not(.study) {
   width: 36px;
   height: 36px;
   background: var(--glass-chip);
-  backdrop-filter: blur(16px);
+  border: 1px solid var(--glass-chip-border);
   color: var(--text-on-media);
   font-size: 0;
   gap: 0;

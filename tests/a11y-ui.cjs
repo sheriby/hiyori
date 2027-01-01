@@ -47,7 +47,7 @@ const { chromium } = require("playwright");
     await page.route("**/*.mp3*", (route) => route.abort());
 
     await page.goto(baseUrl + "#home");
-    await page.waitForSelector("#course", { state: "visible" });
+    await page.waitForSelector(mobile ? ".profile-menu" : "#course", { state: "visible" });
 
     // ── 1. .skip-link Tab reachability and focus landing on #app ──
     const skipLink = page.locator("a.skip-link").first();
@@ -134,7 +134,7 @@ const { chromium } = require("playwright");
       await studyTrigger.waitFor({ state: "visible" });
       await verifyDialogFocus(".flowhead .back, .story-head button", "#study-dialog", "StudyDialog", "?");
     } else {
-      await verifyDialogFocus("#course", "#stage-dialog", "StageDialog (mobile)", "click");
+      assert.equal(await page.locator("#course").isVisible(), false, "Mobile header must hide redundant #course switcher");
       await verifyDialogFocus(".dict-link", "#lex-dialog", "LexiconDialog (mobile)", "click");
       await verifyDialogFocus(".profile-menu", "dialog.phone-sheet", "ActionSheet (mobile)", "click");
     }
@@ -167,9 +167,16 @@ const { chromium } = require("playwright");
     await page.evaluate(() => {
       location.hash = "home";
     });
-    await page.waitForSelector("#course", { state: "visible" });
     const preStageMsg = (await announcer.textContent()).trim();
-    await page.locator("#course").click();
+    if (mobile) {
+      await page.waitForSelector(".profile-menu", { state: "visible" });
+      await page.locator(".profile-menu").click();
+      await page.waitForSelector("dialog.phone-sheet[open]");
+      await page.locator('dialog.phone-sheet[open] button:has-text("学习阶段")').click();
+    } else {
+      await page.waitForSelector("#course", { state: "visible" });
+      await page.locator("#course").click();
+    }
     await page.waitForSelector("#stage-dialog[open]");
     await page.locator('#stage-dialog [data-do="stage:1"]').click();
     await page.waitForFunction(() => document.querySelector("#course")?.textContent?.includes("N4"));

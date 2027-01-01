@@ -250,7 +250,7 @@ function neighborLabel(id: number | null): string {
         :href="'#point/' + neighbors.prev"
         @click.prevent="goSibling(neighbors.prev)"
       >
-        <small>← 上一条</small>
+        <small class="gp-nav-kicker"><AppIcon name="chev" class="gp-nav-prev-icon" /><span>上一条</span></small>
         <strong lang="ja" v-html="mixedText(neighborLabel(neighbors.prev))"></strong>
       </a>
       <span v-else></span>
@@ -260,7 +260,7 @@ function neighborLabel(id: number | null): string {
         :href="'#point/' + neighbors.next"
         @click.prevent="goSibling(neighbors.next)"
       >
-        <small>下一条 →</small>
+        <small class="gp-nav-kicker"><span>下一条</span><AppIcon name="chev" /></small>
         <strong lang="ja" v-html="mixedText(neighborLabel(neighbors.next))"></strong>
       </a>
     </div>
@@ -293,20 +293,31 @@ function neighborLabel(id: number | null): string {
 }
 
 .gp-back {
+  position: relative;
   justify-self: start;
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  min-height: 36px;
-  color: var(--accent-text);
-  font-size: 15px;
-  font-weight: 560;
+  gap: 4px;
+  min-height: 38px;
+  padding: 0 12px 0 8px;
+  border-radius: var(--radius-full);
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 580;
   white-space: nowrap;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -4px;
+  }
 }
 
 .gp-back-icon {
   width: 16px;
   height: 16px;
+  color: var(--accent-text);
   transform: rotate(180deg);
 }
 
@@ -322,7 +333,19 @@ function neighborLabel(id: number | null): string {
 }
 
 .gp-top-star {
+  position: relative;
   justify-self: end;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--surface-raised);
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -4px;
+  }
 }
 
 .gp-sheet {
@@ -373,7 +396,7 @@ function neighborLabel(id: number | null): string {
   border: 1px solid var(--border);
   background: var(--surface-raised);
   color: var(--text-secondary);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
   transition:
@@ -419,7 +442,7 @@ function neighborLabel(id: number | null): string {
   background: var(--surface-raised);
   color: var(--text-primary);
   min-width: 0;
-  transition: background var(--dur-fast) var(--ease-standard);
+  transition: background-color var(--dur-fast) var(--ease-enter);
 
   &:hover {
     background: var(--surface-hover);
@@ -442,4 +465,13 @@ function neighborLabel(id: number | null): string {
     text-align: right;
   }
 }
+.gp-nav-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--text-muted);
+  :deep(.icon) { width: 13px; height: 13px; }
+}
+.gp-nav-prev-icon { transform: rotate(180deg); }
+.gp-nav-link.next .gp-nav-kicker { justify-self: end; }
 </style>

@@ -433,7 +433,7 @@ function onSurfaceClick(e: MouseEvent) {
               <small v-html="historyMetaHtml(x)"></small>
             </button>
           </template>
-          <p v-else class="lex-muted" role="status">暂无记录</p>
+          <p v-else class="lex-muted" role="status">查过的词会自动记在这里，方便随时回看。</p>
         </template>
         <template v-else-if="compact && surface.searchError.value">{{ surface.searchError.value }}</template>
         <template v-else-if="surface.results.value.length">
@@ -449,9 +449,12 @@ function onSurfaceClick(e: MouseEvent) {
             @click="surface.selectEntry(x.id)"
           >
             <strong lang="ja" v-html="wordLabel(x.word, x.word, x.kana, x.id)"></strong>
-            <small>
+            <small v-if="x.kana && x.kana !== x.word">
               <span v-html="wordLabel(x.kana, x.word, x.kana, x.id)"></span>
               <PitchAccent :word="x.word" :reading="x.kana" compact />
+            </small>
+            <small v-else>
+              <PitchAccent :word="x.word" :reading="x.kana" badge-only />
             </small>
             <span v-html="mixedText(x.zh)"></span>
           </button>
@@ -460,16 +463,36 @@ function onSurfaceClick(e: MouseEvent) {
 
       <article class="lex-detail" :ref="bindDetail">
         <template v-if="!surface.searchedQuery.value">
-          <div class="lex-label">口语速查</div>
-          <div class="lex-picks">
-            <button
-              v-for="t in SAMPLES"
-              :key="t"
-              type="button"
-              :data-lookup="t"
-              v-html="passageText(t)"
-              @click.stop="onPickSample(t)"
-            ></button>
+          <div class="lex-empty-panel">
+            <div class="lex-empty-group">
+              <div class="lex-label">口语速查</div>
+              <div class="lex-picks">
+                <button
+                  v-for="t in SAMPLES"
+                  :key="t"
+                  type="button"
+                  :data-lookup="t"
+                  v-html="passageText(t)"
+                  @click.stop="onPickSample(t)"
+                ></button>
+              </div>
+            </div>
+            <div class="lex-empty-group">
+              <div class="lex-label">变形反查示例</div>
+              <div class="lex-picks">
+                <button
+                  v-for="t in ['食べられない', '行かなかった', '暑くて', '静かじゃありません']"
+                  :key="t"
+                  type="button"
+                  :data-lookup="t"
+                  @click.stop="onPickSample(t)"
+                >{{ t }}</button>
+              </div>
+            </div>
+            <div class="lex-empty-hint" data-no-lookup>
+              <span>支持汉字、假名、罗马音、中文释义及动词/形容词活用原形反查</span>
+              <span>快捷唤起 <kbd>⌘K</kbd> / <kbd>Ctrl K</kbd> · 上下切换 <kbd>↑</kbd><kbd>↓</kbd></span>
+            </div>
           </div>
         </template>
         <template v-else-if="!compact && surface.searchError.value">{{ surface.searchError.value }}</template>
@@ -477,7 +500,10 @@ function onSurfaceClick(e: MouseEvent) {
         <template v-else-if="surface.detailError.value">{{ surface.detailError.value }}</template>
         <template v-else-if="entry">
           <div class="lex-title">
-            <h2 lang="ja" v-html="wordLabel(entry.word, entry.word, entry.kana, entry.id)"></h2>
+            <h2 v-if="entry.kana === entry.word && entryPitch" lang="ja">
+              <PitchAccent :word="entryPitch.word" :reading="entryPitch.reading" headword />
+            </h2>
+            <h2 v-else lang="ja" v-html="wordLabel(entry.word, entry.word, entry.kana, entry.id)"></h2>
             <button
               v-if="entryAudioClip"
               type="button"
@@ -508,7 +534,7 @@ function onSurfaceClick(e: MouseEvent) {
             </div>
           </div>
 
-          <div class="lex-reading">
+          <div v-if="entry.kana && entry.kana !== entry.word" class="lex-reading">
             <PitchAccent v-if="entryPitch" :word="entryPitch.word" :reading="entryPitch.reading" />
             <span v-else v-html="wordLabel(entry.kana, entry.word, entry.kana, entry.id)"></span>
           </div>
@@ -705,7 +731,7 @@ function onSurfaceClick(e: MouseEvent) {
 }
 
 .mining-quote-zh {
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.5;
   color: var(--text-secondary);
 }

@@ -171,7 +171,6 @@ main.study + footer {
 }
 #index-dialog::backdrop {
   background: var(--backdrop);
-  backdrop-filter: blur(5px);
 }
 #index-dialog .voice-title {
   margin: 0;

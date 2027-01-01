@@ -381,7 +381,7 @@ const wordPages = computed(() => {
             return {
               id: i,
               wordHtml: wordLabel(jp, jp, kanaStr),
-              readingHtml: wordLabel(kanaStr, jp, kanaStr),
+              readingHtml: kanaStr && kanaStr !== jp ? wordLabel(kanaStr, jp, kanaStr) : "",
               gloss,
               starred: Boolean(db?.stars.includes("w" + i)),
               badge: isCrossStageSearch.value

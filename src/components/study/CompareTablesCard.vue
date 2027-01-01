@@ -265,7 +265,7 @@ details.cmp-block > summary.cmp-summary {
   border: 1px solid var(--border-subtle);
   background: var(--surface-raised);
   color: var(--text-secondary);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 560;
   line-height: 1.35;
   white-space: nowrap;
@@ -323,7 +323,7 @@ details.cmp-block > summary.cmp-summary {
   white-space: normal;
   word-break: break-word;
   overflow-wrap: anywhere;
-  font-size: 13.5px;
+  font-size: 14px;
   line-height: 1.85;
   color: var(--text-primary);
 }
@@ -348,7 +348,7 @@ details.cmp-block > summary.cmp-summary {
   padding: 10px;
   text-align: left;
   vertical-align: bottom;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 660;
   line-height: 1.65;
   color: var(--text-secondary);
@@ -383,7 +383,7 @@ details.cmp-block > summary.cmp-summary {
   }
 
   .cmp-table {
-    font-size: 12.5px;
+    font-size: 13px;
     line-height: 1.85;
   }
 

@@ -11,12 +11,11 @@
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.18s var(--ease-standard), transform 0.18s var(--ease-standard);
-  background: var(--floating);
+  background: var(--floating-solid);
   border: 1px solid var(--border-strong);
   color: var(--text-primary);
   box-shadow: var(--shadow-floating);
-  backdrop-filter: blur(12px);
-  border-radius: 9px;
+  border-radius: var(--radius-md);
   padding: 10px 17px;
   font-size: 13px;
   z-index: var(--z-toast);
@@ -94,7 +93,11 @@
   text-align: left;
   padding: 17px;
   display: block;
-  transition: 0.15s;
+  transition: transform var(--dur-fast) var(--ease-enter), border-color var(--dur-fast) ease, background-color var(--dur-fast) ease;
+}
+.catalog-page .tile:nth-child(n + 13) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 84px;
 }
 .tile h3 {
   font-size: 17px;
@@ -123,6 +126,10 @@
   align-items: center;
   padding: 13px 0;
   border-bottom: 1px solid var(--border);
+}
+.listrow:nth-child(n + 16) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 80px;
 }
 .listrow:last-child {
   border-bottom: 0;

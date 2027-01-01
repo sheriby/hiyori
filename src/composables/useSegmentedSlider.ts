@@ -50,12 +50,17 @@ export function syncSlider(
     const fromX = prevEl.offsetLeft - pad;
     const fromW = prevEl.offsetWidth;
     if (typeof thumb.animate === "function") {
+      const fromScale = toW > 0 ? fromW / toW : 1;
+      thumb.style.transformOrigin = "left center";
       thumb.animate(
         [
-          { transform: `translateX(${fromX}px)`, width: fromW + "px" },
-          { transform: `translateX(${toX}px)`, width: toW + "px" },
+          { transform: `translateX(${fromX}px) scaleX(${fromScale})` },
+          { transform: `translateX(${toX}px) scaleX(1)` },
         ],
-        { duration: 300, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+        {
+          duration: 340,
+          easing: "linear(0, 0.154, 0.445, 0.715, 0.904, 1.008, 1.049, 1.053, 1.040, 1.024, 1.011, 1.003, 0.998, 0.997, 1)",
+        },
       );
     }
     const dir = activeIdx > prev ? 1 : -1;
@@ -66,7 +71,7 @@ export function syncSlider(
             { opacity: 0.45, transform: `translateX(${dir * 16}px)` },
             { opacity: 1, transform: "translateX(0px)" },
           ],
-          { duration: 240, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+          { duration: 240, easing: "cubic-bezier(0.12, 0.9, 0.22, 1)" }, /* matches --ease-enter */
         );
       }
     }

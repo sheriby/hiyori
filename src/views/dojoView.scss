@@ -22,24 +22,29 @@
 .dojo-seg {
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--gap-xs); padding: var(--gap-xs);
-  border-radius: var(--radius-md); background: var(--control-track);
+  border-radius: var(--radius-md); border: 1px solid var(--border-subtle); background: var(--control-track);
 }
 .dojo-seg-btn {
+  position: relative;
   min-height: 40px; border-radius: var(--radius-sm); background: transparent;
   color: var(--text-secondary); font-size: var(--font-size-control); font-weight: 600;
-  transition: background var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard);
-  &.active { background: var(--control-thumb); color: var(--text-primary); box-shadow: var(--shadow-pill); }
+  transition: background-color var(--dur-fast) var(--ease-enter), color var(--dur-fast) var(--ease-enter);
+  &::after { content: ""; position: absolute; inset: -4px 0; }
+  &.active { background: var(--control-thumb); color: var(--text-primary); box-shadow: var(--shadow-seg); }
 }
 .dojo-chips { display: flex; flex-wrap: wrap; gap: var(--gap-sm); }
 .dojo-chip {
+  position: relative;
   display: inline-flex; align-items: center; justify-content: center; gap: var(--gap-xs);
   min-height: 40px; padding: 0 var(--gap-md);
   border: 1px solid var(--border); border-radius: var(--radius-full);
   background: var(--surface-raised); color: var(--text-secondary);
   font-size: var(--font-size-sm); font-weight: 500;
-  transition: background var(--dur-fast) var(--ease-standard),
-    border-color var(--dur-fast) var(--ease-standard),
-    color var(--dur-fast) var(--ease-standard);
+  font-feature-settings: "halt" 1;
+  transition: background-color var(--dur-fast) var(--ease-enter),
+    border-color var(--dur-fast) var(--ease-enter),
+    color var(--dur-fast) var(--ease-enter);
+  &::after { content: ""; position: absolute; inset: -4px 0; }
   &.active { border-color: var(--border-accent); background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
 }
 .dojo-form-acc {

@@ -101,11 +101,12 @@ function onRemove(tag: string): void {
   border-radius: var(--radius-full);
   background: var(--accent-soft);
   color: var(--accent-text);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 560;
 }
 
 .saved-tag-x {
+  position: relative;
   border: 0;
   padding: 0 2px;
   background: transparent;
@@ -114,6 +115,12 @@ function onRemove(tag: string): void {
   line-height: 1;
   cursor: pointer;
   opacity: 0.72;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -8px -6px;
+  }
 
   &:hover {
     opacity: 1;
@@ -124,6 +131,7 @@ function onRemove(tag: string): void {
 .saved-tag-preset,
 .saved-tag-close,
 .saved-tag-add-ok {
+  position: relative;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-full);
   background: var(--surface-raised);
@@ -133,6 +141,12 @@ function onRemove(tag: string): void {
   padding: 2px 8px;
   min-height: 24px;
   cursor: pointer;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -8px -4px;
+  }
 
   &:hover {
     color: var(--text-primary);
@@ -163,6 +177,6 @@ function onRemove(tag: string): void {
   background: var(--surface);
   color: var(--text-primary);
   font-family: inherit;
-  font-size: 11.5px;
+  font-size: 12px;
 }
 </style>

@@ -57,7 +57,7 @@ function onDictClick(e: MouseEvent) {
             :href="item.href"
             :aria-current="activeNav === item.id ? 'page' : undefined"
           ><svg
-              v-if="isMobile && activeNav === item.id"
+              v-if="activeNav === item.id"
               class="icon"
               viewBox="0 0 24 24"
               aria-hidden="true"

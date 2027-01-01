@@ -19,7 +19,7 @@ function apply() {
   const dark = preference === "system" ? system.matches : preference === "dark";
   root.dataset.theme = dark ? "dark" : "light";
   document.querySelector('meta[name="theme-color"]')?.setAttribute(
-    "content", dark ? "#0b0b0d" : "#ffffff",
+    "content", dark ? "#0b0b0d" : "#f7fafe",
   );
   window.dispatchEvent(new Event("hiyori-theme"));
 }
