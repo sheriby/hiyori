@@ -18,8 +18,8 @@
 - **Tier 0 — Direct（默认日常开发）**：明确、局部的 1–2 文件改动（样式、文案、小微调、显而易见的修复），不改架构或数据/接口契约。遵守下方 `Rules` 并通过 `npm run verify` 即可；**不跑 `GRILL.md`、不建 `TASKS.md`、不拉独立审查员**。
   - **禁止进入 Tier 0（无论文件数）**：改动 `scripts/verify.cjs`、CI、lint/tsconfig、测试删减或放宽、`AGENTS.md`、`REVIEW.md`、持久化进度/同步 schema、Tauri CSP/SQL 白名单或 `server.cjs` 安全校验，一律至少升至 **Tier 1**（涉及人类专属权限则走 Proposal）。
   - **中途升档**：执行中一旦超过 2 个文件、命中禁止项或暴露非显而易见根因/需求歧义，立即停下切独立分支升至 Tier 1 或 `GRILL.md`。
-- **Tier 1 — Solo-Dual**：目标明确但跨 3+ 文件、命中 Tier 0 禁止项、改对外/持久化契约或修非显而易见的 Bug（或人类要求审查）。在**独立任务分支（严禁直接写 `main`）**实现并通过 `npm run verify`，经独立只读 Reviewer 按 `REVIEW.md` 判 `PASS`（最多 3 轮）后再合入 `main`。
-- **Tier 2 — Full Flow**：需求模糊/有设计取舍（先走 `GRILL.md` 产出并批准 `PRD.md`）、拆出 3+ 独立任务、大型重构或 `MISSIONS.md` 目标。按 `LEAD.md` 配合 `TASKS.md` 执行。
+- **Tier 1 — Solo-Dual**：目标明确但跨 3+ 文件、命中 Tier 0 禁止项、改对外/持久化契约或修非显而易见的 Bug（或人类要求审查）。在**独立任务分支（严禁直接写 `main`）**实现并通过 `npm run verify`，经独立只读 Reviewer 按 `REVIEW.md` 判 `PASS`（最多 2 轮）后再合入 `main`。
+- **Tier 2 — Full Flow**：需求模糊/有设计取舍（先走 `GRILL.md` 产出并批准 `PRD.md`）、拆出 3+ 子任务、大型重构或 `MISSIONS.md` 目标。按 `LEAD.md` 配合按 Phase 分组的 `TASKS.md` 执行（每步跑 `verify`，每 Phase 结束统一只读审查 1 次，最多 2 轮）。
 
 ---
 

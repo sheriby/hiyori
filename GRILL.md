@@ -36,7 +36,7 @@ When no open branch remains:
 
 1. Draft or update `PRD.md` concisely (facts only, no filler or marketing prose), including `Owner choices` and `Accepted limits`.
 2. Summarize the **Decision Log** (resolved choices, explicit non-goals, accepted limits, and any human-only prerequisites such as credentials or accounts).
-3. Propose the ordered **Vertical Slice** breakdown for `TASKS.md`, each with a one-line command-verifiable done criterion.
+3. Propose the ordered **Phase** breakdown for `TASKS.md` (grouping irreversible foundations—schemas, contracts, core state machines—into an early Foundation Phase, and bundling cohesive vertical slices into reviewable Phases), each with a one-line command-verifiable done criterion.
 4. Stop and ask the human for explicit sign-off (`APPROVE` or edits).
 
 Only after human approval does execution hand off to `LEAD.md`.

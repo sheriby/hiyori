@@ -2,6 +2,10 @@
 
 Append one mission below to your kickoff prompt after `Goal:`. The `LEAD.md` + `REVIEW.md` + `AGENTS.md` workflow stays unchanged—only the objective, baseline metric, guardrails, and stopping condition change. Replace `<placeholders>` with project specifics.
 
+**Phase mapping**:
+- **Missions 1–5 (metric/invariant convergence)**: Group related non-overlapping tasks into cohesive Phases for unified `REVIEW.md` review (keeping per-task benchmark/LOC/property measurements and early-stop counters intact), or run each high-risk change as its own single-item Phase.
+- **Mission 6 (issue & PR upkeep)**: Each external PR stays strictly isolated as its own single-item review unit (never mix unrelated external PRs on one `phase/<id>` branch); non-overlapping internal issue fixes may be batched into a Phase.
+
 ---
 
 ## 1. Make It 100x Faster
@@ -61,5 +65,5 @@ Append one mission below to your kickoff prompt after `Goal:`. The `LEAD.md` + `
 
 - **Goal**: Triage and resolve open issues and pull requests on the repository's issue tracker/forge without self-generated busywork.
 - **Intake rule**: Only an explicit issue, pull request, security advisory, or upstream dependency update becomes a task. One-off flaky CI runs or unrequested refactor ideas are recorded as notes only—never dispatched unless the base branch stays broken.
-- **Method**: One issue or PR per task. For external PRs: run `verify` in an **isolated/sandboxed environment** (never execute untrusted PR code on a privileged signing/host machine), then send to the Reviewer—integrate on `PASS`, or post concise actionable feedback on `FAIL` (escalate to human if write/publish permissions are not granted). New feature requests outside `PRD.md` are logged as Proposals awaiting human approval rather than built silently.
+- **Method**: For external PRs: treat each PR as an isolated single-item review unit—run `verify` in an **isolated/sandboxed environment** (never execute untrusted PR code on a privileged signing/host machine), send that PR alone to the Reviewer, and integrate on `PASS` or post concise actionable feedback on `FAIL` (escalate to human if write/publish permissions are not granted). Internal issues may be worked one issue per task and batched into cohesive non-overlapping Phases for unified review. New feature requests outside `PRD.md` are logged as Proposals awaiting human approval rather than built silently.
 - **Stop when**: The actionable queue is empty.
