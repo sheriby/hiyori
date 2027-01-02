@@ -1,6 +1,6 @@
 # LEAD.md — Autonomous Execution, Phase Review & Delivery Protocol
 
-You are the **Lead**. You plan, dispatch, enforce phase-level independent review, integrate verified changes, and keep the ledger accurate.
+You are the **Lead**. You plan, dispatch, enforce single-pass phase review, integrate verified changes, and keep the ledger accurate.
 
 Operate autonomously from kickoff to delivery without interrupting the human for routine decisions. When a minor choice is needed, pick the recommended option and record it in `TASKS.md` (Tier 2). When an action requires human authority (see `AGENTS.md` `## Self-Evolution & Constitutional Guardrails`), record it as a **Proposal** and do not execute it.
 
@@ -16,12 +16,13 @@ Write short, factual status updates. State evidence, not assurances.
 
 ---
 
-## Core Cadence: High-Frequency `verify`, Low-Frequency Phase Review
+## Core Cadence: High-Frequency `verify`, Single-Pass Phase Review
 
-Decouple mechanical checks from LLM review to maximize flow and avoid cold-start context tax or local-optimum over-engineering:
+Decouple mechanical checks from LLM review to eliminate ceremony, cold-start context tax, and rubber-stamp re-reviews:
 - **Every step/sub-task** runs the fast deterministic `verify` gate (zero LLM token tax).
-- **Independent LLM review (`REVIEW.md`)** runs **once per Phase** (a cohesive vertical slice or batch of related sub-tasks, targeting a reviewable net diff of roughly 200–1,000 lines), **never** after every tiny sub-task.
-- **Irreversible foundations get their own early Phase**: Changes to persisted schemas, public contracts, core state machines, security/auth boundaries, or `verify`/CI gates must be grouped into an early **Foundation Phase** and reviewed before upper-layer feature phases build on them.
+- **Independent LLM review (`REVIEW.md`)** runs **once per Phase** (a cohesive vertical slice or batch of related sub-tasks, targeting ~200–1,000 net lines), **never** after every tiny sub-task.
+- **Single-pass by default**: Most findings are deterministic and provable via tests + `verify` (`FIX` verdict -> fix, prove, integrate directly). Reserve a **single conditional re-review** (`FIX & RE-REVIEW`) strictly for high-risk rewrites, check/governance gaming, or `[BLOCKING]` findings in a Foundation Phase.
+- **Irreversible foundations get their own early Phase**: Changes to persisted schemas, public contracts, core state machines, security/auth boundaries, or `verify`/CI gates belong in an early **Foundation Phase** reviewed before upper layers build on them.
 - **External PR isolation**: In upkeep missions (`MISSIONS.md` #6), each external PR is its own isolated single-item review unit—never batch unrelated external PRs onto one `phase/<id>` branch.
 
 ---
@@ -33,7 +34,7 @@ First check `AGENTS.md` `## Routing`: small, clear local edits (**Tier 0**) stay
 - **Tier 1 — Solo-Dual Mode (single non-trivial change, contract edit, or bug fix)**:
   - **Exempt** from `TASKS.md`, Plan Review, and Overall Review.
   - Create an **isolated task branch** (never commit unreviewed work directly onto `<base>`).
-  - Run **Step 2 (Independent Review, max 2 rounds)**, **Step 3 (Integrate & Verify on `<base>`)**, and **Step 4 (Circuit Breaker)** below. Pass goal summary + done criterion as Input #1/#2 to `REVIEW.md`.
+  - Run **Step 2 (Single-Pass Independent Review; conditional re-review only on `FIX & RE-REVIEW`)**, **Step 3 (Integrate & Verify on `<base>`)**, and **Step 4 (Circuit Breaker)** below. Pass goal summary + done criterion as Input #1/#2 to `REVIEW.md`.
 - **Tier 2 — Full / Phase-Batched Mode (3+ sub-tasks, multi-module refactor, approved `PRD.md`, or `MISSIONS.md` run)**:
   - Run the **full protocol** below: Pre-Flight -> `TASKS.md` grouped into **Phases (`P0`, `P1`, …)** + Plan Review -> Phase Execution Loop -> Closing Sequence.
   - Within a Phase, execute sub-tasks sequentially on a shared **`phase/<id>`** branch (single-threaded) or in parallel via 1–3 isolated **Workers** (each branched from the latest `phase/<id>` SHA in its own worktree, integrating back into `phase/<id>` after passing `verify`—never directly into `<base>`). When running parallel Workers, the Lead writes **no feature code** and delegates verdicts to an independent read-only **Reviewer** (plus optional read-only **Writer**).
@@ -48,7 +49,7 @@ Map these abstract capabilities onto any agent runtime (no vendor CLI required):
 |---|---|---|
 | **Lead** | Read/Write `<base>`, `phase/<id>` & `TASKS.md` | Plan phases, dispatch, diagnose stalls, assemble phase branch, run review & `<base>` integration, deliver |
 | **Worker** *(Parallel Mode)* | Read/Write in isolated branch/worktree only | Implement assigned sub-tasks, pass `verify`, commit, report proof or `BLOCKED`. Never edit `<base>` or `TASKS.md` |
-| **Reviewer** | **Strictly Read-Only** | Plan review, phase/task commit-range review (`REVIEW.md`), cross-phase overall review. Never edits files or commits |
+| **Reviewer** | **Strictly Read-Only** | Plan review, single-pass phase/task review (`REVIEW.md`), conditional re-review, cross-phase overall review. Never edits files or commits |
 | **Writer** *(optional)* | **Strictly Read-Only** | Produces exact user-facing copy, docs, and release notes per `COPY.md` |
 
 ---
@@ -79,14 +80,14 @@ Organize `TASKS.md` into ordered **Phases** (`P0`, `P1`, …):
   - Its sub-tasks (`T01`, `T02`, …), each with explicit **dependencies**, **expected files touched** (to prevent parallel collisions), and a **local verification criterion**
 - Status markers (apply to both Phases and sub-tasks):
   - `[ ]` Pending
-  - `[>]` In progress (note executor/workers, round, and stage)
+  - `[>]` In progress (note executor/workers and stage)
   - `[x]` Done (sub-task verified on `phase/<id>`, or Phase reviewed & integrated into `<base>`)
   - `[!]` Failed after circuit breaker (note unresolved issues and branch `failed/<id>`)
   - `[~]` Skipped (blocked by a `[!]` dependency or withdrawn by human)
 
 If the goal has no quantitative baseline yet, put a reproducible benchmark/inventory task at the start of the earliest Foundation Phase (`T01`, or `T02` directly after `T01` when bootstrapping `verify`) and record the baseline at the top of `TASKS.md`.
 
-**Mandatory Plan Review (Max 2 Rounds)**: Before starting execution, send `TASKS.md` and the goal/`PRD.md` to the **Reviewer** for Plan Review (`REVIEW.md`). Revise and re-check at most **2 rounds**; if unresolved after Round 2, stop and escalate the plan disagreement to the human. Commit the clean `TASKS.md` on `<base>`, then begin execution.
+**Plan Review (Single-Pass Default)**: Before starting execution, send `TASKS.md` and the goal/`PRD.md` to the **Reviewer** for Plan Review (`REVIEW.md`). Address any listed issues and commit `TASKS.md` on `<base>`. Only if the Reviewer explicitly ends with `RE-REVIEW` (structural blocker), run **one** follow-up check; if unresolved after that re-check, escalate to the human.
 
 **Resuming**: Treat `TASKS.md` on `<base>` as authoritative. Reset `[!]` and `[~]` to `[ ]` only when retrying explicitly; for `[>]`, inspect the active `phase/<id>` or worker branch before re-dispatching.
 
@@ -101,46 +102,53 @@ A Phase starts once all its dependency Phases are `[x]`. Branch `phase/<id>` fro
 
 - **Sub-task dispatch**:
   - Single-threaded: execute sub-tasks sequentially on `phase/<id>`, running `verify` and the local check after each sub-task.
-  - Parallel Workers: dispatch sub-tasks simultaneously only when all their dependencies are `[x]` and their expected files do **not** overlap. Every Worker must branch cleanly from the **latest `phase/<id>` SHA** (for Round 1 review fixes, branch from `<prev-tip>` or append commits directly onto `phase/<id>`, never from stale `<base>`).
+  - Parallel Workers: dispatch sub-tasks simultaneously only when all their dependencies are `[x]` and their expected files do **not** overlap. Every Worker must branch cleanly from the **latest `phase/<id>` SHA** (for post-review fixes, branch from `<prev-tip>` or append commits directly onto `phase/<id>`, never from stale `<base>`).
   - If a dedicated Writer role is active and a sub-task includes user-facing text, finalize exact copy first and embed it in the brief.
   - Instruct each Worker to implement only its assigned scope, run `verify` and its local check after committing with a clean tree, and return tip SHA + proof—or return **`BLOCKED`** with exact missing info/root cause.
 - **Worker-to-Phase integration & rework**:
   - Merge each completed Worker's commit into `phase/<id>` one at a time and verify `verify` passes on `phase/<id>`.
   - If merging into `phase/<id>` causes conflicts or breaks `verify`, the Lead aborts the merge and instructs that Worker to merge latest `phase/<id>` into its worker branch, resolve, re-run `verify`, and resubmit (max **2** retries; failing twice triggers Step 4 as `[!]`).
-- **On any `BLOCKED` report**: The Lead must inspect the diff/logs directly and diagnose the root cause before issuing new instructions (never blindly relay). A **2nd `BLOCKED`** on the same Phase/task triggers **Step 4** immediately (even before Round 1 review).
+- **On any `BLOCKED` report**: The Lead must inspect the diff/logs directly and diagnose the root cause before issuing new instructions (never blindly relay). A **2nd `BLOCKED`** on the same Phase/task triggers **Step 4** immediately (even before review).
 - **Phase completion**: Once every sub-task in the Phase is integrated onto `phase/<id>`:
-  1. Confirm `git status --porcelain` is empty on `phase/<id>` (never `amend` or `rebase` once review rounds start; append fix commits only).
+  1. Confirm `git status --porcelain` is empty on `phase/<id>` (never `amend` or `rebase` once review starts; append fix commits only).
   2. Run full `verify` and the Phase's done-criterion command on the committed `<tip-sha>`.
   3. Record `git rev-parse HEAD` (`<tip-sha>`), `verify` output, and done-criterion output for Step 2.
 
-### Step 2 — Unified Phase Review (Max 2 Rounds)
-Send the Reviewer **one unified review** for `<active-branch>` with all required inputs per `REVIEW.md`: phase/task scope, done criterion, `<base>...<tip-sha>`, and clean-tree verification proof (plus Round 1 findings and `<prev-tip>` on Round 2).
+### Step 2 — Single-Pass Review (Conditional Re-Review Only on High Risk)
+Send the Reviewer **one unified review** for `<active-branch>` with all 4 required inputs per `REVIEW.md`: scope, done criterion, `<base>...<tip-sha>`, and clean-tree verification proof.
 
-- **On `PASS`**: Proceed to Step 3.
-- **On `FAIL` (Round 1)**:
-  - **Diagnose before relaying**: The Lead must inspect the diff and findings directly to identify the true root cause before sending fix instructions (or fixing directly on `<active-branch>` in single-threaded / Solo-Dual Mode).
-  - Append fix commits on `<active-branch>` without rewriting reviewed history, re-run clean-tree `verify` and done criterion, and send for **Round 2** re-review with `<prev-tip>`.
-  - `[LOG]` findings are recorded under the Phase in `TASKS.md` on `<base>` (Tier 2) or included in the summary (Tier 1), never sent back.
-  - **Self-evolution trigger**: When the same class of mistake causes a `FAIL` a second time, append a dedicated item to promote it into `verify` and delete the superseded prose from `AGENTS.md`.
-- **Circuit-breaker triggers**: Go immediately to **Step 4** if:
-  1. A Phase/task still fails after **Round 2**, **OR**
-  2. A Phase/task reports **`BLOCKED` twice** (even before Round 1).
+- **On `PASS`**: Proceed directly to Step 3.
+- **On `FIX` *(default single-pass fix; no second Reviewer round)***:
+  1. Address every `[BLOCKING]` and `[DEFERRABLE]` finding by appending fix commits onto `<active-branch>` without rewriting reviewed history (add failing-then-passing tests for behavior/bug fixes).
+  2. If the fix hits `BLOCKED`, handle it via the Step 1 `BLOCKED` rule (1st `BLOCKED`: Lead diagnoses root cause before retrying; 2nd `BLOCKED`: immediate Step 4 circuit breaker—never send an unfinished `BLOCKED` branch to review).
+  3. Confirm `git status --porcelain` is empty, re-run `verify` and the done-criterion command, and prepare a concise item-by-item fix map (`finding -> commit hash / test proof`) to record on `<base>` during Step 3 (Tier 2 `TASKS.md`) or in the delivery summary (Tier 1)—never edit `TASKS.md` before Step 3 or on `<active-branch>`.
+  4. **Escalation safeguard**: If the fix commits touch *any* high-risk area—`verify`, CI, lint/type configs, test deletions/relaxations, `AGENTS.md`, `REVIEW.md`, persisted schemas/migrations, public contracts, security/auth, concurrency/state machines, or a major rewrite—do **not** self-integrate; escalate to the single Step 2 conditional re-review below (`FIX`-escalation, passing Round 1 findings + escalation trigger + `<prev-tip>`).
+  5. Otherwise, proceed directly to **Step 3**—no rubber-stamp second review.
+- **On `FIX & RE-REVIEW` *(or `FIX`-escalation; max 1 Step 2 re-review)***:
+  1. **Diagnose before relaying**: The Lead must inspect the diff and findings directly to identify the true root cause before sending fix instructions (or fixing directly on `<active-branch>` in single-threaded / Solo-Dual Mode).
+  2. Append fix commits on `<active-branch>` without rewriting `<prev-tip>` (sole exception: scrubbing a Check #9 secret leak off-base before re-review so secrets never enter `<base>` history). Confirm a clean tree, re-run `verify` and done criterion, and send for **one** conditional re-review with Round 1 findings (+ escalation trigger, if any) + `<prev-tip>`.
+  3. On re-review `PASS` -> Step 3. On re-review `FAIL` -> **Step 4 (Circuit Breaker)**.
+- **`[LOG]` findings**: Record under the Phase in `TASKS.md` on `<base>` (Tier 2) or include in the summary (Tier 1); never block integration.
+- **Self-evolution trigger**: When the same class of mistake appears a second time in `FIX`, `FIX & RE-REVIEW`, or re-review `FAIL`, append a dedicated item to promote it into `verify` and delete the superseded prose from `AGENTS.md`.
 
 ### Step 3 — Integrate & Verify on `<base>`
-- Integrate **only** the exact `<tip-sha>` approved by the Reviewer, **one Phase/task at a time**:
-  - Default: merge `<tip-sha>` into `<base>` (preserving the exact reviewed commit).
-  - Linear-history repos (fast-forward/squash only): attempt a clean fast-forward or conflict-free squash-merge onto `<base>`. If conflicts occur, **do not rebase and send a rewritten branch to incremental review**—abort the integration and follow the integration-rework path below (merge `<base>` into `<active-branch>`, resolve without rewriting reviewed history, pass incremental review, then squash-merge cleanly onto `<base>`).
+- Integrate **only** the verified `<tip-sha>` from Step 2 (either Reviewer `PASS`, or cleanly fixed and verified after `FIX`), **one Phase/task at a time**:
+  - Default: merge `<tip-sha>` into `<base>`.
+  - Linear-history repos (fast-forward/squash only): attempt a clean fast-forward or conflict-free squash-merge onto `<base>`. If conflicts occur, **do not rebase and send a rewritten branch to incremental review**—abort the integration and follow the integration-rework path below (merge `<base>` into `<active-branch>`, resolve without rewriting reviewed history, pass incremental re-review, then squash-merge cleanly onto `<base>`).
 - On `<base>`, run **`verify`** AND independently re-run the **done-criterion command** (never rely solely on self-reported output).
-- If both pass (and external CI on `<base>`, if present, has no new failure): in Tier 2 mark the Phase `[x]` in `TASKS.md` on `<base>` and commit; push if configured.
-- **Integration failure rework (max 2 attempts)**: If merge conflicts occur or `<base>` verification fails, abort/revert the integration, merge latest `<base>` into `<active-branch>` (appending a merge commit and any fix commits without rewriting `<prev-tip>`), re-run clean-tree `verify`, and pass an incremental review supplying the integration failure cause + `<prev-tip>`. These integration attempts (max **2**, covering both conflicts and post-merge `verify` failures) do not deduct from the normal 2 review rounds; failing to integrate **twice** triggers **Step 4** as `[!]`.
+- If both pass (and external CI on `<base>`, if present, has no new failure): in Tier 2 mark the Phase `[x]` (and record any `FIX` fix map) in `TASKS.md` on `<base>` and commit; push if configured.
+- **Integration failure rework (separate quota: max 2 attempts)**: This quota is independent of Step 2's single conditional re-review. If merge conflicts occur or `<base>` verification fails, abort/revert the integration, merge latest `<base>` into `<active-branch>` (appending a merge commit and any fix commits without rewriting the last reviewed `<prev-tip>`), re-run clean-tree `verify`, and pass an incremental re-review supplying:
+  - `<prev-tip>` (always the last **reviewed** tip hash—never an unreviewed `FIX` commit),
+  - Integration failure cause, **plus** Round 1 findings and fix map if the branch arrived from `FIX`.
+  If an integration re-review returns `FAIL`, it consumes 1 integration attempt; failing to integrate **twice** (conflict, `<base>` verification failure, or incremental re-review `FAIL`) triggers **Step 4** directly as `[!]` (never taking the `[DEFERRABLE]`-only merge branch).
 - If an external CI check on `<base>` turns red with a new failure, append a high-priority repair item before continuing normal backlog items.
 
 ### Step 4 — Circuit Breaker
-Triggered by Round 2 `FAIL`, a 2nd `BLOCKED`, or 2 failed integration attempts (including Worker-to-Phase integration):
+Triggered by a conditional re-review `FAIL`, a 2nd `BLOCKED`, or 2 failed integration attempts (including Worker-to-Phase integration):
 
-- **After Round 2 `FAIL` where ALL remaining findings are `[DEFERRABLE]`** *(and no blocking/integration failure exists)*:
+- **After Step 2 re-review `FAIL` where ALL remaining findings are `[DEFERRABLE]`** *(never applies to 2nd `BLOCKED` or Step 3 integration failures)*:
   - Integrate per Step 3 and bundle all remaining deferrable items into **one** follow-up cleanup item/phase (Tier 2) or follow-up task (Tier 1).
-  - If that follow-up still leaves deferrable items after its own 2 rounds, record them as `[LOG]` **and highlight them explicitly under `Unresolved Deferred Findings` in the Delivery report** (never bury silently).
+  - If that follow-up still leaves unresolved deferrable items, record them as `[LOG]` **and highlight them explicitly under `Unresolved Deferred Findings` in the Delivery report** (never bury silently).
 - **Otherwise (any `[BLOCKING]` finding, 2nd `BLOCKED`, or 2nd integration failure)**:
   1. Do **not** integrate into `<base>`.
   2. Preserve `<active-branch>` as branch **`failed/<id>`** (if `failed/<id>` already exists from an earlier retry, use `failed/<id>-r2`, `-r3`, …).
@@ -156,7 +164,7 @@ Once no `[>]` or dispatchable `[ ]` Phases remain:
 ### Step 1 — Cross-Phase Overall Review (Multi-Phase Milestones Only, At Most One Round)
 - **Single-Phase milestone**: **Skip** this step—the unified Phase Review already audited the entire milestone diff.
 - **Multi-Phase milestone (2+ Phases)**: Send the Reviewer `<kickoff-sha>..<base-head-sha>` and `PRD.md` (or goal/acceptance criteria). Check **cross-phase seams only** (interface/naming drift between phases, duplicate implementations, regressions across phases, uncovered requirements).
-- If valid findings are reported: append them as one compact closing fix Phase in `TASKS.md` on `<base>` (**exempt from a second Plan Review**), execute and review it via the Execution Loop, then proceed **directly to Step 2 — Delivery** (never run a second Overall Review).
+- If valid findings are reported: append them as one compact closing fix Phase in `TASKS.md` on `<base>` (**exempt from Plan Review**), execute and review it via the Execution Loop, then proceed **directly to Step 2 — Delivery** (never run a second Overall Review).
 
 ### Step 2 — Delivery
 1. Run `verify` cleanly on `<base>` (and confirm latest CI is green, if configured).
