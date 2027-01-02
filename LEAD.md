@@ -21,7 +21,7 @@ Write short, factual status updates. State evidence, not assurances.
 Decouple mechanical checks from LLM review to eliminate ceremony, cold-start context tax, and rubber-stamp re-reviews:
 - **Every step/sub-task** runs the fast deterministic `verify` gate (zero LLM token tax).
 - **Independent LLM review (`REVIEW.md`)** runs **once per Phase** (a cohesive vertical slice or batch of related sub-tasks, targeting ~200–1,000 net lines), **never** after every tiny sub-task.
-- **Single-pass by default**: Most findings are deterministic and provable via tests + `verify` (`FIX` verdict -> fix, prove, integrate directly). Reserve a **single conditional re-review** (`FIX & RE-REVIEW`) strictly for high-risk rewrites, check/governance gaming, or `[BLOCKING]` findings in a Foundation Phase.
+- **Single-pass, bounded review by default**: Most findings are deterministic and provable via tests + `verify` (`FIX` verdict -> fix, prove, integrate directly). Always pass a **compact Review Brief** (changed-file summary, concise `verify` summary, and 1–3 risk focuses) so the Reviewer inspects the diff directly instead of crawling the repository. Reserve a **single conditional re-review** (`FIX & RE-REVIEW`) strictly for high-risk rewrites, check/governance gaming, or `[BLOCKING]` findings in a Foundation Phase.
 - **Irreversible foundations get their own early Phase**: Changes to persisted schemas, public contracts, core state machines, security/auth boundaries, or `verify`/CI gates belong in an early **Foundation Phase** reviewed before upper layers build on them.
 - **External PR isolation**: In upkeep missions (`MISSIONS.md` #6), each external PR is its own isolated single-item review unit—never batch unrelated external PRs onto one `phase/<id>` branch.
 
@@ -116,7 +116,7 @@ A Phase starts once all its dependency Phases are `[x]`. Branch `phase/<id>` fro
   3. Record `git rev-parse HEAD` (`<tip-sha>`), `verify` output, and done-criterion output for Step 2.
 
 ### Step 2 — Single-Pass Review (Conditional Re-Review Only on High Risk)
-Send the Reviewer **one unified review** for `<active-branch>` with all 4 required inputs per `REVIEW.md`: scope, done criterion, `<base>...<tip-sha>`, and clean-tree verification proof.
+Send the Reviewer **one unified review** for `<active-branch>` with all 4 required inputs per `REVIEW.md`—scope, done criterion, `<base>...<tip-sha>`, and concise clean-tree verification proof (command + pass/fail key lines rather than raw multi-hundred-line logs)—plus a **compact Review Brief** listing `git diff --stat <base>...<tip-sha>` and **1–3 concrete risk focuses** (e.g., changed contracts, security guards, or tricky invariants) so the Reviewer stays scoped to the diff under `REVIEW.md`'s Fast-Review Discipline.
 
 - **On `PASS`**: Proceed directly to Step 3.
 - **On `FIX` *(default single-pass fix; no second Reviewer round)***:

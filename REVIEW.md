@@ -14,7 +14,9 @@ Every review requires **four** inputs:
 1. **Scope item**: `TASKS.md` Phase ID + sub-task list (Tier 2), or concise goal summary and expected scope (Tier 1).
 2. **Done criterion**: Concrete command-verifiable acceptance condition.
 3. **Revision range**: `<base-ref>...<tip-sha>` (never a bare single commit hash; `<tip-sha>` must be on an isolated task or `phase/<id>` branch, not committed directly onto the base branch).
-4. **Clean-tree verification proof**: `git status --porcelain` empty at `<tip-sha>`, `git rev-parse HEAD` matching `<tip-sha>`, actual `verify` output, and done-criterion command output.
+4. **Clean-tree verification proof**: `git status --porcelain` empty at `<tip-sha>`, `git rev-parse HEAD` matching `<tip-sha>`, concise `verify` summary (command + pass/fail key lines, not hundreds of lines of raw logs), and done-criterion command output.
+
+To eliminate cold-start exploration, the Lead should also attach a **compact Review Brief** alongside Inputs #1–#4: the changed-file summary (`git diff --stat <base-ref>...<tip-sha>`) and **1–3 specific risk focuses** (optional for validity; never reject solely because hints were omitted).
 
 For **conditional re-reviews** (`FIX & RE-REVIEW`, `FIX`-escalation, or Step 3 integration rework), also require:
 5. **Prior context & `<prev-tip>`**: Always pass **`<prev-tip>`** (the last **reviewed** tip hash—never an unreviewed `FIX` commit), plus all applicable context since `<prev-tip>`:
@@ -25,6 +27,17 @@ For **conditional re-reviews** (`FIX & RE-REVIEW`, `FIX`-escalation, or Step 3 i
 If any required input is missing, report **only** what is missing and emit **no verdict**.
 
 Start every review report with `Reviewed: <tip-sha>`. Inspect the full net change relative to the base branch via `git diff <base-ref>...<tip-sha>`, `git log <base-ref>..<tip-sha>`, and `git show <tip-sha>:<path>`—never the base branch's working tree code.
+
+---
+
+## Fast-Review Discipline (Bounded Scope & Token Budget)
+
+Keep reviews fast, sharp, and proportional to the diff—never turn a simple task review into a 10-minute full-repo audit:
+
+- **Diff-first, zero repo sightseeing**: Start from `git diff --stat <base-ref>...<tip-sha>` and `git diff <base-ref>...<tip-sha>` (plus the Lead's risk focuses). Inspect **only** changed files and the direct callers, contracts, or tests needed to verify a concrete suspicion—never crawl unrelated directories.
+- **Do not re-run slow `verify` blindly**: Trust clean-tree `verify` output for compilation, lints, and passing tests unless Check #1, #5, or #6 raises a concrete doubt (e.g., altered tests/checks or missing command output). Corroborate with fast read-only checks (`git status --porcelain`, `git rev-parse HEAD`, or a single targeted check) rather than re-running the whole test suite.
+- **Batch reads, decide early**: Read needed files in parallel in as few turns as possible. Once the 9 Focus checks and applicable base-branch `AGENTS.md` pitfalls are evaluated on the diff, emit the verdict immediately.
+- **Strict signal-to-noise cap on `[LOG]`**: Emit at most **3 `[LOG]`** lines per review (only real pre-existing defects or tangible edge-case gaps directly adjacent to the diff). Omit speculative micro-nits and theoretical corner cases that cannot realistically fail or be exploited.
 
 ---
 
