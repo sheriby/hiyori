@@ -24,6 +24,31 @@ assert.match(cargoToml, /^\[profile\.release\]/m, "Cargo.toml must configure [pr
 assert.match(cargoToml, /^lto = true$/m, "Cargo.toml release profile must enable lto");
 assert.match(cargoToml, /^strip = true$/m, "Cargo.toml release profile must enable strip");
 
+// 1a. Tauri v2 auto-injects a nonce into style-src for inline <style> tags;
+// without style-src-attr 'unsafe-inline', WebKit drops inline style="" attrs
+// (including cover sprites and display:contents helpers). #vue-root must also
+// be styled in CSS rather than relying on an inline style attribute.
+const csp = String(tauriConf?.app?.security?.csp || "");
+assert.ok(
+  csp.includes("style-src-attr 'unsafe-inline'"),
+  "tauri.conf.json CSP must include style-src-attr 'unsafe-inline' alongside Tauri auto-nonced style-src",
+);
+const resetScss = fs.readFileSync(
+  path.join(root, "src", "styles", "base", "_reset.scss"),
+  "utf8",
+);
+assert.match(
+  resetScss,
+  /#vue-root\s*\{[^}]*display:\s*contents\b/,
+  "src/styles/base/_reset.scss must style #vue-root { display: contents }",
+);
+const indexHtml = fs.readFileSync(path.join(root, "index.html"), "utf8");
+assert.doesNotMatch(
+  indexHtml,
+  /<div\s+id=["']vue-root["'][^>]*\bstyle=/i,
+  "index.html #vue-root must not rely on an inline style attribute",
+);
+
 // 1b. Cross-platform GitHub Actions workflows
 const desktopTargets = [
   "aarch64-apple-darwin",

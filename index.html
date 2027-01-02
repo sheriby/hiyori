@@ -6,6 +6,7 @@
     <meta name="theme-color" content="#f7fafe" />
     <style>
       html { background: #f7fafe; }
+      #vue-root { display: contents; }
       @media (prefers-color-scheme: dark) {
         html:not([data-theme="light"]) { background: #0b0b0d; }
       }
@@ -25,6 +26,6 @@
     <script type="module" src="/src/main.ts"></script>
   </head>
   <body>
-    <div id="vue-root" style="display: contents"></div>
+    <div id="vue-root"></div>
   </body>
 </html>
