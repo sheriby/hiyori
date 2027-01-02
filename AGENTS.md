@@ -27,7 +27,7 @@
 
 唯一通用完成门禁（非零退出码即未完成，使用 Node.js 24，首次运行 `npm ci`）：
 
-- **Command**: `npm run verify`（按序执行 `npm test`、`npm run build:web`、随机空闲端口 `server.cjs` 真实运行与安全冒烟、仓库机械规则检查；支持多 worktree 并发且忽略 `.worktrees/`）
+- **Command**: `npm run verify`（按序执行 `npm run build:web`、`npm test`、随机空闲端口 `server.cjs` 真实运行与安全冒烟、仓库机械规则检查；支持多 worktree 并发且忽略 `.worktrees/`）
 - **提交信息检查**：`npm run check:commits`（或传入 `-- <base>..<head>`）
 - **按改动范围追加对应端实测（并在交付时写明已测与未覆盖端）**：
   - 共享界面 / 桌面端：`npm start` 后在另一终端跑 `HIYORI_URL=http://127.0.0.1:5286/ npm run test:desktop`（对照 1280×720 与 1440×900，覆盖浅/深色、长词、展开译文、答错与空列表）
@@ -45,7 +45,7 @@
 3. **错误必须暴露**：不吞错、不写静默兜底；修根因；定位不到就补日志并报 `BLOCKED`。
 4. **修缺陷先测后写**：先用能命中的失败断言证明问题（优先属性/不变量测试），再实现修复与回归。
 5. **守住目录、存储与资产边界**：不在项目目录外写文件（缓存与清理后的临时目录除外）；不提交本地引擎、`.sbv2/` 合成缓存、解压词典、打包产物、密钥或个人配置；存储键统一 `hiyori-*`，测试使用独立上下文；数据与音频来源见 [data/NOTICE.md](data/NOTICE.md)。
-6. **遵守文案契约**：task brief 或 [COPY.md](COPY.md) 术语表给定逐字文案时必须照抄；未给定时按 [COPY.md](COPY.md) 克制原则与模板起草，仅在语义歧义或启用独立 Writer 漏给文案时报 `BLOCKED`。
+6. **遵守文案契约**：task brief、`PRD.md`（若启用）或 [COPY.md](COPY.md) 术语表给定逐字文案时必须照抄；未给定时按 [COPY.md](COPY.md) 克制原则与模板起草，仅在语义歧义或启用独立 Writer 漏给文案时报 `BLOCKED`。
 7. **保持双端与浅/深色一致体验**：修改课程、学习流程或共享界面时同步验证 PC 与手机及系统浅/深色切换；单一内容页直用页面底色，不层层套大卡片；答对/答错反馈区仅用一层状态底色；App 全局隐藏滚动条（保留滑动/滚轮/键盘滚动），桌面保留原有滚动条；审稿版须在两端加载新稿实测。
 8. **尊重日语学习交互与音频习惯**：复用统一分词与查词渲染（桌面悬停整词/双击查词，触屏点击查词），保留振假名、键盘与 IME 组合；词卡允许直选“记住了”；课文与盲听由用户启动播放，盲听仅揭示当前句；尊重已选声线、音量与自动朗读设置。
 9. **遵循领域专项基准**：写/改/审课程必读 [星川高校角色与世界观圣经](docs/characters.md) 与 [日和备课](.agents/skills/hiyori-lesson-prep/SKILL.md)；改双端 UI 与深色遵循 [Expressive Airy Bento](.agents/skills/expressive-airy-bento/SKILL.md) 与 [Apple 风格 UI 验收](.agents/skills/hiyori-apple-ui/SKILL.md)；发版遵循 [发布流程](.agents/skills/hiyori-release/SKILL.md)（推送代码与公开发版分离）。

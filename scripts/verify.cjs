@@ -1,5 +1,5 @@
 // Single cross-platform verify gate for Hiyori (`npm run verify`).
-// Stages: tests -> build -> real-run (ephemeral port) -> mechanical rules.
+// Stages: build -> tests -> real-run (ephemeral port) -> mechanical rules.
 const assert = require("node:assert/strict");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
@@ -8,16 +8,15 @@ const path = require("node:path");
 
 const ROOT = path.resolve(__dirname, "..");
 const MAX_SCAN_BYTES = 2 * 1024 * 1024;
-const CREDENTIAL_RE = new RegExp(
-  [
-    "gh[pousr]_[A-Za-z0-9]{36}",
-    "github_pat_[A-Za-z0-9_]{20,}",
-    "-----BEGIN [A-Z ]*PRIVATE KEY-----",
-    "AKIA[0-9A-Z]{16}",
-    "xox[abprs]-[A-Za-z0-9-]{10,}",
-  ].join("|"),
-);
-const MD_LINK_RE = /\[[^\]]+\]\(([^)]+)\)/g;
+const GIT_MAX_BUFFER = 16 * 1024 * 1024;
+const CREDENTIAL_RULES = [
+  ["github-token", /gh[pousr]_[A-Za-z0-9]{36}/],
+  ["github-pat", /github_pat_[A-Za-z0-9_]{20,}/],
+  ["private-key", /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
+  ["aws-access-key", /AKIA[0-9A-Z]{16}/],
+  ["slack-token", /xox[abprs]-[A-Za-z0-9-]{10,}/],
+];
+const MD_LINK_RE = /\[[^\]]+\]\(([^)\n]+)\)/g;
 const REQUIRED_WORKFLOW_FILES = [
   "AGENTS.md",
   "COPY.md",
@@ -29,46 +28,89 @@ const REQUIRED_WORKFLOW_FILES = [
 
 function runNpm(args) {
   const npmExecPath = process.env.npm_execpath;
-  if (npmExecPath && fs.existsSync(npmExecPath)) {
+  if (
+    npmExecPath &&
+    /\.(?:c|m)?js$/i.test(npmExecPath) &&
+    fs.existsSync(npmExecPath)
+  ) {
     execFileSync(process.execPath, [npmExecPath, ...args], {
       cwd: ROOT,
       stdio: "inherit",
     });
     return;
   }
-  const cmd = process.platform === "win32" ? "npm.cmd" : "npm";
-  execFileSync(cmd, args, { cwd: ROOT, stdio: "inherit" });
+  if (process.platform === "win32") {
+    const comspec = process.env.ComSpec || "cmd.exe";
+    execFileSync(comspec, ["/d", "/s", "/c", "npm", ...args], {
+      cwd: ROOT,
+      stdio: "inherit",
+    });
+    return;
+  }
+  execFileSync("npm", args, { cwd: ROOT, stdio: "inherit" });
 }
 
 function listRepoFiles(rootDir = ROOT) {
   const out = execFileSync(
     "git",
     ["ls-files", "-co", "--exclude-standard", "-z"],
-    { cwd: rootDir, encoding: "utf8" },
+    { cwd: rootDir, encoding: "utf8", maxBuffer: GIT_MAX_BUFFER },
   );
   return out
     .split("\0")
+    .map((rel) => rel.replace(/\\/g, "/"))
     .filter((rel) => rel && !rel.startsWith(".worktrees/"));
+}
+
+function stripMarkdownCode(markdown) {
+  const out = [];
+  let fence = null;
+  for (const rawLine of markdown.split(/\r?\n/)) {
+    const trimmed = rawLine.trimStart();
+    if (!fence) {
+      const open = /^(`{3,}|~{3,})/.exec(trimmed);
+      if (open) {
+        fence = { char: open[1][0], len: open[1].length };
+        continue;
+      }
+      out.push(rawLine.replace(/`[^`\n]+`/g, ""));
+    } else {
+      const close = new RegExp(`^${fence.char}{${fence.len},}\\s*$`);
+      if (close.test(trimmed)) fence = null;
+    }
+  }
+  return out.join("\n");
+}
+
+function parseLinkDestination(raw) {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  if (trimmed.startsWith("<")) {
+    const close = trimmed.indexOf(">");
+    if (close > 1) return trimmed.slice(1, close).trim();
+  }
+  return trimmed.split(/\s+/, 1)[0];
 }
 
 function findBrokenDocLinks(markdown, baseDir) {
   const broken = [];
-  for (const match of markdown.matchAll(MD_LINK_RE)) {
-    const rawTarget = match[1].trim();
+  const cleaned = stripMarkdownCode(markdown);
+  for (const match of cleaned.matchAll(MD_LINK_RE)) {
+    const dest = parseLinkDestination(match[1]);
     if (
-      !rawTarget ||
-      rawTarget.startsWith("http://") ||
-      rawTarget.startsWith("https://") ||
-      rawTarget.startsWith("#") ||
-      rawTarget.startsWith("mailto:")
+      !dest ||
+      dest.startsWith("http://") ||
+      dest.startsWith("https://") ||
+      dest.startsWith("#") ||
+      dest.startsWith("mailto:")
     ) {
       continue;
     }
-    const cleanRel = rawTarget.split("#")[0].split("?")[0];
+    const cleanRel = dest.split("#")[0].split("?")[0];
     if (!cleanRel) continue;
     const resolved = path.resolve(baseDir, cleanRel);
     if (!fs.existsSync(resolved)) {
-      broken.push(rawTarget);
+      broken.push(dest);
     }
   }
   return broken;
@@ -80,26 +122,40 @@ function scanBufferForCredentials(buf) {
   }
   const probe = buf.subarray(0, Math.min(buf.length, 8192));
   if (probe.includes(0)) return null;
-  const match = CREDENTIAL_RE.exec(buf.toString("utf8"));
-  return match ? match[0].slice(0, 12) + "..." : null;
+  const text = buf.toString("utf8");
+  for (const [ruleName, re] of CREDENTIAL_RULES) {
+    if (re.test(text)) return ruleName;
+  }
+  return null;
 }
 
 function scanRepoCredentials(rootDir = ROOT, files = listRepoFiles(rootDir)) {
   const hits = [];
-  for (const rel of files) {
+  for (const rawRel of files) {
+    const rel = rawRel.replace(/\\/g, "/");
     if (rel.startsWith(".worktrees/")) continue;
     const full = path.join(rootDir, rel);
     let stat;
     try {
       stat = fs.lstatSync(full);
-    } catch {
-      continue;
+    } catch (err) {
+      if (err && err.code === "ENOENT") continue;
+      throw new Error(`verify mechanical: failed to stat ${rel}: ${err.message}`);
     }
     if (!stat.isFile() || stat.size > MAX_SCAN_BYTES) continue;
-    const hit = scanBufferForCredentials(fs.readFileSync(full));
-    if (hit) hits.push(`${rel} (${hit})`);
+    const ruleName = scanBufferForCredentials(fs.readFileSync(full));
+    if (ruleName) hits.push(`${rel} [${ruleName}]`);
   }
   return hits;
+}
+
+function hasActiveLine(content, predicate) {
+  for (const rawLine of content.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith("#")) continue;
+    if (predicate(line)) return true;
+  }
+  return false;
 }
 
 function httpGet(port, reqPath, headers = {}) {
@@ -115,6 +171,7 @@ function httpGet(port, reqPath, headers = {}) {
       (res) => {
         const chunks = [];
         res.on("data", (c) => chunks.push(c));
+        res.on("error", reject);
         res.on("end", () => {
           resolve({
             status: res.statusCode,
@@ -143,13 +200,27 @@ async function runRealRun() {
   const { server, lanSync } = createDesktopServer();
 
   await new Promise((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", resolve);
+    const onListenError = (err) => reject(err);
+    server.once("error", onListenError);
+    server.listen(0, "127.0.0.1", () => {
+      server.off("error", onListenError);
+      resolve();
+    });
   });
 
+  let runtimeError = null;
+  const onRuntimeError = (err) => {
+    if (!runtimeError) runtimeError = err;
+  };
+  server.on("error", onRuntimeError);
+
+  let primaryError = null;
   try {
     const addr = server.address();
-    assert.ok(addr && typeof addr === "object" && addr.port > 0, "verify real-run: failed to bind ephemeral port");
+    assert.ok(
+      addr && typeof addr === "object" && addr.port > 0,
+      "verify real-run: failed to bind ephemeral port",
+    );
     const port = addr.port;
 
     const home = await httpGet(port, "/");
@@ -180,7 +251,12 @@ async function runRealRun() {
 
     const lan = await httpGet(port, "/api/sync/lan");
     assert.equal(lan.status, 200, `verify real-run: GET /api/sync/lan returned ${lan.status}`);
-    assert.equal(typeof JSON.parse(lan.body), "object", "verify real-run: /api/sync/lan must return JSON object");
+    const lanJson = JSON.parse(lan.body);
+    assert.ok(
+      lanJson !== null && typeof lanJson === "object" && !Array.isArray(lanJson),
+      "verify real-run: /api/sync/lan must return a JSON object",
+    );
+    assert.equal(lanJson.active, false, "verify real-run: fresh LAN sync should start inactive");
 
     const crossSite = await httpGet(port, "/api/lexicon?q=test", {
       "Sec-Fetch-Site": "cross-site",
@@ -194,12 +270,38 @@ async function runRealRun() {
     console.log(
       `verify real-run OK: port=${port}, entry=/${entryMatch[1]}, lexicon_hits=${lexJson.items.length}, cross_site=403`,
     );
+  } catch (err) {
+    primaryError = err;
   } finally {
-    await lanSync.stop().catch(() => {});
+    server.off("error", onRuntimeError);
+    const cleanupErrors = [];
+    if (runtimeError) {
+      cleanupErrors.push(`server runtime error: ${runtimeError.message}`);
+    }
+    try {
+      await lanSync.stop();
+    } catch (err) {
+      cleanupErrors.push(`lanSync.stop failed: ${err?.message || err}`);
+    }
     if (typeof server.closeAllConnections === "function") {
       server.closeAllConnections();
     }
-    await new Promise((resolve) => server.close(resolve));
+    try {
+      await new Promise((resolve, reject) => {
+        server.close((err) => (err ? reject(err) : resolve()));
+      });
+    } catch (err) {
+      cleanupErrors.push(`server.close failed: ${err?.message || err}`);
+    }
+    if (primaryError) {
+      if (cleanupErrors.length) {
+        console.error(`verify real-run cleanup errors: ${cleanupErrors.join("; ")}`);
+      }
+      throw primaryError;
+    }
+    if (cleanupErrors.length) {
+      throw new Error(`verify real-run shutdown failed: ${cleanupErrors.join("; ")}`);
+    }
   }
 }
 
@@ -213,14 +315,14 @@ function runMechanical(rootDir = ROOT) {
 
   const gitattributes = fs.readFileSync(path.join(rootDir, ".gitattributes"), "utf8");
   assert.ok(
-    gitattributes.includes("* text=auto eol=lf"),
-    "verify mechanical: .gitattributes must contain `* text=auto eol=lf`",
+    hasActiveLine(gitattributes, (line) => line === "* text=auto eol=lf"),
+    "verify mechanical: .gitattributes must contain active `* text=auto eol=lf` line",
   );
 
   const gitignore = fs.readFileSync(path.join(rootDir, ".gitignore"), "utf8");
   assert.ok(
-    gitignore.includes(".worktrees/"),
-    "verify mechanical: .gitignore must ignore `.worktrees/`",
+    hasActiveLine(gitignore, (line) => line === ".worktrees/" || line === ".worktrees"),
+    "verify mechanical: .gitignore must contain active `.worktrees/` rule",
   );
 
   const agentsPath = path.join(rootDir, "AGENTS.md");
@@ -246,8 +348,8 @@ async function main() {
   let stages;
   if (args.length === 0) {
     stages = [
-      ["tests", () => runNpm(["test"])],
       ["build", () => runNpm(["run", "build:web"])],
+      ["tests", () => runNpm(["test"])],
       ["real-run", () => runRealRun()],
       ["mechanical", () => runMechanical()],
     ];
@@ -269,6 +371,7 @@ async function main() {
 }
 
 module.exports = {
+  listRepoFiles,
   findBrokenDocLinks,
   scanBufferForCredentials,
   scanRepoCredentials,
