@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.7.1] - 2027-01-02
+
+### Fixed
+
+- **Tauri 桌面端 CSP 与 `#vue-root` 布局修复**：Tauri v2 自动为 `index.html` 内联 `<style>` 注入 `'nonce-...'` 到 `style-src`，导致 WebKit 忽略 `'unsafe-inline'` 并拦截所有 HTML 内联 `style="..."` 属性（包括 `#vue-root` 的 `display: contents`、封面精灵图等），进而破坏 `body:has(main.study)` 视口高度链路，引发桌面端 `3 文法` 底部按钮被裁切且无法滚动以及 `4 盲听` 白屏。现已在 `_reset.scss` 与 `index.html` 样式块声明 `#vue-root { display: contents }`，并在 `tauri.conf.json` 显式补充 `style-src-attr 'unsafe-inline'`，同时在 `tests/desktop-tauri.cjs` 新增防回退门禁。详细说明见[版本说明](docs/releases/v0.7.1.md)。
+
 ## [0.7.0] - 2027-01-01
 
 ### Added
