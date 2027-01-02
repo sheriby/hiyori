@@ -8,16 +8,16 @@ export const N5_LESSON_GRAMMAR_DATA: Record<string, LessonGrammarMapping> = {
   "0-0-1": { g: 19, line: 0, highlight: "ですか" },
   "0-1-0": { g: 28, line: 1, highlight: "じゃありません" },
   "0-1-1": { g: 16, line: 0, highlight: "の", context: "星川高校の" },
-  "0-2-0": { g: 15, line: 2, highlight: "も", context: "心羽さんも" },
+  "0-2-0": { g: 15, line: 3, highlight: "も", context: "心羽さんも" },
   "0-3-0": { g: null, dialoguePatterns: ["だれですか", "何歳ですか"] },
   // L02
   "1-0-0": { g: 74, line: 0, highlight: "これ" },
-  "1-0-1": { g: null, line: 1, highlight: "いいえ、それは", dialoguePatterns: ["いいえ、それは"] },
-  "1-1-0": { g: null, line: 5, highlights: [{ highlight: "猫ですか" }, { highlight: "うさぎですか" }], dialoguePatterns: ["猫ですか。うさぎですか"] },
+  "1-0-1": { g: null, line: 1, highlight: "いいえ、そうじゃありません", dialoguePatterns: ["いいえ、そうじゃありません"] },
+  "1-1-0": { g: null, line: 5, highlights: [{ highlight: "猫ですか" }, { highlight: "うさぎですか" }], dialoguePatterns: ["猫ですか、うさぎですか", "辞書ですか、まんがですか"] },
   "1-1-1": { g: 14, line: 0, highlight: "か", context: "コーヒーか紅茶" },
-  "1-2-0": { g: 75, line: 0, highlights: [{ highlight: "あの", context: "あのかばん" }, { highlight: "この", context: "この本" }] },
+  "1-2-0": { g: 75, line: 0, highlight: "この", context: "この本" },
   "1-2-1": { g: 16, line: 3, highlight: "の", context: "柚葉さんの" },
-  "1-3-0": { g: 16, line: 1, highlights: [{ highlight: "の", context: "英語の本" }, { highlight: "の", context: "日本語の雑誌" }] },
+  "1-3-0": { g: 16, line: 1, highlight: "の", context: "日本語の雑誌" },
   "1-3-1": { g: 21, line: 1, highlight: "よ", context: "ですよ" },
   // L03
   "2-0-0": { g: 76, line: 0, highlight: "どこ" },
@@ -119,7 +119,7 @@ export const N5_LESSON_GRAMMAR_DATA: Record<string, LessonGrammarMapping> = {
   "20-3-0": { g: 62, line: 1, highlight: "でしょう" },
   // L22
   "21-0-0": { g: null, line: 1, highlight: "駅で買ったリボン", dialoguePatterns: ["柚葉が作ったクッキー", "駅で買ったリボン", "昨日描いた看板"] },
-  "21-1-0": { g: null, line: 1, highlight: "白いシャツを着ている人", dialoguePatterns: ["白いシャツを着ている人", "眼鏡をかけている人", "帽子をかぶっている人", "赤い靴をはいている人"] },
+  "21-1-0": { g: null, line: 1, highlight: "眼鏡をかけている人", dialoguePatterns: ["眼鏡をかけている人", "青いシャツを着ている人", "帽子をかぶっている人", "赤い靴をはいている人"] },
   "21-2-0": { g: null, line: 2, highlight: "心羽が笑っている写真", dialoguePatterns: ["心羽が笑っている写真", "一緒にいる時間"] },
   "21-3-0": { g: null, dialoguePatterns: ["東京に送る荷物", "家賃が安い部屋", "明日はく靴"] },
   // L23
@@ -129,7 +129,7 @@ export const N5_LESSON_GRAMMAR_DATA: Record<string, LessonGrammarMapping> = {
   "22-3-0": { g: null, dialoguePatterns: ["とき"] },
   // L24
   "23-0-0": { g: null, line: 3, highlight: "くれた", dialoguePatterns: ["くれた"] },
-  "23-1-0": { g: null, line: 6, highlight: "紹介してあげた", dialoguePatterns: ["てあげた"] },
+  "23-1-0": { g: null, line: 3, highlight: "運んであげる", dialoguePatterns: ["運んであげる", "てあげる"] },
   "23-2-0": { g: null, line: 2, highlight: "教えてもらいました", dialoguePatterns: ["てもらいました", "てもらった", "もらいました", "てくれました", "てくれて"] },
   "23-3-0": { g: null, line: 5, highlight: "送りますよ", dialoguePatterns: ["送りますよ"] }, // summary dialogue (Kinoshita offering a ride)
   "23-3-1": { g: null, dialoguePatterns: [] }, // 3-perspective summary table
