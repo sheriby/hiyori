@@ -29,13 +29,14 @@ Decouple mechanical checks from LLM review to eliminate ceremony, cold-start con
 
 ## Operating Modes (Tier 1 vs. Tier 2)
 
-First check `AGENTS.md` `## Routing`: small, clear local edits (**Tier 0**) stay direct and do **not** enter `LEAD.md`.
+`GRILL.md` (requirement alignment) is orthogonal to execution tier—running `GRILL.md` on an ambiguous request does **not** automatically invoke `LEAD.md` or Tier 2. Check `AGENTS.md` `## Routing` independently once the requirement is clear: regular single-goal work (**Tier 0**) stays direct and does **not** enter `LEAD.md`.
 
-- **Tier 1 — Solo-Dual Mode (single non-trivial change, contract edit, or bug fix)**:
-  - **Exempt** from `TASKS.md`, Plan Review, and Overall Review.
+- **Tier 1 — Solo-Dual Mode (high-risk area touched, substantive core rewrite, or human-requested review)**:
+  - **Exempt** from `PRD.md`, `TASKS.md`, Plan Review, and Overall Review.
   - Create an **isolated task branch** (never commit unreviewed work directly onto `<base>`).
-  - Run **Step 2 (Single-Pass Independent Review; conditional re-review only on `FIX & RE-REVIEW`)**, **Step 3 (Integrate & Verify on `<base>`)**, and **Step 4 (Circuit Breaker)** below. Pass goal summary + done criterion as Input #1/#2 to `REVIEW.md`.
-- **Tier 2 — Full / Phase-Batched Mode (3+ sub-tasks, multi-module refactor, approved `PRD.md`, or `MISSIONS.md` run)**:
+  - Run **Step 2 (Single-Pass Independent Review; conditional re-review only on `FIX & RE-REVIEW` / `FIX`-escalation)**, **Step 3 (Integrate & Verify on `<base>`)**, and **Step 4 (Circuit Breaker)** below. Pass goal summary + done criterion as Input #1/#2 to `REVIEW.md`.
+- **Tier 2 — Full / Phase-Batched Mode *(explicit opt-in only)***:
+  - Enter **only** when explicitly requested by the human (e.g., `PRD.md`, `LEAD.md`, `MISSIONS.md`) or after one-line human confirmation for a greenfield app, major new subsystem, or multi-phase milestone. **Never** self-escalate a routine feature or tweak into Tier 2 merely because it was grilled or can be split into 3+ steps.
   - Run the **full protocol** below: Pre-Flight -> `TASKS.md` grouped into **Phases (`P0`, `P1`, …)** + Plan Review -> Phase Execution Loop -> Closing Sequence.
   - Within a Phase, execute sub-tasks sequentially on a shared **`phase/<id>`** branch (single-threaded) or in parallel via 1–3 isolated **Workers** (each branched from the latest `phase/<id>` SHA in its own worktree, integrating back into `phase/<id>` after passing `verify`—never directly into `<base>`). When running parallel Workers, the Lead writes **no feature code** and delegates verdicts to an independent read-only **Reviewer** (plus optional read-only **Writer**).
 

@@ -11,15 +11,20 @@
 
 ---
 
-## Routing (Default Light)
+## Routing (正交：需求对齐 × 执行档位)
 
-始终选满足条件的最轻档位，仅在命中客观触发条件或人类显式指定时升档：
+**需求清不清楚**与**执行走多重**相互独立，始终选最轻档位：
 
-- **Tier 0 — Direct（默认日常开发）**：明确、局部的 1–2 文件改动（样式、文案、小微调、显而易见的修复），不改架构或数据/接口契约。遵守下方 `Rules` 并通过 `npm run verify` 即可；**不跑 `GRILL.md`、不建 `TASKS.md`、不拉独立审查员**。
-  - **禁止进入 Tier 0（无论文件数）**：改动 `scripts/verify.cjs`、CI、lint/tsconfig、测试删减或放宽、`AGENTS.md`、`REVIEW.md`、持久化进度/同步 schema、Tauri CSP/SQL 白名单或 `server.cjs` 安全校验，一律至少升至 **Tier 1**（涉及人类专属权限则走 Proposal）。
-  - **中途升档**：执行中一旦超过 2 个文件、命中禁止项或暴露非显而易见根因/需求歧义，立即停下切独立分支升至 Tier 1 或 `GRILL.md`。
-- **Tier 1 — Solo-Dual**：目标明确但跨 3+ 文件、命中 Tier 0 禁止项、改对外/持久化契约或修非显而易见的 Bug（或人类要求审查）。在**独立任务分支（严禁直接写 `main`）**实现并通过 `npm run verify`，交独立只读 Reviewer 做 **1 轮审查（`REVIEW.md`）**——普通 `FIX` 修完过 `verify` 直接合入，仅高危 `FIX & RE-REVIEW` 触发 1 轮复审。
-- **Tier 2 — Full Flow**：需求模糊/有设计取舍（先走 `GRILL.md` 产出并批准 `PRD.md`）、拆出 3+ 子任务、大型重构或 `MISSIONS.md` 目标。按 `LEAD.md` 配合按 Phase 分组的 `TASKS.md` 执行（每步跑 `verify`，每 Phase 结束默认 1 轮统一只读审查，仅高危触发 1 轮复审）。
+1. **需求对齐（`GRILL.md` — 适用于 T0/T1/T2 任意档位）**：
+   - 仅在需求存在真实产品歧义或主观设计取舍时运行：先查代码，能不问就不问（明显最优默认直接定并一句话带过），把必须拍板的关键问题**一次性打包一轮问清**（附推荐默认）。
+   - 需求清晰则跳过。跑 `GRILL.md` **绝不意味着升入 Tier 2 或新建 `PRD.md`/`TASKS.md`**（T0/T1 仅口头对齐即可开干）。
+
+2. **执行档位（按风险与体量独立选择，与是否 Grill 无关）**：
+   - **Tier 0 — Direct（默认日常开发）**：常规单目标开发（样式/文案微调、修 Bug、算法/参数调优、常规小功能或局部重构——**不卡死 1–2 文件**，跨多个关联文件也可），只要**不碰下方高危排除项**且非架构大重写。直接按 `Rules` 开发并通过 `npm run verify`；**不建 `PRD.md`/`TASKS.md`、不拉独立审查员**。
+     - **高危排除项（至少 Tier 1）**：改动 `scripts/verify.cjs`、CI、lint/tsconfig、测试删减或放宽、`AGENTS.md`、`REVIEW.md`、持久化进度/同步 schema、Tauri CSP/SQL 白名单或 `server.cjs` 安全校验（涉及人类专属权限走 Proposal）。
+     - **中途升档**：执行中命中高危排除项或演变为核心大重写时，切独立分支走 Tier 1。
+   - **Tier 1 — Solo-Dual**：命中高危排除项、实质性核心模块大重写，或人类显式要求审查。在**独立任务分支（严禁直接写 `main`）**实现并通过 `npm run verify`，交独立只读 Reviewer 做 **1 轮审查（`REVIEW.md`）**——普通 `FIX` 修完过 `verify` 直接合入，仅高危 `FIX & RE-REVIEW` / `FIX`-escalation 触发 1 轮复审。**不建 `PRD.md`/`TASKS.md`**。
+   - **Tier 2 — Full Flow（显式开启）**：0→1 新应用、大型新子系统、多阶段大里程碑或 `MISSIONS.md` 目标。**仅在人类显式开启（或先一句话征得同意）时进入**，严禁仅因跑过 `GRILL.md` 或能拆成多步就自行升入 Tier 2。
 
 ---
 
