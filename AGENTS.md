@@ -1,71 +1,85 @@
-# Hiyori 开发指南
+# Hiyori 开发指南（AGENTS.md）
 
-本文件适用于仓库根目录及其子目录。与用户沟通时默认使用简体中文。按功能拆分提交，同一功能的布局微调尽量放在一起。提交前检查工作区，只暂存本次任务相关改动。
+本文件适用于 Hiyori 仓库根目录及其子目录。与用户沟通默认使用简体中文。
 
-## 从哪里开始
+- [COPY.md](COPY.md) 定义用户可见文案、术语与反馈语气。
+- [GRILL.md](GRILL.md) 负责大需求开工前的需求拷打与收敛（需要时产出 `PRD.md`）。
+- [LEAD.md](LEAD.md) 负责 Tier 1 / Tier 2 执行、独立审查循环、集成与交付（Tier 2 里程碑使用 `TASKS.md`）。
+- [REVIEW.md](REVIEW.md) 负责独立只读对抗审查。
+- [MISSIONS.md](MISSIONS.md) 提供可收敛大目标模板。
+- 使用者说明见 [README_CN.md](README_CN.md) 与 [README.md](README.md)（启动方式、依赖或功能范围变更时同步更新）；安卓安装与音频下载见 [ANDROID.md](ANDROID.md)；代码布局直接读 `package.json`、`src/`、`core/`、`scripts/`、`mobile/`、`android/` 与 `src-tauri/`，历史决策见 `git log -p AGENTS.md`。
 
-- [README_CN.md](README_CN.md) 和 [README.md](README.md) 面向使用者。启动方式、依赖或功能范围变化时同步更新两个版本。安卓安装和音频下载细节见 [ANDROID.md](ANDROID.md)。
-- `core/` 放共享 TypeScript 模块。启动桌面服务和构建安卓时由 esbuild 生成 `data/core.js`，并从 n4.js、advanced.js 生成按等级解析的 `data/levels.js`。开发中修改后运行 `npm run build:core` 再刷新。类型检查用 `npm run typecheck`，不要提交生成文件。
-- 桌面端由 `server.cjs` 提供本地服务。`index.html` 按顺序加载普通脚本，`app.js` 负责哈希路由、渲染、进度和播放。新增脚本时检查加载顺序和服务端静态文件白名单。
-- `style.css` 是基础样式，`data/desktop.css` 放桌面专用规则。`data/mobile.css` 和 `data/touch.js` 也会加载到浏览器中。区分窄屏网页和 Capacitor 环境。
-- `mobile/` 保存安卓交互和样式，`android/` 是原生工程。`scripts/mobile-build.cjs` 每次会重建 `dist/`，应修改源文件并重新构建。新增图片或其他资源时检查打包清单。
-- `data/` 包含分级课程、分节计划、练习和复习逻辑。调整词条、语法、课文顺序前，核对跨文件索引、音频编号、收藏和旧进度的对应关系。
-- `data/lexicon.js` 负责词典界面，`scripts/search.cjs` 负责查询。桌面端使用 Node SQLite，安卓端通过 OfflineDictionary 插件调用系统 SQLite，打包网页预览使用 `mobile/lookup-worker.js`。固定语句在 `scripts/lookup.cjs`，变更后重新构建 APK。修改查询逻辑时验证两端。
-- `scripts/voice-data.cjs` 负责音频编号、文本和缓存键，`scripts/build-audio.cjs` 调用 `.sbv2/synth_course.py`（Style-Bert-VITS2）批量合成。调整发音时一起检查 `.sbv2/cache/` 命中、疑问句语调和现有 MP3 回退路径。
+---
 
-## 保留学习体验
+## Routing (Default Light)
 
-- App 单一内容页直接使用页面底色，避免整屏大卡片和说明文字层层套框。保留有分组、交互或状态含义的边界。检查浅色和深色、展开和答题后的界面，并主动排查其他页面的同类问题。
+始终选满足条件的最轻档位，仅在命中客观触发条件或人类显式指定时升档：
 
-- App 全局隐藏横向和纵向滚动条，保留滑动、滚轮和键盘滚动。新页面、列表和弹窗沿用这一规则，桌面端保留原有滚动条。
+- **Tier 0 — Direct（默认日常开发）**：明确、局部的 1–2 文件改动（样式、文案、小微调、显而易见的修复），不改架构或数据/接口契约。遵守下方 `Rules` 并通过 `npm run verify` 即可；**不跑 `GRILL.md`、不建 `TASKS.md`、不拉独立审查员**。
+  - **禁止进入 Tier 0（无论文件数）**：改动 `scripts/verify.cjs`、CI、lint/tsconfig、测试删减或放宽、`AGENTS.md`、`REVIEW.md`、持久化进度/同步 schema、Tauri CSP/SQL 白名单或 `server.cjs` 安全校验，一律至少升至 **Tier 1**（涉及人类专属权限则走 Proposal）。
+  - **中途升档**：执行中一旦超过 2 个文件、命中禁止项或暴露非显而易见根因/需求歧义，立即停下切独立分支升至 Tier 1 或 `GRILL.md`。
+- **Tier 1 — Solo-Dual**：目标明确但跨 3+ 文件、命中 Tier 0 禁止项、改对外/持久化契约或修非显而易见的 Bug（或人类要求审查）。在**独立任务分支（严禁直接写 `main`）**实现并通过 `npm run verify`，经独立只读 Reviewer 按 `REVIEW.md` 判 `PASS`（最多 3 轮）后再合入 `main`。
+- **Tier 2 — Full Flow**：需求模糊/有设计取舍（先走 `GRILL.md` 产出并批准 `PRD.md`）、拆出 3+ 独立任务、大型重构或 `MISSIONS.md` 目标。按 `LEAD.md` 配合 `TASKS.md` 执行。
 
-- 答对、答错的反馈区只使用一层状态底色。例句、译文和用法说明保持透明，避免嵌套深色或白色卡片。验证切页动画时检查过渡期间是否出现横向滚动条。
+---
 
-- 修改课程、学习流程和共享界面时同时考虑 PC 与手机。优先保留两端原有布局和操作习惯，用同一份课程数据分别验证。审稿版需在两端实际加载新稿，普通版回归不能代替新稿检查。
+## Gate
 
-- 外观默认跟随系统。颜色使用 `data/theme.css` 的语义变量，保留浅色回退值。覆盖两种外观和系统切换。优先用清晰布局表达层级，避免重复标题、等级和操作说明。选择器沿用应用内控件。
-- 桌面顶栏固定，切页避免横向跳动。浏览页可自然滚动，学习页尽量在一屏内完成操作。长课文与右侧速查可独立滚动。词卡按钮紧随内容。
-- 日语学习文本复用现有分词和查词渲染，桌面悬停高亮整词、双击查词，触屏点击查词。保留假名标注、键盘操作和输入法组合输入。
-- 词卡允许直接选择“记住了”。课文和盲听由用户启动播放，盲听只揭示当前句。尊重已选声线、音量和词卡自动朗读设置。
-- 学习进度、等级、声线和自动朗读的存储键统一使用 `hiyori-*` 前缀。浏览器测试使用独立上下文，避免改动用户学习记录。
-- 不提交本地引擎、合成缓存、解压后的词典、打包产物或个人配置。课程和音频来源见 [data/NOTICE.md](data/NOTICE.md)。
+唯一通用完成门禁（非零退出码即未完成，使用 Node.js 24，首次运行 `npm ci`）：
 
-## 验证
+- **Command**: `npm run verify`（按序执行 `npm test`、`npm run build:web`、随机空闲端口 `server.cjs` 真实运行与安全冒烟、仓库机械规则检查；支持多 worktree 并发且忽略 `.worktrees/`）
+- **提交信息检查**：`npm run check:commits`（或传入 `-- <base>..<head>`）
+- **按改动范围追加对应端实测（并在交付时写明已测与未覆盖端）**：
+  - 共享界面 / 桌面端：`npm start` 后在另一终端跑 `HIYORI_URL=http://127.0.0.1:5286/ npm run test:desktop`（对照 1280×720 与 1440×900，覆盖浅/深色、长词、展开译文、答错与空列表）
+  - 手机网页 / 安卓共享层：`node scripts/mobile-build.cjs && python3 -m http.server 5299 --bind 127.0.0.1 --directory dist`，另一终端跑 `HIYORI_URL=http://127.0.0.1:5299/ npm run test:mobile`
+  - 安卓原生 / 桌面 Tauri：`npm run android:apk`、`npm run build:desktop` 与 `src-tauri` `cargo test --lib --locked` / `cargo clippy --locked --all-targets -- -D warnings`；涉及声音、通知、锁屏播放、返回键或下载存储时须用真机/模拟器或实听补验
 
-使用 Node.js 24。首次运行用 `npm ci` 安装依赖。根据改动选择测试，并在交付时说明实际运行的项目和未覆盖的环境。
+---
 
-```sh
-npm test
-npm start
-```
+## Rules
 
-`npm test` 覆盖课程、学习逻辑、词典和统计。桌面浏览器测试需要本地服务和 Chrome。Playwright 已列为开发依赖。在另一个终端运行以下命令。
+**仅保留机器查不了的规则，硬上限 12 条**（当前 10 条，预留 2 个扩展槽）。
 
-```sh
-HIYORI_URL=http://127.0.0.1:5286/ npm run test:desktop
-```
+1. **不猜接口与现有实现**：先读源码、清单和领域文档；复用已有模块（`src/`、`core/`、`scripts/`），不重复造轮子。
+2. **只做要求的事**：不加无第二使用者的抽象层、不留扩展点、不改无关文件；按功能拆分提交，只暂存本次改动。
+3. **错误必须暴露**：不吞错、不写静默兜底；修根因；定位不到就补日志并报 `BLOCKED`。
+4. **修缺陷先测后写**：先用能命中的失败断言证明问题（优先属性/不变量测试），再实现修复与回归。
+5. **守住目录、存储与资产边界**：不在项目目录外写文件（缓存与清理后的临时目录除外）；不提交本地引擎、`.sbv2/` 合成缓存、解压词典、打包产物、密钥或个人配置；存储键统一 `hiyori-*`，测试使用独立上下文；数据与音频来源见 [data/NOTICE.md](data/NOTICE.md)。
+6. **遵守文案契约**：task brief 或 [COPY.md](COPY.md) 术语表给定逐字文案时必须照抄；未给定时按 [COPY.md](COPY.md) 克制原则与模板起草，仅在语义歧义或启用独立 Writer 漏给文案时报 `BLOCKED`。
+7. **保持双端与浅/深色一致体验**：修改课程、学习流程或共享界面时同步验证 PC 与手机及系统浅/深色切换；单一内容页直用页面底色，不层层套大卡片；答对/答错反馈区仅用一层状态底色；App 全局隐藏滚动条（保留滑动/滚轮/键盘滚动），桌面保留原有滚动条；审稿版须在两端加载新稿实测。
+8. **尊重日语学习交互与音频习惯**：复用统一分词与查词渲染（桌面悬停整词/双击查词，触屏点击查词），保留振假名、键盘与 IME 组合；词卡允许直选“记住了”；课文与盲听由用户启动播放，盲听仅揭示当前句；尊重已选声线、音量与自动朗读设置。
+9. **遵循领域专项基准**：写/改/审课程必读 [星川高校角色与世界观圣经](docs/characters.md) 与 [日和备课](.agents/skills/hiyori-lesson-prep/SKILL.md)；改双端 UI 与深色遵循 [Expressive Airy Bento](.agents/skills/expressive-airy-bento/SKILL.md) 与 [Apple 风格 UI 验收](.agents/skills/hiyori-apple-ui/SKILL.md)；发版遵循 [发布流程](.agents/skills/hiyori-release/SKILL.md)（推送代码与公开发版分离）。
+10. **无兼容垫片，如实声明验证边界**：不保留版本化命名或新旧并存代码；交付时如实说明已运行测试与未覆盖端（网页预览/模拟器不冒充真机，拦截音频的浏览器测试不替代实听）。
 
-检查桌面布局时可对照 1280 × 720 和 1440 × 900，覆盖长词、展开译文、答错和空列表等状态。浏览器测试会拦截部分音频请求，涉及声音的改动另行试听。
+---
 
-修改共享界面或安卓端时，可用以下命令预览打包后的网页。
+## Self-Evolution & Constitutional Guardrails
 
-```sh
-node scripts/mobile-build.cjs
-python3 -m http.server 5299 --bind 127.0.0.1 --directory dist
-```
+- **严禁放宽检查**：禁止跳过测试、删断言、加 sleep/retry 掩盖不稳定或未经批准压制检查。
+- **同类错误两次进门禁**：同一类问题导致审查 `FAIL` 两次时，开独立任务将其转化为 `scripts/verify.cjs` 或测试套件中的自动检查，并删除被取代的文字规则。
+- **人类专属权限（Agent 仅可提案，绝不擅自执行）**：
+  - 放宽或删除 `verify`、测试、CI 或 lint 中的任何检查项
+  - 在没有等价自动检查替代的前提下，删除或弱化现有 `AGENTS.md` 规则
+  - 修改 `REVIEW.md`
+  - 接受超出既定产品范围的新功能
+  - 签发模块/版本稳定性认证
 
-在另一个终端运行以下测试。
+---
 
-```sh
-HIYORI_URL=http://127.0.0.1:5299/ npm run test:mobile
-```
+## Project-Specific Review Pitfalls (Max 12)
 
-浏览器预览只覆盖网页层。涉及原生通知、锁屏播放、系统返回键或下载存储时，另用安卓设备或模拟器验证。音频共享限可信局域网，避免公开配对码和私人查词记录。
+由 Reviewer 从基线分支与 `REVIEW.md` 一并读取。格式：`改了什么 → 查什么（来源）`。
 
-## 项目工作流
+- 改 `src/` 样式或 `.vue` 模板 → 查 `tests/ui-redlines.cjs`（零 `backdrop-filter` / 零布局动画）与 `-webkit-` 前缀顺序，防止 Vite LightningCSS 丢弃标准属性（`tests/vue-architecture.cjs`）。
+- 改 `src-tauri/` 配置、CSP 或桌面样式 → 查 `style-src-attr` CSP、macOS WebKit 振假名居中、顶栏固定与滚动容器，防止盲听白屏或滚动锁死（`e3020483`, `97f4c1a1`）。
+- 改词条、语法、课文顺序或音频编号 → 查跨文件索引、`.sbv2/cache/` 命中、离线打包清单与既有 `hiyori-*` 学习进度兼容（`tests/course-invariants.cjs`, `tests/audio.cjs`）。
+- 改查词或 SQLite 查询（`scripts/search.cjs`、`scripts/lookup.cjs`、`mobile/lookup-worker.js`）→ 查桌面 Node SQLite、安卓原生 OfflineDictionary 与离线网页 Worker 三端一致性及固定 SQL 白名单（`tests/lexicon.cjs`, `tests/desktop-tauri.cjs`）。
+- 改 `server.cjs` 或 `/api/sync/*` → 查 loopback 限制、`Host`/`Origin`/`Sec-Fetch-Site` 防护、LAN PIN 限流与 WebDAV 私网/4 MB 限制，防泄露私人查词记录或配对码（`tests/sync.cjs`）。
+- 改共享模块、构建脚本或资源清单 → 查 `dist-web/`、`dist-mobile-vite/` 与 `android/` 产物路径、冷启动包体预算（`tests/bundle-budget.cjs`）及不提交生成文件。
 
-- 编写、改写或审校课程时，先通读全系列唯一角色与世界观基准 [星川高校角色与世界观圣经](docs/characters.md) 严防 OOC 与跑偏，并使用 [日和备课](.agents/skills/hiyori-lesson-prep/SKILL.md) 按课节核对教学顺序、题目依据、接话信息与编译产物。
-- 设计、调整或审校双端界面与深色样式时，优先遵循 [Expressive Airy Bento 设计与审查体系](.agents/skills/expressive-airy-bento/SKILL.md)（浅色干净亮白 + 深色纯正中性深灰 + 零 `backdrop-filter` / 零布局动画 + 跨引擎原生居中振假名 + 48dp 隐形热区），并配合 [Apple 风格 UI 验收](.agents/skills/hiyori-apple-ui/SKILL.md) 完成双端浅/深色实拍目视核查与 `tests/ui-redlines.cjs` 门禁。
-- 变更行为前参考 [测试驱动开发](.agents/skills/hiyori-tdd/SKILL.md)，先确认目标断言失败，再实现与回归。
-- 每次提交前参考 [提交信息](.agents/skills/hiyori-commit-message/SKILL.md)，按功能划分提交并写明验证边界。
-- 准备版本时参考 [发布流程](.agents/skills/hiyori-release/SKILL.md)。代码推送与公开发版分别处理。
+---
+
+## Decisions No Code Holds
+
+- **已否决（勿重做）**：不加入口语录音/跟读/麦克风权限（`RECORD_AUDIO`、`getUserMedia`、`ShadowingBar` 等由 `tests/vue-architecture.cjs` 锁死）；不恢复已退休的单体 `app.js` 或全局 `renderTick`；不引入破坏 100% TypeScript 的 `src/*.js` 或 `@ts-ignore`。
+- **退出条件**：`tests/bundle-budget.cjs` 保留离线异步分包预算豁免（N4/N3/N2 课包与音调数据）直至资源格式重构；音频共享限可信局域网，不向公网暴露。
